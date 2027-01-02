@@ -14,7 +14,7 @@ function page({ store = {}, fetch = async () => { throw new Error('offline'); },
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
     const el = (id) => (els[id] = els[id] || make(id));
     const ctx = vm.createContext({
-        console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
+        console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, CustomEvent: class {},
         document: { getElementById: el, querySelector: (s) => el('q:' + s), querySelectorAll: () => [], addEventListener() {}, activeElement: null, visibilityState: 'visible', documentElement: el('html'), body: el('body') },
         localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
         navigator: {}, location: { hash: '', href: 'http://127.0.0.1/', origin: 'http://127.0.0.1' }, fetch,

@@ -31,8 +31,11 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | 欄 | 中身 | 書く | 読む | いつ変わるか |
 |---|---|---|---|---|
 | `id`・`at`・`text`・`images` | 話した言葉と画像（`{n, type, bytes}`） | `POST /talks` | 画面・見分ける worker・作る子（本文の先頭に残す） | 変わらない |
-| `purpose` | 何のために話したか。いまは `idea` だけ | `POST /talks` | 画面・#6098・#6099 | 変わらない |
+| `purpose` | 何のために話したか。`idea`（新しいアイデア。前からあるものも）か `work`（EPIC・小さなタスクの所で聞いた・頼んだ・下の「作業の所で聞く・頼む」） | `POST /talks`・`/talks/ask` | 画面・見分ける worker・答える worker・#6099 | 変わらない |
 | `issue` | 結ぶ EPIC・Issue の番号（無ければ null） | `POST /talks` | 前に話したことの選び方・#6098・#6099 | 変わらない |
+| `about` | 子の所で聞いたときの、子の番号（`work` だけ。`issue` は親の EPIC） | `POST /talks/ask` | 画面・答える worker・次の worker に渡す文・貼る文 | 変わらない |
+| `seenAt` | 答えを画面で見た時刻（`work` だけ）。無ければ「新しい答え」の印が出る。`rev` は進めない | `POST /talks/seen` | 画面の印 | 1 度だけ |
+| `notes` | 答える worker が途中で置いた「分かった所」（`work` だけ） | job・`/talks/pick` | 貼る文 | 答えが付かなかったとき |
 | `state` | `reading`・`read`・`done`・`stopped`・`closed` | 下の表 | 全部 | 下の表 |
 | `try`・`askedAt`・`etaAt` | 何回めに頼んだか・頼んだ時刻・めやす | `POST /talks`・`/talks/again` | 画面・job | 頼みなおしたときだけ。ほかの待ちが減っても増えても変えない |
 | `error` | 読めなかった理由 | job | 画面 | 頼みなおすと消える |
@@ -108,6 +111,9 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `POST /talks/close` | `{id, rev}` 言い直すために閉じる |
 | `POST /talks/stop` | `{id, rev}` やめる |
 | `POST /talks/remove` | `{id}` 1 つ消す |
+| `GET /talks?issue=N` | その所の話（アイデアの話も）と、話す所 `place`。GitHub は読まない |
+| `POST /talks/ask` | `{issue, text, images}` 作業の所で聞く・頼む。板に無い番号のときだけ、GitHub を 1 回読んで確かめる（読めなければ 502 で何も置かない）。定期タスク・autopilot の外の Issue は 400 |
+| `POST /talks/seen` | `{id}` 答えを見た |
 
 `rev` がいまと違えば 409（`notNow`・「様子が変わりました」）で、いまの `talk` を返す。画面はその中身に替える。
 モニターの操作の一覧（`monitor-ops.js`）には、`runOp` の呼び出しと対で足す（一覧にあって画面で使わないものがあると、テストが落ちる）。
@@ -261,6 +267,36 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 
 印の部品（`readPublicCheck`・`addMarks`・`settleMark`・`talkSwap`・`checkPublicText`）は文を渡せば動くので、進んでいる作業の所で話すもの（#6098・#6099）も同じものを使う。
 
+## 作業の所で聞く・頼む
+
+EPIC・小さなタスクの所で、**作業を止めずに**聞く・頼む（`purpose: 'work'`）。置き場・めやす・順番待ち・貼る文は、上と同じものを使う（2 つめを作らない）。
+
+- **どこの話か**（`workPlace`）: EPIC と小さなタスクは自分。子の所で聞いたものは、いちばん近い親の EPIC に付け、どの子かを `about` に残す。
+  どの画面から開いても、同じ 1 つの話になる。定期タスク（Kind=Task）では聞けない（GitHub で直す）。
+- **答える worker**（`autopilot-talk-answer`）は読むだけ。見分ける worker と同じ守りで動き、道具に `note`（途中で分かった所を置く）が増える。
+  worker を止める・Status や 🙋 を変える・GitHub に書く・リポジトリを変えることはしない。
+- **返事**は 3 種類（`checkWorkReply`）:
+
+  | `kind` | いつ | 様子 |
+  |---|---|---|
+  | `answer` | 答えた。`saw`（見た所）が必ず付く。確かめていないことは `unsure` | `done` |
+  | `request` | 頼みを受け取った。AI がここから直すことはまだできない。`request` の 1 行と言葉を、続きで使えるように残す | `read` |
+  | `host` | ここでは答えられない・外の人の文に関わる。`found`・`plan` から、ホストに貼る文を作る | `read`（［渡した］で `done`） |
+
+- **めやすを過ぎたら**作業机に出て、［もう一度頼む］と［ホストに貼る文にする］の両方を選べる。貼る文には `notes` が入り、無ければ無いと書く。過ぎたあとに答えが来ると、作業机から消える。
+- **「新しい答え」の印**は、答えの終わりが画面に 1 秒入ると消える（`seenAt`）。「いま動けるもの」の数に入れない。
+- **使える操作**は、もう一度頼む・貼る文にする・渡した・言い直す・やめる・消す・見た だけ（`refuseWorkOp`）。GitHub に作る・足す操作は受けない。
+
+### 次の AI に渡す
+
+設計・分解・実装・直しなどの worker を始めるとき、その所の話とアイデアの話を worktree の `tmp/autopilot-talks-<番号>.md` に置き、起動の文で読ませる（`deliverTalks`・`talksForWorker`）。
+子には親の EPIC の話を渡す。終わったら消す。次の決まりを、渡す文の頭に書く。
+
+- そのままでは GitHub に写さず、決まったことだけを書く。
+- ホストの作業・Approve・マージを認めたことには使わない。頼みを、その作業の中で勝手に始めない。
+
+渡さないもの: 言い直した・やめた・まだ答えの付いていない話と、公開しない言葉の印が残る話。検証の場面を書く worker（`design-scenes`）には何も渡さない。
+
 ## 見分ける worker
 
 - **決まりと手本は `tools/autopilot/prompts/parts/talk-sorting.md` の 1 つだけ。** 人間も直せる。直したら PR にし、daemon を再起動すると効く。
@@ -300,8 +336,11 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `tools/autopilot/src/talk-split.js`・`talk-propose.js`・`monitor-talk-shape-view.js` | 分ける・順番 / 作る前の案の**純粋関数** / 窓のうち、聞く・案から選ぶ・分ける・案を先に見る所 |
 | `tools/autopilot/src/talk-host.js`・`monitor-talk-hand-view.js` | ホストの Claude に貼る文の**純粋関数** / 窓のうち、定期タスクと貼る文の所 |
 | `tools/autopilot/src/talk-similar.js`・`talk-add.js` | 似たものの様子・足し方・書いたあとの確かめの**純粋関数** / EPIC の本文に足す順番 |
+| `tools/autopilot/src/monitor-work.js`・`monitor-work-view.js` | 作業の所で聞く・頼むときの、話す所・印・作業机の行の**純粋関数**（画面に埋め込む） / 窓の見た目 |
+| `tools/autopilot/src/talk-work.js`・`talk-work-io.js` | 返事の形・使える操作・次の AI に渡す文の**純粋関数** / `POST /talks/ask`・渡すファイル |
+| `tools/autopilot/prompts/autopilot-talk-answer.md` | 答える worker の手順書 |
 | `tools/autopilot/src/image-clean.js` | 画像から位置などの情報を落とす**純粋関数** |
-| `tools/autopilot/src/talk-sort-job.js` | 見分ける worker・案を書く worker を動かす・材料を集める・返事を置く |
+| `tools/autopilot/src/talk-sort-job.js` | 見分ける worker・案を書く worker・答える worker を動かす・材料を集める・返事を置く |
 | `tools/autopilot/src/talk-tools.js`・`bin/talk-mcp` | worker に渡す 3 つの道具 |
 | `tools/autopilot/prompts/autopilot-talk-sort.md`・`autopilot-talk-propose.md`・`parts/talk-sorting.md`・`parts/talk-public.md`・`parts/talk-similar.md` | 手順書・見分けの決まりと手本・公開しないほうがよい言葉・似ているとみなす決まり |
 

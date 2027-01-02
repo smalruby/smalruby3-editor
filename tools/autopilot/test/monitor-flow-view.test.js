@@ -55,7 +55,8 @@ test('設計を待つ EPIC は、ビューの順に開いて出し、始める�
     assert.match(p.flow(), /data-fold="flow0"[^>]* open><summary>設計を待っている（ビューの順） · 2/);
     assert.ok(p.flow().indexOf('data-issue="3"') < p.flow().indexOf('data-issue="2"'));
     assert.match(p.flow(), /設計の順番 1 番め/);
-    assert.ok(!/<button/.test(p.flow()));
+    // 「聞く・頼む」（#6273）だけは置く。設計を始めるボタンは、どこにも出さない
+    assert.ok(!/<button/.test(p.flow().replace(/<button type="button" class="ibtn wk-ask"[^>]*>聞く・頼む<\/button>/g, '')));
     // 作業机では「次に設計する EPIC」の欄だけに出て、始めるボタンは付かない（#6124）。付くのは、設計を頼むボタンだけ（#6126）
     const desk = p.el('inbox-wait').innerHTML;
     const from = desk.indexOf('<section class="dq"');

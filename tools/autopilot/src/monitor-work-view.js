@@ -1,0 +1,346 @@
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * monitor-work-view.js — EPIC・小さなタスクの所で「聞く・頼む」窓の見た目と、「新しい答え」の印（#6273・EPIC #6098）。
+ *
+ * monitor.js の HTML に差しこむ CSS・窓の枠・ページのスクリプトの断片（文字列）。所の決め方・印・様子は monitor-work.js が決める。
+ * 話の中身の部品（画像・貼る文・ボタン）と 1 つの話への操作は「新しいアイデアを話す」の窓（monitor-talk-view.js）のものを使う。
+ * 書く欄（#workbox）は枠に置いたまま描き直さず、#workbody だけを入れかえる。言葉・AI の文は `esc` か `lr` を通す。
+ */
+
+const WORK_CSS = `
+  /* ---- 作業の所で聞く・頼む（#6273・docs/autopilot/design-system.md） ---- */
+  #workmodal { position: fixed; inset: 0; background: var(--ap-overlay); display: none; align-items: center; justify-content: center; z-index: 65; }
+  #workmodal.open { display: flex; }
+  #workmodal .mbox { width: min(94vw, 860px); max-height: 96vh; }
+  #worktitle { font-size: var(--ap-font-lg); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
+  #worktitle .kind { font-size: var(--ap-font-sm); }
+  #workscroll { padding: 0 16px 16px; overflow: auto; font-size: var(--ap-font-md); line-height: 1.6; }
+  #workscroll p { margin: 0; overflow-wrap: anywhere; }
+  #workscroll .vbtn, #workscroll .ibtn { min-height: 40px; padding: 6px 16px; font-size: var(--ap-font-md); font-weight: 700; white-space: normal; }
+  #workscroll [hidden] { display: none; }
+  #workbox { width: 100%; box-sizing: border-box; display: block; font: inherit; color: var(--ap-ink); background: var(--ap-surface-2); margin-top: 8px;
+    border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: 8px 10px; min-height: 84px; max-height: 40vh; resize: vertical; field-sizing: content; }
+  .wk-h { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; margin: 0 0 8px; padding: 6px 16px; border-radius: var(--ap-radius-md);
+    background: var(--ap-act-check); color: var(--ap-on-solid); font-size: var(--ap-font-md); font-weight: 700; }
+  #workscroll .vbtn#worksend { min-height: 44px; padding: 8px 22px; }
+  .wk-one { padding: 10px 0; border-bottom: 1px solid var(--ap-line); }
+  .wk-one > .tk-acts { margin-top: 8px; }
+  .wk-sub { margin: 12px 0 0; font-size: var(--ap-font-md); }
+  .wk-list { margin: 4px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+  .wk-ans { margin-top: 10px; }
+  #workask { padding-top: 12px; }
+  .wk-new { border: 0; font: inherit; font-size: var(--ap-font-sm); cursor: pointer; }
+  button.wk-new { min-height: 26px; }
+  .fl-cd .wk-ask { margin-top: 6px; }
+  @media (max-width: 899px) { #workscroll { padding: 0 14px 14px; } button.wk-new, .fl-cd .wk-ask { min-height: 36px; } }
+`;
+
+const WORK_MODAL_HTML = `<div id="workmodal" data-testid="work-window"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="worktitle">
+  <div class="mbox-h"><h3 id="worktitle">聞く・頼む</h3><button type="button" class="ibtn" data-act="wk-close" data-testid="work-close">✕ 閉じる</button></div>
+  <div id="workscroll">
+    <div id="workbody" data-testid="work-body"></div>
+    <div id="workask"><h4 class="wk-h">聞く・頼む</h4>
+      <p class="tk-sub" id="worknote" data-testid="work-note">作業は止まりません。答えは、ここに付きます。</p>
+      <textarea id="workbox" data-testid="work-box" aria-label="聞く・頼む" aria-describedby="worknote" maxlength="20000" placeholder="例: この数字の出どころを教えて"></textarea>
+      <div id="workimgs" class="tk-imgs" data-testid="work-images"></div>
+      <div class="tk-acts"><button type="button" class="vbtn a-check" id="worksend" data-act="wk-send" data-op-key="talks/ask" data-testid="work-send">聞く</button>
+        <button type="button" class="ibtn" id="workattach" data-act="wk-attach" data-testid="work-attach">画像を付ける</button>
+        <input type="file" id="workfile" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden></div>
+      <p class="tk-sub" data-testid="work-stop-note">止めたいときは、これまでどおり GitHub で止めます（Status と 🙋）。</p></div>
+  </div>
+</div></div>`;
+
+const WORK_SCRIPT = String.raw`
+const WORK_BOX_KEY = 'autopilot:workBox'; // 送る前の言葉。{ 所の番号: 文 }
+let wkShown = false;
+let wkAsked = null;     // 開いた番号（子の所なら、子の番号のまま送る）
+let wkPlace = null;     // どこの話か（workPlace）
+let wkTalks = [];       // その所の話（アイデアの話も）
+let wkLoaded = false;
+let wkFailed = false;
+let wkGone = null;      // 消すかを確かめている話の id
+let wkImages = [];      // 送る前の画像
+let wkHtml = '';
+let wkBack = null;
+let wkTimer = null;
+let wkSeen = {};        // 見えている答え: 話の id → 見え始めた時刻（送ったら true）
+let wkBoxes = {};
+try { wkBoxes = JSON.parse(localStorage.getItem(WORK_BOX_KEY) || '{}') || {}; } catch (e) { /* storage 不可でも動く */ }
+
+function wkKeepBox() {
+  const v = document.getElementById('workbox').value;
+  if (v) wkBoxes[wkPlace.issue] = v; else delete wkBoxes[wkPlace.issue];
+  try { localStorage.setItem(WORK_BOX_KEY, JSON.stringify(wkBoxes)); } catch (e) { /* storage 不可でも動く */ }
+}
+const wkKeepImages = (n, list) => tkDb('readwrite', (s) => s.put(list, 'work-' + n));
+function wkPaintImages() {
+  document.getElementById('workimgs').innerHTML = wkImages.map((im, i) => '<figure><img alt="付けた画像 ' + (i + 1) + '" src="data:' + esc(im.type) + ';base64,' + esc(im.data) + '">'
+    + '<button type="button" class="ibtn" data-act="wk-unattach" data-i="' + i + '" aria-label="画像 ' + (i + 1) + ' を外す">外す</button></figure>').join('');
+}
+async function wkAddImages(files) {
+  const list = wkImages;
+  const n = wkPlace.issue;
+  await tkReadImages(files, () => list);
+  wkKeepImages(n, list);
+  wkPaintImages();
+}
+
+// ---- 印と入口（作業机・流れ・表から呼ぶ） ----
+const workNewsOf = (issue) => workNews(lastTalks).find((x) => x.issue === issue) || null;
+const workMark = (issue) => (workNewsOf(issue) ? '<button type="button" class="kind c-done wk-new" data-act="wk-open" data-issue="' + Number(issue) + '" data-testid="work-new">新しい答え</button>' : '');
+const workBtn = (issue, label) => '<button type="button" class="ibtn wk-ask" data-act="wk-open" data-issue="' + Number(issue) + '" data-testid="work-open">' + (label || '聞く・頼む') + '</button>';
+// 人間の番ではないので、作業机の数に入れない（D48）
+function workNewsHtml() {
+  const rows = workNews(lastTalks);
+  return rows.length ? '<div data-testid="desk-news"><div class="dk-h">新しい答え · ' + rows.length + '</div>' + rows.map((r) => '<div class="dk-row" data-testid="desk-news-row" data-issue="' + r.issue + '"><div class="dk-title"><span class="tt">' + esc(r.text) + '</span></div>'
+    + '<div class="dk-meta">' + ilink(r.issue) + '<span class="dk-now">' + esc((findItem(r.issue) || {}).title || '') + (r.n > 1 ? '（' + r.n + ' つ）' : '') + '</span><span class="acts-r">' + workBtn(r.issue, '答えを見る') + '</span></div></div>').join('') + '</div>' : '';
+}
+// 済んで板から外れた EPIC も、番号で探すと開ける
+function workFindHtml() {
+  const m = /^#?([1-9][0-9]{0,8})$/.exec(String(findQuery() || '').trim());
+  return m ? '<div class="dk-ask" data-testid="desk-work-find"><span>#' + m[1] + ' のことを、作業を止めずに聞けます</span>' + workBtn(m[1]) + '</div>' : '';
+}
+const workMenuEntry = (it) => (it.kind === 'Task' ? { label: '💬 聞く・頼む', note: '定期タスクは GitHub で直す', disabled: true }
+  : { label: '💬 聞く・頼む', note: '作業は止まらない', act: () => openWork(it.issue) });
+
+// ---- 描く ----
+const wkTime = (ms) => esc(talkClock(ms, Date.now()));
+const wkListHtml = (title, rows, id) => (rows && rows.length ? '<div class="tk-sub" data-testid="' + id + '"><b>' + title + '</b><ul class="wk-list">' + rows.map((x) => '<li>' + lr(x) + '</li>').join('') + '</ul></div>' : '');
+function wkReplyHtml(t) {
+  const r = t.reply;
+  if (t.phase === 'reading') return '<p class="tk-note ai" role="status" data-testid="work-reading">読みました。<b>' + wkTime(t.etaAt) + ' ごろ</b>までに答えます（めやす）。過ぎたら、作業机に出ます。'
+    + (lastBoard && lastBoard.paused ? 'いまは一時停止中なので、再開してから読みます。' : '') + '</p>';
+  if (t.phase === 'late') return '<p class="tk-note" role="status" data-testid="work-late">めやす（' + wkTime(t.etaAt) + '）を過ぎても、答えが付いていません。' + (t.error ? 'わけ: ' + lr(t.error) : '') + '</p>';
+  if (!r) return t.paste ? '<p class="tk-note">答えを待たずに、ホストに貼る文にしました。</p>' : '';
+  return '<div class="wk-ans" data-testid="work-answer">'
+    + (r.text ? '<p class="tk-words"><b>AI</b>' + lr(r.text) + '</p>' : '')
+    + (r.request ? '<p class="tk-words"><b>AI</b>頼みを受け取りました: ' + lr(r.request) + '</p><p class="tk-sub">AI がここから直すことは、まだできません。急ぐときは、これまでどおり GitHub で頼んでください。</p>' : '')
+    + (r.kind === 'host' ? '<p class="tk-words"><b>AI</b>ここでは答えられませんでした。分かった所までを、ホストの Claude に貼る文にしました。</p>' : '')
+    + wkListHtml('見た所', r.saw, 'work-saw') + wkListHtml('確かめていません', r.unsure, 'work-unsure') + '</div>';
+}
+function wkTalkHtml(t) {
+  const ended = ['stopped', 'closed'].indexOf(t.state) >= 0;
+  const waiting = t.phase === 'reading' || t.phase === 'late';
+  const open = t.state !== 'done' && !ended;
+  const gone = wkGone === t.id ? '<span class="tk-sub">消すと、戻せません。GitHub に出したものは変わりません。</span>' + tkBtn('wk-remove', '消す', { id: t.id, to: t.id, op: true, cls: 'vbtn a-hand' }) + tkBtn('wk-keep', '消さない', { id: t.id, to: t.id })
+    : tkBtn('wk-ask-remove', '消す', { id: t.id, to: t.id });
+  return '<section class="wk-one" data-testid="work-talk" data-wk="' + t.id + '" data-phase="' + esc(t.phase || t.state) + '"><p class="tk-words"><b>人間</b>' + esc(t.text.trim() || '（画像だけ）') + '</p>' + tkImgs(t)
+    + '<p class="tk-sub">' + wkTime(t.at) + (t.about ? ' · ' + lr('#' + t.about) + ' のこと' : '') + (workUnseen(t) ? ' <span class="kind c-done">新しい答え</span>' : '') + (ended ? ' · ' + esc(workState(t).label) : '') + '</p>'
+    + (ended ? '' : wkReplyHtml(t)) + (workUnseen(t) ? '<i data-wk-end="' + t.id + '"></i>' : '')
+    + (t.paste ? tkPasteHtml(t, open) : '')
+    + '<div class="tk-acts">' + (t.phase === 'late' ? tkBtn('tk-again', 'もう一度頼む', { id: t.id, to: t.id, op: true, cls: 'vbtn a-check' }) + tkBtn('wk-pick', 'ホストに貼る文にする', { id: t.id, to: t.id, op: true }) : '')
+    + (t.paste ? tkCopyButton(t, open) + (open ? tkBtn('tk-handed', '渡した', { id: t.id, op: true }) : '') : '')
+    + (waiting ? tkBtn('wk-redo', '言い直す', { id: t.id, to: t.id, op: true }) + tkBtn('tk-stop', 'やめる', { id: t.id, op: true }) : '') + gone + '</div></section>';
+}
+const wkIdeaHtml = (t) => '<section class="wk-one" data-testid="work-idea"><p class="tk-words"><b>人間</b>' + esc(t.text.trim() || '（画像だけ）') + '</p>' + tkImgs(t)
+  + (t.answers || []).map((a) => '<p class="tk-words"><b>AI</b>' + lr(a.ask) + '</p><p class="tk-words"><b>人間</b>' + esc(a.text.trim() || '（画像だけ）') + '</p>').join('')
+  + '<div class="tk-acts"><span class="tk-sub">' + wkTime(t.at) + '</span>' + tkBtn('tk-show', 'この話を開く', { id: t.id, to: t.id }) + '</div></section>';
+function workBodyHtml() {
+  const p = wkPlace;
+  if (!p.ok) return '<p class="tk-note" data-testid="work-cannot">' + esc(p.why) + '</p><p class="tk-sub">' + lr('#' + wkAsked) + '</p>';
+  const at = workTalks(wkTalks, p.issue);
+  return (p.about ? '<p class="tk-sub" data-testid="work-about">' + lr('#' + p.about + ' は #' + p.issue + ' の子なので、話は #' + p.issue + ' にまとめて残します。') + '</p>' : '')
+    + (p.known ? '' : '<p class="tk-sub" data-testid="work-unknown">' + lr('#' + p.issue) + ' は、いまの一覧にありません。済んだ EPIC・小さなタスクなら、そのまま聞けます（送るときに GitHub で確かめます）。</p>')
+    + (wkFailed ? '<p class="tk-note">前に話したことを読めませんでした。つながったら、読み直します。</p>' : wkLoaded ? '' : '<p class="tk-sub">読んでいます…</p>')
+    + (at.idea.length ? '<h4 class="wk-sub">アイデアのときに話したこと</h4>' + at.idea.map(wkIdeaHtml).join('') + (at.here.length ? '<h4 class="wk-sub">ここで話したこと</h4>' : '') : '')
+    + at.here.map(wkTalkHtml).join('');
+}
+// 題の行。番の札は決め直さず、表・流れと同じもの（boardTurns）を写す
+function wkTitleHtml() {
+  const turn = lastTurns[wkPlace.issue];
+  const who = turn && (FLOW_WHO[turn.key] || [turn.label, turn.human ? 'c-human' : 'c-idle']);
+  return (who ? '<span class="kind ' + who[1] + '">' + esc(who[0]) + '</span>' : '') + ilink(wkPlace.issue) + '<span>' + esc(shortTitle(wkPlace.title || (findItem(wkPlace.issue) || {}).title || '')) + '</span>';
+}
+function renderWork() {
+  if (!wkShown) return;
+  const title = document.getElementById('worktitle');
+  const head = wkTitleHtml();
+  if (title.dataset.html !== head) { title.innerHTML = head; title.dataset.html = head; }
+  document.getElementById('workask').hidden = !wkPlace.ok;
+  const html = workBodyHtml();
+  if (html === wkHtml) return;
+  const el = document.getElementById('workbody');
+  const a = document.activeElement;
+  const fk = a && el.contains(a) && a.dataset ? a.dataset.fk : null;
+  const inside = Boolean(a && el.contains(a));
+  el.innerHTML = html;
+  wkHtml = html;
+  applyBusy();
+  if (inside) (Array.from(el.querySelectorAll('[data-fk]')).find((x) => x.dataset.fk === fk && !x.disabled) || document.getElementById('workbox')).focus();
+}
+async function loadWork() {
+  const n = wkAsked;
+  const r = await fetch('/talks?issue=' + n).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  if (!wkShown || wkAsked !== n) return;
+  wkFailed = !r;
+  if (r) {
+    wkLoaded = true;
+    if (r.place.issue !== wkPlace.issue) wkMoveBox(r.place); else wkPlace = r.place;
+    wkTalks = r.talks.map((t) => { const mine = wkTalks.find((x) => x.id === t.id); return mine && tkSeq(mine) > tkSeq(t) ? mine : t; });
+  }
+  renderWork();
+}
+// 板が古くて、どの EPIC の子かがあとで分かったとき。書いた言葉はそのまま残す
+function wkMoveBox(place) { wkKeepBox(); wkPlace = place; wkKeepBox(); }
+const syncWork = () => { if (wkShown) return loadWork(); };
+
+// ---- 見たこと。答えの終わりが画面に 1 秒入ったら、daemon に残す（ほかの画面でも消える） ----
+function wkLook() {
+  const box = document.getElementById('workscroll').getBoundingClientRect();
+  const now = Date.now();
+  for (const el of document.querySelectorAll('#workbody [data-wk-end]')) {
+    const id = el.dataset.wkEnd;
+    if (wkSeen[id] === true) continue;
+    const rect = el.getBoundingClientRect();
+    if (document.visibilityState !== 'visible' || !workShown(rect, box, 1000)) { delete wkSeen[id]; continue; }
+    if (!wkSeen[id]) wkSeen[id] = now;
+    if (!workShown(rect, box, now - wkSeen[id])) continue;
+    wkSeen[id] = true;
+    runOp({ op: 'talks/seen', key: opKey('talks/seen', id), body: { id }, ok: () => '', err: () => null, onOk: (j) => { putTalk(j.talk); rerender(); },
+      onErr: () => setTimeout(() => { if (wkSeen[id] === true) delete wkSeen[id]; }, 60000) });
+  }
+}
+
+// ---- 押したとき ----
+async function openWork(issue, from) {
+  const n = Number(issue);
+  if (wkShown && wkAsked === n) return;
+  const a = from || document.activeElement;
+  if (tkShown) closeTalk();
+  if (wkShown) wkKeepBox();
+  else wkBack = a && a !== document.body ? { el: a, act: a.dataset && a.dataset.act, issue: a.dataset && a.dataset.issue } : null;
+  wkShown = true;
+  wkAsked = n;
+  wkPlace = workPlace((lastBoard || {}).items || [], n);
+  wkTalks = lastTalks.filter((t) => t.purpose === 'work' && t.issue === wkPlace.issue);
+  wkLoaded = false; wkFailed = false; wkGone = null; wkHtml = ''; wkSeen = {}; wkImages = [];
+  const box = document.getElementById('workbox');
+  box.value = wkBoxes[wkPlace.issue] || '';
+  wkPaintImages();
+  const at = wkPlace.issue;
+  tkDb('readonly', (s) => s.get('work-' + at)).then((list) => { if (Array.isArray(list) && wkShown && wkPlace.issue === at && !wkImages.length) { wkImages = list; wkPaintImages(); } });
+  document.getElementById('workmodal').classList.add('open');
+  renderWork();
+  clearInterval(wkTimer);
+  wkTimer = setInterval(wkLook, 300);
+  if (wkPlace.ok) box.focus(); else document.querySelector('#workmodal [data-act="wk-close"]').focus();
+  await loadWork();
+  if (!wkShown || wkAsked !== n) return;
+  // 新しい答えがあれば、いちばん古いものから見せる
+  const end = document.querySelectorAll('#workbody [data-wk-end]')[0];
+  if (end) end.closest('.wk-one').scrollIntoView({ block: 'start' });
+}
+function closeWork() {
+  if (!wkShown) return;
+  wkKeepBox();
+  wkShown = false;
+  clearInterval(wkTimer);
+  document.getElementById('workmodal').classList.remove('open');
+  rerender();
+  const b = wkBack;
+  const same = b && !b.el.isConnected && b.issue ? Array.from(document.querySelectorAll('[data-act="' + b.act + '"]')).find((x) => x.dataset.issue === b.issue) : null;
+  (b && b.el.isConnected && !b.el.disabled ? b.el : same || document.querySelector('[data-act="rowmenu"][data-issue="' + wkAsked + '"]') || document.getElementById('talkopen')).focus();
+}
+async function sendWork(btn) {
+  const box = document.getElementById('workbox');
+  if (!box.value.trim() && !wkImages.length) { toast('言葉か画像を入れてください', true, { list: false }); box.focus(); return; }
+  const sent = wkImages.slice();
+  const text = box.value;
+  const n = wkAsked;
+  const at = wkPlace.issue;
+  box.readOnly = true;
+  const r = await runOp({ op: 'talks/ask', btn, key: 'talks/ask', body: { issue: n, text, images: sent.map((im) => ({ data: im.data })) },
+    ok: (j) => '読みました。' + talkClock(j.talk.etaAt, Date.now()) + ' ごろまでに、ここに答えが付きます', err: (m) => m });
+  box.readOnly = false;
+  if (!r) { if (wkShown) box.focus(); return; }
+  // 送っているあいだに、ほかの所を開いていることがある
+  const here = wkShown && wkAsked === n;
+  if (here) {
+    box.value = '';
+    wkImages = wkImages.filter((im) => sent.indexOf(im) < 0);
+    wkKeepBox(); wkKeepImages(wkPlace.issue, wkImages); wkPaintImages();
+    wkTalks.push(r.talk);
+  } else {
+    if (wkBoxes[at] === text) { delete wkBoxes[at]; try { localStorage.setItem(WORK_BOX_KEY, JSON.stringify(wkBoxes)); } catch (e) { /* storage 不可でも動く */ } }
+    wkKeepImages(at, []);
+  }
+  putTalk(r.talk);
+  rerender();
+  if (!here) return;
+  await loadWork();
+  if (wkShown) box.focus();
+}
+// 言葉と画像を、書く欄に戻す。書きかけは下に残す
+async function wkToBox(t) {
+  const n = wkAsked;
+  const box = document.getElementById('workbox');
+  box.value = [t.text, box.value].filter((x) => x.trim()).join('\n\n');
+  wkKeepBox();
+  box.focus();
+  const back = await tkFetchImages(t);
+  if (!wkShown || wkAsked !== n || !back.length) return;
+  wkImages = back.concat(wkImages).slice(0, TALK_IMAGES_MAX);
+  wkKeepImages(wkPlace.issue, wkImages);
+  wkPaintImages();
+}
+async function workAction(act, b) {
+  const id = b.dataset.talk;
+  if (act === 'wk-open') { await openWork(b.id === 'relviewask' ? relViewIssue : b.dataset.issue, b); return; }
+  if (act === 'wk-close') { closeWork(); return; }
+  if (act === 'wk-send') { await sendWork(b); return; }
+  if (act === 'wk-attach') { document.getElementById('workfile').click(); return; }
+  if (act === 'wk-unattach') { wkImages.splice(Number(b.dataset.i), 1); wkPaintImages(); wkKeepImages(wkPlace.issue, wkImages); document.getElementById('workattach').focus(); return; }
+  if (act === 'wk-pick') { await talkOp((o) => runOp({ op: 'talks/pick', ...o }), id, { to: 'host' }, { ok: () => '分かった所までを、ホストに貼る文にしました' }); return; }
+  if (act === 'wk-redo') {
+    const t = getTalk(id);
+    if (await talkOp((o) => runOp({ op: 'talks/close', ...o }), id, {}, { ok: () => '書いた言葉を戻しました。直して、もう一度送ってください' })) await wkToBox(t);
+    return;
+  }
+  if (act === 'wk-ask-remove' || act === 'wk-keep') {
+    wkGone = act === 'wk-keep' ? null : id;
+    renderWork();
+    const to = (wkGone ? 'wk-keep' : 'wk-ask-remove') + id;
+    const el = Array.from(document.querySelectorAll('#workbody [data-fk]')).find((x) => x.dataset.fk === to);
+    if (el) el.focus();
+    return;
+  }
+  if (act === 'wk-remove') {
+    const r = await talkOp((o) => runOp({ op: 'talks/remove', ...o }), id, {}, { ok: () => '消しました' });
+    wkGone = null;
+    if (r) { lastTalks = lastTalks.filter((t) => t.id !== id); talkAll = talkAll && talkAll.filter((t) => t.id !== id); wkTalks = wkTalks.filter((t) => t.id !== id); }
+    rerender();
+    await loadWork();
+    if (wkShown) document.getElementById('workbox').focus();
+  }
+}
+`;
+
+/** ページのイベントの断片。話す窓（TALK_EVENTS）より前に差しこむ（キーを先に受けるため） */
+const WORK_EVENTS = String.raw`
+document.getElementById('workbox').addEventListener('input', wkKeepBox);
+document.getElementById('workfile').addEventListener('change', (e) => { wkAddImages(Array.from(e.target.files)).then(() => document.getElementById('workattach').focus()); e.target.value = ''; });
+document.getElementById('workmodal').addEventListener('paste', (e) => {
+  const files = Array.from((e.clipboardData && e.clipboardData.files) || []);
+  if (files.length && wkPlace.ok) { e.preventDefault(); wkAddImages(files); }
+});
+let wkDownOutside = false;
+document.getElementById('workmodal').addEventListener('pointerdown', (e) => { wkDownOutside = e.target.id === 'workmodal'; });
+document.getElementById('workmodal').addEventListener('click', (e) => { if (e.target.id === 'workmodal' && wkDownOutside) closeWork(); });
+// 窓を開いているあいだは、下の画面のキー（n・数字・/・Esc）を動かさない
+window.addEventListener('keydown', (e) => {
+  if (!wkShown || tkShown) return;
+  e.stopImmediatePropagation();
+  if (e.isComposing) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeWork(); return; }
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'workbox') { e.preventDefault(); if (!busyOps.has('talks/ask')) sendWork(document.getElementById('worksend')); return; }
+  if (e.key !== 'Tab') return;
+  const box = document.getElementById('workmodal');
+  const list = Array.from(box.querySelectorAll('button, a[href], textarea, summary')).filter((x) => !x.disabled && x.getClientRects().length);
+  const at = list.indexOf(document.activeElement);
+  if (at < 0 && !box.contains(document.activeElement)) { e.preventDefault(); list[0].focus(); return; }
+  if (e.shiftKey ? at === 0 : at === list.length - 1) { e.preventDefault(); list[e.shiftKey ? list.length - 1 : 0].focus(); }
+}, true);
+`;
+
+module.exports = { WORK_CSS, WORK_MODAL_HTML, WORK_SCRIPT, WORK_EVENTS };

@@ -730,8 +730,10 @@ function phasePromptCommand(skill, issue, promptDir = PROMPT_DIR, opts = {}) {
         `対象 Issue は AUTOPILOT_ISSUE=${issue} です。`;
     // モニターで人間が答えた質問があれば、その答えのファイル（AUTOPILOT_ANSWERS_FILE）を先に読ませる。
     // 1 行で送る（send-keys で改行すると途中で送信されるため、答えの本文はファイルに置く）。
-    if (!opts.answersFile) return base;
-    return `${base}人間がモニターで質問に答えています。先に ${opts.answersFile} を Read し、その答えに従ってください。`;
+    // 人間がその EPIC・小さなタスクの所で話したこと（#6273）は材料。答えと違い、従う指示ではない（使い方はファイルの頭に書いてある）
+    const talks = opts.talksFile ? `人間がモニターでこの作業について話したことが ${opts.talksFile} にあります。始める前に Read し、その頭の決まりを守ってください（そのままでは GitHub に写さない）。` : '';
+    if (!opts.answersFile) return base + talks;
+    return `${base}人間がモニターで質問に答えています。先に ${opts.answersFile} を Read し、その答えに従ってください。${talks}`;
 }
 
 /**

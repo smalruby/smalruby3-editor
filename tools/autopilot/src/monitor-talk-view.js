@@ -124,12 +124,13 @@ try { tkDirty = JSON.parse(localStorage.getItem(TALK_FIELDS_KEY) || '{}') || {};
 
 const tkEl = (id) => document.getElementById(id);
 const tkSeq = (t) => t.seq || 0;
-const getTalk = (id) => lastTalks.find((t) => t.id === id) || (talkAll || []).find((t) => t.id === id) || null;
+const getTalk = (id) => lastTalks.find((t) => t.id === id) || (talkAll || []).find((t) => t.id === id) || wkTalks.find((t) => t.id === id) || null;
 // 届いた中身を当てる。押したあとに、先に頼んだ古い一覧が届いても戻さない
 function putTalk(t) {
   const put = (list) => { const i = list.findIndex((x) => x.id === t.id); if (i < 0) list.push(t); else if (tkSeq(t) >= tkSeq(list[i])) list[i] = t; };
   put(lastTalks);
   if (talkAll) put(talkAll);
+  if (wkTalks.some((x) => x.id === t.id)) put(wkTalks);
 }
 function setTalks(r) {
   if (!r || !Array.isArray(r.talks)) return;
@@ -173,18 +174,22 @@ const tkBase64 = (blob) => new Promise((done) => {
   r.onerror = () => done(null);
   r.readAsDataURL(blob);
 });
-async function addTalkImages(files, to) {
+// 選んだ・貼り付けた画像を読んで足す。足せなかったわけは、まとめて 1 回だけ出す
+async function tkReadImages(files, listOf) {
   const no = [];
   for (const f of files) {
     if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].indexOf(f.type) < 0) { no.push('PNG・JPEG・GIF・WebP の画像だけ付けられます'); continue; }
     if (f.size > TALK_IMAGE_BYTES_MAX) { no.push('画像が大きすぎます（1 枚 5 MB まで）'); continue; }
     const data = await tkBase64(f);
     if (!data) { no.push('画像を読めませんでした'); continue; }
-    const list = tkImagesFor(to); // 読んでいるあいだに、答えを渡し終えていることがある
+    const list = listOf(); // 読んでいるあいだに、答えを渡し終えていることがある
     if (list.length >= TALK_IMAGES_MAX) { no.push('画像は ' + TALK_IMAGES_MAX + ' 枚までです'); break; }
     list.push({ type: f.type, data });
   }
   if (no.length) toast(no.filter((x, i) => no.indexOf(x) === i).join('。'), true, { list: false });
+}
+async function addTalkImages(files, to) {
+  await tkReadImages(files, () => tkImagesFor(to));
   if (to) renderTalk();
   paintImages();
   tkSaveImages();
@@ -332,7 +337,7 @@ function renderTalkRows() {
   const gone = (id) => (tkGone === id ? '<span>消すと、戻せません。GitHub に出したものは変わりません。</span>' + tkBtn('tk-remove', '消す', { id, op: true, cls: 'vbtn a-hand' }) + tkBtn('tk-keep', '消さない', { id }) : tkBtn('tk-ask-remove', '消す', { id }));
   const html = (talkAll ? '' : '<p class="tk-sub">読んでいます…</p>') + list.map((t) => {
     const s = talkState(t);
-    const place = talkPlace(t);
+    const place = t.purpose === 'work' ? null : talkPlace(t);
     return '<div class="tk-row" data-testid="talk-row" data-talk="' + t.id + '"><div class="tk-t">' + esc(talkText(t)) + '</div><div class="tk-m"><span class="kind c-' + s.tone + '">' + esc(s.label) + '</span>'
       + '<span>' + esc(talkClock(t.at, Date.now())) + '</span>' + (place ? '<span>' + esc(talkPlaceWords(place).label) + '</span>' : '') + (t.issue ? lr('#' + t.issue) : '') + (t.made ? lr('#' + t.made.issue) : '') + tkBtn('tk-show', '開く', { id: t.id }) + gone(t.id) + '</div></div>';
   }).join('') + (tkEl('talkq').value.trim() ? '' : talkBroken.map((id) => '<div class="tk-row" data-testid="talk-broken"><div class="tk-t">壊れていて読めないものがあります（' + esc(id) + '）</div><div class="tk-m">' + gone(id) + '</div></div>').join(''))
@@ -393,6 +398,10 @@ function flushTalkFields() {
 
 // ---- 押したとき ----
 async function openTalk(id, from) {
+  // 作業の所で聞いたこと（#6273）は、その所の窓で見る
+  const known = id && getTalk(id);
+  if (known && known.purpose === 'work') { const back = tkShown && tkBack ? tkBack.el : from; if (tkShown) closeTalk(); await openWork(known.about || known.issue, back); return; }
+  if (wkShown) closeWork();
   if (!tkShown) {
     const a = from || document.activeElement;
     tkBack = a && a !== document.body ? { el: a, act: a.dataset && a.dataset.act, talk: a.dataset && a.dataset.talk } : null;
@@ -462,10 +471,8 @@ async function sendTalk(btn) {
   renderTalk();
   if (tkShown) tkFocus();
 }
-// 言葉と画像を、書く欄に戻す。書きかけがあれば消さずに下へ残す
-async function talkToBox(t) {
-  const box = tkEl('talkbox');
-  box.value = [t.text, box.value].filter((x) => x.trim()).join('\n\n');
+// 渡した画像を読み戻す
+async function tkFetchImages(t) {
   const back = [];
   for (const im of t.images) {
     const blob = await fetch('/talks/image?id=' + encodeURIComponent(t.id) + '&n=' + im.n).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
@@ -473,6 +480,13 @@ async function talkToBox(t) {
     if (data) back.push({ type: blob.type, data });
   }
   if (back.length < t.images.length) toast('前の画像を読めませんでした。もう一度付けてください', true, { list: false });
+  return back;
+}
+// 言葉と画像を、書く欄に戻す。書きかけがあれば消さずに下へ残す
+async function talkToBox(t) {
+  const box = tkEl('talkbox');
+  box.value = [t.text, box.value].filter((x) => x.trim()).join('\n\n');
+  const back = await tkFetchImages(t);
   const all = back.concat(tkImages);
   if (all.length > TALK_IMAGES_MAX) toast('画像は ' + TALK_IMAGES_MAX + ' 枚までなので、入りきらないものを外しました', true, { list: false });
   tkImages = all.slice(0, TALK_IMAGES_MAX);
@@ -565,4 +579,4 @@ window.addEventListener('keydown', (e) => {
 }, true);
 `;
 
-module.exports = { TALK_CSS, TALK_OPEN_HTML, TALK_FLOAT_HTML, TALK_MODAL_HTML, TALK_SCRIPT, TALK_EVENTS };
+module.exports = { TALK_CSS: TALK_CSS.replace(/#talkscroll (\.tk-|\.vbtn\.tk-main|textarea)/g, ':is(#talkscroll, #workscroll) $1'), TALK_OPEN_HTML, TALK_FLOAT_HTML, TALK_MODAL_HTML, TALK_SCRIPT, TALK_EVENTS };

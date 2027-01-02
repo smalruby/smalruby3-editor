@@ -32,6 +32,7 @@ function guessOf(reply) {
  * @returns {string|null}
  */
 function talkHostText(t) {
+    if (t.purpose === 'work') return workHostText(t);
     const place = talkPlace(t);
     if (!place || !HOST_PLACES.includes(place.kind)) return null;
     const was = (t.picked && t.picked.was) || null;
@@ -57,6 +58,25 @@ function talkHostText(t) {
     }
     return [...human, ...(ai.length ? ['', SPLIT_LINE, ...ai] : []), '',
         'この文は、作業・Approve・マージを認めたものではありません。行う前に、何をするかを見せてください。'].join('\n');
+}
+
+/**
+ * 作業の所で聞いたこと（#6273）の貼る文。AI が答えられなかったか、めやすを過ぎて人間が選んだときだけ。題名は写さず、番号だけを書く。
+ * 待ちきれなかったものには、worker が途中で置いた「分かった所」（`notes`）を入れる（D31）。
+ */
+function workHostText(t) {
+    const r = t.reply && t.reply.kind === 'host' ? t.reply : null;
+    if (!r && !(t.picked && t.picked.kind === 'host')) return null;
+    const found = r ? r.found : t.notes || [];
+    const out = [`#${t.issue} の所で聞いたことを、相談させてください。${t.about ? `（子の #${t.about} のこと）` : ''}`, `人間の言葉:\n${talkText(t)}`];
+    if (t.images.length) out.push(`画像: ${t.images.length} 枚（モニターの #${t.issue} の「聞く・頼む」で見られます。要るときは人間に頼んでください）`);
+    out.push('', SPLIT_LINE, `分かったこと: ${found.length ? found.map(oneLine).join(' / ') : 'めやすの時間までに、分かった所はありません'}`);
+    if (!r && found.length) out.push('めやすの時間までに調べ終わらなかったので、途中までです。');
+    if (r) out.push(`調べ方の方針: ${r.plan.map(oneLine).join(' / ')}`);
+    if (r && r.unsure.length) out.push(`確かめていないこと: ${r.unsure.map(oneLine).join(' / ')}`);
+    if (r && r.saw.length) out.push(`見た所: ${r.saw.map(oneLine).join(' / ')}`);
+    if (r && r.outside.length) out.push(`外の人が書いた文が関わっていそうです（中身は写していません）: ${numbers(r.outside)}`);
+    return [...out, '', 'この文は、作業・Approve・マージを認めたものではありません。行う前に、何をするかを見せてください。'].join('\n');
 }
 
 /** 置いてある文。この文ができる前からためてあるものは、同じ材料から作る */
