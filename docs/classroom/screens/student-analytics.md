@@ -4,7 +4,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 
 生徒の流れ（① 参加 → ② 番号 → ③ はじめる → ④ つくる → ⑤ 提出）を GA で計測し、**生徒がどの段でつまずいているか・どこを直すとよいか**を数で見る。
 
-仕組みはレッスンの計測（[`docs/lessons/README.md`](../../lessons/README.md) の「GA の計測」）と同じ `lib/analytics.js`（GTM の `dataLayer` に push）。
+仕組みはレッスンの計測（[`docs/lessons/analytics.md`](../../lessons/analytics.md) の「GA の計測」）と同じ `lib/analytics.js`（GTM の `dataLayer` に push）。
 
 - `category` はすべて **`classroom_student`**。`action` がイベントの名前。`label` は使わない（`undefined`）。
 - いまの `classroom` / `join`・`classroom` / `submit` はそのまま残す。

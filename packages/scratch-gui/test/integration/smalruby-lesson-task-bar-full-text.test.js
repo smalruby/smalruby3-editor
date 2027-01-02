@@ -181,4 +181,29 @@ describe('Smalruby Lessons: full text of the task', () => {
         // 既知の無害なログ (Google Drive の初期化失敗など) は getLogs() が除く
         expect(await getLogs()).toEqual([]);
     });
+
+    // 動かしたのに「できた！」が出ないとき（#5858）
+    test('［どこがまだ？］ comes after the flag starts nothing, and shows the first part that is not done', async () => {
+        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
+        await driver.manage().window().setRect({ width: 1300, height: 600 });
+        await waitForLoadingFinished();
+        await startChallenge('blocks-l1-click-say', '3 / 4');
+        await driver.sleep(500);
+        expect(await countByTestId('lesson-task-bar-not-yet')).toBe(0);
+
+        // ブロックを 1 つも置かずに旗を押す
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await findByXpath(byTestId('lesson-task-bar-not-yet'));
+        await clickByTestId('lesson-task-bar-not-yet');
+        const mark = await findByXpath(byTestId('lesson-task-bar-not-yet-mark'));
+        expect(await mark.getText()).toBe('好きなコスチュームを足して');
+        await driver.wait(async () => (await countByTestId('lesson-hint')) === 0, 5000, 'the hint should get small');
+
+        // ［ヒントを見る］でヒントに替わる。ボタンは残る
+        await clickByTestId('lesson-task-bar-not-yet-hint');
+        await findByXpath(byTestId('lesson-hint'));
+        expect(await countByTestId('lesson-task-bar-full-text')).toBe(0);
+        expect(await countByTestId('lesson-task-bar-not-yet')).toBe(1);
+        expect(await getLogs()).toEqual([]);
+    });
 });

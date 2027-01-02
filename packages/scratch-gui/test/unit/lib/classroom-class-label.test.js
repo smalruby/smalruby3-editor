@@ -3,6 +3,7 @@ import {
     classAssignmentsClassNameOf,
     classAssignmentsYearOf,
     formatClassLabel,
+    headerClassLabelParts,
     formatStudentClassName,
     studentClassYearOf,
 } from '../../../src/lib/classroom-class-label.js';
@@ -92,5 +93,23 @@ describe('classAssignmentsClassNameOf (#4142)', () => {
         expect(classAssignmentsClassNameOf({ className: 3 }, '6年1組')).toBe('6年1組');
         expect(classAssignmentsClassNameOf(null, '6年1組')).toBe('6年1組');
         expect(classAssignmentsClassNameOf(undefined, undefined)).toBe('');
+    });
+});
+
+describe('headerClassLabelParts (#5832)', () => {
+    const intl = { formatMessage: (_message, { year }) => `${year}年度` };
+
+    test('the section tells the classes apart', () => {
+        expect(headerClassLabelParts({ name: '技術', year: 2026, section: '2年1組' }, intl)).toEqual({
+            name: '技術',
+            detail: '2年1組',
+        });
+    });
+
+    test('without a section, the school year', () => {
+        expect(headerClassLabelParts({ name: '技術', year: 2026 }, intl)).toEqual({
+            name: '技術',
+            detail: '2026年度',
+        });
     });
 });

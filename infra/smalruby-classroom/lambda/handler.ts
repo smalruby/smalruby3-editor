@@ -83,6 +83,7 @@ import {
   createRateLimiter,
   isPlayShareAllowed,
   isPlayShareId,
+  newPlayMeshDomain,
   isPlayShareOpenable,
   nextPlayShareSetting,
   normalizePlayCode,
@@ -267,10 +268,12 @@ const PLAY_SHARE_UPLOAD_URL_SECONDS = 5 * 60;
 // 出してから確定するまでの上限。遅い回線で 10MB を送り終わるまで待つ。
 const PLAY_SHARE_CONFIRM_SECONDS = 30 * 60;
 const PLAY_SHARE_DOWNLOAD_URL_SECONDS = 2 * 60;
-// 回数の制限（Lambda のインスタンスごと）。学校は 1 つの IP なので QR は参加と同じくらい広く、
-// 総当たりされうる合言葉は狭くする。インスタンスをまたぐ上限は API Gateway のルートごとの制限。
+// 回数の制限（Lambda のインスタンスごと）。学校は 1 つの IP なので、QR も合言葉も参加と同じくらい広くする。
+// 40 人のクラスが一斉に開くと、1 台 2 回（開く・［はじめる］）で 1 分に 80 回。開きなおしても届かない 200 回にする。
+// 数は QR と合言葉で別に数える（片方が埋まっても、もう片方は使える）。
+// インスタンスをまたぐ上限は API Gateway のルートごとの制限（合言葉の総当たりの見積もりは lib/classroom-stack.ts）。
 const allowPlayById = createRateLimiter({ windowMs: 60 * 1000, max: 200 });
-const allowPlayByCode = createRateLimiter({ windowMs: 60 * 1000, max: 30 });
+const allowPlayByCode = createRateLimiter({ windowMs: 60 * 1000, max: 200 });
 const allowPlayShareCreate = createRateLimiter({ windowMs: 60 * 1000, max: 20 });
 
 // --- DynamoDB Client ---
@@ -336,24 +339,34 @@ const BATCH_GET_LIMIT = 100;
  * `LastEvaluatedKey`). Keys that no longer exist are simply absent from the
  * result, which is what a lagging reverse-index row should look like (#1146).
  * @param tableName - table to read from
- * @param keys - primary keys to fetch (duplicates are fine)
+ * @param keys - primary keys to fetch (no duplicates: BatchGetItem rejects them)
+ * @param options - reading options
+ * @param options.fields - attributes to return (default: all of them)
+ * @param options.requireAll - throw when some keys stay unread, for callers that must not
+ *   take "could not read" for "does not exist"
  * @returns the items that still exist, in no particular order
  */
 async function batchGetAll(
   tableName: string,
   keys: Record<string, unknown>[],
+  { fields, requireAll = false }: { fields?: string[]; requireAll?: boolean } = {},
 ): Promise<Record<string, unknown>[]> {
   const items: Record<string, unknown>[] = [];
   for (let i = 0; i < keys.length; i += BATCH_GET_LIMIT) {
     let pending = keys.slice(i, i + BATCH_GET_LIMIT);
     for (let attempt = 0; pending.length > 0 && attempt < MAX_PAGES; attempt++) {
       const result = await docClient.send(new BatchGetCommand({
-        RequestItems: { [tableName]: { Keys: pending } },
+        RequestItems: {
+          [tableName]: { Keys: pending, ...(fields ? { ProjectionExpression: fields.join(', ') } : {}) },
+        },
       }));
       items.push(...((result.Responses?.[tableName] || []) as Record<string, unknown>[]));
       pending = (result.UnprocessedKeys?.[tableName]?.Keys || []) as Record<string, unknown>[];
     }
     if (pending.length > 0) {
+      if (requireAll) {
+        throw new Error(`BatchGet left unprocessed keys in ${tableName}`);
+      }
       console.warn('[ddb] batchGet gave up on unprocessed keys', { tableName, pending: pending.length });
     }
   }
@@ -1486,7 +1499,8 @@ async function handleGetClassroom(identity: TeacherIdentity, classroomId: string
     throw new NotFoundError('Classroom not found');
   }
   if (!(await canManageViaGroup(result.Item, identity))) {
-    throw new AuthError('Not authorized to view this classroom');
+    // 401 だと、画面がログイン切れと見てログインのし直しにする。無い課題と同じ返事にする（#5980）。
+    throw new NotFoundError('Classroom not found');
   }
 
   return {
@@ -8905,10 +8919,68 @@ async function loadInbox(identity: TeacherIdentity): Promise<Record<string, unkn
   return mergeInboxes(results.map(result => result.Items || []), NOTIFICATION_LIST_LIMIT);
 }
 
+/** 行き先の課題の id。課題に結びつかないお知らせは null。 */
+const noticeClassroomId = (item: Record<string, unknown>): string | null => {
+  const link = item.link as { kind?: unknown; classroomId?: unknown } | undefined;
+  return link?.kind === 'classroom' && typeof link.classroomId === 'string' && link.classroomId
+    ? link.classroomId
+    : null;
+};
+
+/**
+ * もう管理していない課題のお知らせを除く（#5980）。行は消さないので、管理に戻ればまた出る。
+ *
+ * 除くのは、管理外と分かったものだけ。課題かクラスの行がもう無いものは残す。
+ * 行が残っていれば、アーカイブ・削除済みでも、その持ち主と共同の先生で決める。
+ * @throws 課題かクラスを読めなかったとき（出すと、外れた先生にまた見えてしまう）
+ */
+async function withoutUnmanaged(
+  inbox: Record<string, unknown>[],
+  identity: TeacherIdentity,
+): Promise<Record<string, unknown>[]> {
+  const fields = ['teacherSub', 'coTeacherEmails', 'groupId'];
+  const unique = (ids: unknown[]): string[] =>
+    [...new Set(ids.filter((id): id is string => typeof id === 'string' && id !== ''))];
+
+  const classrooms = await batchGetAll(
+    CLASSROOMS_TABLE,
+    unique(inbox.map(noticeClassroomId)).map(classroomId => ({ classroomId })),
+    { fields: ['classroomId', ...fields], requireAll: true },
+  );
+  const notDirect = classrooms.filter(classroom => !canManageClassroom(classroom, identity));
+  const groups = await batchGetAll(
+    GROUPS_TABLE,
+    unique(notDirect.map(classroom => classroom.groupId)).map(groupId => ({ groupId })),
+    { fields, requireAll: true },
+  );
+  const groupById = new Map(groups.map(group => [group.groupId, group]));
+
+  const unmanaged = new Set(notDirect.filter(({ groupId }) => {
+    if (!groupId) return true;
+    const group = groupById.get(groupId);
+    return group !== undefined && !canManageGroup(group, identity);
+  }).map(classroom => classroom.classroomId));
+  return inbox.filter(item => !unmanaged.has(noticeClassroomId(item)));
+}
+
+/** 先生に見せる個別のお知らせ。管理しているかを読めなかったときは null（画面は前の結果を使い続ける）。 */
+async function listInboxFor(identity: TeacherIdentity): Promise<Record<string, unknown>[] | null> {
+  const inbox = await loadInbox(identity);
+  try {
+    return await withoutUnmanaged(inbox, identity);
+  } catch (err) {
+    console.error('Failed to check who manages the notified classrooms:', err);
+    return null;
+  }
+}
+
 async function handleListNotifications(
   identity: TeacherIdentity,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const [inbox, broadcasts] = await Promise.all([loadInbox(identity), listBroadcastsFor(identity)]);
+  const [inbox, broadcasts] = await Promise.all([listInboxFor(identity), listBroadcastsFor(identity)]);
+  if (!inbox) {
+    return { statusCode: 200, body: JSON.stringify({ notifications: null, unreadCount: null, broadcasts }) };
+  }
   const notifications = inbox.map(item => ({
     notificationId: item.notificationId,
     type: item.type || 'admin_message',
@@ -8936,8 +9008,9 @@ async function handleMarkNotificationsRead(
   if (body.notificationIds === undefined || body.notificationIds === null) {
     // No explicit ids = mark everything currently unread, bounded by the
     // same window the list endpoint shows, so "open panel → clear badge"
-    // stays consistent with what the teacher actually saw.
-    ids = (await loadInbox(identity))
+    // stays consistent with what the teacher actually saw. 管理しているかを
+    // 読めなければ 500 で返す（見せていないお知らせまで既読にしない）。
+    ids = (await withoutUnmanaged(await loadInbox(identity), identity))
       .filter(item => !item.readAt)
       .map(item => String(item.notificationId));
   } else if (
@@ -9210,6 +9283,8 @@ async function handleCreatePlayShare(
       shareKey: owner.ownerKey,
       shareId,
       code,
+      // スマホとつなぐメッシュの、この QR コードだけのドメイン（#6021）。出し直すと変わる。
+      meshDomain: newPlayMeshDomain(),
       role: owner.role,
       classroomId,
       // 開くたびに、同じ生徒が座り続けているかを見るための写し。
@@ -9241,6 +9316,8 @@ async function handleCompletePlayShare(
       shareId,
       code: item.code,
       projectName: item.projectName,
+      // この項目ができる前に出した記録には無い（JSON に出ない）。
+      meshDomain: item.meshDomain,
       expiresAt: new Date(item.expiresAt as number).toISOString(),
     }),
   });
@@ -9328,7 +9405,7 @@ async function findOpenablePlayShare(pointerKey: string): Promise<Record<string,
 
 /**
  * POST /play/open・/play/start（QR）と /play/code/open・/play/code/start（合言葉）。参加もログインも要らない。
- * open は題と期限だけを返し、start（［はじめる］）は作品を受け取る URL も返す。
+ * open は題と期限だけを返し、start（［はじめる］）は作品を受け取る URL と、メッシュのドメインも返す。
  */
 async function handlePlay(
   by: 'id' | 'code', start: boolean, sourceIp: string, body: Record<string, unknown>,
@@ -9347,7 +9424,7 @@ async function handlePlay(
     new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(share.shareId as string) }),
     { expiresIn: Math.min(PLAY_SHARE_DOWNLOAD_URL_SECONDS, remaining) },
   );
-  return { statusCode: 200, body: JSON.stringify({ ...opened, projectUrl }) };
+  return { statusCode: 200, body: JSON.stringify({ ...opened, projectUrl, meshDomain: share.meshDomain }) };
 }
 
 // --- Main handler ---

@@ -1,0 +1,15 @@
+{
+    "start": "trace-table",
+    "picture": {
+        "file": "lesson.png",
+        "alt": "レッスン「表で追う」の画面。左に日本語で書かれたプログラム、右に変数の値を書く表",
+        "width": 1300,
+        "height": 650
+    },
+    "courses": [
+        { "course": "trace-table", "lessons": 3, "about": "プログラムを 1 行ずつ追って、変数の値を表に書きます。" },
+        { "course": "array-index", "lessons": 3, "about": "配列の何番目かを数えながら、いちばん大きい値などを探します。" },
+        { "course": "nested-loops", "lessons": 5, "about": "くり返しの中のくり返しを追い、動く回数を数えます。" },
+        { "course": "time-model", "lessons": 3, "about": "順番待ちの始まり・終わり・待ち時間を計算し、値を変えてくらべます。" }
+    ]
+}

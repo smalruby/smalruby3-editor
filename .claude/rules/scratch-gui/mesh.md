@@ -160,7 +160,7 @@ HEADLESS=false CHANNEL=chrome node mesh-v2-classroom-binding.mjs   # ホスト: 
 ### 人間に見せる確認（ホストの Chrome・4 分割）
 
 メッシュの変更を**人間に確かめてもらうとき（リリース確認の人間の回など）は、いつもこの形**で行う（人間の決め・2026-12-31）。
-目視は人間、準備と操作は AI。道具は `tools/playwright-verify/mesh-host-chrome.js`。1 つの場面は 1〜2 分。
+**ホストで行う**（コンテナの AI は、指示書でホストの Claude に頼む。コンテナからホストの Chrome は使えない）。目視は人間、準備と操作はホストの AI。道具は `tools/playwright-verify/mesh-host-chrome.js`。1 つの場面は 1〜2 分。
 
 - ホストの画面を 4 分割し、別々のブラウザの context のエディタを **0.5 倍に縮小して、俯瞰できる形**で並べる。
 - 作品は、1 秒ごとに「自分が送った数」をメッセージと変数で送り、届いた数をステージに出す。届いているか・止まっているかが数字で分かる。
@@ -173,8 +173,8 @@ HEADLESS=false CHANNEL=chrome node mesh-v2-classroom-binding.mjs   # ホスト: 
 
 手順:
 
-1. 人間がホスト用の clone で `tools/host-playwright-mcp.sh` を起動しているかと、プレビューの `version.json` が PR の先頭の版かを確かめる。
-2. `mcp__playwright-host__browser_run_code_unsafe` の `code` に、道具のファイルの中身をそのまま渡す（ホストからコンテナのファイルは読めず、`filename` では渡せない）。
+1. ホスト用の clone で `tools/host-playwright-mcp.sh` が動いているかと、プレビューの `version.json` が PR の先頭の版かを確かめる。
+2. `mcp__playwright-headful__browser_run_code_unsafe` の `code` に、ホスト用の clone の道具のファイルの中身をそのまま渡す。
 3. **先に AI だけで通し**（リハーサル）、動くことを確かめてから、何を見るかを伝えて人間の「進めて」を待ち、もう一度動かす。
    リハーサルを人間が見ていて OK と言えば、もう一度は要らない。
    ```javascript

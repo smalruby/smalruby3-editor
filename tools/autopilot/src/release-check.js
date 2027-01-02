@@ -24,10 +24,13 @@
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
     TRACKING_LABEL, HITL_LABEL, TERMINAL_STATUSES, isTaskItem, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf, parseBaseBranch, toMs, sanitizeForSurface,
+    permissionOf, parseBaseBranch, toMs, sanitizeForSurface, escapeMarkers,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 const { pointConsultationProblems } = require('./consultation');
+const { MARKS_MAX, cleanMarks, marksLines } = require('./release-marks');
+const { shortVersion, pendingRecheck } = require('./release-version');
+const { pendingAsk } = require('./release-approve');
 
 /**
  * リリース確認で AI が観点ごとに判定する 3 つの観点（人間の回では AI の結果として見せ、人間には押させない）（#3418・docs/personas/README.md の「3 つの観点」）。
@@ -213,6 +216,20 @@ function roundsOf(comments, re) {
     return out;
 }
 
+/** 観点のコメント（Bot のものだけ）を、書いた順に集める */
+const checksOf = (comments) => roundsOf(comments, CHECK_RE);
+
+/**
+ * 人間の回の、人間が送った答え（純粋関数・#6079）。AI の回の結果は入れない。同じ回に 2 つあれば、あとのもの。
+ * @param {object[]} comments 会話の全部か、新しい何件か
+ * @returns {Array<{round:number, review:object, at:number}>} at は書いた時刻（ms。分からなければ 0）
+ */
+function humanReviewsOf(comments) {
+    return roundsOf(comments, REVIEW_RE).filter((x) => reviewSourceOf(x.comment.body) !== 'ai')
+        .map((x) => ({ round: x.round, review: parseReleaseReview(x.comment.body), at: Date.parse(x.comment.createdAt || x.comment.created_at || '') || 0 }))
+        .filter((x, i, all) => x.review && !all.slice(i + 1).some((y) => y.round === x.round && y.review));
+}
+
 function maxRound(list) { return list.reduce((a, x) => Math.max(a, x.round), 0); }
 
 /**
@@ -323,8 +340,14 @@ function releaseCheckMode(comments, opts = {}) {
     // AI の回からのやり直し（#3944）: 人間の答えを待っていた round は使わず、やり直しの最初の round の観点をまとめる
     const start = aiReleaseStartRound(comments);
     if (start > round) round = start;
+    // 全部 OK のあとの［まだ出さない］の理由に、代わりの案を返す（#6080）。PR のレビューより先（理由を置き去りにしない）
+    const ask = check > 0 && result >= check && start <= result ? pendingAsk(comments, result) : null;
+    if (ask) return { mode: 'plan', ...ask };
     if (opts.pendingPrFeedback > 0) return { mode: 'result', round, prOnly: true };
     if (check > 0 && round === check && isAiReleaseRound(check, aiReleaseEndRound(comments), start)) return { mode: 'verify', round };
+    // 人間の回の途中で、観点に関わる所が変わった（#6078）。その観点だけを確かめて撮り直し、人間に返す
+    const recheck = check > 0 && round === check ? pendingRecheck(comments, round) : null;
+    if (recheck) return { mode: 'recheck', ...recheck };
     return { mode: 'collect', round };
 }
 
@@ -524,6 +547,12 @@ function isHumanReleaseRound(round, endRound = null, startRound = 1) {
     const last = Number.isInteger(endRound) ? endRound : aiReleaseLastRound(start);
     // やり直しのあと（#3944）は、やり直しの AI の回が終わった次の round から。やり直す前の人間の回は数えない
     return Number.isInteger(round) && round >= 1 && round > last && round >= start;
+}
+
+/** 観点の本文の「- 関わるファイル: 」の行の中身（#6078）。無ければ空 */
+function pointFiles(body) {
+    const m = String(body || '').match(/^\s*[-*]\s*関わるファイル\s*[:：](.*)$/m);
+    return m ? m[1].trim() : '';
 }
 
 /**
@@ -798,8 +827,9 @@ function releaseCheckView(comments) {
 
 /**
  * `POST /release-check/review` の body（と確認ページの答え・#2474）を検証する（純粋関数）。
- * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?, aspects?:{function|safety|usability: 'ok'|'ng'|'na'}, resolved?, unverified?}], comment?,
+ * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?, aspects?:{function|safety|usability: 'ok'|'ng'|'na'}, resolved?, unverified?, marks?}], comment?,
  *   decisions?:[{id:'D1', title?, choice:'recommended'|'alternative'|'comment', alternative?, note?}], shownDecisions?:string[], source?}`。
+ * `marks` はモニターの確認の画面で絵に付けた印（release-marks.js・#6077）。［気になる］（ng）だけに付く。ほかの所から来たものは使わない。
  * `shownDecisions` はその回の確認ページに出ていた決定待ちの題（答えていないものも・#4569）。無ければ結果に `shownDecisions` を入れない。
  * 観点の結果・決定待ちの答え・全体のコメントのどれかは要る。別の案は案かメモ、コメントはメモが要る。
  * 確認ページの答えは閲覧者が書いた信用できない値なので、モニターと同じここで形を確かめてから使う。
@@ -840,8 +870,16 @@ function normalizeReleaseReviewBody(body) {
         const out = aspects.value ? { id: r.id, verdict: r.verdict, note, aspects: aspects.value } : { id: r.id, verdict: r.verdict, note };
         if (r.resolved) out.resolved = true;
         if (r.unverified) out.unverified = true;
+        // 前の版で書いた言葉（D37）。AI が、どの版を見て書いたかを読めるように残す
+        if (r.wordsFrom != null && !shortVersion(r.wordsFrom)) return { ok: false, error: 'results[].wordsFrom must be a commit' };
+        if (r.wordsFrom && note) out.wordsFrom = shortVersion(r.wordsFrom);
+        const marks = (body.source || 'monitor') === 'monitor' ? cleanMarks(r.marks) : [];
+        if (!marks) return { ok: false, error: 'results[].marks is malformed' };
+        if (marks.length && r.verdict !== 'ng') return { ok: false, error: 'results[].marks needs verdict ng' };
+        if (marks.length) out.marks = marks;
         results.push(out);
     }
+    if (results.reduce((n, r) => n + (r.marks ? r.marks.length : 0), 0) > MARKS_MAX) return { ok: false, error: `too many marks (max ${MARKS_MAX})` };
     if (body.comment != null && typeof body.comment !== 'string') return { ok: false, error: 'comment must be a string' };
     const comment = String(body.comment || '').replace(/\r\n?/g, '\n').trim();
     if (comment.length > MAX_RELEASE_COMMENT) return { ok: false, error: `comment is too long (max ${MAX_RELEASE_COMMENT})` };
@@ -854,6 +892,9 @@ function normalizeReleaseReviewBody(body) {
     if (!results.length && !comment && !d.list.length) return { ok: false, error: 'results, decisions or comment required' };
     const out = { ok: true, issue, round, results, comment, decisions: d.list, source };
     if (shown.list) out.shownDecisions = shown.list;
+    // 答えた人が見ていた版（#6078）。前からあるページ・ダイアログは持たない
+    if (body.version != null && !shortVersion(body.version)) return { ok: false, error: 'version must be a commit' };
+    if (body.version) out.version = shortVersion(body.version);
     return out;
 }
 
@@ -930,11 +971,12 @@ function encodeData(obj) {
 /**
  * 確認の結果のコメント（daemon が Bot で書く・純粋関数）。人間向けの本文と、機械向けのデータを両方持つ。
  * 決定待ちの答え（#2474）はデータに入れ、無いときは今までと同じ形にする（古いコメントと同じに読める）。
+ * 目印は頭の 2 行だけ。人間向けの本文は {@link escapeMarkers} を通し、言葉の中の目印で段が変わらないようにする（#6106）。
  * @param {{round:number, results:object[], comment:string, login?:(string|null), decisions?:object[], source?:string,
  *   shownDecisions?:(string[]|null)}} p
  * @returns {string}
  */
-function renderReleaseReviewComment({ round, results, comment, login, decisions, source, shownDecisions }) {
+function renderReleaseReviewComment({ round, results, comment, login, decisions, source, shownDecisions, version }) {
     const who = login ? '`@' + String(login).replace(/^@/, '') + '`' : '人間';
     const ng = (results || []).filter((r) => r.verdict === 'ng').length;
     const unverified = (results || []).filter((r) => r.unverified).length;
@@ -945,6 +987,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
     // その回の確認ページに出ていた決定待ちの題（#4569）。人間向けの本文には出さない（次の round の「🆕 新しい」の札にだけ使う）
     if (Array.isArray(shownDecisions)) data.shownDecisions = shownDecisions;
     if (source === 'page' || source === 'ai') data.source = source;
+    if (source !== 'ai') data.reply = 1; // AI の返事を待つ答え（#6079）。印の無い前の答えは待たない
+    if (shortVersion(version)) data.version = shortVersion(version);
     const from = source === 'page' ? '📄 確認ページから' : source === 'ai' ? '🤖' : '🖥️ モニターから';
     const lines = [
         releaseReviewMarker(round),
@@ -952,7 +996,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
         source === 'ai' ? `${from} AI（autopilot）がプレビューで確かめたリリース確認の結果（round ${round}・人間はまだ見ていません）`
             : `${from} ${who} のリリース確認の結果（round ${round}・autopilot が代わりに投稿しています）`,
         '',
-        `OK **${ok}** / NG **${ng}**${unverified ? ` / 確かめていない **${unverified}**` : ''}` + (ds.length ? ` ・決定待ち **${ds.length}**（推奨でよい ${ds.filter((x) => x.choice === 'recommended').length}）` : ''),
+        `OK **${ok}** / NG **${ng}**${unverified ? ` / 確かめていない **${unverified}**` : ''}` + (ds.length ? ` ・決定待ち **${ds.length}**（推奨でよい ${ds.filter((x) => x.choice === 'recommended').length}）` : '')
+            + (data.version ? ` ・見た版: \`${data.version}\`` : ''),
         '',
     ];
     for (const r of results || []) {
@@ -961,6 +1006,8 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
         lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : r.unverified ? '⏭️ 今回は確かめない（リリースは止めない）' : '✅ OK'}${as.length ? `（${as.join('・')}）` : ''}`
             + (r.resolved ? ' 🗂 解決済み（次から聞かない）' : ''));
         if (r.note) for (const l of r.note.split('\n')) lines.push(`  > ${l}`);
+        if (r.note && r.wordsFrom) lines.push(`  - この言葉は、${r.wordsFrom} の版で書いたもの`);
+        for (const l of marksLines(r.marks)) lines.push(`  - ${l}`);
     }
     if (ds.length) {
         const label = { recommended: '👍 推奨でよい', alternative: '🔀 別の案', comment: '💬 コメント' };
@@ -975,7 +1022,7 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
         lines.push('', '**全体のコメント**', '');
         for (const l of comment.split('\n')) lines.push(`> ${l}`);
     }
-    return lines.join('\n');
+    return [...lines.slice(0, 2), ...lines.slice(2).map(escapeMarkers)].join('\n');
 }
 
 /**
@@ -996,6 +1043,8 @@ function parseReleaseReview(body) {
         if (Array.isArray(d.decisions) && d.decisions.length) out.decisions = d.decisions;
         if (Array.isArray(d.shownDecisions)) out.shownDecisions = d.shownDecisions.filter((t) => typeof t === 'string');
         if (d.source === 'page' || d.source === 'ai') out.source = d.source;
+        if (d.reply === 1) out.reply = true;
+        if (shortVersion(d.version)) out.version = shortVersion(d.version);
         return out;
     } catch (e) {
         return null;
@@ -1027,7 +1076,7 @@ function previousHumanAnswers(comments, round) {
         if (!(x.round < round) || !isHumanReleaseRound(x.round, endRound, startRound)) continue;
         if (reviewSourceOf(x.comment.body) === 'ai') continue;
         const review = parseReleaseReview(x.comment.body);
-        if (review) byRound.set(x.round, review);
+        if (review) byRound.set(x.round, { ...review, at: Date.parse(x.comment.createdAt || x.comment.created_at || '') || null });
     }
     const rounds = [...byRound.keys()].sort((a, b) => a - b);
     const lastRound = rounds.length ? rounds[rounds.length - 1] : null;
@@ -1038,13 +1087,18 @@ function previousHumanAnswers(comments, round) {
     for (const r of rounds) {
         const review = byRound.get(r);
         const c = checks.filter((x) => x.round === r).pop();
-        const titles = new Map(c ? parseReleaseCheckPoints(c.comment.body).map((p) => [p.id, p.title]) : []);
+        const asked = new Map(c ? parseReleaseCheckPoints(c.comment.body).map((p) => [p.id, p]) : []);
         for (const x of review.results) {
             if (!x || typeof x.id !== 'string') continue;
-            const p = { round: r, id: x.id, title: titles.get(x.id) || '', verdict: String(x.verdict || ''), note: String(x.note || ''),
+            const p = { round: r, id: x.id, title: (asked.get(x.id) || {}).title || '', verdict: String(x.verdict || ''), note: String(x.note || ''),
                 resolved: x.resolved === true && x.verdict === 'ok' };
             // 「今回は確かめない」の観点。OK ではないので、次の round に引き継がない（指示書の 1.）
             if (x.unverified === true) p.unverified = true;
+            // 引き継ぐかを、変えたファイルで決めるための材料（release-version.js の carryPlan・#6078）
+            if (review.version) p.version = review.version;
+            if (review.at) p.at = review.at; // 直す前の絵を、答えたときまでに撮ったものから選ぶため（#6079）
+            const files = pointFiles((asked.get(x.id) || {}).body);
+            if (files) p.files = files;
             out.points.push(p);
         }
         for (const d of review.decisions || []) {
@@ -1138,7 +1192,7 @@ function planReleaseReviewPost(comments, round) {
  * `existingBodies` にフォローアップの EPIC の子の本文も入れれば `made` が分かる。
  * @param {{epic:number, round:number, review:({results:object[], comment:string, decisions?:object[]}|null), points?:object[],
  *   existingBodies?:string[], prFeedback?:object[]}} p existingBodies は EPIC の sub-issue の本文
- * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, ngAspects:string[], marker:string}>,
+ * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, marks?:object[], ngAspects:string[], marker:string}>,
  *   existing:string[], comment:string, commentDone:boolean, prFeedback:object[],
  *   later:Array<{point:string, title:string, note:string, marker:string, made:boolean}>,
  *   decisions:Array<{point:string, title:string, choice:string, alternative:string, note:string, marker:string, made:boolean}>}}
@@ -1158,7 +1212,7 @@ function planReleaseResult({ epic, round, review, points, existingBodies, prFeed
     for (const r of (review && review.results) || []) {
         if (r.verdict !== 'ng') continue;
         if (made.has(r.id)) { existing.push(r.id); continue; }
-        create.push({ point: r.id, title: titleOf[r.id] || r.id, note: r.note || '', ngAspects: ngAspectLabels(r.aspects),
+        create.push({ point: r.id, title: titleOf[r.id] || r.id, note: r.note || '', ...(r.marks ? { marks: r.marks } : {}), ngAspects: ngAspectLabels(r.aspects),
             marker: releaseNgMarker({ epic, round, point: r.id }) });
     }
     const comment = String((review && review.comment) || '');
@@ -1374,10 +1428,10 @@ module.exports = {
     isHumanReleaseRound,
     aiReleaseEndRound,
     aiReleaseSummary,
-    carryOverLine,
+    carryOverLine, pointFiles,
     isResolvedCarryOver,
     RESOLVED_CARRY_SUFFIX,
-    previousHumanAnswers,
+    previousHumanAnswers, humanReviewsOf, checksOf, encodeData,
     carryOverProblems,
     consultationProblems,
     parseCarryOver,

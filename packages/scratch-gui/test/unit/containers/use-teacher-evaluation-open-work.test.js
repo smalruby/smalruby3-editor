@@ -57,7 +57,13 @@ const setup = async (openSubmission = jest.fn(() => Promise.resolve())) => {
 };
 
 // The bar above the editor gets only the seat and the assignment name (#1990).
-const WORK_2 = { from: 'evaluation', seatNumber: 2, assignmentName: '迷路' };
+// playSource: 「作品をスマホで見せる」を出すクラスと課題（EPIC #5707）
+const WORK_2 = {
+    from: 'evaluation',
+    seatNumber: 2,
+    assignmentName: '迷路',
+    playSource: { classroomId: 'c1', groupId: 'g1', projectName: null },
+};
 
 const openWork = async (hook, seat) => {
     await act(async () => {
@@ -167,6 +173,7 @@ describe('useTeacherEvaluation — 作品を開く (#1980)', () => {
             from: 'evaluation',
             seatNumber: 1,
             assignmentName: '迷路',
+            playSource: { classroomId: 'c1', groupId: 'g1', projectName: null },
         });
         expect(hook.result.current.getCell(2, 'c1').projectUrl).toBeNull();
         await openWork(hook, 2);

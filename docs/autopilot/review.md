@@ -83,6 +83,11 @@ address-review のまとめコメントも ID で 1 行ずつ、同じ印を頭�
 分類の実行（何が Must/Question/FYI か）自体は LLM の判断で、機械的に検証できるのは
 マーカー形式・集計・対応表の整合性のみ。
 
+## 画面をだれが確かめるかで分ける（develop 宛ての PR）
+
+review と address-review が終わるたびに、daemon が PR を「人間が先に見る」「AI が確かめる」「画面の確認なし」に分け、理由と、いつ本番に出るかを
+作業机の「PR を見る」の行に出す。「画面の確認なし」では Status の動きは変わらず、あとの 2 つは画面を撮ってから人間に渡す。「人間が先に見る」PR で人間が［気になる］を返すと、address-review が同じ PR で直す。全部［よい］なら「認める」になり、［まだ出さない］の理由も address-review が読む。決まり・残し方・読み書きする所の表は [`small-pr-check.md`](small-pr-check.md)。
+
 ## Review 解除後の自動遷移（address-review に一本化・#815）
 
 `Review` の item は人間レビュー待ち（`🙋 HITL` ラベルあり）。人間がレビューを終えてラベルを外すと、
@@ -133,6 +138,8 @@ Playwright / 実 Chrome）に渡す引き継ぎを生成する**」。LLM は in
 
 ### 引き継ぎのトリガと生成（daemon の tick ステップ・限定ケース）
 
+「人間が先に見る」と「AI が確かめる」小さな PR は、レビューのあと daemon が DoD へ移して画面を撮る（[`small-pr-check.md`](small-pr-check.md)）。この節の引き継ぎは、人間が手で DoD にしたものだけに書く。
+
 人間がコードレビューを終え「次は DoD 検証」と判断して Status を **Review → DoD** にすると、daemon は
 ポーリングのたびに `Status=DoD` の leaf について次を行う（`applyDodHandoffs`、`🙋 HITL` は維持）:
 
@@ -144,7 +151,7 @@ Playwright / 実 Chrome）に渡す引き継ぎを生成する**」。LLM は in
    コメントを PR に投稿する。本文は「プレビュー URL ＋ Issue の DoD チェックリスト転記 ＋ 定型 headful
    手順（`?no_beforeunload=1`、スクショは `tmp/`→`docs/<feature>/screenshots/`、秘密情報は本文に
    書かずローカル `.env` 参照、本番 Chrome で確認）＋ 報告の出口」。
-4. sticky ステータスコメントに「DoD 引き継ぎあり」の 1 行ポインタが出る（`renderSticky`。sticky 本体は
+4. sticky ステータスコメントに「動作の確認」の 1 行ポインタが出る（画面を撮った小さな PR は、モニターで見ると書く）（`renderSticky`。sticky 本体は
    上書きされない別コメント）。
 
 **冪等**: 既に `autopilot:dod-handoff` コメントがあれば再投稿しない（`hasDodHandoffComment` /

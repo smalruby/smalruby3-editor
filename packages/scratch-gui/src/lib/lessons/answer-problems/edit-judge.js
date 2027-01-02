@@ -3,6 +3,7 @@
 // 書き方は問わない。答えの数をそのまま書いただけのもの・元の数の行を消したものは、正解にしない。
 //
 // `planEdit` が動かすプログラムを並べ、`runEditPlan` が VM で動かし、`judgeEdit` が結果から決める。`checkEdit` は、その全部。
+import { wrappedLines } from '@smalruby/ja-notation';
 import { sourceOf } from './problem-program';
 import { runProgram } from './run-program';
 
@@ -20,7 +21,8 @@ export const EDIT_REASONS = Object.freeze({
 
 const WORD_RE = /[A-Za-z0-9_]/;
 const TOKEN_RE = /[A-Za-z0-9_]+|\S/g;
-const SPACES = '[^\\S\\n]*';
+// 字句の間。改行（と行末のコメント）は、かっこの中のものだけを空白と同じに読む（`findWritings`）
+const GAP = '(?:\\s|[#＃][^\\n]*\\n)*';
 
 const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
@@ -35,7 +37,7 @@ const eitherWidth = (ch) => {
 };
 
 /**
- * `mizu < 70` のような元の書き方を、空白と全角・半角のちがいを気にせずに探す正規表現。
+ * `mizu < 70` のような元の書き方を、空白・改行と全角・半角のちがいを気にせずに探す正規表現。
  * 名前や数の途中（`omizu < 70`・`mizu < 700`）には合わない。
  * @param {string} text - 元の書き方。
  * @returns {RegExp} 正規表現（1 つめの組は、前の 1 文字）。
@@ -44,36 +46,79 @@ const looseRegExp = (text) => {
     const body = text
         .match(TOKEN_RE)
         .map((token) => [...token].map(eitherWidth).join(''))
-        .join(SPACES);
+        .join(GAP);
     const word = 'A-Za-z0-9_Ａ-Ｚａ-ｚ０-９';
     const before = WORD_RE.test(text[0]) ? `(^|[^${word}])` : '()';
     const after = WORD_RE.test(text[text.length - 1]) ? `(?![${word}])` : '';
     return new RegExp(before + body + after, 'gm');
 };
 
+const TEXT_RE = /"[^"]*"|'[^']*'|「[^」]*」|“[^”]*”/g;
+
+// 文字列の中の記号は、コメントの始まりではない。`//` は、どのコースでも割り算（整数の商）
+const isInComment = (before) => /[#＃]/.test(before.replace(TEXT_RE, ''));
+
 /**
- * プログラムの元の数を、ほかの数に替える（書いてある所を全部）。
+ * 元の書き方が、プログラムのどこにあるか。かっこの中の改行は、日本語タブと同じに、前の行の続きとして読む。
+ * かっこの外の改行をまたぐもの・コメントの中から次の行へ続くものは、数えない。
+ * @param {string} program - プログラム。
+ * @param {string} from - 元の書き方。
+ * @returns {Array<{start: number, end: number, before: string, lineBreaks: number}>} 初めと終わりの位置・同じ行の、
+ *   そこより前・中にある改行の数。
+ */
+const findWritings = (program, from) => {
+    const found = [...program.matchAll(looseRegExp(from))].map((match) => {
+        const start = match.index + match[1].length;
+        const end = match.index + match[0].length;
+        return {
+            start,
+            end,
+            before: program.slice(program.lastIndexOf('\n', start - 1) + 1, start),
+            lineBreaks: program.slice(start, end).split('\n').length - 1,
+        };
+    });
+    if (found.every(({ lineBreaks }) => lineBreaks === 0)) return found;
+    const wrapped = new Set(wrappedLines(program));
+    return found.filter(({ start, before, lineBreaks }) => {
+        if (lineBreaks === 0) return true;
+        const line = program.slice(0, start).split('\n').length;
+        return (
+            !isInComment(before) &&
+            Array.from({ length: lineBreaks }, (_, i) => line + 1 + i).every((n) => wrapped.has(n))
+        );
+    });
+};
+
+/**
+ * プログラムの元の数を、ほかの数に替える（書いてある所を全部）。止まった行の番号がずれないように、中にあった改行は残す。
  * @param {string} program - プログラム。
  * @param {Array<string>} alt - `[元の書き方, 替えたあと]`。
  * @returns {string} 替えたプログラム（元の書き方が無ければ、そのまま）。
  */
-export const replaceNumbers = (program, [from, to]) =>
-    program.replace(looseRegExp(from), (_match, before) => before + to);
+export const replaceNumbers = (program, [from, to]) => {
+    // 改行を入れても続きの行になる所（かっこの中）
+    const inside = Math.max(to.lastIndexOf('['), to.lastIndexOf('(')) + 1;
+    let done = 0;
+    const parts = findWritings(program, from).map(({ start, end, lineBreaks }) => {
+        const kept = program.slice(done, start);
+        done = end;
+        return kept + to.slice(0, inside) + '\n'.repeat(lineBreaks) + to.slice(inside);
+    });
+    return parts.join('') + program.slice(done);
+};
 
 /**
- * 数を替えた所（文で見せる）。生徒が書いた行の頭から、替えた数まで（`i を 1 から 3 まで`）。コメントの中は数えない。
+ * 数を替えた所（文で見せる）。生徒が書いた行の頭から、替えた数まで（`i を 1 から 3 まで`）。改行してあっても 1 行にする。
+ * コメントの中は数えない。
  * @param {string} program - 生徒が書いたプログラム。
  * @param {Array<string>} alt - `[元の書き方, 替えたあと]`。
  * @returns {{change: string, places: number}} 初めの 1 か所（元の書き方がコメントにしか無ければ、替えたあとの数だけ）と、
  *   替えた所の数。
  */
 const changedPlaces = (program, [from, to]) => {
-    const found = program.split('\n').flatMap((row) =>
-        [...row.matchAll(looseRegExp(from))]
-            .map((match) => row.slice(0, match.index) + match[1])
-            .filter((before) => !/[#＃]|\/\//.test(before))
-            .map((before) => (before + to).trim()),
-    );
+    const found = findWritings(program, from)
+        .filter(({ before }) => !isInComment(before))
+        .map(({ before }) => (before + to).trim());
     return { change: found.length > 0 ? found[0] : to, places: found.length };
 };
 
@@ -102,7 +147,7 @@ const isGoal = ({ out, error, goal }) => !error && compareOutput(out, goal).ever
  *   書いたプログラムから消えている元の行（全部残っていれば null）。
  */
 export const planEdit = (course, step, program) => {
-    const missing = step.alt.find(([from]) => !looseRegExp(from).test(program));
+    const missing = step.alt.find(([from]) => findWritings(program, from).length === 0);
     const run = (text, answer, changed) => ({
         source: sourceOf(course, text),
         answer: sourceOf(course, answer),

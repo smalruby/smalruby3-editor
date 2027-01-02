@@ -2,7 +2,7 @@
 // 問題のデータの形の検査。単体テストで流す。新しい問題を足したときに、画面を開く前にまちがいが分かる。
 import { TAB_NAMES, limitsOf } from './lesson-limits';
 import { PROBLEM_KINDS } from './problem-kinds';
-import { countAnswers, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
+import { answerQuestions, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
 import { runProgram } from './run-program';
 
 export { PROBLEM_KINDS };
@@ -50,15 +50,38 @@ const checkTable = async (course, step, tell) => {
     else if (!given.flat().includes(0)) tell('given に、生徒が書く欄（0）がありません');
 };
 
+const isQuestion = ({ text, of, time, col, unit }) => {
+    if (!isText(text)) return false;
+    // 単位は空でもよいが、書き忘れと分けるため、必ず書く
+    if (of === 'value') return Number.isInteger(time) && time > 0 && isText(col) && typeof unit === 'string';
+    return ['count', 'checks'].includes(of);
+};
+
 const checkCount = async (course, step, tell) => {
     if (!(await isRunnable(course, programOf(course, step)))) tell('src か srcOf が無いか、途中で止まります');
     if (!step.showTable) tell('showTable に、いっしょに見せる表の問題の id が要ります');
     const questions = Array.isArray(step.questions) ? step.questions : [];
     if (questions.length === 0) tell('questions がありません');
-    else if (!questions.every(({ text, of }) => isText(text) && ['count', 'checks'].includes(of))) {
-        tell('questions に、問いの文（text）と、count か checks（of）が要ります');
-    } else if (programOf(course, step) && (await countAnswers(course, step)).includes(0)) {
-        tell('questions に、一度も動かない行の問いがあります');
+    else if (!questions.every(isQuestion)) {
+        tell(
+            'questions に、問いの文（text）と、count・checks・value（of）が要ります。value には time・col・unit も要ります',
+        );
+    } else if (programOf(course, step)) {
+        const { answers, record } = await answerQuestions(course, step);
+        const last = record.steps.length > 0 ? record.steps[record.steps.length - 1].vars : {};
+        questions.forEach(({ of, col }, i) => {
+            if (of !== 'value') {
+                if (answers[i] === 0) tell('questions に、一度も動かない行の問いがあります');
+            } else if (answers[i] === null) {
+                tell('questions に、その時が来ないか、値を取れない問いがあります');
+            } else if (!(col in last) || Array.isArray(last[col])) {
+                // 式では、下の「最後の値と同じか」を確かめられない
+                tell('questions の col には、配列でない変数の名前を 1 つ書きます');
+            } else if (answers[i] === last[col]) {
+                // 最後の値を書いても正解になり、途中を読めたかが分からない
+                tell('questions に、最後の値と同じ「途中の値」の問いがあります');
+            }
+        });
     }
 };
 
@@ -107,6 +130,16 @@ const checkLimits = (course, step, tell) => {
     if (typeof commandList !== 'boolean') tell('limits.commandList に、命令一覧を開けるか（true / false）が要ります');
 };
 
+// 時間の帯の図は、表のすぐ下に出て、表の列を使う
+const checkBands = ({ from, mark, markWord, name, to }, table, tell) => {
+    // 表や列の式が無いときも、止まらずに知らせる
+    const cols = table && table.probe && isTextList(table.probe.cols) ? table.probe.cols : [];
+    const isColumn = (col) => Number.isInteger(col) && col >= 0 && col < cols.length;
+    if (![name, mark, from, to].every(isColumn) || !isText(markWord)) {
+        tell('panels の timeBands に、いっしょに見せる表の列の番号（name・mark・from・to）と、markWord が要ります');
+    }
+};
+
 const CHECKS = {
     [PROBLEM_KINDS.TABLE]: checkTable,
     [PROBLEM_KINDS.COUNT]: checkCount,
@@ -148,6 +181,10 @@ export const validateProblemCourse = async (course) => {
                 tell('showTable がありません。文に「表」があるので、表をいっしょに見せます');
             }
             checkLimits(course, step, tell);
+            const panels = Array.isArray(step.panels) ? step.panels : [];
+            panels
+                .filter(({ kind }) => kind === 'timeBands')
+                .forEach((panel) => checkBands(panel, step.kind === PROBLEM_KINDS.TABLE ? step : shown, tell));
             if (step.panels && !(Array.isArray(step.panels) && step.panels.every(({ kind }) => isText(kind)))) {
                 tell('panels に、右の列に足すものの名前（kind）が要ります');
             }

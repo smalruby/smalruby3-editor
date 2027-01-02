@@ -59,9 +59,12 @@ export const dockerBuildArgs = (tp: ThirdParty): Record<string, string> => {
   };
 };
 
+/** ハンドラをまとめるときの Node.js の版。container/Dockerfile の土台のイメージとそろえる。 */
+export const HANDLER_BUNDLE_TARGET = 'node24';
+
 /**
  * ハンドラを 1 つの JS にまとめて container/build/ に置く（Dockerfile が COPY する）。
- * AWS SDK v3 は Lambda の Node.js 22 のベースイメージに入っているので同梱しない。
+ * AWS SDK v3 は Lambda の Node.js 24 のベースイメージに入っているので同梱しない。
  * @param stage - ステージ
  */
 const bundleHandler = (stage: string): void => {
@@ -70,7 +73,7 @@ const bundleHandler = (stage: string): void => {
     outfile: path.join(CONTAINER_DIR, 'build/handler.js'),
     bundle: true,
     platform: 'node',
-    target: 'node22',
+    target: HANDLER_BUNDLE_TARGET,
     format: 'cjs',
     minify: true,
     sourcemap: stage !== 'prod' ? 'inline' : false,

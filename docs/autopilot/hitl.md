@@ -49,6 +49,8 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   問い合わせは **Bot のトークン**で行う（読むだけの PAT では 403 になる）。login ごとに daemon のメモリに 1 時間覚え（404 は 5 分。
   403・5xx などの一時の失敗は覚えない）、同じ人に何度も問わない。取れなかった人は信用しない。
 - **目印**（`<!-- autopilot... -->` のコメント）は **autopilot の Bot が書いたものだけ**を信じる。権限がある人が目印を写しても目印にしない。
+  Bot のコメントなら、本文のどこにある目印でも読む。そのため、人間や AI の書いた文を Bot のコメントに載せるときは、
+  `escapeMarkers`（`src/phases.js`）で文の中の目印を文字に崩す（崩さないと、記録を写した言葉で段が進む）。読み戻すデータの行には、書いたとおりの文を持つ。
 - **どこで効くか**:
   - コメント一覧（`listIssueComments`）は書いた人を残し、`screenComments` で信用しないもの（外部の人・ほかの bot・書いた人の無いもの・
     Bot 以外の目印）を捨てる。sticky・決定待ち・質問・リリース確認の観点と結果・continuation・DoD の引き継ぎなど、daemon が
@@ -73,6 +75,8 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   （下の「外部の人が書いた Issue を任せるとき」）。
 
 ## 外部の人が書いた Issue を任せるとき（#2901）
+
+> コメント・PR・たどった先の文も含めた全体の仕組みは [`outside-text.md`](./outside-text.md)。
 
 daemon は、どのフェーズでも worker を起こす直前に、**Issue を書いた人**と**いまの本文を最後に書いた人**を確かめる
 （`project.js` の `getIssueAuthorship`・GraphQL 1 回。判断は `phases.js` の `issueTrustPlan`・daemon の `checkIssueTrust`）。
@@ -111,7 +115,7 @@ daemon は、どのフェーズでも worker を起こす直前に、**Issue を
 
 ## worker を止めてセッションで引き取る（`takeover-worker` スキル）
 
-worker では進めにくい Issue（headful の Playwright と人間のログインが要るもの・人間がセッションで一緒に確かめたいもの）は、
+worker では進めにくい Issue（人間がセッションで一緒に確かめたいものなど）は、
 セッションで「#<N> を引き取って」と頼む（スキル `.claude/skills/takeover-worker/SKILL.md`）。セッションの AI が
 `POST /stop` で worker を止め（Blocked + 🙋）、In Progress・AI Status 空・🙋 なし（state-machine の #19）にして実装・
 敵対的レビュー・直しを済ませ、最後に **Review・AI Status 空・🙋（Issue と PR の両方）**（#12）に戻す。

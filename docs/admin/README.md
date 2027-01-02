@@ -122,7 +122,7 @@ Admin が扱うドメインは 2 階層で、**日本語の呼び方を次の表
 | API | 中身 |
 |---|---|
 | `POST /admin/notifications` | 個別に送る。`{classroomId, title, message}` |
-| `POST /admin/notifications/broadcasts` | 全員に送る。下の表。201 で、作ったお知らせ 1 件を返す |
+| `POST /admin/notifications/broadcasts` | 全員に送る。下の表。201 で、作ったお知らせ 1 件を返す。送り直しの返事は下の「送信の番号」 |
 | `GET /admin/notifications/broadcasts` | 全員へのお知らせの一覧（新しい順・`{broadcasts}`）。終わった・取り消したものも返す（終わりの日の 180 日後に消えるまで） |
 | `POST /admin/notifications/broadcasts/cancel` | 取り消す。`{notificationId}`。行は消さず `canceledAt` を書く。2 回取り消しても、最初の日時と行った人が残る。無い id は 404 |
 
@@ -131,13 +131,31 @@ Admin が扱うドメインは 2 階層で、**日本語の呼び方を次の表
 | 項目 | 必須 | 決まり |
 |---|---|---|
 | `category` | ✅ | `important`（大事なお知らせ）/ `news`（新しいこと）だけ |
-| `title` / `message` | ✅ | 100 文字まで / 1000 文字まで |
+| `title` / `message` | ✅ | 40 文字まで / 1000 文字まで（個別のお知らせの題は 100 文字まで） |
 | `startsAt` / `endsAt` | ✅ | UTC の ISO8601（`Date#toISOString` の形）。`endsAt` は `startsAt` より後で、まだ来ていない日時 |
 | `link` | | `{kind: 'guide', path: '/guide/<ページ>/'}` か `{kind: 'shared-mine'}`。ほかの URL は受け取らない |
+| `sendId` | | 送信の番号。英数字とハイフンで 8〜64 文字（UUID など）。`null` や空の文字は 400（番号なしとして扱わない） |
 
 一覧・送信・取り消しが返す 1 件は `{notificationId, category, title, body, link, startsAt, endsAt, createdBy, createdAt, canceledAt, canceledBy, state}`。`state` は返した時点の様子で、`scheduled`（これから）/ `active`（出ている）/ `ended`（終わった）/ `canceled`（取り消した）。
 
-- **二重の送信**: API は同じ中身を 2 回受け取ると 2 件作る。送る画面の側で、2 回押しても 1 回だけ送る。
+### 送信の番号（送り直しても 1 件にする）
+
+画面は、書き始めたお知らせごとに番号を 1 つ作り、返事が来ずに送り直すときも同じ番号を `sendId` で送る。同じ番号は、同時に 2 回届いても 1 件になる。
+
+| 同じ番号で、もう送ってあるとき | 返事 |
+|---|---|
+| 中身も同じ | 200 で、前に作った 1 件（201 と同じ形） |
+| 中身が違う | 409 `{error, reason: 'broadcastAlreadySent', broadcast}`。新しい中身は送らない |
+| 前の 1 件を取り消してある（中身は問わない） | 409 `{error, reason: 'broadcastCanceled', broadcast}`。もう 1 件は作らない |
+
+- `broadcast` は前に送った 1 件（一覧と同じ形。行を手で消したなどで見つからなければ `null`）。中身は、前後の空白を除いた題・本文と、種類・期間・行き先で比べる。
+- 項目の確かめ（400）は、番号を見るより先。前に送れていても、終わりの日を過ぎてから送り直すと、上の表の返事でなく 400 になる（2 件にはならない）。
+- 400 のときは何も書かず、番号も使わない。直して同じ番号で送れる。500 と、返事が来なかったときは、送れたか分からない。同じ番号で送り直せば 2 件にならない（送れていなければ 201、送れていれば上の表の返事）。
+- 番号の無い送信は、同じ中身でも送るたびに 1 件作る。
+- 番号の行とお知らせを 1 つのトランザクションで書くので、片方だけが残ることは無い。
+
+### ほかの決まり
+
 - **監査のログ**: `notification.send`（宛先の数 `recipientCount`）・`notification.sendBroadcast`・`notification.listBroadcasts`・`notification.cancelBroadcast`。題・本文・先生のメールは残さない。
 - **権限**: この Lambda がお知らせの表で読めるのは、全員へのお知らせのパーティションだけ（IAM の `dynamodb:LeadingKeys`）。先生の受信箱は読めない。
 

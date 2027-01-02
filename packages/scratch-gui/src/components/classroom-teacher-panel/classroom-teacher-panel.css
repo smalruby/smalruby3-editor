@@ -161,6 +161,69 @@
     color: $color-confirm-text;
 }
 
+/* メッシュ（#5763）。合意した絵の値: 枠の高さは、まだの人が何人でも同じ（題 1 行 + 番号 2 行） */
+/* 枠の分だけパネルを上に伸ばさない: 1300×600 でもステージの上のボタンに重ならず、番号と 40 席までが見える。
+   その下（席を待っている生徒など）は、縮めずに本文を送って見る */
+.with-mesh {
+    max-height: calc(100vh - 8.625rem);
+}
+
+.with-mesh .kick-list {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+}
+
+.tag-mesh {
+    background-color: $color-mesh-background;
+    color: $color-mesh-text;
+}
+
+.mesh-box {
+    flex: none;
+    box-sizing: border-box;
+    height: 4.25rem;
+    padding: 0.25rem 0.5rem;
+    overflow: hidden;
+    border: 1px solid $color-mesh-border;
+    border-radius: 0.375rem;
+    background-color: $color-mesh-surface;
+    line-height: 1.125rem;
+}
+
+.mesh-title {
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+}
+
+.mesh-numbers {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    color: $color-mesh-text;
+    font-size: 0.9375rem;
+    font-weight: $font-weight-bold;
+    line-height: 1.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.mesh-count {
+    color: $color-mesh-text;
+    font-size: $font-size-base;
+    font-weight: $font-weight-bold;
+    line-height: 1.25rem;
+}
+
+.mesh-hint {
+    white-space: nowrap;
+}
+
+.mesh-error {
+    color: $color-attention-action;
+    font-size: $font-size-xsmall;
+    line-height: 1;
+}
+
 .grid {
     display: grid;
     grid-template-columns: repeat(8, 1fr);

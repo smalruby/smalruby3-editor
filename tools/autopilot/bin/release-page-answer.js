@@ -5,11 +5,13 @@
  * 確認ページ（#2474）で送られた答えを、トラッカーにリリース確認の結果のコメントとして Bot で書く。
  * release-check の worker が ArtifactData で読んだ db の文書（`answers/round-N` の中身）を JSON ファイルで渡す。
  *
- *   release-page-answer.js --issue N --answer answer.json [--repo o/r] [--source ai]
+ *   release-page-answer.js --issue N --answer answer.json [--repo o/r] [--source ai] [--pr <topic → develop の PR>]
  *
  * `--source ai` は、AI の回（`isAiReleaseRound`。NG が 0 になるまで・上限 4 回）で worker が自分で確かめた答え（同じ形のファイル）を、AI の結果として書く。
  *
- * 出力は 1 行の JSON（`{ok, action:'post'|'skip'|'none', round, ng}`）。action=none は送った答えが無い（下書き）。
+ * 出力は 1 行の JSON（`{ok, action:'post'|'skip'|'none'|'incomplete'|'stale-version', round, ng}`）。action=none は送った答えが無い（下書き）。
+ * action=incomplete は、人間の回なのに一部の観点にしか答えが無い（何も書かない。足りない観点は `missing`）。
+ * action=stale-version は、前の版を見て送った答えで、そのあと `points` の観点に関わる所が変わった（何も書かない・#6078）。`--pr` を渡すと確かめる。
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +41,7 @@ try {
     repoRoot = path.dirname(common);
 } catch { /* git の外: ためない */ }
 const log = (m) => process.stderr.write(`release-page-answer: ${m}\n`);
-postReleasePageAnswer({ cfg: { repo, assignee, repoRoot }, log }, { issue, answer, source }).then((r) => {
+postReleasePageAnswer({ cfg: { repo, assignee, repoRoot }, log }, { issue, answer, source, pr: Number(arg('pr')) || null }).then((r) => {
     process.stdout.write(JSON.stringify(r) + '\n');
     process.exit(r.ok ? 0 : 1);
 }).catch((e) => {

@@ -30,11 +30,15 @@
 const fs = require('fs');
 const path = require('path');
 const project = require('./project');
-const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES } = require('./phases');
+const { shortVersion, sameVersion, pendingRecheck, touchedPoints } = require('./release-version');
+const { latestTurn, mergeHeldByFix } = require('./epic-turn');
+const { takeFreshTurn, dropCheckMarks } = require('./epic-turn-http');
+const { noteMergedEpic } = require('./finished-io');
+const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES, isAutopilotBot, delegateRefusalMessage } = require('./phases');
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
-    unknownPrFeedbackAuthors, isAiReleaseRound, isHumanReleaseRound, planReleaseAiRedo, releaseAiRedoMarker,
+    unknownPrFeedbackAuthors, isAiReleaseRound, isHumanReleaseRound, planReleaseAiRedo, releaseAiRedoMarker, pointFiles,
 } = require('./release-check');
 const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
@@ -44,6 +48,8 @@ const { answerToReviewBody, planReleasePageState, releasePageUrl, releaseMonitor
 const { stateDir } = require('./current-status-job');
 const { buildTimingRecord } = require('./release-timing');
 const { saveTimingRecord } = require('./release-timing-io');
+const { missingPoints } = require('./release-draft');
+const { approveWords, planBack } = require('./release-approve');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -52,13 +58,18 @@ function defaultIo() {
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
         getEpicMergeFacts: project.getEpicMergeFacts, listPrFeedbackSources: project.listPrFeedbackSources,
         listSubIssueBodies: project.listSubIssueBodies,
+        createIssue: project.createIssue,
+        addFollowUps: (epic, issues, cfg) => require('./deferral').addToFollowUpEpic(epic, issues, cfg, { next: false }),
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
         resolvePermissions: project.resolvePermissions, setPrDraft: project.setPrDraft,
+        getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo,
     };
 }
 
 /** 同じトラッカーに結果を重ねて送らない */
 const inFlight = new Set();
+/** 走っている「認める」の確かめ（Issue → Promise）。［まだ出さない］は、断らずに終わるのを待つ（D41） */
+const checking = new Map();
 
 /**
  * 子が全部済んだトラッカーをリリース確認に入れる。1 件の失敗はほかを止めない。
@@ -137,7 +148,9 @@ async function releaseCheckViewOnce(ctx, issueRaw, deps = {}) {
     try {
         const view = releaseCheckView(await io.listIssueComments(cfg.repo, issue, await io.readToken()));
         if (view.check) rememberPreview(state, issue, view.check.previewUrl);
-        return { status: 200, body: { issue, ...view } };
+        // 読んだときの版（#6078）。送るときに付けてもらい、そのあいだに変わっていれば断る
+        const seen = shortVersion((state.releaseVersions && state.releaseVersions[issue] || {}).version);
+        return { status: 200, body: { issue, ...view, ...(seen ? { version: seen } : {}) } };
     } catch (e) {
         return { status: 502, body: { error: sanitizeForSurface(e.message), issue } };
     }
@@ -183,63 +196,15 @@ function recordReleaseTiming(ctx, p, deps = {}) {
     } catch (e) { if (ctx.log) ctx.log(`#${p.issue}: release timing not saved: ${e.message}`); }
 }
 
-/**
- * `POST /release-check/review` を 1 回受ける。結果を先に書いてから 🙋 を外すので、外すのに失敗しても
- * 押し直せば続きから進む（同じ round の結果はもう一度書かない・{@link planReleaseReviewPost}）。
- * @param {object} ctx { cfg, state, log, now, afterRelease() }
- * @param {object} body `{issue, round, results, comment}`
- * @param {object} [deps] I/O の差し替え（releaseHumanGate も）
- * @returns {Promise<{status:number, body:object}>}
- */
-async function releaseReviewOnce(ctx, body, deps = {}) {
-    const n = normalizeReleaseReviewBody(body);
-    if (!n.ok) return { status: 400, body: { error: n.error } };
-    const { cfg, state, log } = ctx;
-    const io = { ...defaultIo(), ...deps };
-    const item = boardItem(state, n.issue);
-    if (!item) return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue: n.issue } };
-    if (item.aiStatus !== 'Release Check' || !item.hitl) {
-        return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue: n.issue } };
-    }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue: n.issue, notNow: true } };
-    inFlight.add(n.issue);
-    try {
-        let post;
-        try {
-            const comments = await io.listIssueComments(cfg.repo, n.issue, await io.readToken());
-            const view = releaseCheckView(comments);
-            if (!view.check || view.check.round !== n.round) {
-                return { status: 409, body: { error: 'round does not match the latest check', code: 'stale-round', issue: n.issue } };
-            }
-            post = planReleaseReviewPost(comments, n.round);
-            if (post.action === 'post') {
-                const text = renderReleaseReviewComment({
-                    round: n.round, results: n.results, comment: n.comment, login: cfg.assignee || null, decisions: n.decisions, source: n.source,
-                    shownDecisions: n.shownDecisions,
-                });
-                await io.postIssueComment(cfg.repo, n.issue, text, await io.botToken());
-            }
-            recordReleaseDrafts(ctx, { issue: n.issue, round: n.round, view, n, ai: false }, deps);
-            recordReleaseTiming(ctx, { issue: n.issue, round: n.round, view, n, ai: false, comments }, deps);
-        } catch (e) {
-            const error = sanitizeForSurface(e.message);
-            log(`#${n.issue}: release review failed: ${error}`);
-            return { status: 502, body: { error, issue: n.issue } };
-        }
-        const release = deps.releaseHumanGate || require('./monitor-answers').releaseHumanGate;
-        const r = await release(n.issue, ctx, deps, { intents: [], itemId: item.itemId });
-        if (!r.ok) {
-            log(`#${n.issue}: release review: 🙋 release failed: ${r.error}`);
-            return { status: 502, body: { error: r.error, issue: n.issue } };
-        }
-        const ng = n.results.filter((x) => x.verdict === 'ng').length;
-        setReleaseHandover(state, n.issue, { at: (ctx.now || Date.now)(), read: 'done' }, log);
-        log(`#${n.issue}: release review round ${n.round} (${post.action}, NG ${ng}) -> 🙋 released`);
-        if (ctx.afterRelease) ctx.afterRelease(n.issue);
-        return { status: 200, body: { ok: true, issue: n.issue, round: n.round, action: post.action, ng } };
-    } finally {
-        inFlight.delete(n.issue);
-    }
+/** 押したときに読み直したら、AI が確かめ・直しを始めていた（#6030・D1）。頼まずに断る */
+function refuseAiTurn(issue, log) {
+    log(`#${issue}: refused (ai-turn): the AI has started checking or fixing`);
+    return { status: 409, body: { error: delegateRefusalMessage('ai-turn'), code: 'ai-turn', issue, notNow: true } };
+}
+
+/** `POST /release-check/review`。本体は release-review-http.js（このファイルの部品を使うので、呼ぶときに読む） */
+function releaseReviewOnce(ctx, body, deps) {
+    return require('./release-review-http').releaseReviewOnce(ctx, body, deps);
 }
 
 /**
@@ -265,12 +230,20 @@ async function releaseAiRedoOnce(ctx, issueRaw, deps = {}) {
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
         return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
     }
+    // 止まった EPIC は 🙋 を外しても AI が動かない（#6089）。番の判断は、ほかの口と同じものを使う
+    const turn = require('./release-draft-io').turnFor(state, issue);
+    if (turn.code === 'halted') {
+        log(`#${issue}: release AI redo refused (halted)`);
+        return { status: 409, body: { error: 'the EPIC is stopped', code: 'halted', issue, notNow: true, message: turn.note, turn } };
+    }
     if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
     inFlight.add(issue);
     try {
         let plan;
         try {
-            plan = planReleaseAiRedo(await io.listIssueComments(cfg.repo, issue, await io.readToken()));
+            const comments = await io.listIssueComments(cfg.repo, issue, await io.readToken());
+            if (takeFreshTurn(ctx, item, comments)) return refuseAiTurn(issue, log);
+            plan = planReleaseAiRedo(comments);
             if (plan.action === 'skip' && plan.reason !== 'already') {
                 const error = plan.reason === 'no-check' ? 'the release check has not started yet' : 'already in the AI rounds';
                 return { status: 409, body: { error, code: `redo-${plan.reason}`, issue } };
@@ -294,6 +267,7 @@ async function releaseAiRedoOnce(ctx, issueRaw, deps = {}) {
             return { status: 502, body: { error: r.error, issue } };
         }
         setReleaseHandover(state, issue, null, log);
+        dropCheckMarks(state, issue, (ctx.now || Date.now)());
         log(`#${issue}: release AI redo from round ${plan.from} (${plan.action}) -> 🙋 released`);
         if (ctx.afterRelease) ctx.afterRelease(issue);
         return { status: 200, body: { ok: true, issue, from: plan.from, action: plan.action } };
@@ -318,6 +292,9 @@ async function releaseAiRedoOnce(ctx, issueRaw, deps = {}) {
  */
 async function finishEpicMerge(ctx, item, io, token, pr) {
     const { cfg, state, log } = ctx;
+    // 確認が済む前にマージされたときは、残った気になる所を先にフォローアップへ移す（#6080・D25）。閉じると、板から外れてやり直せない
+    const held = await require('./release-left').keepLeft(ctx, item, io);
+    if (held) return [held];
     const failed = [];
     const intents = releaseMergeCloseIntents();
     const step = async (name, fn) => {
@@ -341,6 +318,8 @@ async function finishEpicMerge(ctx, item, io, token, pr) {
     // PR はもうマージ済みなので「GitHub で Approve してマージする」の材料は消す
     forgetReleaseMerge(state, item.issue, io);
     if (closed) forgetEpicTopicPr(state, item.issue, io);
+    // 板からは消えるので、「本番へ出るのを待っています」をすぐ出せるように覚える（#6031）
+    if (closed) noteMergedEpic(state, item, pr, cfg.now ? cfg.now() : Date.now(), { env: io.env, log });
     if (closed) setEpicCloseOffer(state, item, null);
     else if (pr) setEpicCloseOffer(state, item, { pr });
     for (const f of failed) log(`#${item.issue}: EPIC close after merge: ${f}`);
@@ -378,28 +357,55 @@ function epicCloseOfferOf(state, it) {
  * @param {object} ctx { cfg, state, log, now }
  * @param {number|string} issueRaw
  * @param {object} [deps] I/O の差し替え
+ * @param {{auto?:boolean}} [o] auto は、画面を開いているあいだの自動の確かめ。小さな PR だけが見る（screen-approve-io.js の settle・#6214）
  * @returns {Promise<{status:number, body:object}>}
  */
-async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
+function releaseMergeCheckOnce(ctx, issueRaw, deps = {}, { auto = false } = {}) {
+    const issue = Number(issueRaw);
+    const running = checking.get(issue);
+    // ほかの窓と重なったら、同じ結果を返す。自動の確かめは「もう一度押すと」で止まっても押す人がいないので、続きを確かめる
+    if (running) return auto ? running.then((r) => (r.body.again ? releaseMergeCheckOnce(ctx, issueRaw, deps, { auto }) : r)) : running;
+    const p = mergeCheck(ctx, issueRaw, deps, auto).finally(() => checking.delete(issue));
+    checking.set(issue, p);
+    return p;
+}
+
+async function mergeCheck(ctx, issueRaw, deps, auto) {
     const issue = /^\d+$/.test(String(issueRaw || '')) ? Number(issueRaw) : null;
     if (!issue) return { status: 400, body: { error: 'issue (positive integer) required' } };
     const { cfg, state, log } = ctx;
     const io = { ...defaultIo(), ...deps };
     const item = boardItem(state, issue);
     if (!item) return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue } };
-    if (item.aiStatus !== 'Release Check' || !item.hitl) {
-        return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue } };
-    }
+    // EPIC を作らない小さな PR は、会話が PR にある（#6120）
+    if (require('./screen-check-io').isSmall(state, issue)) return require('./screen-approve-io').screenMergeCheck(ctx, issue, deps, { auto });
+    const turnNow = () => require('./release-draft-io').turnFor(state, issue);
+    const no = (code, error, message, more) => ({ status: 409, body: { error, code, issue, notNow: true, message: message || error, turn: turnNow(), ...more } }); // 自動でも確かめるので、断りを失敗の一覧にためない
+    if (item.aiStatus !== 'Release Check' || !item.hitl) return no('not-release-check', 'not waiting for a release check', turnNow().note);
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
-        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
+        return no('busy', 'a worker is running on this EPIC', turnNow().note);
     }
-    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
+    const now = turnNow();
+    if (now.code === 'halted') return no('halted', 'the EPIC is stopped', now.note);
+    if (inFlight.has(issue)) return no('in-flight', 'already sending', 'いま、ほかの操作を送っています。終わるまで待ってください');
     inFlight.add(issue);
     try {
         let plan;
+        let words = null;
+        let version = null;
         try {
             const readTok = await io.readToken();
             const comments = await io.listIssueComments(cfg.repo, issue, readTok);
+            // 板を読んだあとで AI が直し始めていることがある（#6030・D48）。直す前の中身をマージさせない
+            const turn = latestTurn(comments, isAutopilotBot);
+            const started = takeFreshTurn(ctx, item, comments);
+            if (mergeHeldByFix((state.releaseMerges && state.releaseMerges[issue]) || {}, turn)) {
+                const fixing = turn.state === 'fixing';
+                log(`#${issue}: release merge check refused (${fixing ? 'fixing' : 'fixed-after-ok'})`);
+                return no(fixing ? 'fixing' : 'fixed-after-ok', fixing ? '全部 OK のあとで、AI が直しています。直ったら、もう一度確かめてください'
+                    : '全部 OK のあとで、AI が直しました。確認ページで、直したところを確かめてください');
+            }
+            if (started) return refuseAiTurn(issue, log);
             const r = releaseCheckRounds(comments);
             const marker = r.resultComment ? parseReleaseResultMarker(r.resultComment.body) : null;
             let prFeedback = [];
@@ -421,22 +427,38 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
                 }
                 pr = await io.getEpicMergeFacts(cfg.repo, marker.pr, readTok);
             }
+            if (pr && pr.state === 'MERGED') {
+                log(`#${issue}: release merge check: PR #${pr.number} is already merged`);
+                const turn = require('./release-turn').answerTurn(null, { finished: {} });
+                return no('merged', turn.note, null, { turn });
+            }
             const readiness = releaseMergeReadiness({ comments, prFeedback, unknownFeedback });
+            // マージを待っているあいだに版が変わっていれば、先に合わせる（#6080・D8）
+            if (readiness.ready && pr && pr.state === 'OPEN' && pr.number === readiness.pr && shortVersion(pr.headRefOid)) {
+                const s = await require('./release-approve-io').settleApproval(ctx, issue, pr.headRefOid, comments, deps);
+                if (s.state === 'reopened') return no('version-changed', s.message);
+                // 合わせた版だけを、確かめたことにする（合わせているあいだに進んだ版は、planReleaseMerge が head-changed で断る）
+                readiness.head = s.head;
+            }
+            if (pr && readiness.head) {
+                version = shortVersion(readiness.head);
+                words = approveWords({ pr: pr.number, head: readiness.head, labels: pr.labels || [], files: pr.files });
+            }
             plan = planReleaseMerge({ readiness, pr, epic: issue });
         } catch (e) {
             const error = sanitizeForSurface(e.message);
             log(`#${issue}: release merge check failed: ${error}`);
-            return { status: 502, body: { error, issue } };
+            return { status: 502, body: { error, issue, message: 'いま GitHub を読めないので、確かめられませんでした。少し待つと、もう一度確かめます' } };
         }
         if (plan.action === 'refuse') {
             log(`#${issue}: release merge check refused (${plan.code})`);
-            return { status: 409, body: { error: plan.reason, code: plan.code, issue } };
+            return no(plan.code, plan.reason, null, { words, version });
         }
         log(`#${issue}: release merge check passed for PR #${plan.pr} (${plan.head}) -> the human approves and merges on GitHub`);
         return {
             status: 200,
             body: {
-                ok: true, issue, pr: plan.pr, head: plan.head, notes: plan.notes, reason: plan.reason,
+                ok: true, issue, pr: plan.pr, head: plan.head, notes: plan.notes, reason: plan.reason, words, version, turn: turnNow(),
                 url: `https://github.com/${cfg.repo}/pull/${plan.pr}`,
             },
         };
@@ -584,7 +606,13 @@ function saveReleaseMerges(merges, deps = {}) {
  * @returns {boolean} 変わったか
  */
 function rememberReleaseMerge(state, issue, result, log = () => {}, deps = {}) {
-    const cand = releaseMergeCandidate(result);
+    const found = releaseMergeCandidate(result);
+    // いつ全部 OK になったか。そのあとで直したら、確かめ直すまでマージへ進めない（epic-turn.js の mergeHeldByFix・#6030）
+    return setReleaseMerge(state, issue, found && deps.now ? { ...found, at: deps.now } : found, log, deps);
+}
+
+/** 全部 OK の材料を置きかえる（null なら消す）。変わったら true */
+function setReleaseMerge(state, issue, cand, log = () => {}, deps = {}) {
     const cur = state.releaseMerges && state.releaseMerges[issue];
     if (!cand && !cur) return false;
     if (cand && cur && JSON.stringify(cand) === JSON.stringify(cur)) return false;
@@ -622,8 +650,36 @@ async function readyReleasePr(issue, result, cfg, log = () => {}, deps = {}) {
     }
 }
 
+/** 見つけた代わりの案の状態ファイル（案のコメントが板の 10 件の外に出たあとで daemon を起動し直しても、案が返ったと出し続ける・#6101） */
+function releasePlansPath(env) { return path.join(stateDir(env), 'release-check-plans.json'); }
+
+/** 見つけた案を読む。無い・壊れているときは空（板のコメントから見つけ直す） */
+function loadReleasePlans(deps = {}) {
+    try {
+        const v = JSON.parse((deps.readFileSync || fs.readFileSync)(releasePlansPath(deps.env), 'utf8'));
+        return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch {
+        return {};
+    }
+}
+
+/** 見つけた案を覚える（null なら忘れる）。同じなら書かない。書けなくても、メモリの値で動き続ける */
+function setReleasePlan(state, issue, plan, log = () => {}, deps = {}) {
+    const now = state.releasePlans || {};
+    if (JSON.stringify(now[issue] || null) === JSON.stringify(plan)) return;
+    state.releasePlans = { ...now, [issue]: plan };
+    if (!plan) delete state.releasePlans[issue];
+    if (!state.persistReleasePlans) return;
+    try {
+        const file = releasePlansPath(deps.env);
+        (deps.mkdirSync || fs.mkdirSync)(path.dirname(file), { recursive: true });
+        (deps.writeFileSync || fs.writeFileSync)(file, JSON.stringify(state.releasePlans, null, 2));
+    } catch (e) { log(`#${issue}: release plan save failed: ${e.message}`); }
+}
+
 /** 材料を消す（EPIC を終わらせたあと） */
 function forgetReleaseMerge(state, issue, deps = {}) {
+    setReleasePlan(state, issue, null, undefined, deps);
     if (!state.releaseMerges || !state.releaseMerges[issue]) return;
     state.releaseMerges = { ...state.releaseMerges };
     delete state.releaseMerges[issue];
@@ -675,6 +731,19 @@ function rememberEpicTopicPr(state, epic, pr, topic, log = () => {}, deps = {}) 
     return true;
 }
 
+/** 板といっしょに読む topic → develop の PR の番号（#6142）。全部 OK でマージを待っていれば、確かめた PR を見る。分からなければ null */
+function topicPrNumber(state, it) {
+    const merge = it.aiStatus === 'Release Check' && it.hitlLabel ? state.releaseMerges && state.releaseMerges[it.issue] : null;
+    const { pr } = merge || (state.epicTopicPrs && state.epicTopicPrs[it.issue]) || {};
+    return Number.isInteger(pr) && pr > 0 ? pr : null;
+}
+
+/** 板の行に載せる topic → develop の PR。読めなかった・番号が変わったばかりなら、番号だけを持つ（state は null） */
+function topicPrRow(number, read) {
+    if (!number) return null;
+    return read && read.number === number ? read : { number, state: null };
+}
+
 /** 覚えた topic → develop の PR を忘れる（EPIC を閉じたあと） */
 function forgetEpicTopicPr(state, epic, deps = {}) {
     if (!state.epicTopicPrs || !state.epicTopicPrs[epic]) return;
@@ -684,14 +753,23 @@ function forgetEpicTopicPr(state, epic, deps = {}) {
 }
 
 /**
- * board の item に載せる材料（Release Check + 🙋 のときだけ）。
- * @param {object} state
+ * board の item に載せる材料（Release Check + 🙋 のときだけ）。いまの版への代わりの案が返っていれば、その番号を plan に足す（#6101）。
+ * 案は、板を読む 1 回の問い合わせに入っているコメントから見つけ、ほかのコメントに押し出されても分かるように覚えておく（GitHub の読み取りを増やさない）。
+ * @param {object} state releasePlans（見つけた案）を書く
  * @param {{issue:number, aiStatus?:string, hitlLabel?:boolean}} it Project の item
+ * @param {object[]} [comments] phases.js の normalizeBoardEnrichment の releaseComments
+ * @param {function} [log]
+ * @param {object} [deps] { env, writeFileSync, mkdirSync }
  * @returns {object|null}
  */
-function releaseMergeOf(state, it) {
+function releaseMergeOf(state, it, comments, log, deps) {
     if (!it || it.aiStatus !== 'Release Check' || !it.hitlLabel) return null;
-    return (state.releaseMerges && state.releaseMerges[it.issue]) || null;
+    const merge = (state.releaseMerges && state.releaseMerges[it.issue]) || null;
+    if (!merge) return null;
+    const found = planBack(comments, merge);
+    if (found) setReleasePlan(state, it.issue, found, log, deps);
+    const plan = (state.releasePlans || {})[it.issue];
+    return plan && plan.round === merge.round && sameVersion(plan.head, merge.head) ? { ...merge, plan: plan.n } : merge;
 }
 
 /** 答えを渡した記録（トラッカーのコメントの 1 行目）。`state` は sent（渡した）か undone（取り消した）。書くのは daemon だけ */
@@ -725,6 +803,7 @@ function setReleaseHandover(state, issue, handover, log = () => {}, deps = {}) {
     if (!handover) delete state.releaseHandovers[issue];
     const it = boardItem(state, issue);
     if (it) it.releaseHandover = handover;
+    if (handover) dropCheckMarks(state, issue, handover.at); // 前の確かめの印で、人間の番に戻さない（#6030・D22）
     if (!state.persistReleaseHandovers && !deps.writeFileSync) return;
     try {
         const file = releaseHandoversPath(deps.env);
@@ -769,6 +848,8 @@ async function releaseUndoOnce(ctx, issueRaw, deps = {}) {
         setReleaseHandover(state, issue, null, log, deps);
         item.hitl = true;
         item.hitlLabel = true;
+        // 🙋 が無いあいだに板を読み直すと消えている。［まだ出さない］の取り消しは「認める」に戻す（#6080）
+        item.releaseMerge = releaseMergeOf(state, item);
         if (Array.isArray(item.labels) && !item.labels.includes(HITL_LABEL)) item.labels = [...item.labels, HITL_LABEL];
         log(`#${issue}: release handover undone -> 🙋`);
         // 記録が書けなくても、取り消しは済んでいる
@@ -856,6 +937,24 @@ function rememberReleasePage(state, issue, result, now, log = () => {}, deps = {
 }
 
 /**
+ * claude.ai のページの答えが、前の版を見たもので、そのあと観点に関わる所が変わっているか（D26）。関わらない変更なら受け取る
+ * （ページは、関わる所が変わったときにだけ作り直すので、全部を断ると、ページからは二度と送れなくなる）。
+ * @returns {Promise<{from:string, to:string, points:string[]}|null>}
+ */
+async function staleAnswer({ cfg }, { round, points, version, comments, answer, pr }, io) {
+    if (!version) {
+        // 版を持たない前からのページ: 送ったあとに確かめ直しが始まっていれば、前の版を見た答え
+        const at = Number(answer.submittedAt) || Infinity;
+        return pendingRecheck(comments.filter((c) => !c.created_at || Date.parse(c.created_at) > at), round);
+    }
+    const head = pr ? (await io.getPrInfo(cfg.repo, pr, await io.readToken())).headSha : null;
+    if (!shortVersion(head) || sameVersion(version, head)) return null;
+    const between = io.changeBetween || require('./release-version-io').changeBetween;
+    const ids = touchedPoints(points.map((x) => ({ id: x.id, files: pointFiles(x.body) })), await between(cfg.repoRoot, version, head)).ids;
+    return ids.length ? { from: version, to: shortVersion(head), points: ids } : null;
+}
+
+/**
  * 確認ページで送られた答え（db の文書）を、モニターの結果と同じ目印のコメントとしてトラッカーに Bot で書く。
  * release-check の worker が ArtifactData で読んだ文書を渡す（daemon は db を読めない）。🙋 は外さない
  * （worker は 🙋 が外れて起きている）。同じ round の結果が既にあれば書かない（モニターから先に送った場合も）。
@@ -864,7 +963,8 @@ function rememberReleasePage(state, issue, result, now, log = () => {}, deps = {
  *   （release-check.js の isAiReleaseRound・#3911）で worker が自分で確かめた答え（db には無く、worker がファイルで渡す）
  * @param {object} [deps] I/O の差し替え（listIssueComments / postIssueComment / readToken / botToken）
  * @returns {Promise<{ok:boolean, action?:'post'|'skip'|'none', round?:number, error?:string, ng?:number}>}
- *   action=none は送った答えがその round に無い（下書きのまま・round が違う）
+ *   action=none は送った答えがその round に無い（下書きのまま・round が違う）。action=incomplete は、人間の回で答えていない観点
+ *   （missing）がある。書くと答えていない観点まで「よい」と扱われるので、書かずに人間に返す（#6076）
  */
 async function postReleasePageAnswer(ctx, p, deps = {}) {
     const { cfg } = ctx;
@@ -881,10 +981,16 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
     const n = normalizeReleaseReviewBody({ ...body, source: ai ? 'ai' : 'page' });
     if (!n.ok) return { ok: false, error: n.error, round };
     const post = planReleaseReviewPost(comments, round);
+    if (!ai && post.action === 'post' && isHumanReleaseRound(round, view.aiEndRound, view.aiStartRound)) {
+        const missing = missingPoints(view.check.points, n.results.map((r) => r.id));
+        if (missing.length) return { ok: true, action: 'incomplete', round, missing };
+        const old = await staleAnswer(ctx, { ...p, round, points: view.check.points, version: n.version, comments }, io);
+        if (old) return { ok: true, action: 'stale-version', round, ...old };
+    }
     if (post.action === 'post') {
         const text = renderReleaseReviewComment({
             round, results: n.results, comment: n.comment, decisions: n.decisions, source: n.source, login: ai ? null : cfg.assignee || null,
-            shownDecisions: n.shownDecisions,
+            shownDecisions: n.shownDecisions, version: n.version,
         });
         await io.postIssueComment(cfg.repo, p.issue, text, await io.botToken());
     }
@@ -915,7 +1021,7 @@ function readJson(req, max, cb) {
  */
 function handleReleaseCheckHttp(req, res, url, ctx) {
     const paths = ['/release-check', '/release-check/review', '/release-check/merge-check', '/release-check/close', '/release-check/ai-redo',
-        '/release-check/undo'];
+        '/release-check/undo', '/release-check/draft'];
     if (!ctx || !paths.includes(url.pathname)) return false;
     const send = (code, obj) => {
         res.writeHead(code, { 'content-type': 'application/json' });
@@ -928,10 +1034,11 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
         return true;
     }
     if (req.method !== 'POST') { send(405, { error: 'method not allowed' }); return true; }
-    readJson(req, 64 * 1024, (err, body) => {
-        if (err) return send(400, { error: `bad body: ${err.message}` });
+    readJson(req, 512 * 1024, (err, body) => {
+        if (err) return send(400, { error: `bad body: ${err.message}`, message: '書いた言葉が長すぎて、受け取れませんでした。短くしてください。書いたものは、この画面に残っています。' });
+        if (url.pathname === '/release-check/draft') { const r = require('./release-draft-io').draftOnce(ctx, body); return send(r.status, r.body); }
         const issue = url.searchParams.get('issue');
-        const run = url.pathname === '/release-check/merge-check' ? releaseMergeCheckOnce(ctx, issue, ctx.deps)
+        const run = url.pathname === '/release-check/merge-check' ? releaseMergeCheckOnce(ctx, issue, ctx.deps, { auto: url.searchParams.get('auto') === '1' })
             : url.pathname === '/release-check/close' ? releaseCloseOnce(ctx, issue, ctx.deps)
                 : url.pathname === '/release-check/ai-redo' ? releaseAiRedoOnce(ctx, issue, ctx.deps)
                     : url.pathname === '/release-check/undo' ? releaseUndoOnce(ctx, issue, ctx.deps)
@@ -942,10 +1049,10 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
 }
 
 module.exports = {
-    recordReleaseDrafts, recordReleaseTiming, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
+    defaultIo, inFlight, checking, recordReleaseDrafts, recordReleaseTiming, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, releaseAiRedoOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
-    epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr,
-    saveReleaseMerges, rememberReleaseMerge, readyReleasePr, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
+    epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr, topicPrNumber, topicPrRow,
+    saveReleaseMerges, rememberReleaseMerge, setReleaseMerge, readyReleasePr, forgetReleaseMerge, loadReleasePlans, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

@@ -4,56 +4,12 @@
  *
  * monitor.js がブラウザへ `fn.toString()` で埋め込むので、どの関数も**モジュールの外を参照しない**
  * （ほかの関数も呼ばない・定数も中に持つ）。I/O・`Date.now()` は持ち込まない（時刻は引数で受ける）。
- * - Issues の行の「意味の色」（AI が作業中 / 人間の番 / 止まった / 終わった / 待っている）
- * - 作業机（答えが要る・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
+ * - 作業机の材料（質問・頼み・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
  * - Issues の行（EPIC と sub-issue）の絞り込みと並び
  * - 質問の答え（AI の推奨 / 選んだ答え）の組み立て
  * - 数字キー 1〜4 の行き先
  * - 作業机のタイトルのツールチップ（開く・閉じるの判定、置き場所、中身）
  */
-
-/**
- * 1 件の Issue の意味の色と言葉。止まった（Blocked）を AI の作業中より先に見せる。
- * 依存待ち（⏳）は人間の番ではないので「待っている」の側に置く。
- * @param {object} it board item
- * @param {number[]} runningIssues いま worker が動いている Issue
- * @returns {{key:string, label:string}}
- */
-function itemSem(it, runningIssues) {
-    const s = it && it.status;
-    if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
-    if (s === 'Blocked') return { key: 'stop', label: '止まった' };
-    if ((runningIssues || []).indexOf(it.issue) >= 0) return { key: 'ai', label: 'AI が作業中' };
-    // 🙋 が付いていても、依存が解けていなければ依存待ち（#2970）。理由（waitReason）があればそれに従う
-    // （レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま）。理由の無い古い daemon では ⏳ を見る
-    if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) return { key: 'idle', label: '依存待ち' };
-    if (it.hitl || it.waitReason) return { key: 'human', label: '人間の番' };
-    if (s === 'Icebox') return { key: 'idle', label: 'ずっと先' };
-    return { key: 'idle', label: '待っている' };
-}
-
-/**
- * EPIC（まとまり）の意味の色。中に止まったものがあれば止まった、動いていれば AI、
- * 人間待ち・決定待ちがあれば人間の番、子が全部済めば終わった。
- * @param {object} group /board の epicGroups の 1 件
- * @param {object[]} members まとまりの item（EPIC 自身と子。board item の形）
- * @param {number[]} runningIssues
- * @returns {{key:string, label:string}}
- */
-function epicSem(group, members, runningIssues) {
-    const list = (members || []).filter(Boolean);
-    const run = runningIssues || [];
-    if (list.some((m) => m.status === 'Blocked')) return { key: 'stop', label: '止まった' };
-    if ((group.running && group.running.length) || list.some((m) => run.indexOf(m.issue) >= 0)) {
-        return { key: 'ai', label: 'AI が作業中' };
-    }
-    const humans = (group.waitingHuman || []).filter((w) => w.waitReason !== 'waiting').length;
-    // 依存待ち（⏳）の子は 🙋 があっても人間の番に数えない（#2970）
-    const humanMember = (m) => m.hitl && !(m.waitReason ? m.waitReason === 'waiting' : m.waiting);
-    if (humans || group.pendingDecisions || list.some(humanMember)) return { key: 'human', label: '人間の番' };
-    if (group.total && group.done >= group.total) return { key: 'done', label: '終わった' };
-    return { key: 'idle', label: '待っている' };
-}
 
 /**
  * 作業机の中身。答えが要る質問（まだ答えていないもの）・確かめてほしい学び・人間待ち。
@@ -74,7 +30,7 @@ function inboxModel(board, learnings) {
     const running = (d.running || []).map((r) => r.issue);
     const qs = (d.monitorQuestions || []).filter((q) => q && Array.isArray(q.questions));
     const open = qs.filter((q) => q.status !== 'answered');
-    // worker の頼み（assist・#3821）は「🤝 手伝ってほしい」の欄に分ける（質問とは別の札とボタン）
+    // worker の頼み（assist・#3821）は「🤝 手伝ってほしい」の行に分ける（質問とは別の札とボタン）
     const assists = open.filter((q) => q.assist);
     const questions = open.filter((q) => !q.assist);
     const answered = qs.filter((q) => q.status === 'answered');
@@ -97,7 +53,7 @@ function inboxModel(board, learnings) {
         const ai = it.aiStatus;
         const sub = it.subIssues || {};
         // 🧭 tracker は未分解の EPIC にも付いていることがあるので、それだけでは分解済みと見ない
-        const decomposed = (dg && dg.code === 'tracker') || ai === 'EPIC Decomposed' || sub.total > 0;
+        const decomposed = (dg && (dg.code === 'tracker' || dg.code === 'halted')) || ai === 'EPIC Decomposed' || sub.total > 0;
         // Kind=Task は 🙋 を外しても AI が進まない（#4642）。どの Status でも、止まった・レビュー・着手待ちなどの札にしない
         if (it.kind === 'Task') return { key: 'human', tag: 'work', label: '人間の作業' };
         if (s === 'Blocked') return { key: 'stop', tag: 'blocked', label: '止まった' };
@@ -156,17 +112,6 @@ function inboxModel(board, learnings) {
 }
 
 /**
- * 人間の答え・手伝いを待っている件数（「答えが要る」+「🤝 手伝ってほしい」・#3821）。作業机の件数・空の表示・
- * 帯のバッジ・タブの件数はこれで数える（頼みを質問から分けたので、questions だけで数えると頼みだけのときに 0 になる）。
- * @param {{questions?:object[], assists?:object[]}} m {@link inboxModel} の結果
- * @returns {number}
- */
-function inboxAskCount(m) {
-    const d = m || {};
-    return (d.questions || []).length + (d.assists || []).length;
-}
-
-/**
  * 「作業机」を開け閉めするキー（`[`）。入力欄の中と、⌘ / Ctrl / Alt との組み合わせでは効かない。
  * キーの位置ではなく文字（`key`）で見る（JIS 配列では `[` の位置がちがう）。
  * @param {{key:string, metaKey?:boolean, ctrlKey?:boolean, altKey?:boolean, inInput?:boolean}} ev
@@ -203,7 +148,8 @@ function matchesQuery(it, query) {
  * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
  * @param {object[]} groups /board の epicGroups
  * @param {object[]} items /board の items
- * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[] }
+ * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[],
+ *   turns: だれの番か（monitor-board.js の boardTurns の結果。ここでは決め直さない） }
  * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open, aiRun } / { type:'kid', item, sem, key } / { type:'empty', key }
  */
 function boardRows(groups, items, opts) {
@@ -215,18 +161,11 @@ function boardRows(groups, items, opts) {
     const open = o.open || [];
     const filter = o.filter || 'all';
     const q = String(o.query || '').trim().toLowerCase();
-    const semOf = (it) => {
-        const s = it.status;
-        if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
-        if (s === 'Blocked') return { key: 'stop', label: '止まった' };
-        if (running.indexOf(it.issue) >= 0) return { key: 'ai', label: 'AI が作業中' };
-        if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) return { key: 'idle', label: '依存待ち' };
-        if (it.hitl || it.waitReason) return { key: 'human', label: '人間の番' };
-        if (s === 'Icebox') return { key: 'idle', label: 'ずっと先' };
-        return { key: 'idle', label: '待っている' };
-    };
-    // 人間の番の item（🙋 か人間待ちの理由がある）。依存待ち（⏳）は 🙋 があっても数えない（#2970）
-    const humanTurn = (m) => !(m.waitReason ? m.waitReason === 'waiting' : m.waiting) && Boolean(m.hitl || m.waitReason);
+    const turns = o.turns || {};
+    const semOf = (it) => turns[it.issue] || (it.status === 'Close' || it.status === 'Done' ? { key: 'done', label: '終わった' } : { key: 'idle', label: '待っている' });
+    const humanTurn = (m) => Boolean(semOf(m).human);
+    // worker が実際に動いている（返事待ちで止まっているものは除く）
+    const works = (m) => running.indexOf(m.issue) >= 0 && semOf(m).key === 'ai';
     const rows = [];
     let index = 0;
     for (const g of groups || []) {
@@ -235,13 +174,22 @@ function boardRows(groups, items, opts) {
         const kids = kidsAll.filter((k) => (filter === 'later' ? later.indexOf(k.issue) >= 0 : later.indexOf(k.issue) < 0));
         if (filter === 'later' && !kids.length && !(epicItem && later.indexOf(epicItem.issue) >= 0)) continue;
         const members = [epicItem].concat(kids).filter(Boolean);
+        const own = epicItem ? semOf(epicItem) : null;
+        const sems = members.map(semOf);
         let sem;
-        if (members.some((m) => m.status === 'Blocked')) sem = { key: 'stop', label: '止まった' };
-        else if ((g.running && g.running.length) || members.some((m) => running.indexOf(m.issue) >= 0)) sem = { key: 'ai', label: 'AI が作業中' };
-        else if ((g.waitingHuman || []).some((w) => w.waitReason !== 'waiting') || g.pendingDecisions || members.some(humanTurn)) sem = { key: 'human', label: '人間の番' };
+        if (own && own.epic) {
+            // EPIC は流れのカードの番のまま。人間の番で、中に止まったものがあるときだけ「止まった」の色にする
+            sem = own.key === 'human' && sems.some((x) => x.key === 'stop') ? Object.assign({}, own, { key: 'stop', label: '止まった' }) : own;
+        } else if (sems.some((x) => x.key === 'stop')) sem = { key: 'stop', label: '止まった' };
+        // EPIC でない親（follow-up のある Issue など）も、親が人間の番なら、子の worker が動いていても人間の番のまま
+        else if (own && own.human) sem = { key: 'human', label: '人間の番' };
+        else if (members.some(works)) sem = { key: 'ai', label: 'AI が作業中' };
+        else if (members.some(humanTurn)) sem = { key: 'human', label: '人間の番' };
+        else if (sems.some((x) => x.key === 'ai')) sem = { key: 'ai', label: sems.find((x) => x.key === 'ai').label };
         else if (g.total && g.done >= g.total) sem = { key: 'done', label: '終わった' };
         else sem = { key: 'idle', label: '待っている' };
-        const humanN = members.filter(humanTurn).length + (g.pendingDecisions || 0);
+        // EPIC の番は子から決まることがあるので、二重に数えない。決定待ちは人間の番ではないので入れない
+        const humanN = members.filter((m) => humanTurn(m) && (semOf(m).own || !semOf(m).epic)).length;
         // チップ（人間の番 / AI / 止まった）は、画面に出る札で判定する（#2821）。子は子の札、EPIC は EPIC の行の札。
         // 「EPIC に属さない」のまとまりの札は子を集めただけなので、当たる子が無ければ出さない
         const chip = filter === 'human' || filter === 'ai' || filter === 'stop';
@@ -254,9 +202,9 @@ function boardRows(groups, items, opts) {
         const isOpen = (q && !groupHit) || open.indexOf(String(g.key)) >= 0;
         const shown = q && !groupHit ? kidHits : chipKids;
         // 処理中の子（EPIC そのものは除く）が画面に出ていなければ、EPIC の行全体を光らせる（#3531）
-        const runningKids = kidsAll.filter((k) => k.issue !== g.epic && semOf(k).key === 'ai').map((k) => k.issue)
+        const runningKids = kidsAll.filter((k) => k.issue !== g.epic && works(k)).map((k) => k.issue)
             .concat((g.running || []).map((x) => x && x.issue).filter((n) => n != null && n !== g.epic && !kidsAll.some((k) => k.issue === n)));
-        const aiRun = sem.key === 'ai' && boardEpicRunning(runningKids, isOpen ? shown.map((k) => k.issue) : []);
+        const aiRun = sem.key !== 'stop' && boardEpicRunning(runningKids, isOpen ? shown.map((k) => k.issue) : []);
         rows.push({ type: 'epic', group: g, epicItem, sem, humanN, index, open: Boolean(isOpen), aiRun });
         if (!isOpen) continue;
         for (const k of shown) rows.push({ type: 'kid', item: k, sem: semOf(k), key: String(g.key) });
@@ -549,14 +497,14 @@ function safeHref(u) {
 
 /**
  * Issues の「いま」の列の一言（#2934）。状態・次の動き・時刻・人間待ちの 4 列を 1 列にまとめ、
- * 自動（auto）では行ごとにいちばん大事な一言を選ぶ: 人間待ち → 動いている（phase · 分）→ 依存待ち（#N のあと）→
+ * 自動（auto）では行ごとにいちばん大事な一言を選ぶ: 人間待ち → 動いている（phase · 分）→ 作業机・流れの一言 → 依存待ち（#N のあと）→
  * 次の動き（· 見込み）→ Status。人間が中身を選ぶ切りかえ（next / time / wait）も同じ関数で作る。
  * 15 秒で入れかえる形は入れない（読んでいる途中やリンクが消える・同意したモックアップの答え）。
  * モニターへ `fn.toString()` で埋め込むので自己完結にする。
  * @param {object} n { human: 人間が待たれていること | null, phase: 動いている phase の文, minutes: 動いている分,
- *   waitingOn: 先に済ませる Issue の番号, next: 次の動きの文, eta: 見込みの文, status: Status }
+ *   turn: 作業机・流れと同じ「いま」の文（人間の番でないとき・#6060）, waitingOn: 先に済ませる Issue の番号, next: 次の動きの文, eta: 見込みの文, status: Status }
  * @param {string} [mode] auto / next / time / wait（知らない値は auto）
- * @returns {{kind: string, text: string}} kind は human / run / wait / next / time / status / none
+ * @returns {{kind: string, text: string}} kind は human / run / turn / wait / next / time / status / none
  */
 function boardNow(n, mode) {
     const o = n || {};
@@ -576,6 +524,7 @@ function boardNow(n, mode) {
     }
     if (human) return human;
     if (run) return run;
+    if (o.turn) return { kind: 'turn', text: o.turn + (o.eta ? ' · ' + o.eta : '') };
     if (after.length) return { kind: 'wait', text: after.map((x) => '#' + x).join('・') + ' のあと' };
     if (o.next) return { kind: 'next', text: o.next + (o.eta ? ' · ' + o.eta : '') };
     return o.status ? { kind: 'status', text: o.status } : none;
@@ -586,7 +535,7 @@ function boardNow(n, mode) {
  * 点の色が AI（In Progress）でも、worker が実際に走っていなければ目立たせない（待っている行と分けるため）。
  * EPIC の行には使わない（呼ぶのは sub-issue の行だけ。閉じた EPIC の行は `boardEpicRunning`・#3531）。
  * ブラウザへ埋め込むので、ほかの関数を参照しない。
- * @param {string} semKey 行の状態の意味（itemSem の key）
+ * @param {string} semKey 行の番（boardTurns の key）
  * @param {object|null|undefined} run その Issue で走っている worker（無ければ null / undefined）
  * @returns {boolean} 目立たせるなら true
  */
@@ -631,12 +580,12 @@ const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時�
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
-    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay,
 ];
 
 module.exports = {
-    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

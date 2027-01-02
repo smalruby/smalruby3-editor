@@ -17,7 +17,7 @@ const {
 } = require('../src/phases');
 const { execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
-const { abortMerge, followBaseBranch, runConflictResolver, resolveInline, dispatchResolveConflict } = require('../src/daemon');
+const { abortMerge, followBaseBranch, runConflictResolver, resolveInline, readRunResult, dispatchResolveConflict } = require('../src/daemon');
 const { MONITOR_HTML } = require('../src/monitor');
 
 test('resolve-conflict フェーズは AI Status=Resolving Conflicts に対応する', () => {
@@ -164,6 +164,40 @@ test('runConflictResolver: 解消・push 済みなら ok。worker にファイ�
     assert.equal(f.getEnv().AUTOPILOT_BASE_REF, 'origin/develop');
 });
 
+test('runConflictResolver: 結果に issue・phase が無ければ補ってログに残し、違えば不正にする（#6240）', async () => {
+    const runWith = async (extra) => {
+        const f = resolverFixture();
+        const logs = [];
+        f.p.log = (m) => logs.push(m);
+        delete f.p.deps.readResultFile;
+        f.p.deps.runPhase = async (o) => {
+            fs.writeFileSync(o.resultFile, JSON.stringify({ signal: 'done', summary: 's', hitl: false, ...extra }));
+            return { ok: true };
+        };
+        return { r: await runConflictResolver(f.p), logs: logs.join('\n') };
+    };
+    const filled = await runWith({});
+    assert.deepEqual(filled.r, { ok: true, summary: 's' });
+    assert.match(filled.logs, /#1: .*issue・phase.*補った/);
+    const full = await runWith({ issue: 1, phase: 'resolve-conflict' });
+    assert.equal(full.r.ok, true);
+    assert.doesNotMatch(full.logs, /補った/);
+    const other = await runWith({ issue: 2, phase: 'resolve-conflict' });
+    assert.equal(other.r.ok, false);
+    assert.match(other.r.reason, /issue must be 1/);
+});
+
+test('readRunResult: dispatch の結果も、動かした Issue と段で補ってログに残す（#6240）', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rr-')), 'r.json');
+    fs.writeFileSync(file, JSON.stringify({ issue: 6034, signal: 'done', summary: 's', hitl: true }));
+    const logs = [];
+    const r = readRunResult(file, { issue: 6034, phase: 'release-check' }, (m) => logs.push(m));
+    assert.equal(r.ok, true);
+    assert.equal(r.result.phase, 'release-check');
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /^#6034: .*phase.*補った/);
+});
+
 test('runConflictResolver: worker が hitl なら失敗として返す', async () => {
     const f = resolverFixture({ signal: 'hitl', merging: true });
     const r = await runConflictResolver(f.p);
@@ -199,7 +233,7 @@ function dispatchFixture({ follow, resolver } = {}) {
         readToken: async () => 'r',
         botToken: async () => 'b',
         getDirectives: async () => ({ base: null }),
-        ensureWorktree: async () => '/w',
+        checkOutsideText: async () => 'ok', ensureWorktree: async () => '/w',
         followBaseBranch: async () => follow,
         runConflictResolver: async () => resolver,
         setField: async (ctx, itemId, field, value) => writes.push([field, value]),

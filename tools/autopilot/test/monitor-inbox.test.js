@@ -5,28 +5,24 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    inboxModel, isInboxToggleKey, matchesQuery, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 } = require('../src/monitor-inbox');
+const { turnsOf, tableRows } = require('./board-turns-helper');
+const semOf = (it, running) => { const { key, label } = turnsOf([it], running)[it.issue]; return { key, label }; };
 
-test('itemSem: 止まった → AI が作業中 → 人間の番 → 依存待ち → 待っている の順', () => {
-    assert.strictEqual(itemSem({ issue: 1, status: 'Blocked', hitl: true }, [1]).key, 'stop');
-    assert.strictEqual(itemSem({ issue: 1, status: 'In Progress', hitl: true }, [1]).key, 'ai');
-    assert.deepStrictEqual(itemSem({ issue: 1, status: 'Review', waitReason: 'review' }, []), { key: 'human', label: '人間の番' });
-    assert.deepStrictEqual(itemSem({ issue: 1, status: 'Sprint Backlog', waitReason: 'waiting' }, []), { key: 'idle', label: '依存待ち' });
-    assert.strictEqual(itemSem({ issue: 1, status: 'Done' }, []).key, 'done');
-    assert.strictEqual(itemSem({ issue: 1, status: 'Icebox' }, []).label, 'ずっと先');
-    assert.strictEqual(itemSem({ issue: 1, status: 'Backlog' }, []).label, '待っている');
-});
-
-test('epicSem: 中に止まったものがあれば止まった、動いていれば AI、人間待ち・決定待ちは人間の番', () => {
-    const g = { running: [], waitingHuman: [], pendingDecisions: 0, total: 2, done: 0 };
-    assert.strictEqual(epicSem(g, [{ issue: 2, status: 'Blocked' }], []).key, 'stop');
-    assert.strictEqual(epicSem(Object.assign({}, g, { running: [{ issue: 2 }] }), [], []).key, 'ai');
-    assert.strictEqual(epicSem(Object.assign({}, g, { pendingDecisions: 1 }), [], []).key, 'human');
-    assert.strictEqual(epicSem(Object.assign({}, g, { waitingHuman: [{ waitReason: 'waiting' }] }), [], []).key, 'idle');
-    assert.strictEqual(epicSem(Object.assign({}, g, { done: 2 }), [], []).key, 'done');
+test('表の番（boardTurns）: AI が作業中 → 止まった → 人間の番 → 依存待ち → 待っている の順', () => {
+    // worker が動いていれば作業机に出ない。表でも AI の番（#6060）
+    assert.strictEqual(semOf({ issue: 1, status: 'Blocked', hitl: true }, [1]).key, 'ai');
+    assert.strictEqual(semOf({ issue: 1, status: 'Blocked', hitl: true }, []).key, 'stop');
+    assert.strictEqual(semOf({ issue: 1, status: 'Blocked', hitl: false }, []).key, 'stop');
+    assert.strictEqual(semOf({ issue: 1, status: 'In Progress', hitl: true }, [1]).key, 'ai');
+    assert.deepStrictEqual(semOf({ issue: 1, status: 'Review', hitl: true, waitReason: 'review' }, []), { key: 'human', label: '人間の番' });
+    assert.deepStrictEqual(semOf({ issue: 1, status: 'Sprint Backlog', waitReason: 'waiting' }, []), { key: 'idle', label: '依存待ち' });
+    assert.strictEqual(semOf({ issue: 1, status: 'Done' }, []).key, 'done');
+    assert.strictEqual(semOf({ issue: 1, status: 'Icebox' }, []).label, 'ずっと先');
+    assert.strictEqual(semOf({ issue: 1, status: 'Backlog' }, []).label, '待っている');
 });
 
 const ITEMS = [
@@ -152,31 +148,31 @@ const GROUPS = [
 ];
 
 test('boardRows: 開いたまとまりだけ子の行を出し、💤 later の子は「あとで」以外で隠す', () => {
-    const rows = boardRows(GROUPS, ITEMS, { filter: 'all', open: ['10'], running: [], later: [15] });
+    const rows = tableRows(GROUPS, ITEMS, { filter: 'all', open: ['10'], running: [], later: [15] });
     assert.deepStrictEqual(rows.map((r) => r.type + ':' + (r.item ? r.item.issue : r.group ? r.group.key : r.key)),
         ['epic:10', 'kid:11', 'kid:12', 'epic:solo-P2']);
     assert.strictEqual(rows[0].epicItem.issue, 10);
     assert.strictEqual(rows[0].sem.key, 'human');
     assert.strictEqual(rows[0].humanN, 2);
     assert.strictEqual(rows[3].index, 2);
-    const later = boardRows(GROUPS, ITEMS, { filter: 'later', open: ['10'], later: [15] });
+    const later = tableRows(GROUPS, ITEMS, { filter: 'later', open: ['10'], later: [15] });
     assert.deepStrictEqual(later.filter((r) => r.type === 'kid').map((r) => r.item.issue), [15]);
     assert.strictEqual(later.filter((r) => r.type === 'epic').length, 1);
 });
 
 test('boardRows: チップ（人間の番 / AI / 止まった）と文字の絞り込み', () => {
-    assert.deepStrictEqual(boardRows(GROUPS, ITEMS, { filter: 'human' }).map((r) => r.group.key), ['10']);
-    assert.deepStrictEqual(boardRows(GROUPS, ITEMS, { filter: 'ai', running: [14] }).map((r) => r.group.key), ['solo-P2']);
-    assert.deepStrictEqual(boardRows(GROUPS, ITEMS, { filter: 'stop' }), []);
+    assert.deepStrictEqual(tableRows(GROUPS, ITEMS, { filter: 'human' }).map((r) => r.group.key), ['10']);
+    assert.deepStrictEqual(tableRows(GROUPS, ITEMS, { filter: 'ai', running: [14] }).map((r) => r.group.key), ['solo-P2']);
+    assert.deepStrictEqual(tableRows(GROUPS, ITEMS, { filter: 'stop' }), []);
     // 子に当たったまとまりは、当たった子だけを開いて見せる
-    const q = boardRows(GROUPS, ITEMS, { query: 'review' });
+    const q = tableRows(GROUPS, ITEMS, { query: 'review' });
     assert.deepStrictEqual(q.map((r) => r.type), ['epic', 'kid']);
     assert.strictEqual(q[0].open, true);
     assert.strictEqual(q[1].item.issue, 11);
     // 番号（# 付きでも）
-    assert.deepStrictEqual(boardRows(GROUPS, ITEMS, { query: '#14' }).map((r) => r.type + (r.item ? r.item.issue : '')), ['epic', 'kid14']);
+    assert.deepStrictEqual(tableRows(GROUPS, ITEMS, { query: '#14' }).map((r) => r.type + (r.item ? r.item.issue : '')), ['epic', 'kid14']);
     // まとまりそのものに当たれば、閉じたまま出す
-    assert.deepStrictEqual(boardRows(GROUPS, ITEMS, { query: '10' }).filter((r) => r.type === 'epic').map((r) => r.open), [false]);
+    assert.deepStrictEqual(tableRows(GROUPS, ITEMS, { query: '10' }).filter((r) => r.type === 'epic').map((r) => r.open), [false]);
 });
 
 // 札の混ざったまとまり（#2821）。13 は AI が作業中、16 は依存待ち、17 は止まった
@@ -199,37 +195,37 @@ const shape = (rows) => rows.map((r) => r.type + ':' + (r.item ? r.item.issue : 
 
 test('boardRows: チップで絞ると、子の行もその札のものだけを出す（#2821）', () => {
     const open = ['10', '20', 'solo-P2'];
-    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', open, running: [13] })),
+    assert.deepStrictEqual(shape(tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', open, running: [13] })),
         ['epic:10', 'kid:11', 'kid:12', 'epic:20', 'epic:solo-P2', 'kid:30']);
-    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open, running: [13, 31] })),
+    assert.deepStrictEqual(shape(tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open, running: [13, 31] })),
         ['epic:10', 'kid:13', 'epic:solo-P2', 'kid:31']);
-    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'stop', open, running: [13] })),
+    assert.deepStrictEqual(shape(tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'stop', open, running: [13] })),
         ['epic:10', 'kid:17']);
     // EPIC の行の札・見出しの件数は、いまの意味のまま（まとまり全体）
-    const ai = boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open, running: [13] });
+    const ai = tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open, running: [13] });
     assert.strictEqual(ai[0].sem.key, 'stop');
-    assert.strictEqual(ai[0].humanN, 3);
+    assert.strictEqual(ai[0].humanN, 2, 'worker が動いている 13 は、🙋 があっても数えない（#6060）');
 });
 
 test('boardRows: EPIC だけが当たるまとまりは、EPIC の行だけ（空の行を出さない・#2821）', () => {
-    const rows = boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', open: ['20'] });
+    const rows = tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', open: ['20'] });
     assert.deepStrictEqual(shape(rows), ['epic:10', 'epic:20', 'epic:solo-P2']);
     // 「すべて」のときの空のまとまりは、いまのまま空の行を出す
     const g = [{ key: '40', epic: 40, title: 'EPIC: G', running: [], waitingHuman: [], pendingDecisions: 0, total: 0, done: 0, items: [] }];
-    assert.deepStrictEqual(shape(boardRows(g, [{ issue: 40, title: 'EPIC: G', hitl: true }], { open: ['40'] })), ['epic:40', 'empty:40']);
+    assert.deepStrictEqual(shape(tableRows(g, [{ issue: 40, title: 'EPIC: G', hitl: true }], { open: ['40'] })), ['epic:40', 'empty:40']);
 });
 
 test('boardRows: 「EPIC に属さない」のまとまりは、当たる子が無ければ出さない（#2821）', () => {
-    const rows = boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open: ['solo-P2'], running: [13] });
+    const rows = tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open: ['solo-P2'], running: [13] });
     assert.deepStrictEqual(shape(rows), ['epic:10']);
 });
 
 test('boardRows: チップと探す欄の文字を組み合わせると、両方に当たる子だけを出す（#2821）', () => {
     // 「kid」は 16・17・21 に当たるが、人間の番ではない
-    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', query: 'kid' })), []);
-    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'stop', query: 'kid' })), ['epic:10', 'kid:17']);
+    assert.deepStrictEqual(shape(tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', query: 'kid' })), []);
+    assert.deepStrictEqual(shape(tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'stop', query: 'kid' })), ['epic:10', 'kid:17']);
     // まとまりそのものに当たったら、開いたときにチップに当たる子だけを出す
-    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', query: '#10', open: ['10'], running: [13] })),
+    assert.deepStrictEqual(shape(tableRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', query: '#10', open: ['10'], running: [13] })),
         ['epic:10', 'kid:11', 'kid:12']);
 });
 
@@ -473,7 +469,7 @@ test('matchesQuery: Issue の番号・PR の番号・ブランチ・題名で当
 
 test('boardRows: PR の番号で探すと、その Issue の行を開いて見せる（#2601）', () => {
     const items = ITEMS.map((it) => (it.issue === 14 ? Object.assign({}, it, { prs: [{ number: 2513 }] }) : it));
-    const rows = boardRows(GROUPS, items, { query: '#2513' });
+    const rows = tableRows(GROUPS, items, { query: '#2513' });
     assert.deepStrictEqual(rows.map((r) => r.type + (r.item ? r.item.issue : '')), ['epic', 'kid14']);
     assert.strictEqual(rows[0].open, true);
 });
@@ -513,18 +509,18 @@ test('recommendedSummary: 推奨の無い問いは飛ばす。どれにも無け
 
 // === 🙋 があっても依存（autopilot-after）が解けていなければ依存待ち（#2970） ===
 
-test('itemSem: 🙋 + 依存が未完了 → 依存待ち / 依存が解けた → 人間の番', () => {
+test('表の番（boardTurns）: 🙋 + 依存が未完了 → 依存待ち / 依存が解けた → 人間の番', () => {
     const base = { issue: 2881, status: 'Sprint Backlog', hitl: true };
-    assert.deepStrictEqual(itemSem(Object.assign({}, base, { waitReason: 'waiting', waiting: true }), []), { key: 'idle', label: '依存待ち' });
-    assert.deepStrictEqual(itemSem(Object.assign({}, base, { waitReason: 'go', waiting: false }), []), { key: 'human', label: '人間の番' });
+    assert.deepStrictEqual(semOf(Object.assign({}, base, { waitReason: 'waiting', waiting: true }), []), { key: 'idle', label: '依存待ち' });
+    assert.deepStrictEqual(semOf(Object.assign({}, base, { waitReason: 'go', waiting: false }), []), { key: 'human', label: '人間の番' });
     // 人間の作業（Backlog + 🙋）も同じ
-    const hand = { issue: 2884, status: 'Backlog', hitl: true };
-    assert.strictEqual(itemSem(Object.assign({}, hand, { waitReason: 'waiting', waiting: true }), []).key, 'idle');
-    assert.strictEqual(itemSem(Object.assign({}, hand, { waitReason: 'hand' }), []).key, 'human');
+    const hand = { issue: 2884, status: 'Backlog', hitl: true, lookDate: '2027-01-01' };
+    assert.strictEqual(semOf(Object.assign({}, hand, { waitReason: 'waiting', waiting: true }), []).key, 'idle');
+    assert.strictEqual(semOf(Object.assign({}, hand, { waitReason: 'hand' }), []).key, 'human');
     // 理由の無い古い daemon では ⏳ を見る
-    assert.strictEqual(itemSem(Object.assign({}, base, { waiting: true }), []).key, 'idle');
+    assert.strictEqual(semOf(Object.assign({}, base, { waiting: true }), []).key, 'idle');
     // レビューの 🙋 に古い ⏳ が残っていても、理由がレビューなら人間の番
-    assert.strictEqual(itemSem({ issue: 3, status: 'Review', hitl: true, waiting: true, waitReason: 'review' }, []).key, 'human');
+    assert.strictEqual(semOf({ issue: 3, status: 'Review', hitl: true, waiting: true, waitReason: 'review' }, []).key, 'human');
 });
 
 test('inboxModel: 🙋 + 依存が未完了の Issue は人間待ちに出さない。解けたら出す', () => {
@@ -540,14 +536,6 @@ test('inboxModel: 🙋 + 依存が未完了の Issue は人間待ちに出さな
     assert.deepStrictEqual(inboxModel({ items: solved, humanWait }, null).waits.map((w) => w.issue), [2881, 2884, 2885]);
 });
 
-test('epicSem: 依存待ちの子は 🙋 があっても人間の番に数えない', () => {
-    const g = { running: [], waitingHuman: [{ waitReason: 'waiting' }], pendingDecisions: 0, total: 2, done: 0 };
-    const kid = { issue: 2881, status: 'Sprint Backlog', hitl: true, waiting: true, waitReason: 'waiting' };
-    assert.strictEqual(epicSem(g, [kid], []).key, 'idle');
-    assert.strictEqual(epicSem(Object.assign({}, g, { waitingHuman: [{ waitReason: 'go' }] }),
-        [Object.assign({}, kid, { waiting: false, waitReason: 'go' })], []).key, 'human');
-});
-
 test('boardRows: 依存待ちの 🙋 の子は「人間の番」のチップに出さず、人間の番の数にも入れない（#2970）', () => {
     const items = [
         { issue: 2876, title: 'EPIC', kind: 'EPIC', status: 'In Progress' },
@@ -556,11 +544,11 @@ test('boardRows: 依存待ちの 🙋 の子は「人間の番」のチップに
     ];
     const groups = [{ key: '2876', epic: 2876, title: 'EPIC', running: [], waitingHuman: [{ waitReason: 'waiting' }, { waitReason: 'waiting' }],
         pendingDecisions: 0, total: 2, done: 0, items: [{ issue: 2881 }, { issue: 2884 }] }];
-    assert.deepStrictEqual(boardRows(groups, items, { filter: 'human', open: ['2876'] }), []);
-    const all = boardRows(groups, items, { filter: 'all', open: ['2876'] });
+    assert.deepStrictEqual(tableRows(groups, items, { filter: 'human', open: ['2876'] }), []);
+    const all = tableRows(groups, items, { filter: 'all', open: ['2876'] });
     assert.strictEqual(all[0].sem.key, 'idle');
     assert.strictEqual(all[0].humanN, 0);
-    assert.deepStrictEqual(all.filter((r) => r.item).map((r) => r.sem.label), ['依存待ち', '依存待ち']);
+    assert.deepStrictEqual(all.filter((r) => r.item).map((r) => r.sem.label), ['依存待ち', 'まだ出さない作業']);
 });
 
 // 閉じた EPIC の行も、処理中の子が画面に出ていなければ行全体を光らせる（#3531）
@@ -579,25 +567,25 @@ test('boardRows: 閉じた EPIC は処理中の子があれば aiRun、開くと
         { issue: 40, title: 'EPIC: G', kind: 'EPIC', status: 'In Progress' },
         { issue: 41, title: 'run kid', status: 'In Progress', parent: { number: 40 } },
         { issue: 42, title: 'other kid', status: 'Sprint Backlog', parent: { number: 40 } },
-        { issue: 43, title: 'blocked kid', status: 'Blocked', parent: { number: 40 } },
+        { issue: 43, title: 'blocked kid', status: 'Blocked', hitl: true, parent: { number: 40 } },
     ];
     const groups = [{ key: '40', epic: 40, title: 'EPIC: G', running: [{ issue: 41 }], waitingHuman: [], pendingDecisions: 0,
         total: 2, done: 0, items: [{ issue: 41 }, { issue: 42 }] }];
-    const closed = boardRows(groups, items, { running: [41] });
+    const closed = tableRows(groups, items, { running: [41] });
     assert.strictEqual(closed[0].aiRun, true);
-    const opened = boardRows(groups, items, { running: [41], open: ['40'] });
+    const opened = tableRows(groups, items, { running: [41], open: ['40'] });
     assert.strictEqual(opened[0].aiRun, false);
     // 開いていても、文字の絞り込みで処理中の子が隠れていれば EPIC を光らせる
-    const q = boardRows(groups, items, { running: [41], query: 'other' });
+    const q = tableRows(groups, items, { running: [41], query: 'other' });
     assert.strictEqual(q[0].open, true);
     assert.strictEqual(q[0].aiRun, true);
     // 処理中の子が無ければ光らせない
-    assert.strictEqual(boardRows(groups.map((g) => Object.assign({}, g, { running: [] })), items, { running: [] })[0].aiRun, false);
+    assert.strictEqual(tableRows(groups.map((g) => Object.assign({}, g, { running: [] })), items, { running: [] })[0].aiRun, false);
     // EPIC そのものだけが動いている（分解など）ときは、子ではないので光らせない
-    assert.strictEqual(boardRows(groups.map((g) => Object.assign({}, g, { running: [{ issue: 40 }] })), items, { running: [40] })[0].aiRun, false);
+    assert.strictEqual(tableRows(groups.map((g) => Object.assign({}, g, { running: [{ issue: 40 }] })), items, { running: [40] })[0].aiRun, false);
     // 止まった子があるまとまり（札が stop）は、sub-issue の行と同じく光らせない
     const g2 = [Object.assign({}, groups[0], { items: [{ issue: 41 }, { issue: 43 }] })];
-    assert.strictEqual(boardRows(g2, items, { running: [41] })[0].aiRun, false);
+    assert.strictEqual(tableRows(g2, items, { running: [41] })[0].aiRun, false);
 });
 
 test('boardRows: 「EPIC に属さない」のまとまりも、閉じていて動いている Issue が隠れていれば aiRun（#3531）', () => {
@@ -607,6 +595,6 @@ test('boardRows: 「EPIC に属さない」のまとまりも、閉じていて�
     ];
     const groups = [{ key: 'solo-P2', epic: null, solo: true, title: 'EPIC に属さない · P2', running: [{ issue: 51 }], waitingHuman: [],
         pendingDecisions: 0, total: 2, done: 0, items: [{ issue: 51 }, { issue: 52 }] }];
-    assert.strictEqual(boardRows(groups, items, { running: [51] })[0].aiRun, true);
-    assert.strictEqual(boardRows(groups, items, { running: [51], open: ['solo-P2'] })[0].aiRun, false);
+    assert.strictEqual(tableRows(groups, items, { running: [51] })[0].aiRun, true);
+    assert.strictEqual(tableRows(groups, items, { running: [51], open: ['solo-P2'] })[0].aiRun, false);
 });

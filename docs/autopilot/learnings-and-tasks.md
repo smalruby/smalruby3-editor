@@ -29,6 +29,7 @@ PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR �
 | `monitor-answer` | モニターの質問で、おすすめ（`recommended`）と違う選択肢・メモだけの答えを選んだとき | daemon の `POST /answer`（答えを書けたあと・`answerHttpContext` の `onAnswered`） | `intent` |
 | `judgment-check` | もうためない（AI の迷った判断を人間に確かめるやりとりは 2026-12-29 にやめた・#4576）。前にためた学びの出どころとして残る | — | `review` |
 | `address-review` | address-review が人間の Request changes・行コメントを扱ったとき | worker の結果の `learningDrafts`（daemon が結果を反映したあと・`recordResultDrafts`） | `review` |
+| `screen-switch` | 人間が「PR を見る」の行を画面の確認に替えたとき（もとの分け方と理由を添える。1 つの PR で 1 回） | daemon の `POST /screen-check/switch`（`recordScreenSwitchDraft`） | `review` |
 | `manual` | 人の手でためたもの（出どころの無い古い学びも） | `autopilot-learn`・`POST /learnings` | 指定どおり |
 
 - **同じ答えを 2 度ためない**: 出どころと ref（例 `#<EPIC>/r<round>/R2`・`#<Issue>/r<round>/<質問 ID>`・`#<Issue>/review:<id>`）の鍵を
@@ -140,7 +141,7 @@ autopilot-task-builtin: seo-monthly        # 組みこみのタスクだけ。�
 - **質問・頼みが返ったら**、中身を結果のコメントに書き、🙋 を付けて開いたまま残す。人間が GitHub でコメントして答え、🙋 を外すと、同じ回の続きを行う。
 - **ホストでしかできない作業**（`autopilot-task-where: host`、または worker が `assist` の `kind:"host"` を返したとき）は、worker が指示書を書き、
   daemon が結果のコメントに指示書のパス・sha256・ホストの Claude に貼る文を載せて 🙋 で待つ。人間がホストの Claude に貼り、`RESULT.md` ができたら
-  GitHub で 🙋 を外す。worker が `RESULT.md` を確かめ、daemon がその回を済みにする（一度きりは閉じ、定期は次の予定へ）。
+  GitHub で 🙋 を外す（モニターの操作は Bot の名義になるので受け付けない）。worker が `RESULT.md` を確かめ、daemon がその回を済みにする（一度きりは閉じ、定期は次の予定へ）。
   それまで、同じ回をもう一度頼まず、次の回も重ねない。
   - **`RESULT.md` が無いまま** 🙋 が外れたら、worker を起こさずに 🙋 を付け直し、「結果がありません」と 1 度だけコメントする（できたら、また外す）。
   - `RESULT.md` なしで進めたい・頼みを取り下げたいときは、そのコメントのあとに、どうするかを書いてから 🙋 を外す。

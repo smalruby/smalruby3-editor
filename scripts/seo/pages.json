@@ -23,6 +23,7 @@
         { "path": "/guide/blocks-and-ruby/", "source": "guide/blocks-and-ruby/index.html" },
         { "path": "/guide/artec-robo/", "source": "guide/artec-robo/index.html" },
         { "path": "/guide/kirakira-ruby/", "source": "guide/kirakira-ruby/index.html" },
+        { "path": "/guide/high-school-joho/", "source": "guide/high-school-joho/index.html" },
         { "path": "/mesh-self-sensor.html", "source": "packages/scratch-gui/pages/mesh-self-sensor.html" }
     ],
     "exclude": [
@@ -31,6 +32,7 @@
         { "path": "/assignments/chat-2027/", "reason": "生徒向けの単元の入口。先生が配る URL から開くもので、検索の着地は先生用のページにする" },
         { "path": "/assignments/sensor-control/", "reason": "生徒向けの単元の入口。先生が配る URL から開くもので、検索の着地は先生用のページにする" },
         { "path": "/assignments/koshien/", "reason": "生徒向けの単元の入口。先生が配る URL から開くもので、検索の着地は先生用のページにする" },
+        { "path": "/play/", "reason": "共有された作品を動かすスマホのページ（noindex）。QR コードか合言葉で開く" },
         { "path": "/404.html", "reason": "見つからないときのページ（noindex）" },
         { "path": "/auth-redirect.html", "reason": "ログインの戻り先（robots.txt で止める）" },
         { "path": "/privacy-policy.html", "reason": "法的な文書。検索で集める対象ではない（止めはしない）" },

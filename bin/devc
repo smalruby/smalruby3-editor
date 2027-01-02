@@ -119,7 +119,6 @@ app_container() { # $1: ps の追加の引数（-a で止まっているもの�
 }
 
 # このプロセスが、この workspace のポートのトンネル（-L）か。pid は使い回されるので、pid だけを信じない。
-# tools/host-playwright-mcp.sh も同じ workspace で devc-tunnel.mjs -R を動かすので、それとは分ける。
 tunnel_args_match() { # $1: コマンド行
     [[ "$1" == *"devc-tunnel.mjs --workspace-folder ${WS_REAL} -L "* ]]
 }
@@ -186,10 +185,14 @@ start_tunnel() { # $1: soft なら、起動しなくても止まらずに警告�
     echo "devc: トンネル: ${FORWARD_PORTS}（ホストの 127.0.0.1 → コンテナ。ログ ${TUNNEL_LOG}）"
 }
 
-# ホストの Chrome 用の MCP が動いていなければ、起動のしかたを 1 行だけ知らせる。起動の順番は問わないので、止めない。
-hint_host_playwright() { # $1: ポート（既定 8931 = tools/host-playwright-mcp.sh の既定）
-    if (exec 3<>"/dev/tcp/127.0.0.1/${1:-8931}") 2>/dev/null; then return 0; fi
-    echo "devc: ホストの Chrome を AI に使わせるときは、別の端末で tools/host-playwright-mcp.sh を起動する（あとからでよい）"
+# コンテナの Claude の管理用の設定を、控えのディレクトリに置く（compose.yml が /etc/claude-code に読むだけで渡す）。
+# 共有の checkout のファイルは使わない（コンテナから書きかえられるので、origin/develop のものを取り出す）。
+put_claude_settings() {
+    local dir="${CONF_DIR}/claude-code"
+    mkdir -p "${dir}"
+    git -C "${HOST_CLONE}" show "origin/develop:.devcontainer/claude-managed-settings.json" >"${dir}/managed-settings.json.tmp" \
+        || fail "origin/develop に .devcontainer/claude-managed-settings.json が無い"
+    mv "${dir}/managed-settings.json.tmp" "${dir}/managed-settings.json"
 }
 
 has_tty() { [[ -t 0 && -t 1 ]]; }
@@ -435,6 +438,7 @@ cmd_up() {
     fi
 
     check_shared_checkout
+    put_claude_settings
 
     [[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
     GH_TOKEN=$(head -1 "${TOKEN_FILE}")
@@ -503,7 +507,6 @@ cmd_up() {
         fail "確かめに外れたので ${PROJECT} を止めた（上の NG の行を見る）"
     fi
     start_tunnel
-    hint_host_playwright
     [[ -z "${ENTER}" ]] || enter_workspace "${ENTER}"
 }
 

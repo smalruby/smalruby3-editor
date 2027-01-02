@@ -193,7 +193,7 @@ const issue = async (token: string, classroomId = 'c1', body: Row = {}) => {
   upload(created.body.uploadUrl);
   const done = await complete(token, created.body.shareId, classroomId);
   expect(done.status).toBe(200);
-  return done.body as { shareId: string; code: string; projectName: string; expiresAt: string };
+  return done.body as { shareId: string; code: string; projectName: string; expiresAt: string; meshDomain: string };
 };
 
 const expectOpen = async (share: { shareId: string; code: string }) => {
@@ -231,7 +231,7 @@ describe('出して、開く', () => {
     const opened = await call('POST', '/play/open', undefined, { id: share.shareId });
     expect(opened.body).toEqual({ projectName: 'ねこのゲーム', expiresAt: share.expiresAt });
     const started = await call('POST', '/play/start', undefined, { id: share.shareId });
-    expect(Object.keys(started.body).sort()).toEqual(['expiresAt', 'projectName', 'projectUrl']);
+    expect(Object.keys(started.body).sort()).toEqual(['expiresAt', 'meshDomain', 'projectName', 'projectUrl']);
     expect(started.body.projectUrl).toContain('op=GetObjectCommand&exp=120');
   });
 
@@ -256,7 +256,9 @@ describe('出して、開く', () => {
     const token = await join();
     const share = await issue(token);
     for (const path of ['/play/open', '/play/start']) {
-      const { raw } = await call('POST', path, undefined, { id: share.shareId });
+      const res = await call('POST', path, undefined, { id: share.shareId });
+      // ドメインは乱数なので、短い値（c1 など）が偶然入ることがある。別のテストで確かめる。
+      const raw = res.raw.replace(share.meshDomain, '');
       for (const secret of ['abc234', 'ひみつ', 'seat', CSID, token, 'c1', 'g1']) expect(raw).not.toContain(secret);
     }
   });
@@ -266,6 +268,62 @@ describe('出して、開く', () => {
     const put = mockSign.mock.calls.map(c => c[1]).find(c => c.constructor.name === 'PutObjectCommand');
     expect(put.input.Key).toBe(`play/${created.body.shareId}/project.sb3`);
     expect(put.input.ContentLength).toBe(4321);
+  });
+});
+
+describe('QR コード 1 つに 1 つの、メッシュのドメイン（#6021）', () => {
+  const start = async (share: { shareId: string; code: string }) => [
+    await call('POST', '/play/start', undefined, { id: share.shareId }),
+    await call('POST', '/play/code/start', undefined, { code: share.code }),
+  ];
+
+  test('出した人・QR の値で開いた人・合言葉で開いた人に、同じドメインが届く', async () => {
+    for (const token of [await join(), TEACHER]) {
+      const share = await issue(token);
+      // メッシュが受け取れる形（scratch3_mesh_v2/utils.js の validateDomain）
+      expect(share.meshDomain).toMatch(/^[a-zA-Z0-9-._]{1,256}$/);
+      expect((await start(share)).map(r => r.body.meshDomain)).toEqual([share.meshDomain, share.meshDomain]);
+      // 確定を 2 回呼んでも変わらない
+      expect((await complete(token, share.shareId)).body.meshDomain).toBe(share.meshDomain);
+    }
+  });
+
+  test('ドメインから、QR の値・合言葉・クラスの値が分からない', async () => {
+    const share = await issue(await join());
+    expect(share.meshDomain).toMatch(/^[0-9a-f]{32}$/);
+    const hex = Buffer.from(share.shareId, 'base64url').toString('hex');
+    for (const value of [share.shareId, hex, share.code, 'abc234', CSID]) {
+      expect(share.meshDomain).not.toContain(value);
+    }
+  });
+
+  test('出し直すと変わる', async () => {
+    const token = await join();
+    const first = await issue(token);
+    const second = await issue(token);
+    expect(second.meshDomain).toMatch(/^[0-9a-f]{32}$/);
+    expect(second.meshDomain).not.toBe(first.meshDomain);
+  });
+
+  test('この変更の前に出した記録は、ドメインなしで、いままでどおり開ける', async () => {
+    const token = await join();
+    const share = await issue(token);
+    tables[SHARES].forEach(row => delete row.meshDomain);
+    await expectOpen(share);
+    for (const res of [...await start(share), await complete(token, share.shareId)]) {
+      expect(res.status).toBe(200);
+      expect(res.body).not.toHaveProperty('meshDomain');
+    }
+  });
+
+  test('題だけを返す open と、開けない作品では返さない', async () => {
+    const token = await join();
+    const share = await issue(token);
+    for (const [path, body] of [['/play/open', { id: share.shareId }], ['/play/code/open', { code: share.code }]] as const) {
+      expect((await call('POST', path, undefined, body)).raw).not.toContain(share.meshDomain);
+    }
+    await call('DELETE', '/classrooms/c1/play-share', token);
+    await expectClosed(share);
   });
 });
 
@@ -557,11 +615,19 @@ describe('期限の数字', () => {
   });
 });
 
-test('回数の制限は、合言葉と QR で分かれている', async () => {
+test('合言葉は、同じ IP の 40 人が 1 分のうちに開いて始められる。201 回めは止まり、QR と別の IP には影響しない', async () => {
   const share = await issue(await join());
-  let last = 0;
-  for (let i = 0; i < 31; i++) last = (await call('POST', '/play/code/open', undefined, { code: 'aaaaaaaa' })).status!;
-  expect(last).toBe(429);
+  const statuses: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    for (const path of ['/play/code/start', '/play/code/open']) {
+      statuses.push((await call('POST', path, undefined, { code: share.code })).status!);
+    }
+  }
+  expect(statuses).toEqual(Array(80).fill(200));
+  // 外れの合言葉も同じ回数に数える（総当たりを止める）。
+  const wrong = () => call('POST', '/play/code/open', undefined, { code: 'aaaaaaaa' });
+  for (let i = 81; i <= 200; i++) expect((await wrong()).status).toBe(404);
+  expect((await wrong()).status).toBe(429);
   expect((await call('POST', '/play/open', undefined, { id: share.shareId })).status).toBe(200);
   expect((await call('POST', '/play/code/open', undefined, { code: share.code }, '10.9.9.9')).status).toBe(200);
 });

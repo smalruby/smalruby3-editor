@@ -186,12 +186,9 @@ test('renderHumanWaitsHtml: タイトル等は escape する', () => {
     assert.ok(!xss.includes('<b>x</b>') && !xss.includes('"><x'));
 });
 
-test('MONITOR_HTML: Issues の「いま」は作業机の札か人間待ちの理由の言葉（#2934）', () => {
-    // 人間待ちのまとめは「作業机」の行（monitor-inbox.js の inboxModel）に移した（#2404）
-    assert.match(MONITOR_HTML, /HUMAN_WAIT_REASONS\.find\(\(x\) => x\.key === it\.waitReason\)/);
+test('MONITOR_HTML: Issues の「いま」は作業机の札の言葉（#2934・#6060）', () => {
+    // 人間待ちのまとめは「作業机」の行（monitor-inbox.js の inboxModel）に移した（#2404）。だれの番かも作業机・流れから写す（monitor-board.js）
     assert.match(MONITOR_HTML, /function inboxModel\(board, learnings\)/);
-    const script = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + 8, MONITOR_HTML.lastIndexOf('</script>'));
-    const m = script.match(/const HUMAN_WAIT_REASONS = (.*);/);
-    assert.ok(m, 'HUMAN_WAIT_REASONS が埋め込まれている');
-    assert.deepStrictEqual(JSON.parse(m[1]), HUMAN_WAIT_REASONS);
+    assert.match(MONITOR_HTML, /w\.tag\.label\) \|\| sem\.now/);
+    assert.doesNotMatch(MONITOR_HTML, /HUMAN_WAIT_REASONS/);
 });

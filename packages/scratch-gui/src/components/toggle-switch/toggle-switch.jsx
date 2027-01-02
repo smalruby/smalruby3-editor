@@ -24,7 +24,8 @@ const SwitchTrack = () => (
  * @param {Function} props.onBlur - Called when it loses the focus.
  * @param {Function} props.onKeyDown - Called when a key is pressed on it.
  * @param {Function} props.onKeyUp - Called when a key is released on it.
- * @param {string} props.size - `medium` (32px high, a toolbar) or `small` (24px high, a row of texts).
+ * @param {string} props.size - `medium` (32px high, a toolbar), `small` (24px high, a row of texts) or `form`
+ *   (a setting of a form, in the action blue).
  * @returns {React.ReactElement} The switch.
  */
 const ToggleSwitch = ({
@@ -74,7 +75,11 @@ const ToggleSwitch = ({
         <button
             {...buttonProps}
             aria-checked={Boolean(checked)}
-            className={classNames(styles.switch, { [styles.small]: size === 'small' }, className)}
+            className={classNames(
+                styles.switch,
+                { [styles.small]: size === 'small', [styles.form]: size === 'form' },
+                className,
+            )}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
@@ -94,7 +99,7 @@ ToggleSwitch.propTypes = {
     onBlur: PropTypes.func,
     onKeyDown: PropTypes.func,
     onKeyUp: PropTypes.func,
-    size: PropTypes.oneOf(['medium', 'small']),
+    size: PropTypes.oneOf(['medium', 'small', 'form']),
 };
 
 export { SwitchTrack, ToggleSwitch as default };

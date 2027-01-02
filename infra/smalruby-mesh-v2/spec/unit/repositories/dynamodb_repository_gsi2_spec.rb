@@ -53,5 +53,23 @@ RSpec.describe DynamoDBRepository do
 
       repository.save_group(group)
     end
+
+    it "unlisted のグループは GSI2属性を書かない（名前でさがしても出てこない）" do
+      group = Group.new(
+        id: "unlisted-id",
+        name: "スマホ",
+        host_id: "host-a",
+        domain: "abc123",
+        created_at: "2027-01-01T00:00:00Z",
+        unlisted: true
+      )
+
+      expect(dynamodb_client).to receive(:put_item) do |args|
+        expect(args[:item]).to include("gsi_pk" => "GROUP#unlisted-id", "name" => "スマホ")
+        expect(args[:item].keys).not_to include("gsi2_pk", "gsi2_sk")
+      end
+
+      repository.save_group(group)
+    end
   end
 end

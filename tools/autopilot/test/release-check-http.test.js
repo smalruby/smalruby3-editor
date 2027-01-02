@@ -11,6 +11,7 @@ const {
 const { refreshBoardAndProjectTrackers } = require('../src/daemon');
 const rc = require('../src/release-check');
 const { TRACKING_LABEL } = require('../src/phases');
+const { withoutComments } = require('./helpers/page-script');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const cfg = { repo: 'o/r', projectId: 'P', fields: {}, assignee: 'takaokouji' };
@@ -151,7 +152,7 @@ test('releaseCheckViewOnce: 観点とプレビューを返し、プレビュー�
 function reviewDeps(comments, posted, released) {
     return {
         readToken: async () => 'r', botToken: async () => 'b',
-        listIssueComments: async () => comments,
+        listIssueComments: async () => comments, getIssueMeta: async () => ({ state: 'OPEN', labels: ['🙋 HITL'] }), getPrInfo: async () => ({ merged: false }),
         postIssueComment: async (repo, n, body) => posted.push({ n, body }),
         releaseHumanGate: async (issue) => { released.push(issue); return { ok: true }; },
     };
@@ -172,7 +173,8 @@ test('releaseReviewOnce: 結果を Bot で書いてから 🙋 を外す・押�
     assert.deepEqual(rc.parseReleaseReview(posted[0].body).results, body.results);
     assert.deepEqual(released, [10]);
     assert.equal(ticked, 1);
-    // 🙋 を外すのに失敗して押し直した: 同じ round の結果はもう書かない
+    // 🙋 を外すのに失敗して押し直した: 同じ round の結果はもう書かない（渡した記録は、板では 🙋 が戻ると消える）
+    state.board.items[0].hitl = true;
     const again = await releaseReviewOnce(ctx, body, reviewDeps([{ id: 7, body: CHECK, user: bot }, { id: 8, body: posted[0].body, user: bot }], posted, released));
     assert.equal(again.body.action, 'skip');
     assert.equal(posted.length, 1);
@@ -278,7 +280,7 @@ test('postReleasePageAnswer: 確認ページに出ていた決定待ちの題を
     };
     assert.equal((await postReleasePageAnswer({ cfg }, { issue: 10, answer }, deps)).action, 'post');
     assert.deepEqual(rc.parseReleaseReview(posted[0]).shownDecisions, ['添字', '色'], '答えていない「色」も残す');
-    assert.doesNotMatch(posted[0].split(/<!--[\s\S]*?-->/).join('\n'), /色/, '人間向けの本文には出さない');
+    assert.doesNotMatch(withoutComments(posted[0]), /色/, '人間向けの本文には出さない');
 });
 
 test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは書かない', async () => {
@@ -384,6 +386,14 @@ test('releaseAiRedoOnce: 🙋 待ちの Release Check でない・AI の回・�
     const busy = ctxOf(trackerItem());
     busy.state.running = new Map([[10, {}]]);
     assert.equal((await releaseAiRedoOnce(busy, '10', deps([]))).body.code, 'busy');
+    // 止まった EPIC は、🙋 を外しても AI が動かない（#6089）。受けられる会話でも、目印を書かず 🙋 も外さない
+    const human1 = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ng' }], comment: '', source: 'page' });
+    const talk = [CHECK, human1, rc.releaseResultMarker(1), rc.releaseCheckMarker(2)].map((body, i) => ({ id: i + 1, body, user: bot }));
+    for (const status of ['Blocked', 'Review', 'Backlog']) {
+        const r = await releaseAiRedoOnce(ctxOf(trackerItem({ status })), '10', deps(talk));
+        assert.deepEqual([r.status, r.body.code, r.body.notNow], [409, 'halted', true], status);
+        assert.match(r.body.message, /作業机の #10 の行から/);
+    }
     assert.equal(posted.length, 0);
     assert.equal(released.length, 0);
 });
@@ -396,8 +406,8 @@ test('答えを AI に渡すと記録が残り、読み始める前なら取り�
     const state = { board: { items: [item] }, running: new Map() };
     const ctx = { cfg, state, log: () => {}, now: () => 1000 };
     const deps = {
-        botToken: async () => 't', readToken: async () => 'r', getIssueLabels: async () => ['🙋 HITL'], findPrForIssue: async () => null,
-        editLabels: async (_r, _n, _k, e) => { edits.push(e); }, postIssueComment: async (_r, _n, body) => { posted.push(body); },
+        botToken: async () => 't', readToken: async () => 'r', getIssueMeta: async () => ({ state: 'OPEN', labels: ['🙋 HITL'] }), findPrForIssue: async () => null,
+        listIssueComments: async () => [], editLabels: async (_r, _n, _k, e) => { edits.push(e); }, postIssueComment: async (_r, _n, body) => { posted.push(body); },
     };
     assert.equal((await delegateOnce(ctx, { issue: 10 }, deps)).status, 200);
     assert.match(posted[0], /^<!-- autopilot-release-handover state=sent -->/);
