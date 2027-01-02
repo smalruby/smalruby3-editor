@@ -9,6 +9,7 @@
  */
 
 const { talkAsk, talkPlace, talkPlaceKey, talkChoices, talkFields, talkOptions } = require('./monitor-talk');
+const { talkSwap } = require('./talk-public');
 const { withPaste } = require('./talk-host');
 const { startInquiry, dropInquiry } = require('./talk-inquiry');
 
@@ -398,6 +399,7 @@ function looksSimilar(a, b) {
  * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ（分けたものなら、その全部）。
  * まだ読んでいないもの（公開しない言葉があるか分からない）と、印の残ったものは渡さない。すぐ前の 1 つがそれなら、もっと前の話で代えない
  * （「本件」を、ちがう話に当ててしまう）。
+ * 人間が言い換えた言葉は、言い換えたあとの言葉で渡す。
  * @param {object} me いま読むもの
  * @param {object[]} talks 全部（消したものは、もう入っていない）
  */
@@ -414,7 +416,7 @@ function relatedTalks(me, talks) {
     };
     return earlier.filter(canShow).map((t) => ({ t, why: because(t) })).filter((x) => x.why).slice(0, RELATED_MAX)
         .sort((a, b) => a.t.at - b.t.at)
-        .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title, text: t.text.slice(0, LINE_MAX) }));
+        .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title && talkSwap(t.reply.title, t.marks), text: talkSwap(t.text, t.marks).slice(0, LINE_MAX) }));
 }
 
 /**
