@@ -2,7 +2,7 @@
 
 人間がすることを 1 列に集めた左の欄。いちばん上に「次の 1 件」を 1 つだけ大きく出し、残りを「そのあと」に並べる。
 
-- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
+- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-design-view.js`（設計中の枠）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`monitor-design-queue.js`・`monitor-design-queue-view.js`・`design-order-io.js`（次に設計する EPIC）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は次の 1 件とそのあとの 1 列にする」
 - **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[ホストですること](host-guide.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
@@ -31,10 +31,12 @@
 | 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
 | することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数。全部を外したときは「いま出しているものはありません」と、外した件数 | `desk-empty` |
 | 「ホストで進めています」 | ホストの AI が引き取ったもの。数に入れない。［手順を見る］で案内を開ける | `desk-hosting`・`host-open` |
+| 「設計中」の枠 | モニターから設計を頼んだ EPIC があるとき。「次に設計する EPIC」のすぐ上。数には、人間の番のものだけが「次の 1 件」として入る（下の「[設計中の EPIC](#設計中の-epic)」） | `design-card` |
+| 「次に設計する EPIC」 | 板を読めたあと、いつも出す（たたまない）。数に入れない（下の「[次に設計する EPIC](#次に設計する-epic)」） | `design-queue` |
 | 「いまはやらない」 | 外したもの。たたんである。数に入れない。［戻す］で作業机に戻る | `desk-aside`・`desk-aside-back` |
 | 「小さなタスクのいま」 | AI の番・待ち・済みの小さなタスクがあるとき。はじめから開いてある（下の「[小さなタスクのいま](#小さなタスクのいま)」） | `desk-small`・行 `desk-small-row` |
 | 「まだ出さない作業」 | たたんである。いつ出るかを書く | `desk-not-yet` |
-| 「設計ずみで、まだ始めていない EPIC」 | たたんである。設計がまだの EPIC は、右の [EPIC の流れ](epic-flow.md) の設計の列に出す | `desk-design` |
+| 「設計ずみで、まだ始めていない EPIC」 | たたんである。設計がまだの EPIC は「次に設計する EPIC」に出す | `desk-design` |
 | 「人間の番ではない」 | たたんである | `inbox-idle` |
 | 「AI に始めてもらえる（Backlog）」 | たたんである | `inbox-backlog-start` |
 | 開け閉め・閉じた帯・仕切り | 下の「[「作業机」の開け閉めと仕切り](#作業机の開け閉めと仕切り)」 | `inbox-toggle`・`inbox-rail`・`desk-split` |
@@ -82,7 +84,7 @@
 | 人間の作業で、ほかの Issue を待っている | まだ出さない作業 | 「#N のあと」（リリースのあとにするものは「リリースのあと」） |
 | 定期のタスク（Kind=Task）で、次の回を待っている | まだ出さない作業 | 「1/4 に AI の用意ができたら出る」。見張りのタスク（組みこみ）は出さない |
 | 合意ずみで、まだ始めていない EPIC | 設計ずみで、まだ始めていない EPIC | — |
-| 設計がまだの EPIC（本文に `合意:` の行が無く、Status が Backlog。作り終わっていても同じ） | 右の EPIC の流れの「設計」 | 「設計の順番 N 番め」 |
+| 設計がまだの EPIC（本文に `合意:` の行が無く、Status が Backlog。作り終わっていても同じ） | 「[次に設計する EPIC](#次に設計する-epic)」と、右の EPIC の流れの「設計」 | 「上から N 番め」・「設計の順番 N 番め」 |
 | AI が確かめ中・直し中・設計中・答えを読んでいる EPIC（[印](epic-flow.md#印)） | 右の EPIC の流れ | 「AI が直し中（PR #N）」など |
 | 小さなタスクで、AI の番・ほかの Issue を待っている・マージした | 小さなタスクのいま | 「AI が作業中」「#N のあと」「本番へ出るのを待っています」など |
 | EPIC の子で、始めてよいかの返事が、ほかの Issue を待っている | 人間の番ではない | 何を待っているか |
@@ -114,7 +116,153 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 - EPIC と子は別々に外す。外しても、右の流れのカードは「人間の番」のまま。
 - 止まっている worker は外せない（枠を 1 つふさいでいるため）。
 - 押す直前に新しい用が来ていたら、隠さずに断る（画面で見ていた用を `needs` で送り、daemon がいまの用と比べる）。
+- 設計を待つ並びの EPIC も、［あとで］でここに外せる（設計中なら、止めてから外す）。もともと人間の番ではないので、外しても右の流れは「待ち」のまま。Icebox の EPIC も外せる。設計を頼むと、外した記録は消える。
 - `💤 later`（[あとでやる](issues.md)）とは別のもの。later は、順番を決めずに置く Issue を Issues の表から隠すラベルで、作業机には効かない。
+
+## 次に設計する EPIC
+
+（`monitor-design-queue.js` の `designQueue`・`designOrderNotes`。読み直しは `design-order-io.js`）
+
+設計を待つ EPIC を、GitHub のビュー「① 設計の順番」の順に並べる欄。違うと思ったら GitHub で並べかえて、［同期］ですぐ読み直す。
+
+| 出るもの | 押すと・出る条件 | data-testid |
+|---|---|---|
+| ［同期］ | ビューの順番をすぐ読み直す（`POST /design-order/sync`）。続けて押しても、5 秒のあいだは GitHub を読み直さず、いま読んだばかりだと知らせる | `design-queue-sync` |
+| ［GitHub で並べかえる］ | 設定 `designView` のビューを新しいタブで開く | `design-queue-link` |
+| 「23:40 に読んだ順番」 | いま出している順番を読んだ時刻。きょうでなければ日付も付ける（「1/1 23:40」） | `design-queue-read` |
+| 読めていないこと | 「23:52 に、GitHub のビューを読めませんでした。前に読めた順番で出しています」・「ビューの順番は、まだ 1 度も読めていません。番号の順に出しています」・設定 `designView` が無いこと | `design-queue-problem` |
+| 空なこと | 「ビューの並びに、設計前の EPIC はありません。番号の順に出しています」・「いま、設計を待っている EPIC はありません」 | `design-queue-empty` |
+| 行 | 題名・`#番号`・「ビューのいちばん上」「上から 2 番め」「ビューに無い」 | `design-queue-row`（`data-issue`） |
+| ［設計を頼む］ | どの行にも出す。いちばん上だけ目立つ形。押すとコンテナの AI がストーリーの案を作り始め（`POST /design/ask`）、行は並びから外れて「[設計中](#設計中の-epic)」に移る | `design-ask`（`data-issue`） |
+| ［ストーリーの案まで頼む］ | ほかの EPIC の相談中（ストーリー・見本と基準の段か、検証から戻ってページが出ているとき）は、どの行もこのボタンになる。検証に入ると［設計を頼む］に戻る。案を 1 つ頼んであるあいだは押せない形にし、理由を並びの上に 1 回だけ出す。見本と基準まで進んでやめた設計は、行の中に「いまの相談（#N）のあとで頼めます」 | `design-ask`・`design-queue-slot`・`design-ask-why` |
+| 案だけを頼んだ行 | 並びに残したまま、「ストーリーの案を作っています」・何を待っていて、いつ始まるか・「ストーリーの案ができています」を出す。長い文は、どの幅でも折り返して終わりまで見せる。相談中は人間の番に数えず、［設計を頼む］も押せない。相談が終わると並びから「次の 1 件」「そのあと」の行に移り、［設計を頼む］を押すとすぐページが開く。並びにあるあいだは［設計をやめる］・［あとで］も使える。案作りが止まったら、相談中でも人間の番にして「[設計中](#設計中の-epic)」の枠に出す（［もう一度頼む］・続けて止まったときのホストで続ける道） | `design-ahead`（`data-state` は `making`・`ready`。`stopped` はホストに移ったものだけ） |
+| ほかで設計が進んでいる知らせ | 会話の設計の[印](epic-flow.md#印)（設計中・答え待ち・答えを読んでいる）か、Project の「EPIC なに待ち」に文があるとき。だれが進めているかを行の中に出し、［それでも頼む］か［やめる］を選ぶ | `design-ask-confirm` |
+| ［あとで］ | 押すと並びから外れ、「[いまはやらない](#いまはやらない)」に移る。［戻す］で並びに戻る。GitHub の順番・優先度は変えない。右の流れには「「いまはやらない」に外してあります」と出る | `desk-aside-btn` |
+| 「作りかけあり（見本と基準）」と［続きから頼む］ | やめた・閉じられた設計の続きがあるとき | `design-kept`・`design-ask` |
+| 「このあと · N」 | 4 件めからをたたむ | `design-queue-rest` |
+
+- **並びと番号は、右の[設計の順番](epic-flow.md#設計の順番)と同じ**（`flowModel` の `design`）。何番めかは、設計を待つものの中で数える。
+- 出すのは、合意の行が無い EPIC の全部。Icebox・ほかの Issue を待つもの・「（#N）のフォローアップ」も入れる。閉じたものは出さない。
+  設計中・AI が作業中・答え待ち・止まったものは、並びではなく右の流れ（と作業机の行）に出す。子が人間の番なだけの EPIC は、並びにも残す。
+- 順番を読めた時刻は daemon が持つので、どのブラウザでも同じ。daemon を起動し直すと、次に読めるまで「まだ 1 度も読めていません」になる。
+- 探す欄で絞ると、当たった行だけを全部出す（何番めかは変わらない）。当たらなければ欄を出さない。この欄にだけ当たったときは「当たるものはありません」を出さない。
+
+![次に設計する EPIC（ライト）](../screenshots/monitor-design-queue-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-queue-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-queue-phone.png)
+![ほかで設計が進んでいるとき](../screenshots/monitor-design-queue-owner.png)
+![相談中（ライト）](../screenshots/monitor-design-ahead-ask.png)
+![始まるのを待っているとき（ライト）](../screenshots/monitor-design-ahead-wait-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-ahead-wait-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-ahead-wait-phone.png)
+![案ができたとき（ライト）](../screenshots/monitor-design-ahead-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-ahead-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-ahead-phone.png)
+![相談が終わって人間の番に出たとき](../screenshots/monitor-design-ahead-turn.png)
+![相談のページが 2 つあるとき](../screenshots/monitor-design-both.png)
+![読めなかったとき](../screenshots/monitor-design-queue-error.png)
+
+## 設計中の EPIC
+
+（段と番の判断は `design.js`、検証の判断は `design-verify.js`、渡す判断は `design-handoff.js`、GitHub に書くのは `design-handoff-io.js`、答えの判断は `design-answer.js`、記録と worker は `design-io.js`、見た目は `monitor-design-view.js`、枠の中のページは `design-page.js`）
+
+［設計を頼む］を押した EPIC の、いまの段とだれの番かを、いつも見せる枠。段の移り方は [state-machine.md](../state-machine.md#設計の段と番モニターから頼む設計6126) が正。
+
+| 出るもの | 条件 | data-testid |
+|---|---|---|
+| 番の札 | 「AI の番」「人間の番」「渡した」 | `design-who`（枠の `data-turn`） |
+| 4 つの段 | ストーリー → 見本と基準 → 検証 → autopilot に渡す。済んだ段に「✓」、いまの段は紫の枠と `aria-current="step"`。渡したあとも、最後の段に枠が残る | `data-stage`・`data-state`（`done` / `now` / `todo`） |
+| いまの様子 | 「AI が、前の決めを探して、ストーリーの案を作っています。」・検証のいましていること（仕様書・場面・試作・流す・直す）・合格した数・渡す前の確かめ・書けなかった回数と次に書くまでの時間・GitHub から EPIC を読めないことと、いつからか（どの段でも。読めると自動で続く）・ホストの結果を待っている・渡した日と EPIC へのリンク（緑の地）・始まるのを待っている・一時停止中・作れなかった理由。相談のページが出ているあいだは出さない | `design-note` |
+| 相談のページ | 人間の番で、案があるとき。別の起源の枠（iframe）の中に出す（下の「[相談のページ](#相談のページ)」） | `design-page` |
+| ［見本を広げて見る］ | 見本か、変わる所の絵があるとき。枠を画面いっぱいに広げる（書きかけは消えない）。もう一度押すか Esc で戻る（見本の中を押したあとは Esc が届かないので、ボタンで戻る） | `design-wide` |
+| まだ送っていない言葉 | もう片方の画面から先に答えを送ったあとに、書いた言葉が届いたとき。次のページに入る | `design-left` |
+| ここまでの答え | 答えを 1 回でも送ったあと。段ごとに、違うとした項目・選んだ答え・言葉 | `design-history` |
+| ［ここまで戻す］ | ここまでの答えの行ごと。押すと、取り消す答えの数と次に起きることを確かめてから、そのときのページを出し直す。取り消した答えは「取り消した」の印だけになる。渡したあと・GitHub に書いているあいだ・🖥 ホストで続ける EPIC には出さない | `design-back`・`design-back-confirm` |
+| 「答えを取り消して、ページを出し直しました」 | 戻したあと、答えを送るまで | `design-redo` |
+| ［設計をやめる］・［あとで］ | 渡すまで。やめると並びに戻り、あとで は並びからも外れる。どちらも作りかけは残る | `design-quit`・`design-later` |
+| 止めたいときの案内 | 渡したあとと、GitHub に書いているあいだ（書けずに止まっているときも）。［設計をやめる］［あとで］の代わりに出す。「止めたいときは、GitHub でこの EPIC を閉じてください」 | `design-locked` |
+| ［ホストで続ける］ | 3 回続けて止まったとき。［もう一度頼む］と並べて出す。押すと、ここまでの答えの入った指示書を作り、「ホストに頼むこと」で結果を待つ | `design-host`・`design-host-continue` |
+| ホストに頼むこと（AI の番のあいだ） | 見て送っていない頼みがあるとき。頼みごとの様子と［手順を見る］。人間の番では相談のページの中に出る | `design-hosts` |
+| 閉じられた知らせ | 設計中に EPIC が GitHub で閉じられたとき。［続きから頼む］（開き直してから）と［分かった］ | `design-closed`・`design-seen` |
+| 閉じられた設計 · N | ［分かった］を押したあと、閉じてから 30 日まで。たたんだ中の［続きから頼む］で、開き直したあとに続けられる。Status を戻して並びに出たものは、並びの行から頼む | `design-closed-seen` |
+| 渡した設計 · N | 渡した次の日から、EPIC が閉じるまで。たたんだ中に、渡した枠をそのまま置く（答えは読むだけ） | `design-handed` |
+| ［もう一度頼む］ | 3 回続けて案を作れなかった・GitHub に 3 回書けなかった（押さなくても 15 分ごとに自動で書き直す）・GitHub から EPIC を `turnStaleMinutes`（120 分）読めない（押さなくても、読めるようになると自動で続く）・AI が同じ時間動いていないとき。押すと前の worker を止めて、次の回を始める。🖥 ホストで続ける EPIC には出さない（ホストの行から進める） | `design-ask` |
+
+- 番は daemon が決めて `GET /board` の item の `design` に載せ、「次の 1 件」・右の EPIC の流れ・表・数が同じ値を使う。
+- 人間の番になると「次の 1 件」に［案を見て答える］が出て、押すとこの枠へ移る。「いまはやらない」で外せ、次の案が来ると出し直す。
+- 見本と基準に合意すると、人間を待たずに検証が始まる。全部合格し、合意した内容が変わらなければ、聞かずに「autopilot に渡す」へ進む。書く文とほかの設計を確かめ、GitHub に書いて「渡した」になる。分解は、そのあと autopilot が始める。
+- 人間の相談は 1 つずつ。相談中に次を頼むと、ストーリーの案までを作る（上の「案だけを頼んだ行」）。組み合わせの表は [state-machine.md](../state-machine.md#相談は-1-つずつ次の-epic-は案まで6141)。
+- AI は 1 つずつ。待っているあいだは「いまは #N の「検証」を進めています。その区切りが済むと、自動で始まります。」と出す。
+- 検証から戻ったものと合わせて相談のページが 2 つになると、枠の上に、2 つあることと、それぞれのページへ移るボタンを出す（`design-both`）。どのページにも、`#番号` と題を頭と［答えを送る］の横に出す。
+- 会話の設計で本文に `合意:` の行が書かれると、枠と記録は消え、動いている worker も止まる。渡す前に EPIC が閉じると、worker を止めて知らせ、作りかけは 30 日残す。渡したあとに閉じると消える。
+- 何が残り・何が取り消されるかの表は [state-machine.md](../state-machine.md#戻すやめるあとで-で何が残るか)。
+
+![戻す前の確かめ](../screenshots/monitor-design-back-confirm.png)
+![戻したあと（ライト）](../screenshots/monitor-design-back-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-back-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-back-phone.png)
+![やめて並びに戻したところ](../screenshots/monitor-design-quit.png)
+![［あとで］で外したところ](../screenshots/monitor-design-later.png)
+![3 回続けて止まったところ](../screenshots/monitor-design-stalled.png)
+![設計中に閉じられた知らせ](../screenshots/monitor-design-closed.png)
+
+### 相談のページ
+
+項目ごとに［違う］（押すと言葉の欄が開く）、質問ごとに選択肢と「どれでもない（言葉で書く）」、おわりに「ほかに伝えたいこと」と［答えを送る］。
+
+- **［答えを送る］を 1 回押すと、AI が続きを始める。** 送れないときは押せず、足りないもの（質問の番号・どう違うかの言葉）を文で出す。
+- 「違う」か「どれでもない」があれば、同じ段をもう一度見る。何も無ければ合意して次の段へ。「違う」が無く言葉だけのときは、どちらにするかを選ぶ（はじめは「もう一度見る」）。
+- 書きかけは、入力が 0.5 秒止まるごとに daemon に残る（`POST /design/draft`）。モニターを閉じても・ほかの画面で開いても続きから書ける。保存できなければそう出し、言葉は画面に残す。
+- ほかの画面で書きかえられていたら、送らずにいまの書きかけを出す。先に送られていたら断り、書いた言葉は次のページに入れる（「合意して、次へ」の選びは引き継がない）。
+- 枠は `sandbox`（`allow-same-origin` なし）と CSP で閉じ、中の AI の文・見本の HTML は、モニターの操作にも通信にも届かない。枠からモニターが受けるのは、
+  開いた合図・高さ・Esc（広げた見本を戻す）・書きかけ・「送る」・見たい頼みの番号だけで、どの EPIC のどの回への答えかは、モニターが枠から決める（`designMessage`）。
+- 作業机は描き直しても、開いている枠を作り直さない（`data-keep` と `patchKeep`）。作り直すと、書いている途中の欄と見本の動きが消えるため。
+
+**ホストに頼むこと**は、項目と質問のあと・「ほかに伝えたいこと」の前に、何を・なぜ・どう確かめるかと、いまの様子を頼みごとに並べる。
+
+- ［手順を見る］は [手順の案内](host-guide.md#相談のページからの頼み)を開くだけ。枠からモニターに知らせるのは、頼みの番号だけ。
+- 待っているあいだも答えは送れる。頼みだけのページ（「ホストの手が要ります」）は、全部戻る・取り下げる・言葉を書くのどれかで送れる。
+- 結果か断りが戻ると、枠を作り直さずにそこだけを描き直し、「ホストの結果が戻りました」と知らせる。書いている途中の言葉は消えない。見て送るまで AI は始めない。
+- 「いまはやらない」に外してあっても、結果が戻ると出し直す。やめた設計では、並びの行に「ホストの結果が届いています」と出す。
+
+![ホストに頼むこと（ライト）](../screenshots/monitor-design-host-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-host-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-host-phone.png)
+![結果と断りが戻った・頼みだけのページ・取り下げた・ホストで続ける](../screenshots/monitor-design-host-states.png)
+
+![見本と基準の段（ライト）](../screenshots/monitor-design-crit-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-crit-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-crit-phone.png)
+
+渡す段のページは、**公開しないことかもしれない言葉**があったときだけ出る。まだ GitHub には書いていない。言葉ごとに「言い換える」「この言葉は出してよい」「どれでもない」を選ぶ。
+ほかの設計と食い違う所があれば、下の「検証で変わる所」と同じ形で出す。
+
+![公開しないことのページ](../screenshots/monitor-design-private-light.png)
+![渡したあと（ライト）](../screenshots/monitor-design-done-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-done-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-done-phone.png)
+![GitHub に 1・2・3 回書けなかったとき](../screenshots/monitor-design-retry.png)
+
+検証の段のページは、次の 2 つのときだけ出る（行き先は [state-machine.md](../state-machine.md#検証の区切り6131)）。
+
+- **検証で変わる所**: 合意した内容が変わるとき、直す前に、変わる所だけを出す。「合意した文」と「直したあと」（絵は「合意した絵」と「直したあとの絵」）・わけ・前の決めを並べ、それぞれに［違う］。検証の途中の質問も、ここに出る。
+- **検証に合格しませんでした**: 3 回続けて合格しないとき。合わなかった場面を並べる。何も書かずに送るともう 3 回まで試し、言葉を送ると見本と基準に戻る。
+
+![検証で変わる所（ライト）](../screenshots/monitor-design-changes-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-changes-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-changes-phone.png)
+![直したあとの絵](../screenshots/monitor-design-changes-picture.png)
+![合格しなかったところ](../screenshots/monitor-design-failed.png)
+![検証しているところ](../screenshots/monitor-design-verify.png)
+![検証しているところ。合意した絵との比べ・ダーク・スマホ](../screenshots/monitor-design-verify-compare.png)
+![合格したところ](../screenshots/monitor-design-passed.png)
+
+ストーリーの段:
+
+![案ができたところ（ライト）](../screenshots/monitor-design-story-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-story-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-story-phone.png)
+![AI が案を作っているところ](../screenshots/monitor-design-story-ai.png)
 
 ## 小さなタスクのいま
 

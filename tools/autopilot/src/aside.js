@@ -68,10 +68,31 @@ function hitlNeeds(it, ctx) {
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }
 
+/** 設計を待つ並びにいるだけの EPIC の用（#6137）。［あとで］で並びから外すための鍵 */
+const DESIGN_QUEUE_NEED = 'design-queue#';
+/** 設計の順番を待っているか。ほかの用（質問・確認）が来たら別の用なので、外したことは消えて戻ってくる */
+const isQueued = (it) => (it.kind === 'EPIC' || Boolean(it.tracker)) && it.designBlock === it.issue && !(it.design && it.design.turn !== 'done')
+    && !(it.turn && !it.turn.stale) && !['Close', 'Done'].includes(it.status);
+
+/** ホストの結果が戻ったら、同じページでも別の用（#6139）。見ずに外したままにしない */
+const hostBacks = (design) => (design.hosts || []).filter((h) => ['done', 'refused'].includes(h.state)).map((h) => `/h${h.n}`).join('');
+
 /** 1 件の用。worker が走っているあいだは、決められないので null */
 function itemNeeds(it, ctx) {
+    const needs = deskNeedsOf(it, ctx);
+    return needs && !needs.length && isQueued(it) ? [DESIGN_QUEUE_NEED] : needs;
+}
+
+/** 作業机の行になる用 */
+function deskNeedsOf(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
-    if (AWAY.includes(it.status) || prFate(it).state === 'merged') return [];
+    // 人間がマージしたら、設計の記録が残っていても用は無い（humanAction と同じ順・#6166）
+    if (prFate(it).state === 'merged') return [];
+    // モニターから頼んだ設計（#6126）。Icebox のままでも作業机に出る
+    const design = it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status) ? it.design : null;
+    if (AWAY.includes(it.status) && !design && !(it.designAhead && it.designAhead.human)) return [];
+    // 案だけを頼んだ設計（#6141）。できた案
+    const ahead = it.designAhead && it.designAhead.human && !['Close', 'Done'].includes(it.status) ? it.designAhead : null;
     const q = ctx.open.find((x) => x.issue === it.issue) || null;
     const host = hostRowOf(it, q && q.assist && q.assist.kind === 'host' ? q : null);
     if (host && host.state === 'working') return [];
@@ -82,6 +103,9 @@ function itemNeeds(it, ctx) {
         out.push(host.state === 'review' ? `host-review#${host.pr || ''}` : host.state === 'stopped' ? `host:${host.kind}#${host.at || ''}` : `host-${host.state}#${host.movedAt || ''}`);
     }
     if (q) out.push(`question#${q.round == null ? '' : q.round}:${q.askedAt ? Date.parse(q.askedAt) : ''}`);
+    // 設計中は、ほかの用の行が出ない。次の回の案は、別の用
+    if (design) return design.turn === 'human' ? [...out, `design-${design.again ? 'stopped' : design.stage}#${design.run}${hostBacks(design)}`] : out;
+    if (ahead) return [...out, `design-ahead-ready#${ahead.run}`];
     // AI が確かめ中・直し中のあいだは、確かめる用は無い（済んで戻ってくるのは次の回）。開いている質問の行は、そのあいだも出ている
     if (turn && !turn.stale && !closing && ['checking', 'fixing'].includes(turn.state)) return out;
     if (turn && turn.state === 'asking') out.push(`asking#${turn.at || ''}`);
@@ -187,4 +211,4 @@ function pruneAside(store, board, needs) {
     return changed ? next : store;
 }
 
-module.exports = { LEARN_KEY, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };
+module.exports = { LEARN_KEY, DESIGN_QUEUE_NEED, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };

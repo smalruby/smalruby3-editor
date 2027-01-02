@@ -96,3 +96,9 @@ test('applyAutoArchive: 戻された項目はアーカイブし直さない', as
     assert.deepStrictEqual(done, []);
     assert.match(h.logs.join('\n'), /#1: Project のアーカイブが戻された/);
 });
+
+test('applyAutoArchive: 設計の途中で閉じられ、作りかけを残している EPIC は外す（#6137）', async () => {
+    const h = setup();
+    h.state.designs = { 1: { epic: 1, rest: { why: 'closed', at: 1 } }, 2: { epic: 2, turn: 'done' } };
+    assert.deepStrictEqual(await applyAutoArchive([item(1), item(2)], h.cfg, h.state, h.log, h.deps), [2]);
+});
