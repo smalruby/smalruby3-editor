@@ -48,6 +48,29 @@ const CREATE_GROUP = gql`
     }
 `;
 
+// 名前の索引に載せないグループ (#6022)。ふつうのグループを作る形 (CREATE_GROUP) は変えない
+const CREATE_UNLISTED_GROUP = gql`
+    mutation CreateUnlistedGroup(
+        $name: String!
+        $hostId: ID!
+        $domain: String!
+        $useWebSocket: Boolean!
+        $unlisted: Boolean!
+    ) {
+        createGroup(name: $name, hostId: $hostId, domain: $domain, useWebSocket: $useWebSocket, unlisted: $unlisted) {
+            id
+            domain
+            fullId
+            name
+            hostId
+            expiresAt
+            heartbeatIntervalSeconds
+            useWebSocket
+            pollingIntervalSeconds
+        }
+    }
+`;
+
 const JOIN_GROUP = gql`
     mutation JoinGroup($groupId: ID!, $domain: String!, $nodeId: ID!, $useWebSocket: Boolean) {
         joinGroup(groupId: $groupId, domain: $domain, nodeId: $nodeId, useWebSocket: $useWebSocket) {
@@ -297,6 +320,7 @@ module.exports = {
     SEARCH_GROUPS_BY_NAME_PREFIX,
     CREATE_DOMAIN,
     CREATE_GROUP,
+    CREATE_UNLISTED_GROUP,
     JOIN_GROUP,
     LEAVE_GROUP,
     DISSOLVE_GROUP,

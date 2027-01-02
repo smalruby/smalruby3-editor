@@ -25,6 +25,7 @@
 | [`delivery.md`](delivery.md) | ポーリングでメッセージを読む位置 ／ グループを抜けたあとに届いた返事 ／ グループを抜けるときに、まだ送っていないメッセージ |
 | [`boost.md`](boost.md) | メッシュブーストモード ／ ブーストを切る ／ 3 人のグループで測った値（stg） |
 | [`practice.md`](practice.md) | ひとりで使える練習相手 ／ レッスンの練習相手（ブラウザの中で折り返す） |
+| [`one-time-connection.md`](one-time-connection.md) | 1 回の接続だけ、別のドメインでつなぐ（席番号を外す・切れたら元のクラスに戻る・台数・切れたわけ） |
 | [`cost.md`](cost.md) | AWS のコスト試算 |
 
 ## UI / 操作フロー
@@ -136,6 +137,8 @@ WebSocket モードでの参加（ホストになる・グループに入る）�
 | `status-history.js` | 状態と履歴のウィンドウ用: 送った・受け取ったメッセージの履歴（メモリに 50 件）と、30 秒に 1 回までのノード一覧の問い合わせ |
 | `status-snapshot.js` | 状態と履歴のウィンドウに渡す値（接続・人数・相手ごとの変数・履歴）を手元の値だけで作る |
 | `boost.js` | メッシュブーストモード（状態・グループへの合図・送りたかった回数・自動で入る条件・ブースト中の送りと読みの決まり） |
+| `one-time-connection.js` | 1 回の接続だけ別のドメインでつなぐ（つなぐ・やめる・台数・切れたわけ） |
+| `one-time-domain.js` | 上の接続のあいだの、ドメインとノード ID の出し入れ |
 
 ### infra/smalruby-mesh-v2 (CDK + AppSync + DynamoDB)
 
@@ -173,7 +176,7 @@ Mesh 拡張機能のブロックは「メッセージ送信」「他ノードの
 
 ### localStorage
 
-- `mesh_v2_domain` — ユーザー固有のドメイン名（CRC32 ハッシュベース）
+- `mesh_v2_domain` — ユーザー固有のドメイン名（CRC32 ハッシュベース）。[1 回の接続だけのドメイン](one-time-connection.md)は入れない
 - `smalruby:meshPracticePartner` — ひとりで使える練習相手の設定（`{version: 1, projects: {'id:<作品 ID>': 設定}}`、20 作品まで）。作品の ID が無い作品は sessionStorage の同じキー（`{version: 1, settings: 設定}`）。作品には入れない
 
 ### URL パラメータ

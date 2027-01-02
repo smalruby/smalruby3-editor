@@ -60,6 +60,19 @@ User action: Click "Create Group" or "Join Group" (first time, domain not set).
 
 ---
 
+### Count Devices (one-time connection)
+
+Only the host of a [one-time connection](one-time-connection.md) asks `listNodesInGroup`: every 5 seconds while it waits for
+the first device (for 3 minutes at most), then every 30 seconds. Normal connections do not ask.
+
+| Billable Element | Count (35 min, worst case) | Unit Cost | Subtotal |
+|-----------------|-------|-----------|----------|
+| AppSync Request | 100 | $0.000004 | $0.0004 |
+| DynamoDB Query | 100 | $0.000000285 | $0.0000285 |
+| **Total** | | | **$0.00043** |
+
+---
+
 ### Create Group
 
 User action: Click "Create Group" button.
