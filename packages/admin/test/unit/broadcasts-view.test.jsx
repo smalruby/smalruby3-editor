@@ -222,6 +222,27 @@ describe('BroadcastsView', () => {
         expect(screen.getByTestId('broadcast-row-b')).toHaveTextContent('出ている');
     });
 
+    test('取り消しの返事が来なければ、取り消せたか分からないと伝え、もう一度押せる', async () => {
+        mockCancelBroadcast
+            .mockRejectedValueOnce(new Error('Failed to fetch'))
+            .mockResolvedValueOnce(row('b', 'canceled'));
+        await renderView([row('b', 'active')]);
+        fireEvent.click(screen.getByText('取り消す'));
+        click('broadcast-cancel-yes');
+        await waitFor(() =>
+            expect(screen.getByTestId('broadcast-cancel-error')).toHaveTextContent('取り消せたか分かりません'));
+        fireEvent.click(screen.getByText('取り消す'));
+        click('broadcast-cancel-yes');
+        await waitFor(() => expect(screen.getByTestId('broadcast-row-b')).toHaveTextContent('取り消した'));
+    });
+
+    test('一覧の返事の中身を読めなければ、読み込み中のままにせず、読めなかったと出す', async () => {
+        mockFetchBroadcasts.mockResolvedValue({});
+        render(<BroadcastsView />);
+        await waitFor(() => expect(screen.getByTestId('broadcast-list-error')).toBeInTheDocument());
+        expect(screen.queryByText('読み込み中…')).not.toBeInTheDocument();
+    });
+
     test('一覧を読めなくても、書く欄は使える', async () => {
         mockFetchBroadcasts.mockRejectedValue(new Error('down'));
         render(<BroadcastsView />);
@@ -427,6 +448,14 @@ describe('BroadcastsView', () => {
         click('broadcast-cancel-yes');
         await waitFor(() => expect(screen.getByTestId('broadcast-row-b')).toHaveTextContent('終わった'));
         expect(mockCancelBroadcast).not.toHaveBeenCalled();
+    });
+
+    test('出し始める日を消しているあいだ、見本に「0」を出さない', async () => {
+        await renderView();
+        fill();
+        change('broadcast-start', '');
+        const date = screen.getByTestId('broadcast-preview-item').querySelector('.admin-broadcast-date');
+        expect(date).toHaveTextContent('（出し始める日）');
     });
 
     test('見本は、先生の画面と同じ文字・本文・日付を出す', async () => {

@@ -116,6 +116,27 @@ describe('全員へのお知らせ (#5148)', () => {
         ]);
     });
 
+    test.each([
+        ['一覧', () => fetchBroadcasts()],
+        ['送信', () => sendBroadcast({})],
+        ['取り消し', () => cancelBroadcast('a')]
+    ])('%s の返事が来なければ、待ち続けずに失敗にする', async (_name, call) => {
+        jest.useFakeTimers();
+        try {
+            global.fetch = jest.fn(() => new Promise(() => {}));
+            const settled = jest.fn();
+            call().catch(settled);
+            // API は 30 秒で打ち切って 5xx を返す。それより前には諦めない。
+            await jest.advanceTimersByTimeAsync(30000);
+            expect(settled).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(5000);
+            expect(settled).toHaveBeenCalledWith(expect.objectContaining({message: '返事がありません'}));
+            expect(settled.mock.calls[0][0].status).toBeUndefined();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     test('409 の理由と、前に送った 1 件を、エラーに付けて渡す', async () => {
         const broadcast = {notificationId: 'a'};
         global.fetch = jest.fn().mockResolvedValue({

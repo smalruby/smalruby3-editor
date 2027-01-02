@@ -55,6 +55,9 @@ const emptyForm = () => ({
     guide: ''
 });
 
+// 4xx は API が断ったもの。応答が無い・5xx では、サーバーに届いていることがある。
+const isRefused = err => err.status >= 400 && err.status < 500;
+
 // 続けて押した 2 回目は、disabled が描かれる前に届く。state ではなく ref で止める。
 const useOnce = () => {
     const runningRef = useRef(false);
@@ -108,8 +111,10 @@ const Preview = ({form}) => {
     const label = CATEGORY_LABELS[form.category];
     const title = form.title.trim() || '（題）';
     const message = form.message.trim() || '（本文）';
-    const date = form.startDate.split('-').map(Number)
-        .join('/');
+    const date = form.startDate ?
+        form.startDate.split('-').map(Number)
+            .join('/') :
+        '（出し始める日）';
     return (
         <section className="admin-broadcast-preview">
             <h3>{'先生に見える形'}</h3>
@@ -198,7 +203,9 @@ const BroadcastRow = ({item, onCanceled}) => {
             const isOver = Date.parse(item.endsAt) <= Date.now();
             onCanceled(isOver ? {...item, state: 'ended'} : await cancelBroadcast(item.notificationId));
         } catch (err) {
-            setError(`取り消せませんでした: ${err.message}`);
+            setError(isRefused(err) ?
+                `取り消せませんでした: ${err.message}` :
+                `取り消せたか分かりません（${err.message}）。もう一度取り消してください（2 回取り消しても同じです）。`);
         } finally {
             setBusy(false);
             setConfirming(false);
@@ -319,6 +326,7 @@ const BroadcastsView = () => {
             do {
                 change = changeRef.current;
                 ({broadcasts} = await fetchBroadcasts());
+                if (!Array.isArray(broadcasts)) throw new Error('返事を読めませんでした');
             } while (change !== changeRef.current);
             if (load !== loadRef.current) return;
             setItems(broadcasts);
@@ -398,10 +406,9 @@ const BroadcastsView = () => {
                 } else {
                     await loadList();
                 }
-            } else if (err.status >= 400 && err.status < 500) {
+            } else if (isRefused(err)) {
                 setSendError(`送れませんでした: ${err.message}`);
             } else {
-                // 応答が無い・5xx では、サーバーに届いていることがある。
                 setUnsure(true);
                 setSendError(`送れたか分かりません（${err.message}）。下の一覧にあるかを確かめてください。` +
                     '無ければ、そのままもう一度送れます（2 件にはなりません）。');

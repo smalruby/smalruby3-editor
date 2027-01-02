@@ -291,18 +291,30 @@ export {
 //
 // 項目の決まりは docs/admin/README.md の「先生へのお知らせの API」。
 
+// API は 30 秒で打ち切って 5xx を返す。それでも来なければ、ブラウザが諦める（数分）のを待たない。
+const REPLY_TIMEOUT_MS = 35000;
+
+const withinTimeout = promise => {
+    let timer;
+    const timeout = new Promise((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('返事がありません')), REPLY_TIMEOUT_MS);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
+
 /**
  * 全員へのお知らせの一覧（新しい順。終わった・取り消したものも返る）。
  * @returns {Promise<object>} {broadcasts}
  */
-const fetchBroadcasts = () => request('GET', '/admin/notifications/broadcasts');
+const fetchBroadcasts = () => withinTimeout(request('GET', '/admin/notifications/broadcasts'));
 
 /**
  * 全員の先生へ送る。同じ `sendId` は、何回送っても 1 件になる。
  * @param {object} payload - `buildBroadcast` が作った中身と、送信の番号 `sendId`
  * @returns {Promise<object>} 作ったお知らせ（送り直しなら、前に作ったもの）
  */
-const sendBroadcast = payload => request('POST', '/admin/notifications/broadcasts', payload);
+const sendBroadcast = payload =>
+    withinTimeout(request('POST', '/admin/notifications/broadcasts', payload));
 
 /**
  * 取り消す（行は残り、先生には出なくなる）。
@@ -310,6 +322,6 @@ const sendBroadcast = payload => request('POST', '/admin/notifications/broadcast
  * @returns {Promise<object>} 取り消したお知らせ
  */
 const cancelBroadcast = notificationId =>
-    request('POST', '/admin/notifications/broadcasts/cancel', {notificationId});
+    withinTimeout(request('POST', '/admin/notifications/broadcasts/cancel', {notificationId}));
 
 export {fetchBroadcasts, sendBroadcast, cancelBroadcast};
