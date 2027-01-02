@@ -53,6 +53,7 @@ shots.addShot({
 });
 const bot = {login: 'smalruby3-editor-bot[bot]', type: 'Bot'};
 const comments = [{id: 1, user: bot, body: [rc.releaseCheckMarker(5), '### R1. 授業の一覧が出る', '- OK: 授業が並ぶ', '- 合意した絵: `agreed.png`', '### R2. 名前が長くても崩れない', '- OK: 2 行になる'].join('\n')}];
+const allOk = {id: 2, user: bot, body: rc.releaseResultMarker(5, {allOk: true, pr: 9002, head: 'abcdef1'})};
 const item = (issue, title, o = {}) => ({
     issue, title, url: `${REPO}/issues/${issue}`, status: 'Blocked', hitl: true, labels: [], prs: [], ...o
 });
@@ -86,7 +87,7 @@ const proceeded = []; // 先へ進んだ答え（1 回だけのはず）
 const ctx = {
     cfg: {repo: 'smalruby/smalruby3-editor', repoRoot}, state, log: () => {}, now: Date.now, env,
     deps: {
-        readToken: async () => 't', listIssueComments: async () => comments,
+        readToken: async () => 't', listIssueComments: async (repo, issue) => issue === 6026 ? [...comments, allOk] : comments,
         getIssueMeta: async () => ({body: '## 合意した画面の絵\n\n| 絵 | 中身 |\n|---|---|\n| `agreed.png` | 一覧 |\n', state: 'OPEN'}),
         getPrInfo: async () => ({headSha: 'abcdef1234567890'})
     }
@@ -177,6 +178,12 @@ try {
     const fits = async locator => {
         const b = await locator.boundingBox();
         assert.ok(b && b.x >= 0 && b.x + b.width <= phone.viewportSize().width && b.height >= 44, `押せる大きさで、画面の中にある: ${JSON.stringify(b)}`);
+    };
+    // 確認の画面の、押すもの全部（文の中の番号のリンクを除く・#6201）
+    const tall = async (root, name) => {
+        const low = await root.locator('button, a, summary, select').evaluateAll(l => l.filter(e => e.getClientRects().length && !(e.closest('p') && /^(PR )?#\d+$/.test(e.textContent)))
+            .map(e => [e.textContent.trim().slice(0, 20), e.getBoundingClientRect().height]).filter(x => x[1] < 44));
+        assert.deepEqual(low, [], `${name}: 押すものの高さは 44px 以上`);
     };
     await phone.goto(gate.currentUrl());
     await phone.locator('#digits').waitFor();
@@ -387,6 +394,7 @@ try {
     const pics = view.getByTestId('release-page-shot').locator('img');
     await pics.first().waitFor();
     await (await inner()).waitForFunction(() => { const l = [...document.querySelectorAll('[data-testid="release-page-shot"] img')]; return l.length === 2 && l.every(i => i.naturalWidth === 1280); });
+    await tall(view.locator('body'), '確認の画面');
     await shot('look', false);
     const reach = await (await inner()).evaluate(async () => ({
         origin: self.origin,
@@ -404,6 +412,7 @@ try {
     await view.getByTestId('release-page-viewer-zoom').tap();
     const big = (await view.getByTestId('release-page-viewer').locator('img').boundingBox()).width;
     assert.ok(big > small * 2, `大きくなる: ${small} → ${big}`);
+    await tall(view.getByTestId('release-page-viewer'), '大きく出した絵');
     await shot('look-big', false);
     await view.getByTestId('release-page-viewer-close').tap();
     ok('絵は、押すと大きく出て、さらに大きくできる');
@@ -420,6 +429,17 @@ try {
     await row(6021).waitFor({state: 'detached'});
     assert.equal(await phone.locator('#title').textContent(), '人間の番 3 件');
     ok('観点に答えて送ると届き、番から消える');
+
+    // ---- 認める ----
+    await row(6026).getByRole('button', {name: '見る'}).tap();
+    await view.getByRole('link', {name: 'GitHub を開く'}).waitFor();
+    await view.getByRole('button', {name: 'まだ出さない'}).tap();
+    await view.getByRole('button', {name: 'AI に伝える'}).waitFor();
+    await tall(view.locator('body'), '認める');
+    await shot('approve', false);
+    await phone.locator('#relviewback').tap();
+    await row(6026).waitFor();
+    ok('確認の画面・大きく出した絵・認めるの、押すものの高さは 44px 以上');
 
     // ---- 幅 320・つながらない ----
     await phone.setViewportSize({width: 320, height: 640});
