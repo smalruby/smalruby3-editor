@@ -21,6 +21,34 @@ test('followUpEpicOf: 本文の印か、題の「（#N）のフォローアッ�
     assert.strictEqual(fu.followUpEpicOf({ title: 'x', body: 'y' }), null);
 });
 
+// #6279 は、セッションの AI が --enroll を付け忘れ、Project に入らないまま残っていた。付けなくても入るようにする
+test('enrollDecision: 何も付けなければ Project に入れる（find・worker・daemon は入れない）', () => {
+    const d = (cmd, flags = [], env = {}) => fu.enrollDecision({ cmd, argv: flags, env });
+    assert.strictEqual(d('add'), true);
+    assert.strictEqual(d('ensure'), true);
+    assert.strictEqual(d('add', ['--next']), true);
+    assert.strictEqual(d('add', ['--enroll']), true, '前からの書き方も使える');
+    assert.strictEqual(d('find'), false, '探すだけのときは書かない');
+    assert.strictEqual(d('add', ['--no-enroll']), false);
+    assert.strictEqual(d('add', [], { AUTOPILOT_ISSUE: '12' }), false, 'worker は結果の followUps で daemon に渡す');
+    assert.strictEqual(d('add', [], { AUTOPILOT_ISSUE: '0' }), false, 'Issue に属さない worker も同じ');
+    assert.throws(() => d('add', ['--enroll'], { AUTOPILOT_ISSUE: '12' }), /worker の中では/);
+    assert.throws(() => d('add', ['--enroll', '--no-enroll']), /両方/);
+});
+
+test('enrollFollowUps: フォローアップの EPIC と、足した子を、同じ回で入れる', () => {
+    assert.deepStrictEqual(fu.enrollFollowUps({ followUpEpic: 80, added: [{ issue: 5 }, { issue: 6 }] }), [
+        { number: 80, mode: 'epic' }, { number: 5, mode: 'deferred' }, { number: 6, mode: 'deferred' },
+    ]);
+    assert.deepStrictEqual(fu.enrollFollowUps({ followUpEpic: 80 }), [{ number: 80, mode: 'epic' }]);
+});
+
+test('daemon は自分で Project に入れるので、道具には --no-enroll を渡す（二重に書かない）', () => {
+    const { followUpAddArgs } = require('../src/deferral');
+    assert.deepStrictEqual(followUpAddArgs(7, [5, 6], { repo: 'o/r' }, true), ['add', '7', '5', '6', '--repo', 'o/r', '--no-enroll', '--next']);
+    assert.ok(!followUpAddArgs(7, [5], { repo: 'o/r' }, false).includes('--next'));
+});
+
 test('findFollowUpEpic: 開いていて信じてよい書き手のものの、いちばん小さい番号', () => {
     const issues = [
         issue({ number: 3910, body: fu.followUpEpicMarker(2704) }),
