@@ -1783,6 +1783,8 @@ export default {
         'このファイルを作品として読み込めませんでした。スモウルビーの作品のファイル（.sb3）を選んでください。',
     'gui.googleDriveAlerts.saveFailed':
         'Googleドライブに保存できませんでした。ネットワークを確かめて、もう一度保存してください。',
+    'gui.googleDriveAlerts.signInExpired':
+        'Googleのログインが切れたため、作品を保存できませんでした。メニューの「保存」を押して、ログインし直してください。',
     'gui.googleDriveAlerts.filenameRequired': 'ファイル名が空なので、保存できません。ファイル名を入力してください。',
     'gui.menuBar.cannotSwitchToV1':
         'moduleやclassを使っているため、Rubyのバージョンをv1に切り替えられません。先に、moduleとclassの定義をすべて消してください。',

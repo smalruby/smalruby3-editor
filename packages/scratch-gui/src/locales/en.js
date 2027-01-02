@@ -3107,6 +3107,8 @@ export default {
     'gui.googleDriveAlerts.invalidFile':
         'Could not read this file as a project. Please choose a Smalruby project file (.sb3).',
     'gui.googleDriveAlerts.saveFailed': 'Could not save to Google Drive. Please check the network and save again.',
+    'gui.googleDriveAlerts.signInExpired':
+        'Your Google sign-in ran out, so the project was not saved. Choose "Save" in the menu and sign in again.',
     'gui.googleDriveAlerts.filenameRequired':
         'The project cannot be saved without a file name. Please enter a file name.',
     'gui.menuBar.cannotSwitchToV1':
