@@ -91,7 +91,7 @@ const SubscriptionManagerMixin = {
                 } else if (message.groupDissolve) {
                     this.costTracking.dissolveReceived++;
                     debug(() => 'Mesh V2: Group dissolved by host');
-                    this.cleanupAndDisconnect();
+                    this.cleanupAndDisconnect('dissolved');
                 } else {
                     log.warn('Mesh V2: Received message with all fields null');
                 }

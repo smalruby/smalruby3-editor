@@ -71,6 +71,7 @@ WebSocket / Polling の判定は `testWebSocket()` で行い、`useWebSocket: fa
 | `status-history.js` | ~130 | 状態と履歴のウィンドウ用: 送った・受け取ったメッセージの履歴（メモリに 50 件）と、30 秒に 1 回までの `listNodesInGroup`（#1844）。記録は送受信の try の外・失敗しても送受信に影響させない |
 | `status-snapshot.js` | ~100 | 状態と履歴のウィンドウに渡す値を手元の値だけで作る（通信しない）。ホストは `listNodesInGroup` に入らないので `groupHostId`（サーバーの `hostId`）から足す |
 | `boost.js` | ~530 | メッシュブーストモード（状態・合図・自動で入る条件・ブースト中の送りの決まり）。詳しくは `docs/mesh-v2/boost.md` |
+| `one-time-connection.js` / `one-time-domain.js` | ~300 / ~120 | 1 回の接続だけ別のドメインでつなぐ（席番号を外す・切れたら元のドメインと席に戻す）。詳しくは `docs/mesh-v2/one-time-connection.md` |
 
 mesh-service.js は **mixin パターン** で各 manager を `Object.assign(MeshV2Service.prototype, XxxMixin)` として集約している (issue #566)。`this.X` 参照はすべて MeshV2Service インスタンスを指すため、外部 API は単一のクラスに見える。
 
@@ -141,6 +142,7 @@ mesh のリグレッション確認には `tools/playwright-verify/` の **ス�
 |-----------|---------|
 | `verify-mesh-v2-boost.mjs` | **下の Step 3・4 とメッシュブースト**。1 つの画面に 2 人分を作り、WebSocket とポーリングを同時に確かめる（1 分ほど。ブランチのプレビューの URL を `BASE_URL` に渡す） |
 | `verify-mesh-v2-reconnect.mjs` | **抜けてすぐつなぎ直しても、はじめてつなぐときと同じようにメッセージが届くこと**（WebSocket の購読・接続を変えたとき。6 回分を 1 分半ほど） |
+| `verify-mesh-v2-one-time.mjs` | **1 回の接続だけのドメイン**。1 つの画面に 2 台分を作り、WebSocket とポーリングを同時に確かめる（1 分ほど。ドメイン・席・切れ方を変えたとき） |
 | `verify-mesh-boost-screen.mjs` | **メッシュブーストの画面**（全画面のロケット）。サーバーには送らない（30 秒ほど） |
 | `verify-mesh-boost-group.mjs` | **メッシュブーストの速さ・入る条件・終わり**。3 人のグループを本物の画面と作品で通し、通信の回数を数える（ブーストか送りの間隔を変えたとき。場面ごとに 1 分半〜4 分） |
 | `mesh-host-chrome.js` | **人間に見せる確認**（下の節）。`node` では動かさず、Playwright MCP（ホストの Chrome）に渡す |

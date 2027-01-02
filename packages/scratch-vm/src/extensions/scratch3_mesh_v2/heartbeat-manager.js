@@ -122,14 +122,14 @@ const HeartbeatManagerMixin = {
         const timeout = new Date(this.expiresAt).getTime() - Date.now();
         if (timeout <= 0) {
             log.warn('Mesh V2: Group is already expired');
-            this.leaveGroup();
+            this.leaveGroup('timeLimit');
             return;
         }
 
         const timeoutMinutes = Math.round(timeout / 60000);
         this.connectionTimer = setTimeout(() => {
             log.warn(`Mesh V2: Connection timeout (${timeoutMinutes} minutes)`);
-            this.leaveGroup();
+            this.leaveGroup('timeLimit');
         }, timeout);
     },
 
