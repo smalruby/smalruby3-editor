@@ -161,7 +161,7 @@ try {
     await phone.close();
     const again = await mine.newPage();
     await again.goto(`https://${NAME}:${GATE}/`);
-    await again.getByText('Mac のモニターにつながりません').waitFor();
+    await again.getByText('Mac につながりません').waitFor();
     await shot(again, 'phone-known');
     const exported = await again.evaluate(
         () =>
@@ -219,7 +219,7 @@ try {
     ok('ほかの Wi-Fi で閉じ、家に足すと開く。一覧から外せる');
 
     await again.goto(`https://${NAME}:${GATE}/`);
-    await again.getByText('Mac のモニターにつながりません').waitFor();
+    await again.getByText('Mac につながりません').waitFor();
     await mac.locator('#door .shut').click();
     await mac.getByText('人間が閉じました。開くまで、家の Wi-Fi でも開きません。').waitFor();
     await shot(mac, 'mac-shut');
@@ -242,7 +242,7 @@ try {
     ok('まちがいが続くと閉じて、わけが出る');
 
     await again.getByRole('button', {name: 'もう一度つなぐ'}).click();
-    await again.getByText('Mac のモニターにつながりません').waitFor();
+    await again.getByText('Mac につながりません').waitFor();
     await mac.getByRole('button', {name: /を忘れさせる/}).click();
     await mac.getByText('忘れさせました').waitFor();
     await shot(mac, 'mac-forgotten');
