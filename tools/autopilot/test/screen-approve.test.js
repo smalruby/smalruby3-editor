@@ -125,6 +125,52 @@ test('押したとき版が変わっていたら開かない。関わらなけ�
     assert.strictEqual((await w.check()).status, 200);
 });
 
+test('押したときの「版が変わりました」は、板が新しい版を読む前でもあとでも「撮った版 → いまの版」で出る', async () => {
+    const said = { 'AI がその版を確かめる': [own('docs/a.md'), false, /見る点には関わりませんが/], '見る点に関わる': [own(B), false, /R2 に関わるので/], 'AI が直している': [own('docs/a.md'), true, /AI が直しているところです/] };
+    for (const [name, [diff, fixing, words]] of Object.entries(said)) {
+        for (const read of [false, true]) {
+            const w = world();
+            await w.approve();
+            w.head = V('c');
+            w.diff['b>c'] = diff;
+            // 一時停止のあいだなど、板だけが新しい版を読んだ（撮り直しはまだ始まっていない）
+            if (read) w.row.prs[0].head = w.head;
+            if (fixing) w.state.running.set(7, { phase: 'resolve-conflict' });
+            const { body } = await w.check();
+            const at = `${name}・板が${read ? '読んだあと' : '読む前'}: ${body.message}`;
+            assert.strictEqual(body.code, 'version-changed', at);
+            assert.match(body.message, /（bbbbbbb → ccccccc）/, at);
+            assert.match(body.message, words, at);
+        }
+    }
+});
+
+test('行の版だけが古いときの文は、行の版から書く。もう一度押すと開く', async () => {
+    const w = world();
+    await w.approve();
+    w.head = V('d');
+    w.diff['b>d'] = own('docs/a.md');
+    w.row.prs[0].head = V('c');
+    // いまの版は、もう AI が確かめてある（撮った版は前のまま）
+    w.state.screenShoots = new Map([[9, sha('d')]]);
+    const r = await w.check();
+    assert.strictEqual(r.body.message, '版が変わりました（ccccccc → ddddddd）。行を新しくしました。もう一度押すと開きます。');
+    assert.strictEqual((await w.check()).status, 200);
+});
+
+test('答えを送ったときの「版が変わりました」も、新しい版で開いた画面からなら「撮った版 → いまの版」で出る', async () => {
+    const w = world();
+    await w.board();
+    w.head = V('c');
+    w.diff['b>c'] = own(B);
+    await w.board();
+    const page = await w.page();
+    assert.strictEqual(page.monitor.version, sha('c'));
+    const r = await w.send({ R1: ok, R2: ok }, '', { page });
+    assert.strictEqual(r.body.code, 'version-changed', JSON.stringify(r.body));
+    assert.match(r.body.message, /（bbbbbbb → ccccccc）/);
+});
+
 test('待っているあいだに版が変わった: 関わる点があれば確認に戻り、関わらなくても AI が 1 回だけ確かめる', async () => {
     const w = world();
     await w.approve();
