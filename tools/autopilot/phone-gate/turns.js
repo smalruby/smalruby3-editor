@@ -8,7 +8,7 @@
  *
  * License: MIT（tools/autopilot/LICENSE）
  */
-const { INBOX_CLIENT_FNS, inboxModel, shortTitle, safeHref } = require('../src/monitor-inbox');
+const { INBOX_CLIENT_FNS, inboxModel, shortTitle, safeHref, claudeHref } = require('../src/monitor-inbox');
 const { ASSIST_CLIENT_FNS } = require('../src/monitor-assist');
 const { HOST_CLIENT_FNS } = require('../src/monitor-host');
 const { HUMAN_ACTION_CLIENT_FNS, forYouModel } = require('../src/human-action');
@@ -24,6 +24,32 @@ const { DESIGN_ANSWER_CLIENT_FNS } = require('../src/design-answer');
 const { RELEASE_VIEW_CORE } = require('../src/monitor-release-view');
 
 /**
+ * このリポジトリの Issue・PR のページ。GitHub へのリンクは、届いた URL をそのまま使わず、番号からここで組み立てる（#6351）。
+ * @param {string} kind pull = PR・ほかは Issue
+ * @param {number|string} n 番号
+ * @param {string} [at] ページの中の場所（`#issuecomment-123` など）
+ * @returns {string}
+ */
+function phoneGitHub(kind, n, at) {
+    return 'https://github.com/smalruby/smalruby3-editor/' + (kind === 'pull' ? 'pull' : 'issues') + '/' + Number(n) + (at || '');
+}
+
+/**
+ * 番の行き先。GitHub のものは、種類・番号・コメントの番号だけを取り出して組み立て直す（読めない形なら、その行の Issue）。
+ * ほかに開くのは、相談のページ（claude.ai）とプレビューだけ。
+ * @param {*} url 板で届いた URL
+ * @param {number|null} issue その行の Issue
+ * @returns {string} URL か `#`（リンクを出さない）
+ */
+function phoneHref(url, issue) {
+    const to = safeHref(url);
+    if (to.indexOf('https://github.com/') !== 0) return to.indexOf('https://preview.smalruby.app/') === 0 ? to : claudeHref(to);
+    const m = to.match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/(issues|pull)\/(\d+)(#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$)?/);
+    if (m) return phoneGitHub(m[1], m[2], m[3]);
+    return issue == null ? '#' : phoneGitHub('issues', issue);
+}
+
+/**
  * マージ待ちの PR へのリンク。Approve とマージは GitHub で人間が行う。
  * EPIC の PR は、EPIC を閉じないので `prs` に出ず `topicPr` に載る。モニターの `approveSig` と同じく、先に見る。
  * 確かめた版と CI の確かめ（モニターの merge-check）は通さないので、板で分かる版のずれだけを見て、残りは言葉で伝える。
@@ -37,9 +63,7 @@ function phoneMergeLink(item) {
     const a = String(rm.head || '').toLowerCase();
     const b = String(pr.head || '').toLowerCase();
     if (a && b && a.indexOf(b) !== 0 && b.indexOf(a) !== 0) return { ok: false, message: '確かめたあとに、PR が変わりました。Mac のモニターで、もう一度確かめてください。' };
-    const link = safeHref(pr.url || String(item.url || '').replace(/\/issues\/\d+$/, '/pull/' + pr.number));
-    if (link === '#') return { ok: false, message: 'PR の場所が分かりません。Mac のモニターで確かめてください。' };
-    return { ok: true, link, notes: [{ code: 'phone', text: 'スマホでは CI を確かめていません。GitHub で、CI が全部通っているかを見てから、Approve とマージをしてください。' }] };
+    return { ok: true, link: phoneGitHub('pull', pr.number), notes: [{ code: 'phone', text: 'スマホでは CI を確かめていません。GitHub で、CI が全部通っているかを見てから、Approve とマージをしてください。' }] };
 }
 
 /**
@@ -56,13 +80,12 @@ function phoneRow(r, item) {
     const row = (go, title, sub, more) => Object.assign({ issue: n, name: n == null ? '' : shortTitle(r.title), title, sub, go, label: '', url: null, look: false, clip: false }, more);
     const mac = (title, sub, more) => row('mac', title, sub, Object.assign({ label: 'Mac でします' }, more));
     const link = (url, title, sub, more) => {
-        const to = safeHref(url);
+        const to = phoneHref(url, n);
         if (to === '#') return mac(title, sub);
         return row('link', title, sub, Object.assign({ url: to, label: to.indexOf('https://github.com/') === 0 ? 'GitHub' : '開く' }, more));
     };
     const MERGE = 'Approve とマージは、GitHub で人間が行います';
     const now = String(r.now || '').replace(/。$/, '');
-    const issueUrl = item.url || 'https://github.com/smalruby/smalruby3-editor/issues/' + n;
     if (r.type === 'question') return row('ask', '質問が ' + r.entry.questions.length + ' つあります', '答えると、作業が続きます', { label: '答える' });
     if (r.type === 'assist') return row('ask', '手伝ってほしいことがあります', r.now, { label: '答える', clip: true });
     // iPhone ではまだできない番。Mac のモニターで押すものを、そのままの名前で書く（#6296）
@@ -105,7 +128,7 @@ function phoneRow(r, item) {
     // 🙋 を外すと AI が始める。子の 🙋 をまとめて外すものは、1 つずつ外すことになるので Mac でする
     if (w.act === 'delegate' && (w.targets || []).length <= 1) {
         const to = (w.targets || [])[0] || n;
-        return link(to === n ? issueUrl : issueUrl.replace(/\/issues\/\d+$/, '/issues/' + to), title,
+        return link(phoneGitHub('issues', to), title,
             now + '。よければ、GitHub で' + (to === n ? '' : '子 #' + to + ' の') + ' 🙋 を外すと始まります');
     }
     return mac(title, r.now);
@@ -147,7 +170,7 @@ function phoneAnswer(entry, picks, notes) {
     return { ok, answers: ok ? answers : [], left };
 }
 
-const PHONE_CLIENT_FNS = [phoneMergeLink, phoneRow, phoneTurns, phoneAnswer];
+const PHONE_CLIENT_FNS = [phoneGitHub, phoneHref, phoneMergeLink, phoneRow, phoneTurns, phoneAnswer];
 
 /** iPhone のページに渡すスクリプト（`/shared.js`）。モニターと同じ判断の関数と、確認の画面の窓の共通の部分 */
 function sharedScript(limits = DEFAULT_LIMITS) {

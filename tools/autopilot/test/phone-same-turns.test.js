@@ -113,7 +113,7 @@ test('小さな PR は Mac と同じ言葉で「Mac でします」。確かめ�
 test('画面の確認がまだの小さな PR でも、答えたあとに残った 🙋 は、いままでどおり iPhone から GitHub で外せる', async (t) => {
     const [, before] = K.smallItems();
     const { phone } = await look(t, { items: [{ ...before, hitlAnswered: { kind: 'comment', face: 'issue', url: `${before.url}#c` } }] });
-    assert.deepEqual(phone.rows.map((r) => [r.go, r.url, r.title]), [['link', before.url, '返事を待っています']]);
+    assert.deepEqual(phone.rows.map((r) => [r.go, r.url, r.title]), [['link', `https://github.com/smalruby/smalruby3-editor/issues/${before.issue}`, '返事を待っています']]);
     assert.match(phone.rows[0].sub, /GitHub で 🙋 を外す/);
 });
 

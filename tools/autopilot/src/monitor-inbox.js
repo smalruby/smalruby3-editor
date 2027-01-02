@@ -499,6 +499,16 @@ function safeHref(u) {
 }
 
 /**
+ * 「claude.ai で開く」の行き先（純粋関数・#6351）。`https://claude.ai/` で始まるものだけを返し、ほかは `#` にする。
+ * 名前と違う所を開かないよう、モニター・iPhone の画面のどちらも、リンクを出す前に通す。
+ * @param {*} u URL
+ * @returns {string} そのままの URL か `#`
+ */
+function claudeHref(u) {
+    return safeHref(u).indexOf('https://claude.ai/') === 0 ? u : '#';
+}
+
+/**
  * Issues の「いま」の列の一言（#2934）。状態・次の動き・時刻・人間待ちの 4 列を 1 列にまとめ、
  * 自動（auto）では行ごとにいちばん大事な一言を選ぶ: 人間待ち → 動いている（phase · 分）→ 作業机・流れの一言 → 依存待ち（#N のあと）→
  * 次の動き（· 見込み）→ Status。人間が中身を選ぶ切りかえ（next / time / wait）も同じ関数で作る。
@@ -584,11 +594,11 @@ const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時�
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, claudeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay,
 ];
 
 module.exports = {
     inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay, NOW_MODES,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, claudeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

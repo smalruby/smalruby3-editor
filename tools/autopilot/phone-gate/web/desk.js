@@ -534,7 +534,7 @@ function drawAsk(renewed) {
     const more = make('section', 'about');
     if (item.title) more.append(make('p', 'sub', shortTitle(item.title)));
     if (entry.reason) more.append(make('p', 'sub', entry.reason));
-    if (safeHref(item.url) !== '#') more.append(linkTo('', 'Issue を GitHub で見る', item.url));
+    more.append(linkTo('', 'Issue を GitHub で見る', phoneGitHub('issues', entry.issue)));
     $('desk').replaceChildren(...notes, card, more);
     fillAsk = () => {
         if (deskScreen !== 'ask' || !asked || asked.issue !== entry.issue || asked.round !== entry.round) return;

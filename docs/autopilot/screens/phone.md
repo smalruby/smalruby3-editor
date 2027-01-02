@@ -90,6 +90,9 @@
 
 ## 決まり
 
+- **iPhone に警告の画面が出たら、進まずに閉じる。証明書を信じる設定を済ませてから、もう一度読む**（手順は [`phone-gate.md`](../phone-gate.md) の「使い方」）。
+- GitHub へのリンクは、Issue・PR の番号から iPhone の側で組み立てる（`turns.js` の `phoneGitHub`）。「claude.ai で開く」は、行き先が `https://claude.ai/` のときだけ出す（Mac のモニターも同じ）。
+  番の行から開くのは、ほかに相談のページ（claude.ai）とプレビュー（`https://preview.smalruby.app/`）だけ。違う行き先が届いた番は「Mac でします」になる。
 - モニターの確認の画面との違いは 2 つ。「認める」は、その場で CI を確かめられないので、ボタンでなく PR へのリンクになり、CI は GitHub で見るよう言葉で伝える。
   確かめた版と PR の版がちがう・PR が閉じた・PR をまだ読めていないときは「Mac でします」になり、訳が出る。
   EPIC の PR は、板の `topicPr`（無ければ `prs`）から、確かめた番号のものを探す。

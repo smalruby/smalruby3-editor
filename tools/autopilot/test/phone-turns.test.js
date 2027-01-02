@@ -12,7 +12,9 @@ const { forYouModel } = require('../src/human-action');
 const { DOORS } = require('../phone-gate/allow');
 const { scriptOf } = require('./helpers/page-script');
 
+/** 板で届く URL のリポジトリ。行き先は、いつも OURS で組み立て直す（#6351） */
 const REPO = 'https://github.com/o/r';
+const OURS = 'https://github.com/smalruby/smalruby3-editor';
 const NOW = { today: '2027-01-02', now: Date.parse('2027-01-02T03:00:00Z') };
 const it = (issue, o = {}) => ({ issue, title: `題 ${issue}`, url: `${REPO}/issues/${issue}`, status: 'In Progress', hitl: true, labels: [], prs: [], ...o });
 const ask = (issue, o = {}) => ({ issue, round: 1, status: 'open', questions: [{ id: 'q1', text: 'どちら', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a' }], ...o });
@@ -77,11 +79,11 @@ test('行ごとに、どこで進めるかが決まる。ホストの作業・�
     const shape = (x) => [x.go, x.title, x.url || ''];
     assert.deepEqual(shape(r[5]), ['ask', '質問が 1 つあります', '']);
     assert.deepEqual(shape(r[7]), ['look', '画面を確かめる', '']);
-    assert.deepEqual(shape(r[8]), ['link', 'マージを待っています', `${REPO}/pull/90`]);
+    assert.deepEqual(shape(r[8]), ['link', 'マージを待っています', `${OURS}/pull/90`]);
     assert.equal(r[8].look, true, '［まだ出さない］を書けるように、確認の画面も開ける');
     assert.match(r[8].sub, /Approve とマージは、GitHub で人間が行います/);
-    assert.deepEqual(shape(r[9]), ['link', 'マージを待っています', `${REPO}/pull/91`]);
-    assert.deepEqual(shape(r[10]), ['link', '返事を待っています', `${REPO}/issues/10`]);
+    assert.deepEqual(shape(r[9]), ['link', 'マージを待っています', `${OURS}/pull/91`]);
+    assert.deepEqual(shape(r[10]), ['link', '返事を待っています', `${OURS}/issues/10`]);
     assert.match(r[10].sub, /🙋 を外す/);
     assert.deepEqual(shape(r[12]), ['ask', '手伝ってほしいことがあります', '']);
     for (const n of [6, 11, 13, null]) assert.equal(r[n].go, 'mac', `${n} は Mac でする`);
@@ -110,7 +112,7 @@ test('「マージを待っています」は、Approve を待つ PR だけ。�
 test('EPIC の行でも、🙋 を外す相手が子なら、子の Issue へ案内する', () => {
     const kid = (n) => it(n, { status: 'Sprint Backlog', parent: { number: 4 }, delegate: { ok: true } });
     const at = (...kids) => byIssue(phoneTurns({ items: [epic(4, { aiStatus: 'EPIC Decomposed', agreed: true, subIssues: { total: 3, completed: 1 } }), ...kids] }, NOW))[4];
-    assert.deepEqual([at(kid(5)).go, at(kid(5)).url], ['link', `${REPO}/issues/5`]);
+    assert.deepEqual([at(kid(5)).go, at(kid(5)).url], ['link', `${OURS}/issues/5`]);
     assert.match(at(kid(5)).sub, /#5 の 🙋 を外す/);
     assert.ok(!at(kid(5)).sub.includes('。。'));
     assert.equal(at(kid(5), kid(6)).go, 'mac');
@@ -345,16 +347,47 @@ test('次にすることを書いた理由は、途中で切らない。切っ�
     assert.match(rows.find((r) => r.issue === 20).sub, /🙋 を外すと始まります$/);
 });
 
-test('リンクは https だけ。GitHub でないものは、そう分かる名前にする', () => {
+test('開くのは GitHub・claude.ai・プレビューだけ。ほかの行き先が届いたら、リンクを出さない（#6351）', () => {
     const at = (url) => byIssue(phoneTurns({ items: [it(1, { kind: 'EPIC', turn: { state: 'asking', url } })] }, NOW))[1];
-    assert.equal(at('https://claude.ai/p').label, '開く');
-    assert.equal(at('https://github.com.evil.example/x').label, '開く');
-    assert.equal(at('javascript:alert(1)').go, 'mac');
+    for (const url of ['https://claude.ai/artifact/p', 'https://preview.smalruby.app/topic-x/']) assert.deepEqual([at(url).label, at(url).url], ['開く', url]);
+    for (const url of ['https://github.com.evil.example/x', 'https://claude.ai.evil.example/p', 'https://claude.ai@evil.example/p', 'https://evil.example/https://claude.ai/', 'http://claude.ai/p', 'javascript:alert(1)']) {
+        assert.deepEqual([at(url).go, at(url).url], ['mac', null], url);
+    }
+});
+
+test('GitHub へのリンクは、番号から自分で組み立てる。届いた URL をそのまま使わない（#6351）', () => {
+    const answered = (url) => byIssue(phoneTurns({ items: [it(2, { status: 'Review', prs: [{ number: 92, state: 'OPEN', url: 'https://evil.example/pull/92' }], hitlAnswered: { kind: 'comment', face: 'pr', url } })] }, NOW))[2].url;
+    for (const [url, to] of [
+        [`${REPO}/pull/92#issuecomment-123`, '/pull/92#issuecomment-123'], [`${REPO}/pull/92#pullrequestreview-45`, '/pull/92#pullrequestreview-45'], [`${REPO}/pull/92#discussion_r6`, '/pull/92#discussion_r6'],
+        [`${REPO}/pull/92?x=1#issuecomment-1`, '/pull/92'], [`${REPO}/issues/2#"onclick=1`, '/issues/2'],
+        [`${REPO}/releases/download/v1/x.zip`, '/issues/2'], ['https://github.com/login?return_to=x', '/issues/2'],
+    ]) assert.equal(answered(url), OURS + to, url);
+    const evil = (o) => byIssue(phoneTurns({ items: [it(9, { url: 'https://evil.example/issues/9', ...o })] }, NOW))[9].url;
+    assert.equal(evil({ status: 'Sprint Backlog', delegate: { ok: true } }), `${OURS}/issues/9`);
+    assert.equal(phoneMergeLink(epic(8, { releaseMerge: { pr: 90, head: 'abcdef1' }, prs: [{ number: 90, state: 'OPEN', head: 'abcdef1', url: 'https://evil.example/pull/90' }] })).link, `${OURS}/pull/90`);
+});
+
+test('質問の画面の「Issue を GitHub で見る」も、番号から組み立てる（#6351）', async () => {
+    for (const url of ['https://evil.example/issues/5', `${REPO}/issues/5`, undefined]) {
+        const page = deskPage({ items: [it(5, { url })], monitorQuestions: [ask(5)], running: [], finished: [] });
+        await page.run('openAsk(5)');
+        assert.equal(page.all().find((e) => e.text === 'Issue を GitHub で見る').href, `${OURS}/issues/5`, String(url));
+    }
+});
+
+test('「claude.ai で開く」は、行き先が https://claude.ai/ のときだけ出す（#6351）', async () => {
+    const link = async (releasePageUrl) => {
+        const page = deskPage({ items: [epic(7, { releasePageUrl })], running: [], finished: [] });
+        await page.run('openReleaseView(7)');
+        return JSON.parse(await page.run("JSON.stringify([$('relviewpage').hidden, $('relviewpage').href])"));
+    };
+    assert.deepEqual(await link('https://claude.ai/artifact/x'), [false, 'https://claude.ai/artifact/x']);
+    for (const url of ['https://evil.example/artifact/x', 'https://claude.ai.evil.example/x', 'https://claude.ai@evil.example/x', null]) assert.deepEqual(await link(url), [true, '#'], String(url));
 });
 
 test('マージ待ちのあとで PR が変わっていたら、リンクを出さない', () => {
     const merge = (head) => epic(8, { releaseMerge: { pr: 90, head } });
-    assert.deepEqual([phoneMergeLink(merge('abcdef1')).ok, phoneMergeLink(merge('abcdef1')).link], [true, `${REPO}/pull/90`]);
+    assert.deepEqual([phoneMergeLink(merge('abcdef1')).ok, phoneMergeLink(merge('abcdef1')).link], [true, `${OURS}/pull/90`]);
     assert.equal(phoneMergeLink(merge('1234567')).ok, false);
     assert.equal(phoneMergeLink(null).ok, false);
     assert.equal(byIssue(phoneTurns({ items: [merge('1234567')] }, NOW))[8].go, 'mac');
@@ -365,10 +398,10 @@ const topicEpic = (topicPr, o = {}) => epic(8, { prs: [], releaseMerge: { pr: 90
 
 test('本物の EPIC（PR が topicPr に載り、prs は空）でも、マージ待ちの行と「認める」から GitHub の PR へ進める（#6234）', async () => {
     const row = byIssue(phoneTurns({ items: [topicEpic()] }, NOW))[8];
-    assert.deepEqual([row.go, row.title, row.url, row.look], ['link', 'マージを待っています', `${REPO}/pull/90`, true]);
+    assert.deepEqual([row.go, row.title, row.url, row.look], ['link', 'マージを待っています', `${OURS}/pull/90`, true]);
     const page = deskPage({ items: [topicEpic()], running: [], finished: [] });
     const r = JSON.parse(await page.run('askMergeCheck(8).then((x) => JSON.stringify(x))'));
-    assert.deepEqual([r.ok, r.link], [true, `${REPO}/pull/90`]);
+    assert.deepEqual([r.ok, r.link], [true, `${OURS}/pull/90`]);
 });
 
 test('topicPr が変わった・閉じた・まだ読めていない・別の番号なら、いままでと同じ断りの文を出す（#6234）', () => {
