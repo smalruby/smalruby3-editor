@@ -480,6 +480,11 @@ const bandFlow = async () => {
     check('Esc で一覧へ', !(await has('classroom-notification-detail')) && (await has('classroom-notifications-panel')));
     await page.keyboard.press('Escape');
     check('もう一度 Esc で閉じ、フォーカスは［くわしく］', (await focused()) === `${BAND}-detail`, await focused());
+    await page.focus(tid(`${BAND}-more`));
+    await page.keyboard.press('Enter');
+    check('キーボードで「ほか 1 件」: フォーカスはパネルの見出しへ', (await focused()) === 'classroom-notifications-heading', await focused());
+    await page.keyboard.press('Escape');
+    check('Esc で閉じ、フォーカスは「ほか 1 件」', (await focused()) === `${BAND}-more`, await focused());
     await click(`${BAND}-more`);
     check('「ほか 1 件」は一覧を開く', (await has('classroom-notifications-panel')) && !(await has('classroom-notification-detail')));
     await click('classroom-notifications-menu-button');

@@ -8,7 +8,7 @@
  * 1 件を押すと、パネルの中で説明が開く。説明の青いボタンで行き先へ移る。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import { panelSections } from '../../lib/teacher-notifications.js';
 import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
@@ -161,6 +161,14 @@ const TeacherNotifications = ({
         const opener = findPanelOpener();
         if (opener) opener.focus();
     }, [onClose, findPanelOpener]);
+    // 帯から一覧を開くと、帯のボタンはパネルの下に隠れる。フォーカスを残さず、一覧の見出しへ移す（説明は自分で題へ移す）。
+    const headingRef = useRef(null);
+    const isListOpen = isOpen && !opened;
+    useEffect(() => {
+        const opener = openerRef && openerRef.current;
+        if (isListOpen && opener && document.activeElement === opener)
+            headingRef.current.focus({ preventScroll: true });
+    }, [isListOpen, openerRef]);
     const openedId = opened && opened.notificationId;
     // 5 件の外へ出ていれば（取り直して並びが変わった）、⋮ へ戻す。
     const findOpener = useCallback(
@@ -204,7 +212,12 @@ const TeacherNotifications = ({
                     ) : (
                         <React.Fragment>
                             <div className={styles.notificationsHeader}>
-                                <span>
+                                <span
+                                    className={styles.notificationsHeading}
+                                    data-testid="classroom-notifications-heading"
+                                    ref={headingRef}
+                                    tabIndex={-1}
+                                >
                                     <FormattedMessage
                                         defaultMessage="Notifications"
                                         description="Heading of the notification center panel"

@@ -177,6 +177,30 @@ describe('帯から開いたパネル', () => {
         expect(detailButton()).toHaveFocus();
     });
 
+    test('「ほか N 件」で一覧を開くと、フォーカスは一覧の見出しへ（帯のボタンはパネルの下に隠れる）。Esc で戻る', () => {
+        render(<BandAndBell />);
+        press(moreButton());
+        expect(screen.getByTestId('classroom-notifications-heading')).toHaveFocus();
+        pressEscape(fireEvent);
+        expect(moreButton()).toHaveFocus();
+    });
+
+    test('説明を開いたままキーボードで「ほか N 件」を押しても、一覧の見出しへ', () => {
+        render(<BandAndBell />);
+        press(detailButton());
+        act(() => moreButton().focus());
+        fireEvent.click(moreButton(), { detail: 0 });
+        expect(detail()).toBeNull();
+        expect(screen.getByTestId('classroom-notifications-heading')).toHaveFocus();
+    });
+
+    test('ベルで一覧を開いたときは、フォーカスはベルのまま', () => {
+        render(<BandAndBell />);
+        press(screen.getByTestId('classroom-notifications-button'));
+        expect(panel()).toBeInTheDocument();
+        expect(screen.getByTestId('classroom-notifications-button')).toHaveFocus();
+    });
+
     test('ベルから開いたときは、いままでどおりベルへ', () => {
         render(<BandAndBell />);
         press(detailButton());

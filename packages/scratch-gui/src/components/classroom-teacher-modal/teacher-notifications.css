@@ -72,6 +72,11 @@
     border-bottom: 1px solid #e0e0e0;
 }
 
+/* 帯から開いたときにフォーカスが来る（読み上げのため）。Tab では止まらない。 */
+.notifications-heading:focus {
+    outline: none;
+}
+
 /* ヘッダーの ⋮ メニュー（すべて既読にする / お知らせを開く）。 */
 .notifications-menu {
     position: relative;
