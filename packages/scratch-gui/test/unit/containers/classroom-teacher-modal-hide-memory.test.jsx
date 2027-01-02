@@ -54,7 +54,7 @@ const makeTeacher = () => ({
     groupsLoaded: true,
     selectedClassroom: null,
     selectedGroup: { groupId: 'gA', name: 'A' },
-    notificationsCenter: { unreadCount: 0, handleShowAll: jest.fn(), handleOpenLink: jest.fn() },
+    notificationsCenter: { unreadCount: 0, handleShowAll: jest.fn(), handleGo: jest.fn() },
     evaluation: null,
     handleTeacherLogout: jest.fn(),
     forgetTeacher: jest.fn(),

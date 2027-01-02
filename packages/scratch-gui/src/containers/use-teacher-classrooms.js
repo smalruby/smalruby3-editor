@@ -241,14 +241,29 @@ const useTeacherClassrooms = ({
         async (token) => {
             const changes = assignedChangesRef.current;
             const data = await classroomAPI.listClassrooms(token, { includeArchived: true });
-            if (!isCurrentLogin(login)) return;
+            if (!isCurrentLogin(login)) return null;
             const { active, archived } = splitClassroomsByStatus(data.classrooms);
             if (changes === assignedChangesRef.current) setClassrooms(active);
             setArchivedClassrooms(archived);
             setClassroomsListedFor(login);
+            return { classrooms: active, archivedClassrooms: archived };
         },
         [login, isCurrentLogin],
     );
+
+    /**
+     * Read the assignment list without a loading mark or an error on the screen (where a notification goes).
+     * Resolves to null when it could not be read.
+     */
+    const readClassroomsQuietly = useCallback(async () => {
+        if (!idToken) return null;
+        try {
+            return await readClassroomList(idToken);
+        } catch (err) {
+            const newToken = err.status === 401 ? await handleTeacher401() : null;
+            return newToken ? readClassroomList(newToken).catch(() => null) : null;
+        }
+    }, [idToken, readClassroomList, handleTeacher401]);
 
     const loadClassrooms = useCallback(async () => {
         if (!idToken) return;
@@ -818,6 +833,7 @@ const useTeacherClassrooms = ({
         handleDeleteMember,
         handleSelectMember,
         loadClassrooms,
+        readClassroomsQuietly,
         detailTab,
         setDetailTab,
         detailEntry,

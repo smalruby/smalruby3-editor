@@ -582,6 +582,7 @@ const useTeacherGroups = ({
         groupsLoaded: !!idToken && (groupsLoadedFor === loginAndToken || groupsKnownFor === login),
         groupsKnown: !!idToken && groupsKnownFor === login,
         loadGroups,
+        readGroups,
         retryGroups,
         resetGroups,
         setGroups: changeGroups,

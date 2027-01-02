@@ -241,7 +241,7 @@ stateDiagram-v2
 | `smalruby:classroomStandardPlans` | [標準課題を割り当てる画面](teacher-standard-assign.md)で割り当てようとして、まだ作り終えていない単元（先生のログインの ID → クラス → 単元の名前）。全部できたら消す |
 | `smalruby:classroomStandardNotes` | 標準課題を割り当てるときの、クラスごとの覚え書き（先生のログインの ID → クラス → 「なにもしない」と決めた印・席の数を変えた理由）。書くとき・消すときは [端末に残すもの](teacher-standard-assign.md#端末に残すもの) |
 | `smalruby:classroomTeacherPanelPosition` | 課題の状況のパネルの位置 |
-| `smalruby:classroomNotifications` | お知らせセンターの日ごとの控え。だれの控えかは先生のログインの ID で見分ける（メールアドレスは入れない）。別の先生のもの・メールアドレスが入った前の形のものは、読まずに消す。**ログインが終わると消す** |
+| `smalruby:classroomNotifications` | お知らせセンターの控え（取ったお知らせと、まだ送れていない既読の印）。だれの控えかは先生のログインの ID で見分ける（メールアドレスは入れない）。別の先生のもの・メールアドレスが入った前の形のものは、読まずに消す。**ログインが終わると消す** |
 | `smalruby:sharedAuthorProfile` | みんなの課題に投稿したときの表示名と所属。**ログインが終わると消す**（次は、自分の投稿から表示名を入れる） |
 | `smalruby:classroomOverallGrade:<groupId>` | [総合評価](teacher-grading-overall.md)の設定 |
 | `smalruby:classroom:sharedRecommendLater` | みんなの課題の推薦の帯で［あとで］を押した投稿（新しい 100 件まで） |

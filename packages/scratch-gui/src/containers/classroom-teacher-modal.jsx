@@ -30,7 +30,6 @@ import {
     setTeacherSelection,
     clearTeacherSelection,
     setTeacherLoggedIn,
-    setTeacherUnreadCount,
     setTeacherLastSelection,
     clearTeacherNavigation,
     setTeacherHasUnsavedWork,
@@ -251,11 +250,6 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         // teacher is a fresh object every render; the setters are stable.
     }, [teacherLoggedIn, teacherIdToken, setTeacherIdToken]);
 
-    const unreadCount = teacher.notificationsCenter.unreadCount;
-    useEffect(() => {
-        if (teacherIdToken) dispatch(setTeacherUnreadCount(unreadCount));
-    }, [dispatch, teacherIdToken, unreadCount]);
-
     // Remember the assignment being worked on for "前に開いた課題を開く".
     const selectedClassroomId = teacher.selectedClassroom && teacher.selectedClassroom.classroomId;
     const selectedClassroomGroupId =
@@ -301,8 +295,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
             } else if (detailWork) {
                 leaveRequestIdRef.current += 1;
                 setLeaveRequest({ id: leaveRequestIdRef.current, action });
-                // The open panel would cover the question.
-                if (closeNotifications) closeNotifications();
+                // The open panel would cover the question. After［キャンセル］, the bell opens the same notification.
+                if (closeNotifications) closeNotifications({ resume: true });
             } else {
                 action();
             }
@@ -526,13 +520,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const guardedNotificationsCenter = notificationsCenter && {
         ...notificationsCenter,
         handleShowAll: (...args) => guardLeave(() => notificationsCenter.handleShowAll(...args)),
-        handleOpenLink: (link) => {
-            const open = () => notificationsCenter.handleOpenLink(link);
-            // A notification that goes nowhere keeps the assignment screen and its changes.
-            const stays = detailWork && notificationsCenter.linkLeaves && !notificationsCenter.linkLeaves(link);
-            if (stays) open();
-            else guardLeave(open);
-        },
+        // Where it goes is checked first; it asks only when it is about to move.
+        handleGo: (notification, where) =>
+            notificationsCenter.handleGo(notification, where, (move) => guardLeaveRef.current(move)),
     };
 
     const teacherContainerProps = {

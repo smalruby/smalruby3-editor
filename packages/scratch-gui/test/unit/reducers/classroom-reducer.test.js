@@ -11,7 +11,6 @@ import reducer, {
     setTeacherSelection,
     clearTeacherSelection,
     setTeacherLoggedIn,
-    setTeacherUnreadCount,
     setTeacherLastSelection,
     requestTeacherNavigation,
     clearTeacherNavigation,
@@ -535,16 +534,13 @@ describe('classroom reducer', () => {
     describe('teacher login state (#1199)', () => {
         test('starts logged out', () => {
             expect(classroomInitialState.teacherLoggedIn).toBe(false);
-            expect(classroomInitialState.teacherUnreadCount).toBe(0);
             expect(classroomInitialState.teacherNavTarget).toBeNull();
         });
 
-        test('records login, unread count and last selection', () => {
+        test('records login and last selection', () => {
             let state = reducer(classroomInitialState, setTeacherLoggedIn(true));
-            state = reducer(state, setTeacherUnreadCount(2));
             state = reducer(state, setTeacherLastSelection({ classroomId: 'c1', groupId: 'g1' }));
             expect(state.teacherLoggedIn).toBe(true);
-            expect(state.teacherUnreadCount).toBe(2);
             expect(state.teacherLastSelection).toEqual({ classroomId: 'c1', groupId: 'g1' });
         });
 
@@ -552,13 +548,11 @@ describe('classroom reducer', () => {
             const loggedIn = {
                 ...classroomInitialState,
                 teacherLoggedIn: true,
-                teacherUnreadCount: 3,
                 teacherLastSelection: { classroomId: 'c1', groupId: 'g1' },
                 teacherNavTarget: 'class-list',
             };
             const state = reducer(loggedIn, setTeacherLoggedIn(false));
             expect(state.teacherLoggedIn).toBe(false);
-            expect(state.teacherUnreadCount).toBe(0);
             expect(state.teacherLastSelection).toBeNull();
             expect(state.teacherNavTarget).toBeNull();
         });

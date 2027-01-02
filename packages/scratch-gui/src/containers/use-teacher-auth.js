@@ -23,6 +23,7 @@ import {
     clearAuthSession,
     cleanupOnReload,
 } from '../lib/teacher-auth.js';
+import { flushNotificationMarks } from '../lib/teacher-notifications-store.js';
 import { getUrlParams } from '../lib/url-params.js';
 import useTeacherLogin from './use-teacher-login.js';
 
@@ -103,6 +104,8 @@ export const restoreTeacherLogin = async (provider, reauth = attemptSilentReauth
  * permission of Google Classroom (the next teacher must not see these classes).
  */
 export const logoutCachedTeacher = () => {
+    // What was read or closed and could not be saved is sent once more; then it goes with the login.
+    flushNotificationMarks(_cachedTeacherIdToken);
     clearAuthSession(_cachedAuthProvider);
     _cachedTeacherIdToken = null;
     _cachedAuthProvider = null;
@@ -184,6 +187,7 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
 
     /** Clear auth state only (caller should also reset other state). */
     const logoutAuth = useCallback(() => {
+        flushNotificationMarks(idToken);
         clearAuthSession(authProvider);
         _cachedTeacherIdToken = null;
         _cachedAuthProvider = null;
@@ -191,7 +195,7 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
         clearTeacherSession();
         setIdToken(null);
         setAuthProvider(null);
-    }, [authProvider]);
+    }, [authProvider, idToken]);
 
     const handleSilentReauth = useCallback(async () => {
         if (mode !== 'teacher') return null;

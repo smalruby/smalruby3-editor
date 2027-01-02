@@ -98,3 +98,44 @@ describe('the class before the tabs, from 1024px', () => {
         expect(button.height).toBe(button['line-height']);
     });
 });
+
+describe('the layers of the notification panel on a phone (#5981)', () => {
+    // The panel is inside the header, so on a phone it is as high as the header among the parts of the screen.
+    const layerOf = (file, selector, prop) => {
+        let value = null;
+        parse(file).walkRules((rule) => {
+            if (rule.selector === selector) rule.walkDecls(prop, (decl) => (value = Number(decl.value)));
+        });
+        return value;
+    };
+    const header = layerOf('classroom-teacher-modal/classroom-teacher-modal.css', '.header', '--modal-header-layer');
+    const stuck = [];
+    parse('classroom-modal/classroom-modal.css').walkDecls('position', (decl) => {
+        if (decl.value !== 'sticky') return;
+        decl.parent.walkDecls('z-index', ({ value }) => stuck.push([decl.parent.selector, Number(value)]));
+    });
+
+    test('the header is above the rows that stick inside a screen', () => {
+        expect(stuck.map(([selector]) => selector)).toContain(
+            '.teacher-view.evaluation-screen > .eval-workspace ~ .button-row',
+        );
+        expect(stuck.filter(([, layer]) => layer >= header)).toEqual([]);
+    });
+
+    test('the header on a phone takes that layer', () => {
+        const layers = [];
+        parse('mobile-gui/mobile-gui.css').walkDecls('z-index', (decl) => {
+            if (decl.parent.selector.includes('modal_header')) layers.push(decl.value);
+        });
+        expect(layers).toEqual(['var(--modal-header-layer, 1)']);
+    });
+
+    test('the question before leaving the grading is above the panel, which stays open', () => {
+        const question = layerOf(
+            'classroom-modal/classroom-modal.css',
+            '.teacher-view.evaluation-screen.evaluation-leaving > .eval-workspace ~ .button-row',
+            'z-index',
+        );
+        expect(question).toBeGreaterThan(header);
+    });
+});

@@ -105,6 +105,7 @@ await page.waitForTimeout(500);
 const item = page.locator(`[data-testid="classroom-notification-item-${notification.notificationId}"]`);
 check('recommendation notice rendered', await item.isVisible().catch(() => false));
 await item.click();
+await page.locator('[data-testid="classroom-notification-go"]').click();
 await page.waitForTimeout(2000);
 
 const catalog = page.locator('[data-testid="shared-catalog"]');

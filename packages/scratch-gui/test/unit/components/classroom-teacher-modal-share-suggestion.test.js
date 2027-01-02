@@ -5,7 +5,7 @@
  * selectedGroup が無い経路でも必ずグループを拾えることを pin する
  * (#1110 レビューと同型の「phase を戻さず無反応」欠陥の回帰テスト)。
  */
-import { pickShareSuggestionGroup } from '../../../src/components/classroom-teacher-modal/classroom-teacher-modal.jsx';
+import { pickShareSuggestionGroup } from '../../../src/lib/share-suggestion-group.js';
 
 const g = (groupId, over = {}) => ({ groupId, name: groupId, year: 2026, status: 'active', ...over });
 

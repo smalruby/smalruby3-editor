@@ -118,7 +118,7 @@ const look = (id) =>
         });
 const TABS = ['stream', 'classwork', 'now', 'grading'].map((name) => `classroom-board-tab-${name}`);
 const PATH = ['classroom-breadcrumb-class-list', 'classroom-breadcrumb-assignments', 'classroom-close-row-close'];
-const NOTICES = ['classroom-notification-item-n1', 'classroom-notifications-open-all'];
+const NOTICES = ['classroom-notifications-open-all'];
 const SIZES = [
     [1300, 600],
     [667, 320],

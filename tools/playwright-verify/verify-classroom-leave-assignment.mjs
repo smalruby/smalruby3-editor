@@ -128,7 +128,11 @@ const WAYS = [
         name: 'お知らせの行き先',
         press: async () => {
             await click('classroom-notifications-button');
-            await page.locator(`${tid('classroom-notifications-panel')} li button`).first().click({ timeout: T });
+            // ［キャンセル］のあとは、同じお知らせの説明から開く。
+            if (!(await page.$(tid('classroom-notification-detail')))) {
+                await page.locator(`${tid('classroom-notifications-panel')} li button`).first().click({ timeout: T });
+            }
+            await click('classroom-notification-go');
         },
         back: 'classroom-notifications-button',
         arrive: () => detailOf('課題2'),
@@ -217,6 +221,9 @@ try {
         await openDetail();
         await click('classroom-notifications-button');
         await click('classroom-notification-item-n2');
+        await wait('classroom-notification-detail');
+        record('リンクの無いお知らせ: 青いボタンが無い', !(await page.$(tid('classroom-notification-go'))));
+        await click('classroom-notification-close');
         await gone('classroom-notifications-panel');
         record('リンクの無いお知らせ: 聞かずに、書きかけが残る', !(await page.$(tid(QUESTION))) && (await page.inputValue(TEXT)) === '書きかけ');
         await toBoard();

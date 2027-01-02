@@ -1628,7 +1628,7 @@ const measureClassAssignments = (page) =>
     const kickRequests = [{ requestId: 'k1', seatNumber: 4, reason: '席を間違えました', createdAt: ago(1) }];
     const notification = {
         notificationId: '2026-10-25T03:00:00.000Z#n1',
-        type: 'share_suggestion',
+        type: 'admin_message',
         title: '課題を開く',
         body: 'stub',
         link: { kind: 'classroom', classroomId: 'c1' },
@@ -1681,6 +1681,7 @@ const measureClassAssignments = (page) =>
     await page.locator('[data-testid="classroom-notifications-button"]').click();
     await page.waitForTimeout(500);
     await page.locator(`[data-testid="classroom-notification-item-${notification.notificationId}"]`).click();
+    await page.locator('[data-testid="classroom-notification-go"]').click();
     await page.waitForTimeout(2500);
     await judge(page, { who: 'teacher', name: 'assignment detail (description)', body: '[data-testid="classroom-phase-teacher-detail"]', shot: 'teacher-detail' });
     await page.locator('[data-testid="classroom-tab-members"]').click();

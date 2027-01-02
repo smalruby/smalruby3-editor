@@ -338,6 +338,7 @@ src/containers/*
 !src/containers/use-standard-source.js
 !src/containers/use-class-work.js
 !src/containers/use-teacher-notifications.js
+!src/containers/use-notification-target.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
 !src/containers/google-drive-loader-hoc.jsx
@@ -476,6 +477,9 @@ src/lib/*
 !src/lib/classroom-retention.js
 !src/lib/classroom-stream.js
 !src/lib/classroom-teacher-session.js
+!src/lib/share-suggestion-group.js
+!src/lib/teacher-notifications.js
+!src/lib/teacher-notifications-store.js
 !src/lib/microsoft-verified-email.js
 !src/lib/classroom-teacher-escape.js
 !src/lib/classroom-escape-layers.js
@@ -1076,7 +1080,7 @@ test/unit/containers/*
 !test/unit/components/teacher-legacy-import.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
-!test/unit/containers/use-teacher-classroom-notification-link.test.js
+!test/unit/containers/use-teacher-classroom-notification-target.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js
 !test/unit/containers/use-teacher-evaluation-stale-runs.test.js
@@ -1173,6 +1177,8 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-menu-submit.test.js
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
+!test/unit/lib/teacher-notifications.test.js
+!test/unit/lib/teacher-notifications-store.test.js
 !test/unit/lib/classroom-teacher-words.test.js
 !test/unit/lib/microsoft-verified-email.test.js
 !test/unit/lib/microsoft-auth-clear.test.js

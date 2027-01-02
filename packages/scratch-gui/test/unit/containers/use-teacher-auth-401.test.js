@@ -3,9 +3,15 @@
  * 前の先生の通信の 401 があとから届いても、いまの先生のログインには触らない（EPIC #5413 の S1）。
  */
 import { act, renderHook } from '@testing-library/react';
-import useTeacherAuth, { logoutCachedTeacher } from '../../../src/containers/use-teacher-auth.js';
+import useTeacherAuth, {
+    logoutCachedTeacher,
+    setCachedTeacherIdToken,
+} from '../../../src/containers/use-teacher-auth.js';
 import { clearClassroomAccessToken } from '../../../src/lib/google-classroom-auth.js';
 import { attemptSilentReauth, clearAuthSession } from '../../../src/lib/teacher-auth.js';
+import { flushNotificationMarks } from '../../../src/lib/teacher-notifications-store.js';
+
+jest.mock('../../../src/lib/teacher-notifications-store.js', () => ({ flushNotificationMarks: jest.fn() }));
 
 jest.mock('../../../src/lib/teacher-auth.js', () => ({
     cancelGoogleLogin: jest.fn(),
@@ -39,6 +45,7 @@ describe('useTeacherAuth handleTeacher401', () => {
     beforeEach(() => {
         jest.useFakeTimers();
         attemptSilentReauth.mockReset().mockResolvedValue(null);
+        flushNotificationMarks.mockClear();
     });
     afterEach(() => jest.useRealTimers());
 
@@ -100,6 +107,19 @@ describe('useTeacherAuth handleTeacher401', () => {
         });
         // Nothing goes on any more.
         await act(async () => expect(await result.current.waitForRenewal()).toBeNull());
+    });
+
+    test('the marks of the notifications not saved yet are sent once before a logout, not when the login expired', async () => {
+        const hook = renderAuth();
+        act(() => hook.result.current.logoutAuth());
+        expect(flushNotificationMarks.mock.calls).toEqual([[B]]);
+        setCachedTeacherIdToken(A);
+        logoutCachedTeacher();
+        expect(flushNotificationMarks.mock.calls).toEqual([[B], [A]]);
+        act(() => hook.result.current.setIdToken(B));
+        await act(async () => hook.result.current.handleTeacher401());
+        expect(hook.result.current.idToken).toBeNull();
+        expect(flushNotificationMarks).toHaveBeenCalledTimes(2);
     });
 
     test('the logout of the menu bar forgets the Google permission too', () => {

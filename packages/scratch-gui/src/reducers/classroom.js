@@ -16,7 +16,6 @@ const REQUEST_RELOGIN = 'scratch-gui/classroom/REQUEST_RELOGIN';
 const SET_TEACHER_SELECTION = 'scratch-gui/classroom/SET_TEACHER_SELECTION';
 const CLEAR_TEACHER_SELECTION = 'scratch-gui/classroom/CLEAR_TEACHER_SELECTION';
 const SET_TEACHER_LOGGED_IN = 'scratch-gui/classroom/SET_TEACHER_LOGGED_IN';
-const SET_TEACHER_UNREAD_COUNT = 'scratch-gui/classroom/SET_TEACHER_UNREAD_COUNT';
 const SET_TEACHER_LAST_SELECTION = 'scratch-gui/classroom/SET_TEACHER_LAST_SELECTION';
 const REQUEST_TEACHER_NAVIGATION = 'scratch-gui/classroom/REQUEST_TEACHER_NAVIGATION';
 const CLEAR_TEACHER_NAVIGATION = 'scratch-gui/classroom/CLEAR_TEACHER_NAVIGATION';
@@ -233,7 +232,6 @@ const initialState = {
     // ID token is held in memory (use-teacher-auth.js) — the token itself is
     // never put in Redux.
     teacherLoggedIn: false,
-    teacherUnreadCount: 0,
     teacherLastSelection:
         storedTeacherSession && storedTeacherSession.classroomId
             ? { classroomId: storedTeacherSession.classroomId, groupId: storedTeacherSession.groupId }
@@ -507,7 +505,6 @@ const reducer = (state, action) => {
             return {
                 ...state,
                 teacherLoggedIn: false,
-                teacherUnreadCount: 0,
                 teacherLastSelection: null,
                 teacherNavTarget: null,
                 teacherNavMemberId: null,
@@ -515,8 +512,6 @@ const reducer = (state, action) => {
                 teacherKickListOpen: false,
                 teacherPanelOpen: false,
             };
-        case SET_TEACHER_UNREAD_COUNT:
-            return { ...state, teacherUnreadCount: action.unreadCount || 0 };
         case SET_TEACHER_LAST_SELECTION:
             return { ...state, teacherLastSelection: action.selection };
         case REQUEST_TEACHER_NAVIGATION:
@@ -810,7 +805,6 @@ const setTeacherSelection = ({ classroomId, joinCode, className, assignmentName 
 const clearTeacherSelection = () => ({ type: CLEAR_TEACHER_SELECTION });
 
 const setTeacherLoggedIn = (loggedIn) => ({ type: SET_TEACHER_LOGGED_IN, loggedIn: !!loggedIn });
-const setTeacherUnreadCount = (unreadCount) => ({ type: SET_TEACHER_UNREAD_COUNT, unreadCount });
 const setTeacherLastSelection = (selection) => ({ type: SET_TEACHER_LAST_SELECTION, selection });
 /**
  * Ask the teacher modal to open at `target` (#1199).
@@ -992,7 +986,6 @@ export {
     setTeacherSelection,
     clearTeacherSelection,
     setTeacherLoggedIn,
-    setTeacherUnreadCount,
     setTeacherLastSelection,
     requestTeacherNavigation,
     clearTeacherNavigation,
