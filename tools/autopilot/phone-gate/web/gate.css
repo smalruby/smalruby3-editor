@@ -101,11 +101,12 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
 ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
 #ask-why, #ask-long { margin-top: 12px; }
 #ask-kept { margin-top: 6px; }
+#ask-left { margin-top: 12px; }
 #ask-sending { margin-top: 10px; }
 .picked { margin-bottom: 0; }
 p.words { white-space: pre-line; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
-.about a, .rv-top a { color: var(--check); }
+.about a, .rv-top a { color: var(--check); display: inline-flex; align-items: center; justify-self: start; min-height: 44px; }
 #relview { position: fixed; inset: 0; z-index: 5; display: none; flex-direction: column; background: var(--bg); }
 #relview.open { display: flex; }
 .rv-top {
