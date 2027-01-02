@@ -1441,7 +1441,7 @@ function renderApprove(app) {
     if (!thinking && A.asks[A.asks.length - 1].plan) c.append(el('p', 'small muted', '案は読むだけです。案のとおりにしてほしいときも、［まだ出さない］の理由に書いてください。'));
   }
   // 小さな PR に直接書いて戻したときの、AI の一言（#6120・D31）
-  if (A.reply && !A.asks.some((x) => x.plan)) { const p = linked('p', 'small', 'AI の返事: ' + A.reply); p.dataset.testid = 'release-page-approve-reply'; c.append(p); }
+  if (A.reply && !A.asks.length) { const p = linked('p', 'small', 'AI の返事: ' + A.reply); p.dataset.testid = 'release-page-approve-reply'; c.append(p); }
   const why = thinking ? '' : !check ? '版と CI を確かめています…' : check.ok ? '' : '［GitHub を開く］は、まだ押せません。' + check.message;
   if (why) { const p = el('p', check ? 'sendmsg' : 'small muted', why); p.dataset.testid = 'release-page-approve-why'; p.setAttribute('role', 'status'); c.append(p); }
   for (const n of (check && check.ok && check.notes) || []) if (!/^release-/.test(n.code)) c.append(el('p', 'small', '⚠️ ' + n.text));

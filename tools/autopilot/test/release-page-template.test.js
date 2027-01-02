@@ -1392,11 +1392,10 @@ test('小さな PR の「認める」: 返事の無い理由は、開いたま�
     const NEWS = { 'autopilot:approve': { result: { ok: false, message: 'x', words: WORDS, version: 'bbbbbbb' } }, 'autopilot:notyet-sent': { ok: false, message: 'x', version: 'bbbbbbb' } };
     for (const [type, body] of Object.entries(NEWS)) {
         let p = await open([answered, waiting], { reply: '字を 14px にした' });
-        assert.equal(p.box('release-page-approve-reply'), undefined, '返事が並んでいるときは、一言を重ねない');
         p.hear({ type, ...body });
         assert.match(p.box('release-page-plan').textContent, /^人間色も薄くAIまだ返事がありません$/, type);
         assert.ok(!p.box('release-page-plan-dropped'), type);
-        assert.match(p.box('release-page-approve-reply').textContent, /14px/, '返事の無い理由が残っていても、AI の一言は読める');
+        assert.equal(p.box('release-page-approve-reply'), undefined, '前の一言を、返事の無い理由への返事のように並べない');
         p = await open([waiting, answered]);
         p.hear({ type, ...body });
         assert.ok(!p.box('release-page-plan') && p.box('release-page-plan-dropped'), type);
