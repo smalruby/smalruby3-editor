@@ -433,7 +433,9 @@ function humanAction(it, ctx) {
         const clash = ss.fix === 'failed' ? '。develop とコンフリクトしていて、AI は解消できませんでした。⋯ から、もう一度頼めます'
             : openPr.mergeable === 'CONFLICTING' || ss.fix === 'running' ? '。develop とコンフリクトしています。AI が解消すると、マージできます' : '';
         return r('check', 'PR を見る', 'PR #' + ss.pr + ' の版を確かめて、新しいタブで開く。よければ GitHub で Approve してマージする。直してほしいときは、PR に書いて 🙋 を外す',
-            'PR の Approve 待ち。AI が画面を確かめた（' + (ss.before ? '前と後あり' : '後だけ') + '）' + clash, 'screen-pr', prUrl);
+            // 撮った版より進んでいる（撮り直しに移るまでのあいだ・一時停止のあいだ）。途中の版でマージを頼まない（D16）
+            (openPr.head && String(openPr.head).slice(0, 7) !== ss.shot ? 'PR の版が進みました。AI が画面を確かめ直すまで、マージを待ってください'
+                : 'PR の Approve 待ち。AI が画面を確かめた（' + (ss.before ? '前と後あり' : '後だけ') + '）') + clash, 'screen-pr', prUrl);
     }
     // 画面を撮る段が長く動いていない（daemon が shotStale を載せる・#6118）。番が消えたままにならないように出す
     if (s === 'DoD' && !it.hitl && it.shotStale) {

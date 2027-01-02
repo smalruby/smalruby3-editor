@@ -209,7 +209,7 @@ function deskRow(r, isNext, quiet, aside) {
   // 画面をだれが確かめるかと、いつ本番に出るか（#6117）
   const btns = r.sort && !aside ? sortBtns(r) : '';
   const sortText = r.sort ? '<b>' + esc(r.sort.label) + '</b> ' + lr(r.sort.reason) + ' · ' + esc(r.sort.when) : '';
-  const sort = r.sort ? '<div class="dk-sub' + (btns ? ' dk-sort' : '') + '" data-testid="desk-sort" data-sort="' + esc(r.sort.kind) + '">' + (btns ? '<span>' + sortText + '</span>' + btns : sortText) + '</div>' + (btns ? switchConfirm(r) : '') : '';
+  const sort = r.sort ? '<div class="dk-sub' + (btns ? ' dk-sort' : '') + '" data-testid="desk-sort" data-sort="' + esc(r.sort.kind) + '">' + (btns ? '<span>' + sortText + '</span>' + btns : sortText) + '</div>' + switchConfirm(r) : '';
   if (isNext) {
     return '<div' + attrs + '><div class="dk-head"><b>次の 1 件</b>' + tag + size + later + '</div>' + title
       + '<div class="dk-sub">' + link + (link ? '　' : '') + lr(now) + '</div>' + sort

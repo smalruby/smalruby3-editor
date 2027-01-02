@@ -2412,7 +2412,7 @@ function openRowMenu(anchor, issue) {
   if (swap) {
     entries.push(swap === 'no' ? { label: '🖼 画面の確認に替える', note: '見る画面が無い変更', disabled: true }
       : busyOps.has(opKey('screen-check/switch', issue)) ? { label: '⏳ 依頼中', disabled: true }
-        : { label: '🖼 画面の確認に替える', note: '取り消せない', act: () => { if (deskRows(lastDesk).some((x) => x.issue === issue && x.sort)) { fySwitch = issue; rerender(); } else switchScreen(issue); } });
+        : { label: '🖼 画面の確認に替える', note: '取り消せない', act: () => askSwitch(issue) });
   }
   if (it.title && canToggleLater(it)) {
     const p = laterPending[issue];
@@ -2484,7 +2484,13 @@ async function openScreenPr(issue, btn, href) {
   if (r && !r.open) refresh();
   rerender();
 }
-// 画面の確認に替える（#6121）。押すと、行の中で 1 回確かめる（取り消せないため）
+// ⋯ の「画面の確認に替える」（#6121）: 取り消せないので、作業机のその行で必ず確かめる。行が無ければ送らない
+function askSwitch(issue) {
+  if (!deskRows(lastDesk).some((x) => x.issue === issue && x.sort && x.sort.swap === 'yes')) { noDeskRow(issue); return; }
+  fySwitch = issue;
+  showDeskRow(issue);
+}
+// 確かめたあとに送る（#6121）
 async function switchScreen(issue, btn) {
   fySwitch = null;
   await runOp({ op: 'screen-check/switch', issue, btn, query: { issue }, body: {},
@@ -2612,15 +2618,18 @@ function canStartBacklog(it, running) {
 // 「AI に渡す」を押したときだけ confirmHumanWork を付けて送る
 async function startBacklog(issue, humanWork) {
   if (!humanWork) { await delegateIssue(issue); return; }
-  const w = findForYou(issue);
-  if (!w) {
-    // 探す欄で絞り込んでいると、作業机の行が隠れて確かめの行を出せない
-    toast('#' + issue + ' は作業机に出ていません。' + (String(findQuery() || '').trim()
-      ? '探す欄を空にしてから、もう一度押してください' : 'モニターを更新してから、もう一度押してください'), true);
-    return;
-  }
+  if (!findForYou(issue)) { noDeskRow(issue); return; }
   fyConfirm = null;
   fyHandOver = issue;
+  showDeskRow(issue);
+}
+// 探す欄で絞り込んでいると、作業机の行が隠れて確かめの行を出せない
+function noDeskRow(issue) {
+  toast('#' + issue + ' は作業机に出ていません。' + (String(findQuery() || '').trim()
+    ? '探す欄を空にしてから、もう一度押してください' : 'モニターを更新してから、もう一度押してください'), true);
+}
+// 確かめを出した行を見せる（たたんだ欄の中なら開く）
+function showDeskRow(issue) {
   for (const k of ['notYet', 'idle', 'aside']) if (lastDesk[k].some((x) => x.issue === issue)) deskFolds[k] = true;
   goTo('inbox');
   rerender();

@@ -88,6 +88,8 @@ async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps 
             const prior = latestSort(comments);
             const same = !facts && result.phase === 'address-review' && prior && prior.head && prior.head === shortHead(pull.headRefOid);
             sort = same ? prior : { ...decideSort({ areas, facts, prior }), when, head: pull.headRefOid, ...(prior && prior.shot === shortHead(pull.headRefOid) ? { shot: prior.shot, before: prior.before } : { shot: null }) };
+            // 返事だけで版が同じでも、AI が確かめたのは前の点だけ。点が増えていれば撮り直す（#6121）
+            if (!same && sort.kind === 'ai' && sort.shot && !sort.points.every((p) => prior.points.some((q) => shotTitle(q.title) === shotTitle(p.title)))) sort.shot = null;
             // 前に答えた点と合わせる（［気になる］の点を落とさない・#6119）。撮る段は、ここで決めた題で撮る
             if (!same && sort.kind === 'human') sort.points = settlePoints(priorAnswers(comments, Infinity), sort.points, (prior && prior.points) || []);
             // 直しの一言。PR に直接書いて戻したとき、［よい］のままなら行に添える（D31）

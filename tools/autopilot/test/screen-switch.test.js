@@ -118,6 +118,26 @@ test('版が変わったら、関わらない版でも AI の番に移し、撮�
     assert.deepStrictEqual(plan(w.now(), 'address-review'), { intents: SHOWN, hitl: true }, '直さずに返事だけなら、そのまま戻る');
 });
 
+test('返事だけで版が同じでも、点が増えたら撮り直す。撮っていない点まで「確かめた」と言わない', async () => {
+    const w = fixWorld();
+    const again = (points) => recordSort({ issue: 7 }, { issue: 7, phase: 'address-review', signal: 'done', summary: '返事をした', screenSort: { kind: 'ai', adds: false, fixes: true, student: true, reason: '直す', points } }, { pr: 9, epicFlow: false },
+        { ...w.cfg, repoRoot: ROOT }, w.state, () => {}, { ...w.sd, token: 'b', readToken: 'r', getPrFacts: w.deps.getEpicMergeFacts, getParentIssueNumber: async () => null });
+    const same = await again(w.sort.points);
+    assert.deepStrictEqual([same.kind, same.shot], ['ai', 'bbbbbbb'], '点が同じなら、そのまま戻る');
+    const more = await again([...w.sort.points, { title: 'メニュー', files: [A] }]);
+    assert.deepStrictEqual([more.kind, more.shot], ['ai', null]);
+    assert.deepStrictEqual(plan(more, 'address-review'), { intents: SHOOT, hitl: false });
+});
+
+test('版が進んで、まだ撮り直していないあいだ（一時停止など）は、「確かめた」と言わない', async () => {
+    const w = fixWorld();
+    w.head = V('c');
+    const a = humanAction(await w.board(), {});
+    assert.deepStrictEqual([a.act, a.button], ['screen-pr', 'PR を見る']);
+    assert.match(a.state, /版が進みました/);
+    assert.doesNotMatch(a.state, /確かめた（/);
+});
+
 test('コンフリクトしても行は残し、理由を添えて AI が直す', async () => {
     const w = fixWorld();
     w.facts.mergeable = 'CONFLICTING';

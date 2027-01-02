@@ -17,7 +17,8 @@ const EVIL = '<img src=x onerror=alert(1)>';
 function page({ store = {}, visible = true, blocked, fetch = async () => { throw new Error('offline'); } } = {}) {
     const els = {};
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, contains: () => false,
-        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
+        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {}, focus() {}, scrollIntoView() {} });
+    const toasts = [];
     const ctx = vm.createContext({
         console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
         document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null,
@@ -34,8 +35,8 @@ function page({ store = {}, visible = true, blocked, fetch = async () => { throw
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); }, tasks: (t) => { lastTasks = t; }, learn: (l) => { lastLearn = l; },'
         + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou, mergeCheck: (n) => checkMergeEpic(findForYou(n), null), setAside, settleAside,'
-        + ' last: () => lastDesk, table: (d) => { lastBoard = d; for (const g of d.epicGroups) openGroups.add(g.key); renderInbox(d); renderBoard(d); } }; toast = () => {};', ctx);
-    return { ...ctx.api, rows: () => el('rows').innerHTML, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
+        + ' last: () => lastDesk, table: (d) => { lastBoard = d; for (const g of d.epicGroups) openGroups.add(g.key); renderInbox(d); renderBoard(d); } }; this.menu = []; openMenu = (a, entries) => { this.menu = entries; }; toast = (m) => { toasts.push(m); };', Object.assign(ctx, { toasts }));
+    return { ...ctx.api, toasts, menu: (n) => { vm.runInContext(`openRowMenu(null, ${n})`, ctx); return ctx.menu; }, rows: () => el('rows').innerHTML, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
 }
 const item = (issue, o = {}) => ({ issue, title: `題 ${issue}`, status: 'Sprint Backlog', kind: 'Issue', hitl: true, waitReason: 'go', labels: [], prs: [], ...o });
 const board = (items, o = {}) => ({ updatedAt: new Date(2027, 0, 1, 10, 0).getTime(), items, running: [], monitorQuestions: [], ...o });
@@ -98,6 +99,31 @@ test('小さな PR の「認める」（#6120）: 同じボタンで確かめ、
     p.render(row('bcd2345'));
     assert.match(p.html(), /data-testid="inbox-merge-opened"[^]*確かめた版[^]*は終わる/);
     assert.ok(!/EPIC #|topic/.test(p.html()));
+});
+
+test('画面の確認に替える（#6121）: ⋯ からも、行の中で確かめてから送る。「いまはやらない」に外した行でも確かめが出て、行が無ければ送らない', () => {
+    const sent = [];
+    const p = page({ fetch: async (url) => { sent.push(String(url)); throw new Error('offline'); } });
+    const b = (o) => board([item(7, { status: 'DoD', waitReason: 'dod', prs: [{ number: 9, state: 'OPEN', base: 'develop', head: 'abc1234' }],
+        screenSort: { pr: 9, kind: 'ai', label: 'AI が確かめる', reason: '知らせが消える', when: '本番には出ない', points: [], shot: 'abc1234', before: true, shown: true, swap: 'yes' } })], { aside: [], ...o });
+    const press = () => p.menu(7).find((e) => e.label === '🖼 画面の確認に替える').act();
+    p.render(b());
+    assert.ok(!p.html().includes('desk-sort-confirm'));
+    press();
+    assert.match(p.html(), /data-testid="desk-sort-confirm"/);
+
+    const q = page({ fetch: async (url) => { sent.push(String(url)); throw new Error('offline'); } });
+    q.render(b({ aside: [7] }));
+    assert.strictEqual(q.last().aside.length, 1);
+    q.menu(7).find((e) => e.label === '🖼 画面の確認に替える').act();
+    assert.match(q.html(), /data-testid="desk-sort-confirm"/);
+
+    const gone = page({ fetch: async (url) => { sent.push(String(url)); throw new Error('offline'); } });
+    gone.render(b());
+    gone.last().next = null; // 探す欄で絞って、作業机に行が無い
+    gone.menu(7).find((e) => e.label === '🖼 画面の確認に替える').act();
+    assert.match(gone.toasts.join(), /#7 は作業机に出ていません/);
+    assert.deepStrictEqual(sent.filter((u) => /screen-check\/switch/.test(u)), []);
 });
 
 test('質問は閉じた行で出し、開くと選択肢が出る。頼み・学び・止まっている worker も出る（M11）', () => {
