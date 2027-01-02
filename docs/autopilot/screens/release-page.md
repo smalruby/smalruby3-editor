@@ -27,6 +27,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 窓・作業机に戻る・claude.ai の確認ページを開く | 戻る（Esc でも）と、開いた行のボタンへ戻る | `release-view`・`release-view-close`・`release-view-page` |
 | だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版 | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す。閉じると、開いた絵のボタンにフォーカスが戻る（画面は動かない） | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
+| 大きくする・幅に合わせる | 幅 700px 以下で、絵を大きく出したとき。2.5 倍にして、指で動かして見る | `release-page-viewer-zoom` |
 | 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
 | 版が変わった知らせ | 確認のあいだ・前の回の答えのあとで版が変わったとき。どの版からどの版へ・見直す観点 | `release-page-changed` |
 | もう一度見る観点の札 | 前に答えた観点が戻ってきたとき。「直した所」「まだ直っていない所がある」「もう一度見る」 | `release-page-back-chip` |
@@ -46,6 +47,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 続きを送る | 答えは Issue にあるが、AI に渡っていないとき（🙋 を外すところで失敗した・渡すのを取り消した） | `release-page-resume-send` |
 | 認める・3 つの文 | 全部［よい］で返事がそろい、マージを待っているとき。出すもの・押すと・元に戻せるか | `release-page-approve` |
 | GitHub を開く | 確かめが通ったときだけ押せる。押すと版を読み直し、通れば PR が新しいタブで開く | `release-page-github` |
+| GitHub を開く ↗（リンク） | スマホの入口で開いたとき。確かめを頼めないので、PR へのリンクになる | `release-page-github` |
 | 押せない理由・確かめています | 確かめている・CI の失敗や待ち・コンフリクト・版の変更・読めないとき | `release-page-approve-why` |
 | まだ出さない・AI に伝える | 押すと理由の欄が開く。理由があるときだけ送れる。CI が落ちていても送れる | `release-page-not-yet`・`release-page-not-yet-send` |
 | 代わりの案 | 理由と AI の案。読むだけで、案を選ぶボタンは無い | `release-page-plan` |

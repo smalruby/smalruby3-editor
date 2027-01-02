@@ -15,7 +15,6 @@ let unread = ''; // まだ Mac に届いていない QR コードの文字（つ
 
 const SCREENS = {
     paired: { title: 'はじめまして', tone: 'ok', note: 'この iPhone を覚えました。次からは、ブックマークを押すだけで開きます。', sub: '［共有］→［ホーム画面に追加］で、アプリのように置けます。', go: true },
-    known: { title: 'autopilot', tone: 'ok', note: 'この iPhone は、覚えてあります。', go: true },
     waiting: { title: 'はじめまして', note: 'Mac にも、同じ 4 けたが出ていますか。', sub: '同じなら、Mac で［この iPhone を覚える］を押してください。押すまで、このまま待ちます。' },
     unknown: { title: 'autopilot', tone: 'warn', note: '覚えていない iPhone です' },
     cancelled: { title: 'autopilot', tone: 'warn', note: '取り消されました。Mac で新しい QR コードを出して、もう一度読んでください。' },
@@ -26,6 +25,7 @@ const SCREENS = {
 };
 
 function show(name, digits = '') {
+    leaveDesk();
     const s = SCREENS[name];
     $('title').textContent = s.title;
     $('net').textContent = name === 'off' ? 'つながっていません' : 'つながっています';
@@ -93,7 +93,7 @@ async function check(use) {
     } catch {
         out = { state: 'off' };
     }
-    if (!SCREENS[out.state]) out = { state: 'off' }; // Mac の側の失敗を「覚えていない」と言わない
+    if (out.state !== 'known' && !SCREENS[out.state]) out = { state: 'off' }; // Mac の側の失敗を「覚えていない」と言わない
     if (mine !== turn) return; // あとから始めた確かめがあれば、古い返事は使わない
     if (out.state !== 'off') unread = '';
     if (out.state === 'waiting') {
@@ -107,10 +107,11 @@ async function check(use) {
         waiting = false;
         firstTime = false;
     } else if (out.state === 'known') {
-        show(firstTime ? 'paired' : 'known');
+        if (firstTime) show('paired');
+        else enterDesk();
         waiting = false;
     } else if (out.state === 'off') {
-        show('off');
+        if (!keepDesk()) show('off');
     } else {
         show(waiting && out.state === 'unknown' ? 'cancelled' : out.state);
         waiting = false;
@@ -130,7 +131,9 @@ function start() {
     check('open');
 }
 
+$('go').addEventListener('click', () => { firstTime = false; enterDesk(); });
 $('again').addEventListener('click', () => check('open'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check('open'); });
 window.addEventListener('hashchange', start); // 開いたままのタブで、新しい QR コードを読んだとき
+startDesk();
 start();

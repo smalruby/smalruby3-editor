@@ -243,6 +243,9 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .hosted .viewer-box { width: 100%; height: 100%; }
 .hosted .viewer figure { overflow: auto; align-content: start; }
 .hosted .viewer img { max-height: none; }
+/* 狭い画面では、パソコンの画面の絵を、幅に収めたままだと読めない。押すと 2.5 倍にして、指で動かして見る（#6127） */
+.viewer .zoom { display: none; }
+@media (max-width: 700px) { .hosted .viewer .zoom { display: inline-block; } .hosted .viewer figure.zoomed > :not(figcaption) { width: 250%; max-width: none; margin: 0; } .hosted .viewer figure.zoomed .shot-open :is(.pic, img) { width: 100%; max-width: none; } }
 .approve dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ap-space-3) var(--ap-space-5); font-size: var(--ap-font-md); }
 .approve dt { font-weight: 700; }
 .approve dd { margin: 0; overflow-wrap: anywhere; }
@@ -1071,7 +1074,8 @@ function viewerList() {
 }
 // 開いたボタン。閉じたらフォーカスを戻す（戻さないと、次の Tab でページのいちばん上へ飛ぶ）。画面が作り直されてボタンが替わっていれば、同じ目印（pic）のものを探す
 let opener = null;
-function openViewer(id, i, from) { opener = from; viewer = { id, i }; renderViewer(); }
+let zoomed = false; // 狭い画面で、絵を大きくしているか。次の絵へ送っても、そのまま
+function openViewer(id, i, from) { zoomed = false; opener = from; viewer = { id, i }; renderViewer(); }
 function focusOpener() {
   const from = opener; opener = null; const app = from && document.getElementById('app'); if (!app) return;
   const b = findIn(app, (n) => n === from) || findIn(app, (n) => Boolean(n.dataset) && n.dataset.pic === from.dataset.pic);
@@ -1096,8 +1100,11 @@ function renderViewer() {
   const top = el('div', 'viewer-top');
   top.append(el('span', null, viewer.id + ' の' + (s.name || '画面') + ' ' + (viewer.i + 1) + ' / ' + list.length));
   const close = button('✕ 閉じる', 'plain', null, closeViewer); close.dataset.testid = 'release-page-viewer-close';
+  const f = el('figure', zoomed ? 'zoomed' : '');
+  const zoom = button(zoomed ? '幅に合わせる' : '大きくする', 'plain zoom', zoomed, () => { zoomed = !zoomed; f.classList.toggle('zoomed', zoomed); zoom.textContent = zoomed ? '幅に合わせる' : '大きくする'; zoom.setAttribute('aria-pressed', String(zoomed)); });
+  zoom.dataset.testid = 'release-page-viewer-zoom'; if (HOSTED) top.append(zoom);
   top.append(close);
-  const f = el('figure'); const img = el('img'); img.src = shotSrc(s); img.alt = s.caption || viewer.id + ' の画面';
+  const img = el('img'); img.src = shotSrc(s); img.alt = s.caption || viewer.id + ' の画面';
   const canMark = Boolean(HOSTED && s.file && markable(viewer.id));
   if (canMark) {
     const big = button('', 'shot-open', null, null); big.dataset.testid = 'release-page-viewer-shot'; picture(big, img, viewer.id, s, null, bigFrames); f.append(big);
@@ -1410,8 +1417,11 @@ function renderApprove(app) {
   if (why) { const p = el('p', check ? 'sendmsg' : 'small muted', why); p.dataset.testid = 'release-page-approve-why'; p.setAttribute('role', 'status'); c.append(p); }
   for (const n of (check && check.ok && check.notes) || []) if (!/^release-/.test(n.code)) c.append(el('p', 'small', '⚠️ ' + n.text));
   const acts = el('div', 'acts');
-  const go = button(opening ? '確かめています…' : 'GitHub を開く', 'go github', null, () => { opening = true; notice = ''; tell({ type: 'autopilot:github' }); render(); });
-  go.disabled = thinking || opening || sending || !(check && check.ok); go.dataset.testid = 'release-page-github';
+  // スマホの入口では、確かめを頼めないので、ボタンでなく PR へのリンクが届く（phone-gate/turns.js の phoneMergeLink・#6127）
+  const to = check && check.ok && !thinking ? safeUrl(check.link) : null;
+  const go = to ? link(to, 'GitHub を開く ↗') : button(opening ? '確かめています…' : 'GitHub を開く', 'go github', null, () => { opening = true; notice = ''; tell({ type: 'autopilot:github' }); render(); });
+  go.disabled = thinking || opening || sending || !(check && check.ok);
+  if (to) go.className = 'go github'; go.dataset.testid = 'release-page-github';
   const no = button('まだ出さない', 'plain', asking, (e) => { asking = !asking; render(); const t = document.getElementById('notyet'); if (asking && t) t.focus(); else if (byKey(e)) focusStill(findIn(document.getElementById('app'), (n) => Boolean(n.dataset) && n.dataset.testid === 'release-page-not-yet')); });
   no.disabled = thinking || sending; no.dataset.testid = 'release-page-not-yet'; acts.append(go, no); c.append(acts);
   if (asking && !thinking) {

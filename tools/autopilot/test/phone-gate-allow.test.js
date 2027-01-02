@@ -228,3 +228,11 @@ test('大きさ: 確認の書きかけは通し、覚える・開くの口は、
     assert.equal((await env.phoneSend('POST', '/api/monitor', 'x'.repeat(600 * 1024))).status, 413);
     assert.equal((await env.phoneSend('POST', '/api/open', 'x'.repeat(5000))).status, 413);
 });
+
+test('番を作業机と同じに数える材料は、要る項目だけを渡す（#6127）', async (t) => {
+    const desk = { learn: { count: 2, action: { action: 'create', label: 'L' }, entries: ['x'], pr: { url: 'x' } }, blocked: [{ issue: 3, screen: 'secret', session: 's' }],
+        tasks: { issues: [{ issue: 4, state: 'asked', waitingOn: [], errors: ['/home/x'], where: 'x' }], rechecks: ['x'] } };
+    const { phone } = await opened(t, { desk });
+    const r = await phone.monitor('GET /board', { use: 'auto' });
+    assert.deepEqual(r.json.data.desk, { learn: { count: 2, action: { action: 'create', label: 'L' } }, blocked: [{ issue: 3 }], tasks: { issues: [{ issue: 4, state: 'asked', waitingOn: [] }] } });
+});

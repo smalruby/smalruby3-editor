@@ -27,7 +27,11 @@ const RELEASE_VIEW_HTML = `<div id="relview" role="dialog" aria-modal="true" ari
   <iframe id="relviewframe" title="確認の画面" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="about:blank"></iframe>
 </div>`;
 
-const RELEASE_VIEW_SCRIPT = String.raw`
+/**
+ * 窓のスクリプトのうち、モニターと iPhone のページ（phone-gate/web/desk.js・#6127）の両方で使う部分。
+ * 外から使うもの: findItem・safeHref・runOp・refresh・answerTurn・lastBoard と、ページごとに違う loadReleaseView・askMergeCheck・openMergePr・noteMergeCheck。
+ */
+const RELEASE_VIEW_CORE = String.raw`
 let relViewIssue = null;
 function openReleaseView(issue) {
   const it = findItem(issue) || {};
@@ -40,14 +44,9 @@ function openReleaseView(issue) {
   relReply = replySeen(lastBoard, issue);
   relDraftRound = null;
   relSig = approveSig(lastBoard, issue);
-  loadReleaseView(issue);
+  loadReleaseView(issue, true); // 人間が開いた（ほかの所からは、自動の読み直し）
   document.getElementById('relview').classList.add('open');
   document.getElementById('relviewback').focus();
-}
-function loadReleaseView(issue) {
-  // 手で固定した色だけを渡す。ふだんは、中の画面も OS の色に従う
-  const theme = (document.documentElement.dataset || {}).theme;
-  document.getElementById('relviewframe').src = '/release-check/page?issue=' + issue + (theme ? '&theme=' + encodeURIComponent(theme) : '');
 }
 // ---- 書きかけと答え（#6076） ----
 let relDrafts = {};      // まだ daemon に保存していない書きかけの変更（Issue ごと。保存に失敗したものも持ち続ける）
@@ -126,23 +125,6 @@ function showReleaseTurn(turn) {
   tellReleaseView({ type: 'autopilot:turn', turn });
 }
 // ---- 認める（#6080） ----
-// 確かめ（POST /release-check/merge-check。読むだけ）。結果は画面と作業机の行で同じものを使う。通らない理由も、中身として返す
-async function askMergeCheck(issue, btn) {
-  let r = null;
-  await runOp({ op: 'release-check/merge-check', issue, btn, query: { issue }, body: {}, ok: () => null, err: () => null,
-    onOk: (j) => { r = j; },
-    onErr: (e) => { r = Object.assign({}, e && e.body, { ok: false, message: (e && e.body && e.body.message) || (e && e.status ? e.message : 'autopilot とつながりません。つながると、もう一度確かめます。') }); } });
-  return r || { ok: false, message: 'いま確かめています。終わるまで待ってください。' };
-}
-// 確かめてから、GitHub の PR を新しいタブで開く。確かめを待つとブラウザがタブを止めるので、押したその場で空のタブを開いておく
-async function openMergePr(issue, btn) {
-  const tab = window.open('', '_blank');
-  if (tab) { try { tab.opener = null; tab.document.title = '確かめています'; tab.document.body.textContent = '版と CI を確かめています。通ると、ここに GitHub の PR が開きます。'; } catch (e) { /* 文は無くてもよい */ } }
-  const r = await askMergeCheck(issue, btn);
-  const href = r.ok && r.url ? safeHref(r.url) : '#';
-  if (tab) { if (href !== '#') tab.location.href = href; else tab.close(); }
-  return { result: r, blocked: !tab && href !== '#' };
-}
 const MERGE_RECHECK_MS = 120000;
 async function checkReleaseApprove(issue) {
   clearTimeout(relCheckTimer);
@@ -267,6 +249,32 @@ function releaseViewMessage(ev) {
 }
 `;
 
+/** モニターだけの部分: 中の画面を daemon からじかに開く・版と CI を確かめてから GitHub の PR を開く */
+const RELEASE_VIEW_SCRIPT = RELEASE_VIEW_CORE + String.raw`
+function loadReleaseView(issue) {
+  // 手で固定した色だけを渡す。ふだんは、中の画面も OS の色に従う
+  const theme = (document.documentElement.dataset || {}).theme;
+  document.getElementById('relviewframe').src = '/release-check/page?issue=' + issue + (theme ? '&theme=' + encodeURIComponent(theme) : '');
+}
+// 確かめ（POST /release-check/merge-check。読むだけ）。結果は画面と作業机の行で同じものを使う。通らない理由も、中身として返す
+async function askMergeCheck(issue, btn) {
+  let r = null;
+  await runOp({ op: 'release-check/merge-check', issue, btn, query: { issue }, body: {}, ok: () => null, err: () => null,
+    onOk: (j) => { r = j; },
+    onErr: (e) => { r = Object.assign({}, e && e.body, { ok: false, message: (e && e.body && e.body.message) || (e && e.status ? e.message : 'autopilot とつながりません。つながると、もう一度確かめます。') }); } });
+  return r || { ok: false, message: 'いま確かめています。終わるまで待ってください。' };
+}
+// 確かめてから、GitHub の PR を新しいタブで開く。確かめを待つとブラウザがタブを止めるので、押したその場で空のタブを開いておく
+async function openMergePr(issue, btn) {
+  const tab = window.open('', '_blank');
+  if (tab) { try { tab.opener = null; tab.document.title = '確かめています'; tab.document.body.textContent = '版と CI を確かめています。通ると、ここに GitHub の PR が開きます。'; } catch (e) { /* 文は無くてもよい */ } }
+  const r = await askMergeCheck(issue, btn);
+  const href = r.ok && r.url ? safeHref(r.url) : '#';
+  if (tab) { if (href !== '#') tab.location.href = href; else tab.close(); }
+  return { result: r, blocked: !tab && href !== '#' };
+}
+`;
+
 /** ページのイベントの断片（起動の所に差しこむ） */
 const RELEASE_VIEW_EVENTS = String.raw`
 document.getElementById('relviewback').onclick = closeReleaseView;
@@ -276,4 +284,4 @@ window.addEventListener('pagehide', () => { if (relViewIssue != null) { markRele
 document.addEventListener('visibilitychange', () => { if (document.hidden && relViewIssue != null) flushReleaseDraft(relViewIssue); });
 `;
 
-module.exports = { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS };
+module.exports = { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_CORE, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS };

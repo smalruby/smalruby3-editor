@@ -5,7 +5,8 @@
 Mac の前を離れて家の中にいるとき、iPhone で autopilot を使うための入口。Mac で動く小さな中継（`tools/autopilot/phone-gate/`）が、
 覚えさせた iPhone だけを、暗号の通信（https）で見分ける。
 
-**いまできるのは、iPhone を覚えさせて見分け、決めた操作だけをモニターへ通すところまで。** iPhone の番の一覧・答える画面は、まだ無い。
+iPhone では、人間の番を見て、質問に答え、画面を確かめるところまでを、1 件ずつ終わりまで進められる（画面は [`screens/phone.md`](./screens/phone.md)）。
+**まだ無いもの**: 書きかけを iPhone に残すこと・新しいアイデアを話すこと。
 
 ## スマホをなくしたとき
 
@@ -29,6 +30,7 @@ Mac の前を離れて家の中にいるとき、iPhone で autopilot を使う�
 5. iPhone と Mac に同じ 4 けたが出たら、Mac で［この iPhone を覚える］を押す。違っていたら［やめる］を押す。
    はじめて覚えさせたときの Wi-Fi を、家とする。
 6. iPhone に「この iPhone を覚えました」と出たら、そのページをブックマークする。
+7. 次からは、ブックマークを開くと人間の番の一覧が出る。
 
 入口は、家の Wi-Fi につないでいるあいだだけ開く。ほかの Wi-Fi でも使うときは、そこで［この Wi-Fi も家にする］を押す（一覧から外すこともできる）。
 
@@ -42,6 +44,9 @@ Mac の前を離れて家の中にいるとき、iPhone で autopilot を使う�
 | [`phone-gate-mistakes.png`](./screenshots/phone-gate-mistakes.png) | Mac: まちがいが続いて閉じたとき |
 | [`phone-gate-paired.png`](./screenshots/phone-gate-paired.png) | iPhone: 覚えたあと |
 | [`phone-gate-off.png`](./screenshots/phone-gate-off.png) | iPhone: 開いている途中で、入口が閉じたとき |
+| [`phone-turns-list.png`](./screenshots/phone-turns-list.png) | iPhone: 人間の番の一覧 |
+| [`phone-turns-ask.png`](./screenshots/phone-turns-ask.png) | iPhone: 質問に答える |
+| [`phone-turns-look.png`](./screenshots/phone-turns-look.png) | iPhone: 画面を確かめる |
 
 ## 決まり
 
@@ -112,6 +117,34 @@ iPhone のページからは、署名を付けて `POST /api/monitor` に `{door
 中継は、自分の名前あてか（`Host`・`Origin`）と署名を確かめてから、モニターあての `Host`・`Origin`・合言葉を自分で付けて送る（`monitor-link.js`）。
 iPhone から来た頭（ヘッダ）は渡さず、返事に合言葉が入っていれば返さない。モニターの守り（`http-guard.js`）は変えていない。
 
+## 人間の番の画面
+
+- **並びと数は、モニターの作業机と同じ関数で決める**（`deskModel`・`inboxModel`・`forYouModel`）。中継が、ホスト用の clone の `src/` にある関数を
+  `/shared.js` にまとめて iPhone のページへ渡す（`turns.js` の `sharedScript`）。iPhone だけの数え方を作らない。
+- 学び・タスク・止まっている worker の数に要る材料は、`GET /board` の `desk` で渡す（`src/away-io.js` の `deskInputs`）。中身の文・記録は入れない。
+- 行の行き先は `turns.js` の `phoneRow` が `ask`（答える）・`look`（見る）・`link`（GitHub）・`mac`（Mac でします）の 4 つから決める。
+  知らない種類の番は `mac` にする（押せるのに動かないボタンを出さないため）。
+- 確認の画面は、モニターの中のものと同じページ・同じ窓の動き（`RELEASE_VIEW_CORE`）を使う。
+
+### 確認の画面を入れる枠
+
+確認の画面の中身はコンテナから来る。中継の `/view-frame.html` の枠に文字で渡し、枠の中で書きこむ。
+
+| 守り | 中身 |
+|---|---|
+| 応答の頭の `sandbox`（`allow-same-origin` なし） | iPhone の鍵とは別のオリジンになり、鍵にも外側のページにも触れない。枠を直に開いても同じ |
+| 応答の頭の CSP | 通信の口を 1 つも許さない。絵は `data:` だけ |
+| 絵 | 枠が外側に頼み、外側が、いま開いている Issue の絵だけを取って文字で渡す |
+| 書きこみ | 外側が、書きかけと答えの 2 つの口だけを選んで送る |
+
+枠の中のスクリプトは、名前を外に残さない（関数で囲む）。残すと、書きこんだ中身の同じ名前とぶつかり、画面が出ない。
+
+### 画面の足し方
+
+1. 番の種類なら `turns.js` の `phoneRow` に行き先を足し、`phone-turns.test.js` に足す。一覧の下の欄なら `web/desk.js` の一覧の画面に足す。
+2. 要る口を、上の「口の足し方」で足す。
+3. 新しい行き先なら `web/desk.js` の `GO` に部品を足す。**動くものができるまで、ボタンも欄も置かない。**
+
 ## Mac で待つ口
 
 | 口 | だれが使うか | いつ開くか |
@@ -159,6 +192,10 @@ Mac の中で動くほかのプログラムは、信じてよいものとして�
 | まちがいの時刻 | メモリだけ | まちがいのとき | 中継 | 10 分・［入口を開く］・起動し直す |
 | モニターの合言葉 | メモリだけ | はじめて聞くとき・断られたとき（モニターの起動し直し） | 中継 | 起動し直す |
 | QR コードの印に使う値 | `devices.json` の `secret` | はじめて起動したとき | 中継 | 消えない |
+| 番の一覧（板の写し） | iPhone のページのメモリだけ | 開いたとき・10 秒ごと・答えたあと | iPhone のページ | ページを閉じる・忘れさせた・入口が閉じた |
+| 質問で選んだもの・ひとこと | iPhone のページのメモリだけ | はじめて開いたとき（Mac で［メモだけ保存］したもの）・選んだとき・書いたとき | iPhone のページ | 届いたとき・ページを閉じる |
+| 質問の答え | モニターの答えの置き場（Mac で答えたときと同じ） | `POST /answer` | daemon・モニター | Mac で答えたときと同じ |
+| 確認の書きかけ | モニターの書きかけの置き場（Mac と同じもの） | `POST /release-check/draft` | 確認の画面（Mac・iPhone） | Mac で書いたときと同じ |
 | QR コード・読んだ iPhone・4 けた | メモリだけ | ［スマホを足す］・iPhone が読んだとき | 中継 | 5 分・やめる・新しい QR コード・Wi-Fi が替わる・入口を閉じる・起動し直す |
 | 使った 1 回だけの番号 | メモリだけ | 署名が合ったとき | 中継 | 1 分 |
 | 証明書を信じたか（最後に来た iPhone） | メモリだけ | iPhone が来たとき | Mac のページ | 起動し直す |
@@ -192,8 +229,9 @@ Mac でも使える。鍵を一時ファイルに出さずに済む。
 ## 確かめ方
 
 ```bash
-cd tools/autopilot && node --test test/phone-gate-*.test.js   # 決まり・証明書・署名・QR コード・中継・bin/devc
+cd tools/autopilot && node --test test/phone-*.test.js   # 決まり・証明書・署名・QR コード・中継・bin/devc
 node tools/playwright-verify/verify-phone-gate.mjs <撮った画面を置くフォルダ>   # コンテナのブラウザで終わりまで通す
+node tools/playwright-verify/verify-phone-turns.mjs <撮った画面を置くフォルダ>   # 番の一覧・質問・画面を確かめる（幅 390）
 ```
 
 ## 主要ファイル
@@ -209,7 +247,8 @@ node tools/playwright-verify/verify-phone-gate.mjs <撮った画面を置くフ�
 | `tools/autopilot/phone-gate/signed.js` | iPhone の署名と、1 回だけの番号 |
 | `tools/autopilot/phone-gate/x509.js`・`qr.js` | 証明書・QR コードを作る（依存なし） |
 | `tools/autopilot/phone-gate/store.js` | 置き場 |
-| `tools/autopilot/phone-gate/web/` | Mac のページ（`admin.*`）と iPhone のページ（`phone.*`） |
+| `tools/autopilot/phone-gate/turns.js` | 人間の番の一覧・行き先・答えの純粋関数と、`/shared.js` |
+| `tools/autopilot/phone-gate/web/` | Mac のページ（`admin.*`）・iPhone のページ（`phone.*`）・番の画面（`desk.js`）・確認の画面の枠（`view-frame.html`） |
 
 ## License
 

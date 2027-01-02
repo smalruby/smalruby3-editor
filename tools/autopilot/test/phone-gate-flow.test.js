@@ -267,3 +267,27 @@ test('設定のファイル: 無ければ既定、こわれていれば知らせ
     assert.deepEqual(createStore(dir).settings(), { qrMinutes: 3 });
     fs.rmSync(dir, { recursive: true });
 });
+
+test('確認の画面の枠は、鍵に触れない・通信できない・ほかのサイトへ移れない（#6127・f1）', async (t) => {
+    const env = await setup(t);
+    await env.learn(await env.phone());
+    const top = await env.phoneSend('GET', '/');
+    const frame = await env.phoneSend('GET', '/view-frame.html');
+    const csp = frame.headers['content-security-policy'];
+    assert.equal(frame.status, 200);
+    assert.match(csp, /sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox(;|$)/);
+    assert.ok(!csp.includes('allow-same-origin'), '鍵と同じオリジンにしない');
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /img-src data:;/);
+    assert.match(csp, /frame-ancestors 'self'/);
+    assert.ok(!/connect-src/.test(csp));
+    assert.match(top.headers['content-security-policy'], /frame-src 'self'/, '枠の中から、ほかのサイトへ移れない');
+    assert.ok(!top.headers['content-security-policy'].includes('unsafe-inline'));
+    assert.match(top.headers['content-security-policy'], /frame-ancestors 'none'/);
+    assert.ok(!(await env.page('/')).headers['content-security-policy'].includes('frame-src'), 'Mac のページは変えない');
+    assert.equal((await env.page('/view-frame.html')).status, 404);
+    for (const p of ['/shared.js', '/desk.js']) {
+        const r = await env.phoneSend('GET', p);
+        assert.deepEqual([r.status, r.headers['content-type']], [200, 'text/javascript; charset=utf-8'], p);
+    }
+});
