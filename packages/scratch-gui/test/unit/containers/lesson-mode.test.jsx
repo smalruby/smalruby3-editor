@@ -1500,6 +1500,87 @@ describe('LessonMode container — the practice with a time (通し練習)', () 
         expect(task()).toContain(ja['gui.lessons.answer.practice.resultTask']);
     });
 
+    describe('leaving while the time is measured', () => {
+        const leaveTitle = 'gui.lessons.answer.practice.leaveTitle';
+
+        beforeEach(() => {
+            analytics.event.mockClear();
+            askConfirm.mockReset();
+            askConfirm.mockResolvedValue(true);
+        });
+
+        test('ending the lesson asks first, and goes on when it is declined', async () => {
+            askConfirm.mockResolvedValue(false);
+            const props = practiceProps('timed');
+            const { getByTestId } = renderLessonMode(props);
+            fireEvent.click(getByTestId('lesson-task-bar-end'));
+            expect(askConfirm.mock.calls[0][0].title.id).toBe(leaveTitle);
+            await flush();
+            expect(props.onEndLesson).not.toHaveBeenCalled();
+            expect(analytics.event).not.toHaveBeenCalled();
+            askConfirm.mockResolvedValue(true);
+            fireEvent.click(getByTestId('lesson-task-bar-end'));
+            await flush();
+            expect(props.onEndLesson).toHaveBeenCalledWith({ quitsPractice: true });
+        });
+
+        test.each(['choose', 'open', 'result', 'review'])('ending does not ask in "%s"', (mode) => {
+            const props = practiceProps(mode);
+            const { getByTestId } = renderLessonMode(props);
+            fireEvent.click(getByTestId('lesson-task-bar-end'));
+            expect(askConfirm).not.toHaveBeenCalled();
+            expect(props.onEndLesson).toHaveBeenCalledTimes(1);
+        });
+
+        test.each(['full-practice-l2-table', 'trace-table-l1-table', CHALLENGE_ID])(
+            'starting %s asks once, and does not ask about the project',
+            async (pendingChallengeId) => {
+                const stage = {};
+                const vm = { runtime: { getTargetForStage: () => stage } };
+                const props = { ...practiceProps('timed'), pendingChallengeId, vm };
+                renderLessonMode(props);
+                expect(askConfirm).toHaveBeenCalledTimes(1);
+                expect(askConfirm.mock.calls[0][0].title.id).toBe(leaveTitle);
+                expect(props.onRequestNewProject).not.toHaveBeenCalled();
+                await flush();
+                expect(askConfirm).toHaveBeenCalledTimes(1);
+                expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+            },
+        );
+
+        test('going on cancels the other lesson', async () => {
+            askConfirm.mockResolvedValue(false);
+            const props = { ...practiceProps('timed'), pendingChallengeId: 'full-practice-l2-table' };
+            renderLessonMode(props);
+            await flush();
+            expect(props.onCancelStart).toHaveBeenCalledTimes(1);
+            expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        });
+
+        test('the other questions of the round, and the other parts of the practice, do not ask', () => {
+            renderLessonMode({ ...practiceProps('timed'), pendingChallengeId: 'full-practice-l1-extend' });
+            ['open', 'result', 'review'].forEach((mode) =>
+                renderLessonMode({ ...practiceProps(mode), pendingChallengeId: 'full-practice-l2-table' }),
+            );
+            expect(askConfirm).not.toHaveBeenCalled();
+        });
+
+        test('asks about the practice, then about a project which is not of the lesson', async () => {
+            const props = {
+                ...practiceProps('timed'),
+                pendingChallengeId: CHALLENGE_ID,
+                projectChanged: true,
+            };
+            renderLessonMode(props);
+            await flush();
+            expect(askConfirm.mock.calls.map(([{ title }]) => title.id)).toEqual([
+                leaveTitle,
+                'gui.lessons.replaceConfirm.title',
+            ]);
+            expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+        });
+    });
+
     test('saving is stopped only while the time is measured, also when the lesson ends in the middle', () => {
         const { rerender, unmount } = renderLessonMode(practiceProps('choose'));
         expect(isSaveStopped()).toBe(false);
@@ -1512,7 +1593,7 @@ describe('LessonMode container — the practice with a time (通し練習)', () 
         expect(isSaveStopped()).toBe(false);
     });
 
-    test('"another challenge" only shows the lessons while the time is measured, and ends the lesson otherwise', () => {
+    test('"another challenge" only shows the lessons while the time is measured and in the result', () => {
         const timed = practiceProps('timed');
         const { getByTestId, rerender } = renderLessonMode(timed);
         fireEvent.click(getByTestId('lesson-task-bar-quit'));
@@ -1520,6 +1601,6 @@ describe('LessonMode container — the practice with a time (通し練習)', () 
         const result = practiceProps('result');
         rerender(result);
         fireEvent.click(getByTestId('lesson-task-bar-quit'));
-        expect(result.onCloseLesson).toHaveBeenLastCalledWith({});
+        expect(result.onCloseLesson).toHaveBeenLastCalledWith({ keepsLesson: true });
     });
 });

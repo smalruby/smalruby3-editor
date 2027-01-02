@@ -24,7 +24,9 @@ import { closeLesson, getCurrentChallenge, markChallengeCompleted, startChalleng
 import { PRACTICE_MODES, answerPractice, getPractice } from '../reducers/lesson-practice';
 import { clearSmalrubyConsole } from '../reducers/smalruby-console';
 import { isStuduinoMode } from '../reducers/studuino-mode';
-import LessonPractice from './lesson-practice.jsx';
+import LessonPractice, { enterPractice } from './lesson-practice.jsx';
+
+const nothing = () => {};
 
 const LessonAnswer = ({
     activeTabIndex,
@@ -47,7 +49,9 @@ const LessonAnswer = ({
     const id = challenge ? challenge.id : null;
     const step = challenge && challenge.answerProblem ? challenge.answerProblem.step : null;
     // 通し練習の答えは、途中の状態といっしょに持つ
-    const answers = practice ? practice.answers : writtenAnswers;
+    const isReview = practice !== null && practice.mode === PRACTICE_MODES.REVIEW;
+    const practiceAnswers = practice && (isReview ? practice.review : practice.answers);
+    const answers = practiceAnswers || writtenAnswers;
     const hasPractice = practice !== null;
     const write = useCallback(
         (action) => dispatch(hasPractice ? answerPractice(action) : action),
@@ -56,9 +60,9 @@ const LessonAnswer = ({
     // 前の問から持ってきた値も入れた、この問の答え
     const { answer, ownerOf, tableValues } = useMemo(() => {
         if (!step) return { answer: EMPTY_ANSWER };
-        const { values, ...earlier } = earlierAnswers(step, answers, false);
+        const { values, ...earlier } = earlierAnswers(step, answers, isReview);
         return { ...earlier, answer: { ...(answers[step.id] || EMPTY_ANSWER), values } };
-    }, [answers, step]);
+    }, [answers, isReview, step]);
     const handleAnswer = useCallback((key, value) => write(setAnswer(ownerOf(key), key, value)), [ownerOf, write]);
     const handleAnswered = useCallback(() => write(markAnswered(id)), [id, write]);
     const handleCompleted = useCallback(() => dispatch(markChallengeCompleted(id)), [dispatch, id]);
@@ -100,6 +104,10 @@ const LessonAnswer = ({
             ),
         [assignmentLesson, dispatch, fromAssignment, fromReview],
     );
+    const handleBackToResult = useCallback(
+        () => enterPractice(PRACTICE_MODES.RESULT, { dispatch, onStart: handleStart, practice }),
+        [dispatch, handleStart, practice],
+    );
     // ほかの作品を開いたら（ファイルから読みこむ・新しい作品・課題の作品など）、レッスンをおえる。レッスンの
     // プログラムは、開いた作品に残さない。チャレンジを始めるときの新しい作品では閉じない
     const isShown = Boolean(challenge && challenge.answerProblem);
@@ -136,7 +144,7 @@ const LessonAnswer = ({
     }, [activeTabIndex, challenge, dispatch, isShown, isStarting, japaneseUnavailable, step]);
     let nextLabel = 'library';
     if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
-    const isPractice = practice !== null && practice.mode !== PRACTICE_MODES.OPEN;
+    const isPractice = practice !== null && !isReview && practice.mode !== PRACTICE_MODES.OPEN;
     const practiceScreen = isShown && isPractice && (
         <LessonPractice
             course={challenge.answerProblem.course}
@@ -146,6 +154,14 @@ const LessonAnswer = ({
             onStart={handleStart}
         />
     );
+    // 通し練習の見直し: できた印はもう付いていて、次は結果に戻るだけ。点も計測も変えない
+    const reviewProps = {
+        completed: true,
+        nextLabel: intl.formatMessage(answerMessage('practice.backToResult')),
+        onCompleted: nothing,
+        onJudged: null,
+        onNext: handleBackToResult,
+    };
     const screen = isShown && !isPractice && (
         <LessonAnswerScreen
             // チャレンジが変わったら、結果と「1 行ずつ見る」をはじめからにする。記録を消したとき（「自分の記録ではない」）も、
@@ -166,6 +182,7 @@ const LessonAnswer = ({
             onJudged={challenge.answerProblem.course.sendsFirstAnswer === false ? null : handleJudged}
             onNext={handleNext}
             onSetAnswers={handleSetAnswers}
+            {...(isReview && reviewProps)}
         />
     );
     return (
@@ -201,7 +218,11 @@ LessonAnswer.propTypes = {
     japaneseUnavailable: PropTypes.bool,
     lastAssignmentChallengeId: PropTypes.string,
     // 通し練習の途中の状態（reducers/lesson-practice.js）。ほかのコースでは null
-    practice: PropTypes.shape({ answers: PropTypes.objectOf(PropTypes.object).isRequired, mode: PropTypes.string }),
+    practice: PropTypes.shape({
+        answers: PropTypes.objectOf(PropTypes.object).isRequired,
+        mode: PropTypes.string,
+        review: PropTypes.objectOf(PropTypes.object),
+    }),
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired, clearedAt: PropTypes.string }).isRequired,
     // 先生がクラス管理にログイン中か（そのときは GA に送らない）
     teacherLoggedIn: PropTypes.bool,

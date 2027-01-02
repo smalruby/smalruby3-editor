@@ -97,3 +97,21 @@ export const gradePractice = (lesson, answers, fields) => {
     });
     return { total: sum(parts), max: parts.reduce((total, { max }) => total + max, 0), parts };
 };
+
+/**
+ * 前の回とくらべる点（レッスンのデータの `compareWith`）。どちらも、初めて計って解いた点。
+ * @param {object} course - 問題のコース。
+ * @param {object} lesson - 1 回分。
+ * @param {object} scores - レッスンの id → `{total, max, finishedAt}`（practice-store.js）。
+ * @returns {?{gained: number, rounds: Array<object>}} rounds は前の回・この回の `{number, total, max, finishedAt}`。gained は
+ *   伸びた点で、同じか下がったときは 0。くらべる回が無い・まだ計っていないときは null。
+ */
+export const compareScores = (course, lesson, scores) => {
+    const ids = [lesson.compareWith, lesson.id];
+    if (!ids.every((id) => id && scores[id])) return null;
+    const rounds = ids.map((id) => ({
+        number: course.lessons.findIndex((each) => each.id === id) + 1,
+        ...scores[id],
+    }));
+    return { gained: Math.max(0, rounds[1].total - rounds[0].total), rounds };
+};

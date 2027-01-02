@@ -1,7 +1,8 @@
 // 通し練習（docs/lessons/answer-problems.md の「通し練習」）の画面の確かめ: 選ぶ所・計っているあいだ・保存の止め・結果・3 つの大きさ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-practice.mjs [timed|sizes]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-practice.mjs [timed|sizes|keep]
 // timed: 第 1 回を計って解く通し（めやすをこえる・保存を止める・答えていない所の知らせ・結果・もう一度・答えを見ながら）。
 // sizes: 3 回分 × 3 つの大きさで、はみ出しと、下のボタンまで送る量。第 3 回の結果（まちがい 0〜2 個）も見る。
+// keep: 点と途中の答えを残す・続きから開く・やめるときの確かめ・見直し・第 1 回との比べ・残せないブラウザ・送らないこと。
 // 時計は、画面の Date.now を進めて早送りする。画面の画像は SHOTS（既定 tmp/lesson-practice）に出す。1 つでも外れたら exit 1。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -66,19 +67,26 @@ await context.addInitScript(() => {
         throw new DOMException('not saved in this check', 'AbortError');
     };
 });
-const page = await context.newPage();
-page.setDefaultTimeout(Number(process.env.TIMEOUT) || 15000);
+let page = await context.newPage();
 
 let failures = 0;
 const check = (name, ok, more = '') => {
     if (!ok) failures++;
     console.log(`${ok ? 'OK' : 'NG'} ${name}${ok ? '' : ` → ${JSON.stringify(more)}`}`);
 };
-page.on('pageerror', (error) => check('ページの誤りが無い', false, error.message.slice(0, 300)));
+const sent = [];
+const watch = () => {
+    page.setDefaultTimeout(Number(process.env.TIMEOUT) || 15000);
+    page.on('pageerror', (error) => check('ページの誤りが無い', false, error.message.slice(0, 300)));
+    page.on('request', (request) => sent.push(`${request.url()} ${request.postData() || ''}`));
+};
+watch();
 const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
 const text = (selector) => page.locator(selector).first().textContent();
 const count = (selector) => page.locator(selector).count();
 const open = async (lesson, problem = 'table') => {
+    // 前の途中のものが、自分で開かないように
+    await page.evaluate(() => localStorage.removeItem('smalruby:lessonPractice')).catch(() => {});
     await page.goto(
         `${BASE}/?no_beforeunload=1&locale=ja&lesson=full-practice/full-practice-l${lesson}/full-practice-l${lesson}-${problem}`,
         { waitUntil: 'domcontentloaded' },
@@ -209,7 +217,7 @@ const timed = async () => {
 };
 
 // 第 3 回を解いて、結果を出す。wrong は、まちがえる所
-const solve = async (name, minutes, wrong, blankNotes) => {
+const solve = async (name, minutes, wrong, blankNotes, look = async () => {}) => {
     const key = ANSWERS[3];
     await page.click(id('timed'));
     await page.waitForSelector(`${id('panel')} input[data-field]`);
@@ -226,6 +234,7 @@ const solve = async (name, minutes, wrong, blankNotes) => {
     check(`${name}: ${blankNotes} 点`, (await text(id('score'))).replace(/\s/g, '').startsWith(`${blankNotes}/25点`), await text(id('score')));
     await shot(name);
     await fits(name, id('again'));
+    await look();
     await page.waitForTimeout(1100);
     await page.click(id('again'));
     await page.waitForSelector(id('start'));
@@ -254,8 +263,149 @@ const sizes = async () => {
     await solve('result-2-wrong-1366x650', 16, { table: ['8', '2', '4', '9', '3', '2', '3'], blank: { ケ: 'hi = i' } }, 21);
 };
 
+const KEY = 'smalruby:lessonPractice';
+const stored = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
+const loaded = (selector) => page.waitForSelector(selector, { timeout: 60000 });
+const confirmButton = (name) => page.getByRole('button', { name, exact: true });
+const startOther = (challengeId) => page.evaluate((other) => window.smalruby.startChallenge(other), challengeId);
+const MISTAKE = 'notta = teiin - Ninzu[i]';
+const atQuestion2 = async (name) => {
+    await loaded(`${id('question-2')}[aria-current="step"]`);
+    await page.waitForSelector(byId('lesson-answer-blank-ケ'));
+    check(`${name}: 同じ問・時間・答え`, (await text(id('time'))) === '6 分たちました' && (await blankOf('ケ').inputValue()) === MISTAKE, [
+        await text(id('time')),
+        await blankOf('ケ').inputValue(),
+    ]);
+};
+const solveRest = async (round, blank) => {
+    await pick({ ...ANSWERS[round].blank, ...blank });
+    await question(3);
+    await pick(ANSWERS[round].extend);
+    await fillLast(ANSWERS[round]);
+    await page.click(id('finish'));
+    await page.waitForSelector(id('result'));
+};
+
+const keep = async () => {
+    await open(1);
+    check('ふつうのブラウザでは、残せない知らせは無い', (await count(id('cannot-keep'))) === 0);
+    await page.click(id('timed'));
+    await page.waitForSelector(`${id('panel')} input[data-field]`);
+    await fillTable(ANSWERS[1].table);
+    await page.evaluate(() => window.passMinutes(6));
+    await question(2);
+    await pick({ ケ: MISTAKE });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await atQuestion2('再読み込み');
+    await page.goto('about:blank');
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await atQuestion2('戻る');
+    await page.close();
+    page = await context.newPage();
+    watch();
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja`, { waitUntil: 'domcontentloaded' });
+    await atQuestion2('タブを閉じて開き直す');
+    await shot('resumed-1366x650');
+
+    await page.click(byId('lesson-task-bar-end'));
+    await confirmButton('点を残さずにやめる').waitFor();
+    await page.waitForTimeout(400);
+    await shot('leave-1366x650');
+    await confirmButton('続ける').click();
+    check('続ける: まだ計っている', (await count(id('panel'))) === 1);
+    await startOther('trace-table-l1-table');
+    await confirmButton('点を残さずにやめる').waitFor();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await atQuestion2('確かめが出たまま再読み込み');
+    await page.click(byId('lesson-task-bar-quit'));
+    await page.waitForTimeout(800);
+    check('レッスン表を見るだけでは、聞かない・消えない', (await confirmButton('点を残さずにやめる').count()) === 0 && (await stored()).current.mode === 'timed');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await atQuestion2('レッスン表から再読み込み');
+
+    await solveRest(1, { ケ: MISTAKE });
+    const score = (await text(id('score'))).replace(/\s/g, '');
+    check('第 1 回には、比べが無い', (await count(id('compare'))) === 0);
+    check('まちがえた問だけ見直せる', (await count(id('review-2'))) === 1 && (await count(id('review-1'))) === 0);
+    await page.waitForTimeout(1100);
+    await page.click(id('review-2'));
+    await page.waitForSelector(byId('lesson-answer-check'));
+    check('見直し: 自分の答えから', (await blankOf('ケ').inputValue()) === MISTAKE, await blankOf('ケ').inputValue());
+    await shot('review-1366x650');
+    await pick(ANSWERS[1].blank);
+    await page.click(byId('lesson-answer-check'));
+    await page.getByRole('button', { name: '結果に戻る' }).waitFor();
+    await page.waitForTimeout(500);
+    await shot('review-right-1366x650');
+    await page.getByRole('button', { name: '結果に戻る' }).click();
+    await page.waitForSelector(id('result'));
+    check('見直しても、点は同じ', (await text(id('score'))).replace(/\s/g, '') === score, score);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await loaded(id('result'));
+    check('再読み込みしても、同じ結果', (await text(id('score'))).replace(/\s/g, '') === score, score);
+
+    await startOther('full-practice-l3-table');
+    await page.waitForSelector(id('start'));
+    check('結果からは聞かずに移り、点は残る', (await stored()).current === null && Boolean((await stored()).scores['full-practice-l1']));
+    await solve('result-1366x650', 13, { extend: { ス: 'chiisai = jougen' } }, 24, async () => {
+        check('第 1 回とくらべる', (await count(id('compare-1'))) === 1 && (await count(id('compare-3'))) === 1);
+    });
+    await solve('result-again-1366x650', 12, {}, 25, async () => {
+        check('2 回めも、くらべるのは初めの 24 点', (await text(id('compare-3'))).includes('24 点'), await text(id('compare-3')));
+    });
+    await solve('result-compare-2-wrong-1366x650', 16, { table: ['8', '2', '4', '9', '3', '2', '3'], blank: { ケ: 'hi = i' } }, 21);
+
+    await page.click(id('timed'));
+    await page.waitForSelector(`${id('panel')} input[data-field]`);
+    await page.click(byId('lesson-task-bar-end'));
+    await confirmButton('点を残さずにやめる').click();
+    await page.waitForSelector(byId('lesson-task-bar'), { state: 'detached' });
+    check('やめると、途中だけ消える', (await stored()).current === null && Object.keys((await stored()).scores).length === 2, await stored());
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja`, { waitUntil: 'domcontentloaded' });
+    await loaded('#react-tabs-0, [role="tab"]');
+    await page.waitForTimeout(1500);
+    check('やめたあとは、自分で開かない', (await count(byId('lesson-task-bar'))) === 0);
+
+    // 計っているあいだに、別のタブで全部消された
+    await open(1);
+    await page.click(id('timed'));
+    await page.waitForSelector(`${id('panel')} input[data-field]`);
+    await fillTable(['1']);
+    const other = await context.newPage();
+    await other.goto(`${BASE}/robots.txt`);
+    await other.evaluate((key) => localStorage.removeItem(key), KEY);
+    await other.close();
+    await fillTable(['2']);
+    check('別のタブで消したら、書き戻さない', (await page.evaluate((key) => localStorage.getItem(key), KEY)) === null);
+
+    // 送らないこと
+    const layer = JSON.stringify(await page.evaluate(() => window.dataLayer || []));
+    const leaks = [...sent, layer].filter((each) => /notta = teiin|notta%20|"finishedAt"|"startedAt"|lessonPractice|"wrong":|"(mode|form)":"(timed|open)"/.test(each));
+    check('点・時間・形・答えを送らない', leaks.length === 0, leaks.map((each) => each.slice(0, 200)));
+
+    // 残せないブラウザ
+    await page.addInitScript(() => {
+        const set = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+            if (key.startsWith('smalruby:lessonPractice')) throw new DOMException('full', 'QuotaExceededError');
+            set.call(this, key, value);
+        };
+    });
+    await open(1);
+    check('残せないことを、先に伝える', (await count(id('cannot-keep'))) === 1);
+    await fits('選ぶ所（残せない）', id('open'));
+    await shot('cannot-keep-1366x650');
+    await page.click(id('timed'));
+    await page.waitForSelector(`${id('panel')} input[data-field]`);
+    await fillTable(ANSWERS[1].table);
+    await question(2);
+    await solveRest(1, {});
+    check('残せなかったことを、結果に書く', (await count(id('not-kept'))) === 1);
+    await shot('not-kept-1366x650');
+};
+
 try {
-    await { timed, sizes }[PART]();
+    await { timed, sizes, keep }[PART]();
 } catch (error) {
     await shot(`error-${PART}`).catch(() => {});
     check('最後まで進む', false, error.message.slice(0, 600));

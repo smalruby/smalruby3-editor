@@ -12,7 +12,7 @@
 | `packages/scratch-gui/src/lib/lessons/card-color.js` | レッスン表のカードの色の決め方（ブロックをなかまごとに数える・いちばん多いなかま、同数ならメイン） |
 | `packages/scratch-gui/src/lib/lessons/courses.js` | コース・レッスン・チャレンジのデータと検索。locale ごとの Ruby を選ぶ `localizeCode` / `challengeCodeFor` / `challengeCodeCandidates`。ふりかえりのクイズを作る `challengeQuiz` と形を確かめる `validateQuiz` |
 | `packages/scratch-gui/src/lib/lessons/answer-problems/`・`isolated-vm.js` | 答えを書く問題のデータ・判定・VM での記録（[`answer-problems.md`](answer-problems.md) の「答えを書く問題」） |
-| `packages/scratch-gui/src/components/lesson-answer/`・`src/containers/lesson-answer.jsx`・`lesson-practice.jsx`・`src/reducers/answer-problem.js`・`lesson-practice.js` | 答えを書く問題の画面（右の列の欄・エディタに足すもの）・開いているチャレンジとつなぐコンテナ・書いた答え・通し練習の途中の状態 |
+| `packages/scratch-gui/src/components/lesson-answer/`・`src/containers/lesson-answer.jsx`・`lesson-practice.jsx`・`src/reducers/answer-problem.js`・`lesson-practice.js` | 答えを書く問題の画面（右の列の欄・エディタに足すもの）・開いているチャレンジとつなぐコンテナ・書いた答え・通し練習の途中の状態（ブラウザに残すのは `src/lib/lessons/answer-problems/practice-store.js`） |
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/chat.locale.js` | コース「チャットをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |

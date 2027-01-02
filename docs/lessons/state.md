@@ -104,6 +104,7 @@
 | localStorage | `smalruby:lessonProgress` | チャレンジ ID → できた日時（とコース・レッスン） |
 | localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）、記録を消した日時（`clearedAt?`）。[`quizzes.md`](quizzes.md) の「じゅんびチェック」 |
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |
+| localStorage | `smalruby:lessonPractice` | 通し練習の、初めて計って解いた点（レッスン → `{total, max, finishedAt}`）と、計っている途中か結果（1 回分だけ）。どこにも送らない。いつ消えるかは [`answer-problems.md`](answer-problems.md) の「点と途中の答えを残す」 |
 | localStorage | `smalruby:lessonRole` | ペアのチャレンジで生徒が前回**選んだ**役と、そのときの出席番号のペアの印（`{role: 'shimaraby'\|'shimacat', pair: '3-7'\|null}`）。既定の役・出席番号で決まった役は書かない |
 | localStorage | `smalruby:lessonSentOnce` | 端末で 1 回だけ送る計測（`first_answer_*`・`course_mostly_done`）の、送ったものの控え。イベントの名前とコース・チャレンジの id・記録を消した日時だけ（書いた答えも、合ったかも持たない） |
 | localStorage | `smalruby:lessonSpotlightSeen` | チャレンジ ID → はじめて開いた日時（ヒントのスポットライトを 2 回目から出さないため） |

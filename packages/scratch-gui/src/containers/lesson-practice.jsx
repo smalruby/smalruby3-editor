@@ -11,12 +11,14 @@ import PracticeResult from '../components/lesson-answer/practice-result.jsx';
 import PracticeStart from '../components/lesson-answer/practice-start.jsx';
 import { earlierAnswers } from '../lib/lessons/answer-problems/earlier-answers';
 import {
+    compareScores,
     emptyParts,
     gradePractice,
     isOverTime,
     practiceLessonOf,
     timePassed,
 } from '../lib/lessons/answer-problems/practice';
+import { canKeepPractice } from '../lib/lessons/answer-problems/practice-store';
 import { COURSES } from '../lib/lessons/courses';
 import { setAnswer } from '../reducers/answer-problem';
 import { markChallengesCompleted } from '../reducers/lesson-mode';
@@ -27,6 +29,7 @@ import {
     choosePractice,
     finishPractice,
     markPracticeTold,
+    practiceTarget,
 } from '../reducers/lesson-practice';
 
 // 時間を足す間隔。分で見せるので、細かくなくてよい
@@ -36,6 +39,21 @@ const PRESS_GUARD_MS = 1000;
 
 const isAnswerCourse = ({ lessons }) =>
     lessons.some(({ challenges }) => challenges.some(({ answerProblem }) => answerProblem));
+
+/**
+ * 通し練習の形を変える。ほかの問題で始まる形なら、その問題を開く。
+ * @param {string} mode - PRACTICE_MODES。
+ * @param {object} options - いまの様子。
+ * @param {?string} [options.challengeId] - 見直す問題。
+ * @param {Function} options.dispatch - Redux の dispatch。
+ * @param {function(string): void} options.onStart - チャレンジを始める。
+ * @param {object} options.practice - 途中の状態（reducers/lesson-practice.js）。
+ */
+export const enterPractice = (mode, { challengeId = null, dispatch, onStart, practice }) => {
+    const target = practiceTarget(practice, mode, challengeId);
+    dispatch(choosePractice(mode, { challengeId: target }));
+    if (target !== practice.at) onStart(target);
+};
 
 const LessonPractice = ({ course, dispatch, onStart, practice, step }) => {
     const intl = useIntl();
@@ -81,9 +99,11 @@ const LessonPractice = ({ course, dispatch, onStart, practice, step }) => {
         };
     }, [course, lesson]);
 
+    // 結果では、どの問を開いていても、最後の問題をエディタに見せる
+    const shownStep = isResult ? lesson.steps[lesson.steps.length - 1] : step;
     const { ownerOf, tableValues, values } = useMemo(
-        () => earlierAnswers(step, practice.answers, true),
-        [practice.answers, step],
+        () => earlierAnswers(shownStep, practice.answers, true),
+        [practice.answers, shownStep],
     );
     const handleAnswer = useCallback(
         (key, value) => dispatch(answerPractice(setAnswer(ownerOf(key), key, value))),
@@ -114,16 +134,22 @@ const LessonPractice = ({ course, dispatch, onStart, practice, step }) => {
         dispatch(markChallengesCompleted(lesson.steps.map(({ id }) => id)));
     }, [dispatch, lesson, step]);
 
-    const [firstStep] = lesson.steps;
-    const handleTimed = useCallback(() => {
-        dispatch(choosePractice(PRACTICE_MODES.TIMED));
-        if (step !== firstStep) onStart(firstStep.id);
-    }, [dispatch, firstStep, onStart, step]);
-    const handleOpen = useCallback(() => dispatch(choosePractice(PRACTICE_MODES.OPEN)), [dispatch]);
-    // はじめの問題を開くと、選ぶ所に戻る（reducers/lesson-practice.js）
+    const go = useCallback(
+        (next, challengeId) => enterPractice(next, { challengeId, dispatch, onStart, practice }),
+        [dispatch, onStart, practice],
+    );
+    const handleTimed = useCallback(() => go(PRACTICE_MODES.TIMED), [go]);
+    const handleOpen = useCallback(() => go(PRACTICE_MODES.OPEN), [go]);
     const handleAgain = useCallback(() => {
-        if (!isGuarded()) onStart(firstStep.id);
-    }, [firstStep, onStart]);
+        if (!isGuarded()) go(PRACTICE_MODES.CHOOSE);
+    }, [go]);
+    const handleReview = useCallback(
+        (number) => {
+            if (!isGuarded()) go(PRACTICE_MODES.REVIEW, lesson.steps[number - 1].id);
+        },
+        [go, lesson],
+    );
+    const [canKeep] = useState(canKeepPractice);
     const handleMove = useCallback(
         (id) => {
             if (id === step.id) return;
@@ -148,20 +174,33 @@ const LessonPractice = ({ course, dispatch, onStart, practice, step }) => {
     );
 
     if (isResult) {
+        const first = practice.scores[lesson.id];
         return (
             <PracticeResult
+                comparison={compareScores(course, lesson, practice.scores)}
                 course={course}
+                isFirst={Boolean(first) && first.finishedAt === practice.finishedAt}
+                isKept={practice.isKept}
                 ms={practice.ms}
                 result={practice.result}
                 similarText={similarText}
-                step={step}
+                step={shownStep}
                 values={values}
                 onAgain={handleAgain}
+                onReview={handleReview}
             />
         );
     }
     if (!isTimed) {
-        return <PracticeStart course={course} lesson={lesson} onOpen={handleOpen} onTimed={handleTimed} />;
+        return (
+            <PracticeStart
+                canKeep={canKeep}
+                course={course}
+                lesson={lesson}
+                onOpen={handleOpen}
+                onTimed={handleTimed}
+            />
+        );
     }
     const { minutes } = course.practice;
     return (
@@ -200,9 +239,13 @@ LessonPractice.propTypes = {
     // 途中の状態（reducers/lesson-practice.js）
     practice: PropTypes.shape({
         answers: PropTypes.objectOf(PropTypes.object).isRequired,
+        at: PropTypes.string.isRequired,
+        finishedAt: PropTypes.string,
+        isKept: PropTypes.bool.isRequired,
         mode: PropTypes.oneOf(Object.values(PRACTICE_MODES)).isRequired,
         ms: PropTypes.number.isRequired,
         result: PropTypes.object,
+        scores: PropTypes.objectOf(PropTypes.object).isRequired,
         told: PropTypes.bool.isRequired,
     }).isRequired,
     step: PropTypes.shape({ id: PropTypes.string.isRequired }).isRequired,

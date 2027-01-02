@@ -336,6 +336,20 @@ export const ja = {
     'gui.lessons.answer.practice.unanswered': '答えていません',
     'gui.lessons.answer.practice.similar': '似た形: コース {number}「{course}」の「{lesson}」',
     'gui.lessons.answer.practice.again': 'もう一度解く',
+    'gui.lessons.answer.practice.review': '問 {number} を見直す',
+    'gui.lessons.answer.practice.backToResult': '結果に戻る',
+    'gui.lessons.answer.practice.compare': '第 {number} 回とくらべる（どちらも、初めて計って解いたとき）',
+    'gui.lessons.answer.practice.round': '第 {number} 回',
+    'gui.lessons.answer.practice.points': '{points} 点',
+    'gui.lessons.answer.practice.gained': '{points} 点伸びました。',
+    'gui.lessons.answer.practice.compareFirst': 'くらべるのは、初めて解いたときの点です。',
+    'gui.lessons.answer.practice.notKept': 'このブラウザには、点を残せませんでした。',
+    'gui.lessons.answer.practice.cannotKeep': 'このブラウザでは、ページを開き直すと、途中の答えと点が消えます。',
+    'gui.lessons.answer.practice.leaveTitle': '時間を計って解くのをやめますか',
+    'gui.lessons.answer.practice.leaveBody':
+        'ここでやめると、点は残りません。書いた答えも消えて、次は、解き方を選ぶ所から始まります。',
+    'gui.lessons.answer.practice.leaveConfirm': '点を残さずにやめる',
+    'gui.lessons.answer.practice.leaveCancel': '続ける',
 };
 
 export const jaHira = {
@@ -529,6 +543,21 @@ export const jaHira = {
     'gui.lessons.answer.practice.unanswered': 'こたえていません',
     'gui.lessons.answer.practice.similar': 'にたかたち: コース {number}「{course}」の「{lesson}」',
     'gui.lessons.answer.practice.again': 'もういちどとく',
+    'gui.lessons.answer.practice.review': 'とい {number} をみなおす',
+    'gui.lessons.answer.practice.backToResult': 'けっかにもどる',
+    'gui.lessons.answer.practice.compare': 'だい {number} かいとくらべる（どちらも、はじめてはかってといたとき）',
+    'gui.lessons.answer.practice.round': 'だい {number} かい',
+    'gui.lessons.answer.practice.points': '{points} てん',
+    'gui.lessons.answer.practice.gained': '{points} てんのびました。',
+    'gui.lessons.answer.practice.compareFirst': 'くらべるのは、はじめてといたときのてんです。',
+    'gui.lessons.answer.practice.notKept': 'このブラウザには、てんをのこせませんでした。',
+    'gui.lessons.answer.practice.cannotKeep':
+        'このブラウザでは、ページをひらきなおすと、とちゅうのこたえとてんがきえます。',
+    'gui.lessons.answer.practice.leaveTitle': 'じかんをはかってとくのをやめますか',
+    'gui.lessons.answer.practice.leaveBody':
+        'ここでやめると、てんはのこりません。かいたこたえもきえて、つぎは、ときかたをえらぶところからはじまります。',
+    'gui.lessons.answer.practice.leaveConfirm': 'てんをのこさずにやめる',
+    'gui.lessons.answer.practice.leaveCancel': 'つづける',
 };
 
 export const en = {
@@ -724,4 +753,19 @@ export const en = {
     'gui.lessons.answer.practice.unanswered': 'No answer',
     'gui.lessons.answer.practice.similar': 'Same form: course {number} "{course}", "{lesson}"',
     'gui.lessons.answer.practice.again': 'Solve it again',
+    'gui.lessons.answer.practice.review': 'Look at question {number} again',
+    'gui.lessons.answer.practice.backToResult': 'Back to the result',
+    'gui.lessons.answer.practice.compare': 'Compared with round {number} (both: the first time with the time)',
+    'gui.lessons.answer.practice.round': 'Round {number}',
+    'gui.lessons.answer.practice.points': '{points, plural, one {# point} other {# points}}',
+    'gui.lessons.answer.practice.gained': '{points, plural, one {# point} other {# points}} more.',
+    'gui.lessons.answer.practice.compareFirst': 'The points of the first time are compared.',
+    'gui.lessons.answer.practice.notKept': 'This browser could not keep your points.',
+    'gui.lessons.answer.practice.cannotKeep':
+        'In this browser, your answers and points are lost when you open the page again.',
+    'gui.lessons.answer.practice.leaveTitle': 'Stop solving it with the time?',
+    'gui.lessons.answer.practice.leaveBody':
+        'If you stop here, no points are kept. Your answers are lost too, and next time you start from choosing how to solve it.',
+    'gui.lessons.answer.practice.leaveConfirm': 'Stop without points',
+    'gui.lessons.answer.practice.leaveCancel': 'Go on',
 };

@@ -7,7 +7,7 @@ import { AnswerPanel } from './answer-parts.jsx';
 import styles from './lesson-answer.css';
 import { usePracticeProgram } from './use-practice-program';
 
-const PracticeStart = ({ course, lesson, onOpen, onTimed }) => {
+const PracticeStart = ({ canKeep, course, lesson, onOpen, onTimed }) => {
     const intl = useIntl();
     const t = (key, params) => intl.formatMessage(answerMessage(`practice.${key}`), params);
     usePracticeProgram({ course, reason: 'practice.stopsRunningStart', step: lesson.steps[0] });
@@ -19,6 +19,11 @@ const PracticeStart = ({ course, lesson, onOpen, onTimed }) => {
                 {t('about', { count: lesson.steps.length, minutes, points })}
                 {about}
             </p>
+            {!canKeep && (
+                <p className={styles.lead} data-testid="lesson-practice-cannot-keep">
+                    {t('cannotKeep')}
+                </p>
+            )}
             <div className={styles.practiceChoice}>
                 <h2>{t('timed')}</h2>
                 <p className={styles.text}>{t('timedNote')}</p>
@@ -48,6 +53,8 @@ const PracticeStart = ({ course, lesson, onOpen, onTimed }) => {
 };
 
 PracticeStart.propTypes = {
+    // 途中の答えと点を、このブラウザに残せるか
+    canKeep: PropTypes.bool.isRequired,
     course: PropTypes.shape({
         practice: PropTypes.shape({ about: PropTypes.string.isRequired, minutes: PropTypes.number.isRequired })
             .isRequired,
