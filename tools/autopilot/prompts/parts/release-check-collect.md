@@ -254,7 +254,7 @@
    - **人間の回**（AI の回が終わった次の round から）: 🙋 で人間に渡す（下の形）。`summary` に「人間の確認（round N）」と書く。
 
    ```json
-   {"issue":N,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
+   {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
     "summary":"リリース確認 round N の観点（R1〜Rk）と決定待ち（D1〜Dm）をまとめた","previewUrl":"<プレビューの URL か null>",
     "artifactUrl":"<確認ページの URL>","round":N}
    ```

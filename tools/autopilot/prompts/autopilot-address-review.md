@@ -73,7 +73,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 1. 最新の review のまとめコメントで、行の頭が `✅ 修正済み` でない Must をすべて直す（前の形のコメントでは、行の終わりの `— 修正済み（<sha>）` で見る）。
    CI が落ちていればその原因も直す（下の「CI が落ちていれば」）。まだ対応していない Request changes があれば手順 2 と同じく対応する。
 2. まとめコメントを 1 件残す（手順 3 と同じ形）。
-3. `{"signal":"done","nextStatus":"In Progress","nextAiStatus":"Self-Reviewing","hitl":false}` で返す
+3. `{"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"<ひとこと>","nextStatus":"In Progress","nextAiStatus":"Self-Reviewing","hitl":false}` で返す
    （daemon がもう一度 review を起動する。直した回数は review の round で数える）。
 
 人間ゲート（Review / DoD / Blocked）から来たときは従来どおり。どちらでも、見送ったものは 🙋 にせず `decisions` に書く。
