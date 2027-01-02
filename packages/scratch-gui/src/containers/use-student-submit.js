@@ -408,6 +408,12 @@ const useStudentSubmit = ({
         dispatch(closeClassroomModal());
     }, [dispatch, setPhase, trackResult]);
 
+    // ［つくる］ of a work with nothing made yet (#6019): always back to the editor.
+    const handleMakeWork = useCallback(() => {
+        trackResult('cancel');
+        dispatch(closeClassroomModal());
+    }, [dispatch, trackResult]);
+
     return {
         thumbnailDataUrl,
         submitProgress,
@@ -415,6 +421,7 @@ const useStudentSubmit = ({
         handleStartSubmit,
         handleConfirmSubmit,
         handleCancelSubmit,
+        handleMakeWork,
         submitHere,
     };
 };

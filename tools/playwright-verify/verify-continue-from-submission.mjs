@@ -18,6 +18,7 @@ import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeWork } from './student-work.mjs';
 
 const log = (...a) => console.log('[continue]', ...a);
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -221,6 +222,7 @@ try {
     await shot(s1a, 'a1-seat1-joined');
     await closeJoined(s1a);
     await renameFirstSprite(s1a, MARKER);
+    await makeWork(s1a); // 何も作っていない作品は提出できない
     // 提出はメニューバーの「提出する」から（おかえりなさいには提出のボタンが無い・#1794 / #1795）
     await s1a.click('[data-testid="classroom-menu-submit"]');
     await s1a.waitForSelector('[data-testid="classroom-submit-confirm"]', { timeout: 20000 });

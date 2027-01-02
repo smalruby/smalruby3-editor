@@ -10,6 +10,7 @@ import {
     classStreamOf,
     isClassStreamPhase,
     isJoinedOn,
+    laterTodayOf,
     switchConfirmNeeded,
     switchFromSubmitted,
 } from '../lib/classroom-class-assignments.js';
@@ -22,12 +23,13 @@ import {
 } from '../lib/classroom-kick-request-storage.js';
 import { clearLastSeat, loadLastSeat, saveLastSeat } from '../lib/classroom-last-seats-storage.js';
 import { announceClassLeft } from '../lib/classroom-leave-signal.js';
-import { menuSubmitKind, submissionFromVerify } from '../lib/classroom-menu-submit.js';
+import { isResubmit, menuSubmitKind, submissionFromVerify } from '../lib/classroom-menu-submit.js';
 import {
     isPendingSubmission,
     madeForOf,
     openWorkOf,
     reflectionActionOf,
+    submitViewOf,
     workMarkOf,
 } from '../lib/classroom-open-work.js';
 import {
@@ -196,6 +198,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // The look back screen (EPIC #5514) is set up further down; the submit and the move go back to it.
     const reflectionRef = useRef(null);
+    // Moving to today's assignment to submit there (#6019): the confirmation stays as it is meanwhile.
+    const [movingToSubmit, setMovingToSubmit] = useState(false);
     // The assignment to move to once the submission of 「提出してから移る」 is done.
     const switchAfterSubmitRef = useRef(null);
     // Moved here from the look back screen (EPIC #5514): show the way to start at once, not today's card.
@@ -651,10 +655,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // A move from the class stream that did not happen (seat taken, no seat, an error): the stream
     // replaces the joined / welcome back screen, which shows nothing of it. Open the list, which
     // shows the request to free the seat, the notice and the error (as the confirmation before moving).
+    // The submit confirmation (#6019) shows nothing of it either.
     const showSwitchOutcomeInList = useCallback(() => {
         const from = phaseRef.current;
-        if (!isClassStreamPhase(from, assignmentReopenedRef.current)) return;
-        setClassAssignmentsBackPhase(from);
+        if (from !== 'student-submit-confirm' && !isClassStreamPhase(from, assignmentReopenedRef.current)) return;
+        setClassAssignmentsBackPhase(classAssignmentsBackPhaseOf(from, assignmentReopenedRef.current));
         setPhase('student-class-assignments');
     }, []);
 
@@ -731,8 +736,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         async (to, seatNumber) => {
             const { sessionToken, classroomId } = classroomState;
             if (switchKickPending) {
-                // Pressed again while waiting: the teacher has been told already.
-                if (switchKickPending.toClassroomId === to.classroomId) return;
+                // Pressed again while waiting: the teacher has been told already. What to do once the seat is
+                // free is what was pressed last (#6019).
+                if (switchKickPending.toClassroomId === to.classroomId) {
+                    const pending = { ...switchKickPending, submit: !!to.submit };
+                    savePendingKickRequest(pending);
+                    setSwitchKickPending(pending);
+                    return;
+                }
                 dropSwitchKickRequest(switchKickPending);
             }
             const result = await classroomAPI.createSwitchKickRequest(
@@ -749,6 +760,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 reason: null,
                 createdAt: new Date().toISOString(),
                 ...(to.reflection ? { reflection: to.reflection } : {}),
+                ...(to.submit ? { submit: true } : {}),
             };
             savePendingKickRequest(record);
             setSwitchKickPending(record);
@@ -790,11 +802,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // `confirmed`: the student already agreed that the open work is closed (the confirmation
     // before moving), so the start screen does not ask about replacing it again.
     // `to.reflection`: moved from the look back screen (EPIC #5514); 'start' shows the way to start at once,
-    // 'fix' opens the work submitted there.
+    // 'fix' opens the work submitted there. `to.submit`: the open work is submitted there next (#6019), so the
+    // caller shows the screen. Answers whether the student moved.
     const switchTo = useCallback(
         async (to, { confirmed = false } = {}) => {
             const { sessionToken, classroomId, groupId, seatNumber, studentWorkBase } = classroomState;
-            if (!sessionToken || !classroomId || !to) return;
+            if (!sessionToken || !classroomId || !to) return false;
             clearError();
             setClassAssignmentsNotice(null);
             setIsLoading(true);
@@ -869,13 +882,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     !!data.hasAssignment,
                     { overwriteConfirmed: confirmed },
                 );
-                refreshEnteredStatus(data.sessionToken, joined);
+                const entered = refreshEnteredStatus(data.sessionToken, joined);
                 const nextPhase = await joined;
                 // The stream of the assignment moved to (its status and today's card change).
                 if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
                 // When it cannot be opened, the way to start says why, and offers it again.
                 if (to.reflection === 'fix') await studentAssignment.openCurrentSubmission(data);
-                setPhase(nextPhase || 'student-joined');
+                // The confirmation must know what was submitted there.
+                if (to.submit) await entered;
+                else setPhase(nextPhase || 'student-joined');
             } catch (err) {
                 // The list shows the notice of a seat in use or missing; other failures stay at the round.
                 const showOutcome = () => {
@@ -923,12 +938,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     setSwitchConfirm(null);
                     showError(translateStudentError(intl, err));
                     if (to.reflection) showReflectionAt(to.classroomId);
-                    else showSwitchOutcomeInList();
+                    // The confirmation says why, and offers it again. Other screens do not (the seat became free there).
+                    else if (!to.submit || phaseRef.current !== 'student-submit-confirm') showSwitchOutcomeInList();
                 }
             } finally {
                 setMovingFromReflection(false);
                 setIsLoading(false);
             }
+            return switched;
         },
         [
             classroomState,
@@ -1026,6 +1043,24 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // Defined after `submit` is available (see below): 「提出してから移る」.
     const startSubmitRef = useRef(null);
+    // ［今日の課題に出す］ (#6019): move with the open work, then the usual confirmation there. The work is not
+    // closed, so the move is not asked about; opening another work afterwards still is.
+    const switchToSubmit = useCallback(
+        async (to) => {
+            setMovingToSubmit(true);
+            try {
+                if (await switchTo({ ...to, submit: true })) {
+                    // What was to follow the submission to the assignment before.
+                    switchAfterSubmitRef.current = null;
+                    setBackToToday(null);
+                    startSubmitRef.current();
+                }
+            } finally {
+                setMovingToSubmit(false);
+            }
+        },
+        [switchTo],
+    );
     const handleSubmitThenSwitch = useCallback(() => {
         // An expired assignment cannot be submitted to (#3877): the confirmation offers only the move.
         // The list may have said so only after the confirmation was made (a move from a URL).
@@ -1061,6 +1096,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     applySwitchKickAnswerRef.current = (pending, outcome) => {
         // Taken back as well when approved: the seat may have been freed without an answer.
         dropSwitchKickRequest(outcome === 'approved' ? pending : null);
+        if (outcome === 'approved' && pending.submit) {
+            switchToSubmit({ classroomId: pending.toClassroomId, name: pending.toName || '' });
+            return;
+        }
         if (outcome === 'approved') {
             handleSelectClassAssignment({
                 classroomId: pending.toClassroomId,
@@ -1092,7 +1131,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // stays joined to the current assignment meanwhile (no "only before joining" condition).
     const handleSwitchKickResult = useCallback(
         (outcome) => {
-            if (switchKickPending) applySwitchKickAnswerRef.current(switchKickPending, outcome);
+            if (!switchKickPending) return;
+            // The work is being sent to the assignment open now: move after that (the effect below), or its
+            // answer would be taken for the assignment moved to (#6019).
+            if (submittingRef.current) setSwitchKickPending({ ...switchKickPending, answer: outcome });
+            else applySwitchKickAnswerRef.current(switchKickPending, outcome);
         },
         [switchKickPending],
     );
@@ -1613,8 +1656,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // assignment's answer land on the start screen of the assignment moved to.
     useEffect(() => {
         if (!switchKickPending || !switchKickPending.answer || !classroomState.sessionToken || statusChecking) return;
+        if (submit.isSubmitting) return;
         applySwitchKickAnswerRef.current(switchKickPending, switchKickPending.answer);
-    }, [switchKickPending, classroomState.sessionToken, statusChecking]);
+    }, [switchKickPending, classroomState.sessionToken, statusChecking, submit.isSubmitting]);
 
     // 「課題を提出する」 on the lesson screens (#1599): go straight to the submit
     // confirmation once the status view (the joined student's start) is up.
@@ -1683,6 +1727,90 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         },
         [classStream, handleSelectClassAssignment, phase],
     );
+
+    // --- What the submit confirmation shows (#6019) ---
+
+    const { submissionStatus, lastSubmittedAt } = classroomState;
+    const submitState = {
+        vm,
+        rubyModified,
+        base: studentWorkBase,
+        origin: studentWorkOrigin,
+        pending: studentPendingSubmission,
+        classroomId: classroomState.classroomId,
+        submission: isResubmit(submissionStatus) ? { submittedAt: lastSubmittedAt } : null,
+    };
+    const submitScreenRef = useRef({ view: 'submit', today: null });
+    // Kept as it is while the work is sent, comes along to today's assignment, or is replaced by the one
+    // submitted before: the state changes on the way.
+    const submitScreenFixed =
+        submit.isSubmitting || movingToSubmit || (isLoading && submitScreenRef.current.view === 'empty');
+    const confirmingSubmit = phase === 'student-submit-confirm' && !statusChecking;
+    const submitToday =
+        confirmingSubmit && !submitScreenFixed && classroomState.groupId
+            ? laterTodayOf(classAssignments, {
+                  currentClassroomId: classroomState.classroomId,
+                  now: Date.now(),
+                  numberOf: standardTimeNumbers(classAssignmentItems, standardIndex),
+              })
+            : null;
+    const submitTodayId =
+        submitToday && submitViewOf({ ...submitState, hasOtherToday: true }) === 'today'
+            ? submitToday.classroomId
+            : null;
+    // The student's submissions in the class ({classroomId, items}; items is null when they could not be read).
+    // Only these say whether today's assignment takes a work and have the image of the work that will be replaced.
+    const [classSubmissions, setClassSubmissions] = useState(null);
+    const readsClassSubmissions =
+        confirmingSubmit &&
+        !submitScreenFixed &&
+        submitViewOf({ ...submitState, hasOtherToday: false }) === 'replace';
+    useEffect(() => {
+        if (!readsClassSubmissions) return () => {};
+        let active = true;
+        const { classroomId, sessionToken } = classroomState;
+        classroomAPI
+            .listMyClassSubmissions(sessionToken, classroomId)
+            .then((data) => data.assignments)
+            .catch((err) => {
+                log.warn('[classroom] the submissions of the class could not be read', err);
+                return null;
+            })
+            .then((items) => {
+                if (active) setClassSubmissions({ classroomId, items });
+            });
+        return () => {
+            active = false;
+        };
+    }, [readsClassSubmissions, classroomState.sessionToken, classroomState.classroomId]);
+    useEffect(() => {
+        if (phase !== 'student-submit-confirm') setClassSubmissions(null);
+    }, [phase]);
+    const classSubmissionsRead = !!classSubmissions && classSubmissions.classroomId === classroomState.classroomId;
+    const roundOf = (id) =>
+        (classSubmissionsRead && classSubmissions.items?.find((a) => a.classroomId === id)) || null;
+    if (confirmingSubmit && !submitScreenFixed) {
+        const round = submitTodayId && roundOf(submitTodayId);
+        // A lesson may have to be cleared first; once submitted, it can be submitted again.
+        const takes = !!round && round.submitWork !== false && (!round.hasLesson || !!round.submission);
+        submitScreenRef.current = {
+            view:
+                submitTodayId && !classSubmissionsRead
+                    ? 'checking'
+                    : submitViewOf({ ...submitState, hasOtherToday: takes }),
+            today: submitToday,
+        };
+    }
+    // undefined while it is read, null when there is none.
+    const submitPreviousThumbnailUrl = classSubmissionsRead
+        ? roundOf(classroomState.classroomId)?.submission?.thumbnailUrl || null
+        : undefined; // eslint-disable-line no-undefined
+    const handleSubmitToToday = useCallback(() => switchToSubmit(submitScreenRef.current.today), [switchToSubmit]);
+    // The work to go on from, in the same order as the way to start: submitted here, then the time before.
+    const submitted = studentAssignment.continueOptions;
+    const submittedKind = submitted?.previous ? 'previous' : null;
+    const submitOpenKind = submitted?.current || submitState.submission ? 'current' : submittedKind;
+
     // 提出の確認・提出できましたを離れたら（やめた・ほかの画面へ）、もどる先を忘れる。
     useEffect(() => {
         if (phase !== 'student-submit-confirm' && phase !== 'student-submit-done') setBackToToday(null);
@@ -2077,6 +2205,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             seatLostNotice={seatLostNotice}
             selectedSeat={selectedSeat}
             submitProgress={submit.submitProgress}
+            submitView={submitScreenRef.current.view}
+            submitToday={submitScreenRef.current.today}
+            submitBusy={movingToSubmit || isLoading}
+            submitOpenKind={submitOpenKind}
+            submitPreviousThumbnailUrl={submitPreviousThumbnailUrl}
+            onSubmitToToday={handleSubmitToToday}
+            onOpenSubmitted={studentAssignment.handleLoadSubmission}
+            onMakeWork={submit.handleMakeWork}
             isSubmitting={submit.isSubmitting}
             submitStatusChecking={statusChecking}
             statusCheckedSeq={statusCheckedSeq}

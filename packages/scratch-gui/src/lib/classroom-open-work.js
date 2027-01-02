@@ -1,6 +1,7 @@
 /**
  * 生徒の「ふりかえり」（EPIC #5514）から出す・取り戻すときの判断。いま開いている作品が、その回の提出とどういう関係か
  * （openWorkOf）と、その回で何ができるか（reflectionActionOf）。画面の決まりは docs/classroom/screens/student-reflection.md。
+ * メニューの［提出する］の確認（submitViewOf・student-submit.md）も、同じ見分け方を使う。
  *
  * 作品がこの課題のために作ったものかは、変更の印（save-target.js の changeMark）で見分ける。redux の classroom に持つ:
  *   - `studentWorkBase`: ここから変えていなければ、新しく作ったものではない（スターター・前回の作品を読み込んだ・
@@ -114,6 +115,20 @@ const openWorkOf = ({
 };
 
 /**
+ * 提出の確認に出す画面（#6019）。前に出した作品が、生徒の気づかないまま別の作品・空の作品に置きかわらないようにする。
+ * @param {object} state - openWorkOf の状態
+ * @param {boolean} state.hasOtherToday - 今日の課題がほかにあり、そこへ出せる
+ * @returns {string} empty まだ作っていない（出せない） / submit はじめての提出 / resubmit 出した作品を出し直す /
+ *   today 別に作った作品で、今日の課題がほかにある / replace 別に作った作品で、前に出した作品と置きかわる
+ */
+const submitViewOf = ({ hasOtherToday, ...state }) => {
+    if (!hasContent(state.vm, state.rubyModified)) return 'empty';
+    if (!state.submission) return 'submit';
+    if (['changed', 'unchanged'].includes(openWorkOf(state))) return 'resubmit';
+    return hasOtherToday ? 'today' : 'replace';
+};
+
+/**
  * ふりかえりの回でできること。
  * @param {object} slide - reflectionOf の回
  * @param {object} state - いまの状態
@@ -144,4 +159,4 @@ const reflectionActionOf = (slide, { isOpen, work, lesson = null, lessonStatus =
     return isOpen && work === 'other' ? { kind: 'replace' } : null;
 };
 
-export { isPendingSubmission, madeForOf, openWorkOf, reflectionActionOf, workMarkOf };
+export { isPendingSubmission, madeForOf, openWorkOf, reflectionActionOf, submitViewOf, workMarkOf };

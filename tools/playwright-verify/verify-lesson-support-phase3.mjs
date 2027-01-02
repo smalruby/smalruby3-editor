@@ -12,6 +12,7 @@ import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeWork } from './student-work.mjs';
 
 const log = (...a) => console.log('[lesson-support-p3]', ...a);
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -105,6 +106,7 @@ try {
     await studentPage.waitForSelector('[data-testid="classroom-phase-student-joined"]', { timeout: 30000 });
     await studentPage.click('[data-testid="classroom-start-main"]');
     await sleep(500);
+    await makeWork(studentPage); // a project with nothing made cannot be submitted
     // Submit via the menu bar 「提出する」 (the welcome back screen has no submit button: #1794 / #1795)
     await studentPage.waitForSelector('[data-testid="classroom-menu-submit"]', { timeout: 20000 });
     await studentPage.click('[data-testid="classroom-menu-submit"]');
