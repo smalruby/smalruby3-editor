@@ -11,6 +11,7 @@ const T = require('./talk');
 const F = require('./talk-fix');
 const { workHold, workHoldText } = require('./monitor-work');
 const { isReturned, returnedWords } = require('./epic-return-io');
+const { talkSwap } = require('./talk-public');
 const { epicTopicBranch } = require('./release-merge');
 const { isEpicLike } = require('./epic-design-gate');
 const { AUTOPILOT_LABEL, HITL_LABEL } = require('./phases');
@@ -22,6 +23,8 @@ function topicOf(state, epic, items) {
     return (known && known.topic) || epicTopicBranch(epic, items, (n) => { const d = state.directives && state.directives.get(n); return d ? d.base : null; });
 }
 const finishedOf = (state) => Object.values((state.finished && state.finished.items) || {});
+/** AI の読み取り。題と本文は公開されるので、人間が言い換えた言葉にする（H11） */
+const requestOf = (t) => talkSwap(t.reply.request, t.marks);
 const isRunning = (state, n) => Boolean(state.running && state.running.has(n));
 
 /** 書けなくても、メモリの様子だけは進める（同じ頼みを 2 回渡さない） */
@@ -112,10 +115,13 @@ async function makeChild(t, items, cfg, state, log, io) {
     const token = await io.botToken();
     let child = await io.findMade(t, cfg, io, token);
     if (!child) {
+        const said = requestOf(t);
         let words = null;
-        try { words = (await io.check(cfg, t.reply.request, [])).length ? null : t.reply.request; } catch { /* 確かめられなければ、中身を書かない */ }
+        try { words = (await io.check(cfg, said, [])).length ? null : said; } catch { /* 確かめられなければ、中身を書かない */ }
         const now = state.talkStore.get(t.id);
         if (!now || !F.canGiveFix(now)) return;
+        // 確かめているあいだに人間が言い換えた。確かめていない言葉も、前の言葉も書かない
+        if (requestOf(now) !== said) words = null;
         child = await io.createIssue(cfg.repo, { ...F.fixChild(t, { epic, base, words }), labels: [AUTOPILOT_LABEL] }, token);
     }
     const cur = state.talkStore.get(t.id);

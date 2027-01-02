@@ -22,6 +22,7 @@ const I = require('./talk-inquiry');
 const { checkSummary } = require('./talk-summary');
 const { placeOf, readNotes } = require('./talk-io');
 const { talkPlace, talkPlaceKey, talkFields, talkBasis } = require('./monitor-talk');
+const { talkSwap } = require('./talk-public');
 const { seenFacts } = require('./talk-similar');
 
 const TALK_SORT_PHASE = 'talk-sort';
@@ -86,7 +87,7 @@ async function sortJob(cfg, state, t, deps) {
 function proposeJob(t, no) {
     return {
         phase: TALK_PROPOSE_PHASE, check: R.checkProposal,
-        material: { kind: talkPlaceKey(talkPlace(t)), title: (t.chosen && t.chosen.title) || (t.reply && t.reply.title) || null, fields: talkFields(t).map((f) => ({ name: f.label, value: f.value.trim() || null })) },
+        material: { kind: talkPlaceKey(talkPlace(t)), title: talkSwap((t.chosen && t.chosen.title) || (t.reply && t.reply.title), t.marks) || null, fields: talkFields(t).map((f) => ({ name: f.label, value: talkSwap(f.value, t.marks).trim() || null })) },
         wanted: (now) => !T.ENDS.includes(now.state) && Boolean(now.proposal) && now.proposal.state === 'reading' && no >= now.proposal.since,
         // 読んだときの欄を覚え、あとで直したかを比べる
         got: (reply) => ({ ...reply, basis: talkBasis(t) }),
@@ -140,8 +141,9 @@ async function askWorker(cfg, state, t, ask, log, deps) {
         });
         const job = propose ? proposeJob(t, ask.try) : inquiry ? inquiryJob(cfg, state, t, ask.try) : answer ? answerJob(cfg, state, t) : await sortJob(cfg, state, t, deps);
         fs.writeFileSync(files.talk, JSON.stringify({
-            text: t.text, images, issue: t.issue, now: new Date(cfg.now()).toISOString(),
-            answers: (t.answers || []).map((a) => ({ ask: a.ask, text: a.text, images: a.images.map((n) => images[t.images.findIndex((im) => im.n === n)]) })), ...job.material,
+            // 言い換えたあとで読み直すとき、AI がもとの言葉を別の形で書き写さないように、言い換えた言葉で渡す
+            text: talkSwap(t.text, t.marks), images, issue: t.issue, now: new Date(cfg.now()).toISOString(),
+            answers: (t.answers || []).map((a) => ({ ask: talkSwap(a.ask, t.marks), text: talkSwap(a.text, t.marks), images: a.images.map((n) => images[t.images.findIndex((im) => im.n === n)]) })), ...job.material,
         }, null, 1));
         const shared = { ...(propose ? { AUTOPILOT_TALK_JOB: 'propose' } : answer ? { AUTOPILOT_TALK_JOB: inquiry ? 'question' : 'answer', AUTOPILOT_TALK_NOTE_FILE: files.notes } : {}), AUTOPILOT_REPO: cfg.repo, AUTOPILOT_RESULT_FILE: files.result, AUTOPILOT_TALK_REPLY_FILE: files.reply };
         const home = os.homedir();
