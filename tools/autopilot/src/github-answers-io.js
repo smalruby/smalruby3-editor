@@ -144,4 +144,4 @@ async function replyLateAnswers(ctx, deps = {}) {
     } catch (e) { log(`late answers: ${sanitizeForSurface(e.message || '')}`); }
 }
 
-module.exports = { FIRST_MESSAGE, loadSettled, settle, receiveGithubAnswers, receiveBeforeStart, githubCameFirst, replyLateAnswers };
+module.exports = { FIRST_MESSAGE, defaultDeps, loadSettled, settle, receiveGithubAnswers, receiveBeforeStart, githubCameFirst, replyLateAnswers };

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const io = require('../src/github-answers-io');
+const project = require('../src/project');
 const { setAutopilotBot } = require('../src/phases');
 const { createAnswerStore, answerOnce, deliverMonitorAnswers } = require('../src/monitor-answers');
 
@@ -104,4 +105,80 @@ test('worker を起こす直前にも受け取る。PR の 🙋 を外したと�
     w.unlabels = [];
     await io.receiveBeforeStart(7, w.ctx, w.deps);
     assert.strictEqual(w.store.get(7).status, 'answered');
+});
+
+/**
+ * 書いた人の選別（project.js）は本物を通し、GitHub の応答だけを見本にする（公開リポジトリなので、だれでもコメントを書ける・#2900）。
+ * @param {object} w world() の戻り値
+ * @param {Array<{id:string, body:string, user:object, createdAt:string, issue?:number}>} comments GitHub にあるコメント
+ */
+function withRealScreening(w, comments) {
+    const permissions = { writer: 'write', owner: 'admin', reader: 'read', triager: 'triage' };
+    const gh = async (args, { caller }) => {
+        if (caller === 'getRepoPermission') {
+            const login = args[1].split('/')[4];
+            if (!permissions[login]) throw new Error('HTTP 404: Not Found');
+            return `${permissions[login]}\n`;
+        }
+        if (caller === 'listRepoCommentsSince') return comments.map((c) => JSON.stringify({ issue: 7, ...c })).join('\n');
+        assert.strictEqual(caller, 'listIssueComments');
+        return comments.map((c) => [c.id, c.user.login, c.user.type, Buffer.from(c.body).toString('base64'), c.user.id || '', c.createdAt].join('\t')).join('\n');
+    };
+    const ghDeps = { gh, cache: new Map(), now: () => 1000, botToken: async () => 'b', log: () => {} };
+    w.deps.listIssueComments = (repo, n, token) => project.listIssueComments(repo, n, token, ghDeps);
+    w.deps.listRepoCommentsSince = (repo, since, token) => project.listRepoCommentsSince(repo, since, token, ghDeps);
+    return w;
+}
+const ASK = { id: '1', body: '<!-- autopilot-monitor-questions issue=7 round=1 -->', user: BOT, createdAt: iso(0) };
+const by = (id, login, body, type = 'User') => ({ id, body, user: { login, type }, createdAt: iso(2) });
+const OUTSIDERS = [by('2', 'outsider', '外の人の答え'), by('3', 'reader', '読むだけの人の答え'), by('4', 'triager', 'triage の人の答え'), by('5', 'other-app[bot]', 'ほかの App の答え', 'Bot')];
+
+test('書きこみの権限が無い人のコメントだけなら、🙋 が外れていても、どの入口でも答えにしない', async () => {
+    const periodic = withRealScreening(world(), [ASK, ...OUTSIDERS]);
+    await io.receiveGithubAnswers(periodic.ctx, periodic.deps);
+    assert.strictEqual(periodic.store.get(7).status, 'open');
+
+    const beforeStart = withRealScreening(world(), [ASK, ...OUTSIDERS]);
+    await io.receiveBeforeStart(7, beforeStart.ctx, beforeStart.deps);
+    assert.strictEqual(beforeStart.store.get(7).status, 'open');
+
+    const fromMonitor = withRealScreening(world(), [ASK, ...OUTSIDERS]);
+    assert.strictEqual(await io.githubCameFirst(7, fromMonitor.ctx, fromMonitor.deps), null);
+    assert.strictEqual(fromMonitor.store.get(7).status, 'open');
+});
+
+test('書きこみの権限がある人（write・admin）の答えだけを worker に渡し、外の人の文は 1 文字も渡さない', async () => {
+    const w = withRealScreening(world(), [ASK, ...OUTSIDERS, by('6', 'writer', 'b にします'), by('7', 'owner', '足して c も')]);
+    await io.receiveGithubAnswers(w.ctx, w.deps);
+    assert.deepStrictEqual(w.store.get(7).githubAnswers.map((c) => c.id), ['6', '7']);
+    const text = fs.readFileSync(deliverMonitorAnswers(7, fs.mkdtempSync(path.join(os.tmpdir(), 'gha-cwd-')), w.state), 'utf8');
+    assert.match(text, /> b にします/);
+    assert.match(text, /> 足して c も/);
+    assert.doesNotMatch(text, /の人の答え|App の答え/);
+});
+
+test('外の人が質問のコメントをまねても、新しい質問とは見ない（人間の答えを取りこぼさない）', async () => {
+    const fake = { ...by('8', 'outsider', '<!-- autopilot-monitor-questions issue=7 round=9 -->'), createdAt: iso(2.5) };
+    const w = withRealScreening(world(), [ASK, by('6', 'writer', 'b にします'), fake]);
+    await io.receiveGithubAnswers(w.ctx, w.deps);
+    assert.deepStrictEqual([w.store.get(7).status, w.store.get(7).round], ['answered', 1]);
+});
+
+test('先の答えのあとのコメントも、書きこみの権限がある人のものにだけ返事をする', async () => {
+    const late = (c) => ({ ...c, createdAt: iso(5) });
+    const w = withRealScreening(world(), OUTSIDERS.map(late));
+    io.settle(w.ctx, 7, { round: 1, via: 'monitor' });
+    w.store.take(7);
+    w.now = T + 10 * MIN;
+    await io.replyLateAnswers(w.ctx, w.deps);
+    assert.deepStrictEqual(w.posts, []);
+    withRealScreening(w, [...OUTSIDERS, by('6', 'writer', 'やっぱり b')].map(late));
+    await io.replyLateAnswers(w.ctx, w.deps);
+    assert.strictEqual(w.posts.length, 1);
+});
+
+test('ふだんの読み取りは、書いた人を選別する project.js の関数を使う', () => {
+    const d = io.defaultDeps();
+    assert.strictEqual(d.listIssueComments, project.listIssueComments);
+    assert.strictEqual(d.listRepoCommentsSince, project.listRepoCommentsSince);
 });
