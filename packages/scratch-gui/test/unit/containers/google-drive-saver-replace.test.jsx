@@ -6,6 +6,7 @@ import { EventEmitter } from 'events';
 import React from 'react';
 import { combineReducers, createStore } from 'redux';
 import GoogleDriveSaverHOC from '../../../src/containers/google-drive-saver-hoc.jsx';
+import { setSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop';
 import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils.js';
 import { saveBeforeReplace } from '../../../src/lib/save-before-replace.js';
 import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target.js';
@@ -519,6 +520,39 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
             await wait(5000);
             expect(moved).toHaveBeenCalled();
             expect(writes()).toEqual([]);
+        });
+    });
+
+    // 通し練習で時間を計っているあいだ（保存した作品を開くと、答えが分かる）
+    describe('while saving is stopped in a lesson', () => {
+        beforeEach(() => setSaveStopped(true));
+        afterEach(() => setSaveStopped(false));
+
+        test('the auto-save writes nothing and says nothing, then saves by itself', async () => {
+            await edit();
+            expect(saveBeforeReplace(vm)).toBeNull();
+            await wait(AUTO_SAVE_MS);
+            expect(writes()).toEqual([]);
+            expect(alertIds()).toEqual([]);
+            expect(projectChanged()).toBe(true);
+            setSaveStopped(false);
+            await wait(AUTO_SAVE_MS);
+            expect(writes()).toEqual(['file-a<-A']);
+        });
+
+        test.each([
+            ['onSaveDirectlyToGoogleDrive', []],
+            ['onStartSavingToGoogleDrive', []],
+            ['onSaveToGoogleDrive', ['b.sb3', null]],
+        ])('%s by the user writes nothing and tells why', async (name, args) => {
+            act(() => {
+                props[name](...args);
+            });
+            await settle();
+            expect(writes()).toEqual([]);
+            expect(googleDriveAPI.uploadFile).not.toHaveBeenCalled();
+            expect(props.googleDriveSaveDialogVisible).toBe(false);
+            expect(alertIds()).toEqual(['lessonSaveStopped']);
         });
     });
 });

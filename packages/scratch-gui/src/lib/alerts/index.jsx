@@ -591,6 +591,15 @@ const alerts = [
         level: AlertLevels.INFO_BLUE,
         maxDisplaySecs: 10
     },
+    {
+        // 通し練習で時間を計っているあいだに、保存・提出をしようとした（lib/lessons/answer-problems/lesson-save-stop.js）
+        alertId: 'lessonSaveStopped',
+        clearList: ['lessonSaveStopped'],
+        closeButton: true,
+        content: <LessonAnswerNotice message="practice.saveStopped" />,
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    },
     // === Smalruby: End of lesson tab lock alert ===
     // === Smalruby: Start of Google Drive alerts ===
     ...Object.values(GOOGLE_DRIVE_ALERT).map(alertId => googleDriveAlert(alertId, googleDriveAlertMessages[alertId])),

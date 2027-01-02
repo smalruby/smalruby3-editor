@@ -205,6 +205,23 @@ const checkBands = ({ from, mark, markWord, name, to }, table, tell) => {
     }
 };
 
+// 通し練習（./practice.js）は、どの問題にも点と似た形のレッスンが要る。計っているあいだは、ヒントを出さない
+const checkPractice = (course, tell) => {
+    const { minutes, about } = course.practice;
+    if (!Number.isInteger(minutes) || minutes <= 0 || !isText(about)) {
+        tell(course.id, 'practice に、めやすの分（minutes）と、ひとこと（about）が要ります');
+    }
+    course.lessons
+        .flatMap(({ steps }) => steps)
+        .forEach(({ hints = [], id, kind, points = null, similar }) => {
+            if (!points || !isText(similar)) tell(id, 'practice のコースでは、points と similar が要ります');
+            if (hints.length > 0) tell(id, 'practice のコースでは、hints を書きません');
+            if (![PROBLEM_KINDS.TABLE, PROBLEM_KINDS.BLANK].includes(kind)) {
+                tell(id, 'practice のコースで使えるのは、表と空欄の問題だけです');
+            }
+        });
+};
+
 const CHECKS = {
     [PROBLEM_KINDS.TABLE]: checkTable,
     [PROBLEM_KINDS.COUNT]: checkCount,
@@ -229,6 +246,7 @@ export const validateProblemCourse = async (course) => {
     ['title', 'about'].forEach((field) => {
         if (!isText(course[field])) problems.push(`${course.id}: ${field} がありません`);
     });
+    if (course.practice) checkPractice(course, (id, message) => problems.push(`${id}: ${message}`));
     for (const lesson of course.lessons) {
         useId(lesson.id);
         if (!isText(lesson.title)) problems.push(`${lesson.id}: title がありません`);

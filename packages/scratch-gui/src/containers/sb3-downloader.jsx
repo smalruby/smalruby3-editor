@@ -15,6 +15,9 @@ import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 // === Smalruby: Start of save to computer file ===
 import {saveProjectToComputer} from '../lib/save-project-to-computer';
 // === Smalruby: End of save to computer file ===
+// === Smalruby: Start of lesson save stop ===
+import {stopSaveInLesson} from '../lib/lessons/answer-problems/lesson-save-stop';
+// === Smalruby: End of lesson save stop ===
 
 /**
  * Project saver component passes a downloadProject function to its child.
@@ -44,6 +47,10 @@ class SB3Downloader extends React.Component {
     // With {overwrite: true} (Ctrl+S), it writes to the connected file instead.
     // Callers pass an event or nothing; only a plain options object with overwrite counts.
     async downloadProject (options) {
+        // === Smalruby: Start of lesson save stop ===
+        // No saving while the time of a practice is measured.
+        if (this.props.onStopSaveInLesson()) return;
+        // === Smalruby: End of lesson save stop ===
         const overwrite = Boolean(options && options.overwrite === true);
         // === Smalruby: End of save to computer file ===
         const converter = await this.props.targetCodeToBlocks(this.props.intl);
@@ -100,6 +107,9 @@ SB3Downloader.propTypes = {
     intl: intlShape.isRequired,
     // === Smalruby: End of ruby to blocks before download ===
     onSaveFinished: PropTypes.func,
+    // === Smalruby: Start of lesson save stop ===
+    onStopSaveInLesson: PropTypes.func,
+    // === Smalruby: End of lesson save stop ===
     projectFilename: PropTypes.string,
     saveProjectSb3: PropTypes.func,
     // === Smalruby: Start of ruby to blocks before download ===
@@ -125,6 +135,9 @@ const mapStateToProps = state => ({
 // Upstream: export default connect(mapStateToProps, () => ({}))(SB3Downloader);
 export default RubyToBlocksConverterHOC(injectIntl(connect(
     mapStateToProps,
-    () => ({}) // omit dispatch prop
+    // === Smalruby: Start of lesson save stop ===
+    // Upstream: () => ({}) // omit dispatch prop
+    dispatch => ({onStopSaveInLesson: () => stopSaveInLesson(dispatch)})
+    // === Smalruby: End of lesson save stop ===
 )(SB3Downloader)));
 // === Smalruby: End of ruby to blocks before download ===

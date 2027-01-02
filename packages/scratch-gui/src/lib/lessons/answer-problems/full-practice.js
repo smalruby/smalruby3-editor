@@ -59,6 +59,8 @@ export const FULL_PRACTICE = {
     limits: { tabs: ['japanese'], commandList: false },
     // 初めの答えが合ったかを、計測に送らない（まとめの力だめしなので、点に当たるものは、どこにも送らない）
     sendsFirstAnswer: false,
+    // はじめに「時間を計って解く」と「答えを見ながら解く」を選ぶ（./practice.js）。minutes はめやすの分、about は選ぶ所に出すひとこと
+    practice: { minutes: 15, about: '共通テストの第 3 問と同じ、25 点の形です。' },
     settings: { indexBase: 1 },
     lessons: [
         {

@@ -331,3 +331,32 @@ describe('a table or blanks asked together with questions', () => {
         expect(problems.filter((problem) => problem.startsWith(`${step.id}: ${field}`))).toHaveLength(1);
     });
 });
+
+describe('a course with the practice (通し練習)', () => {
+    const practice = { minutes: 15, about: 'a' };
+    const scored = { ...blank, points: { ア: 1 }, similar: 'trace-table-l1' };
+    const check = (step, settings = practice) =>
+        validateProblemCourse({
+            id: 'w',
+            title: 't',
+            about: 'a',
+            limits,
+            settings: { indexBase: 1 },
+            practice: settings,
+            lessons: [{ id: 'w-l1', title: 't', steps: [step] }],
+        });
+
+    test('needs the points, a lesson of the same form and no hints', async () => {
+        expect(await check(scored)).toEqual([]);
+        expect(await check(blank)).toEqual(['w-blank: practice のコースでは、points と similar が要ります']);
+        expect(await check({ ...scored, hints: ['a'] })).toEqual([
+            'w-blank: practice のコースでは、hints を書きません',
+        ]);
+    });
+
+    test('needs the minutes and a word about it', async () => {
+        expect(await check(scored, { minutes: 0, about: 'a' })).toEqual([
+            'w: practice に、めやすの分（minutes）と、ひとこと（about）が要ります',
+        ]);
+    });
+});
