@@ -88,10 +88,12 @@ function takeReplies(state, issue, result, cfg, log) {
  * 確かめの番から、レビューの段へ戻す。レビューの worker が頼みを直してから、いつもの道で確かめへ進む。
  * 🙋 は、手元のラベルを消す前に直接外す。`syncFaces` は手元のラベルとの差で決めるので、先に消すと外す操作が出ない（#6325）。
  * Status より先に外すのは、外せなかったときに確かめの番のまま残し、次の巡回でやり直すため（In Progress + 🙋 は、人間が止めたものと見分けられない）。
+ * Status は最後に書く。先に書いて AI Status で失敗すると、In Progress・AI Status 空になり、だれも動かさない。
+ * 途中で止まっても 🙋 なしの確かめの番なので、差し戻しと同じ道（address-review）が頼みを受け取る。
  */
 async function pullBack(item, cfg, state, log, io) {
     if ((item.labels || []).includes(HITL_LABEL)) await io.editLabels(cfg.repo, item.issue, 'issue', { remove: [HITL_LABEL] }, await io.botToken());
-    const intents = [{ field: 'Status', value: 'In Progress' }, { field: 'AI Status', value: 'Self-Reviewing' }];
+    const intents = [{ field: 'AI Status', value: 'Self-Reviewing' }, { field: 'Status', value: 'In Progress' }];
     await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, item.itemId, intents, await io.botToken());
     const board = itemsOf(state).find((x) => x.issue === item.issue);
     for (const it of new Set([item, ...(board ? [board] : [])])) {

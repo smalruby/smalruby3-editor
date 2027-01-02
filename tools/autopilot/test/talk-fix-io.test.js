@@ -121,7 +121,7 @@ for (const at of [{ status: 'Review' }, { status: 'DoD' }]) {
     test(`確かめの番（${at.status}）の小さなタスクに頼むと、GitHub の Issue と PR から 🙋 が 1 回ずつ外れ、空きの無い巡回をはさんでも直す worker が始まる`, async () => {
         const s = onGithub(at);
         await s.round(false);
-        assert.equal(s.offIssue(), 1);
+        assert.deepEqual(s.edits, [['issue', 20, [], ['🙋 HITL']], ['pr', 21, [], ['🙋 HITL']]]);
         assert.deepEqual([s.gh.issue, s.gh.pr], [['🤖 autopilot'], ['🤖 autopilot']]);
         assert.deepEqual(s.started, []);
         await s.round(false);
@@ -143,6 +143,29 @@ test('🙋 を外せなかったら、確かめの番のまま残し、次の巡
     await s.round(true);
     assert.deepEqual([s.gh.status, s.gh.issue.includes('🙋 HITL'), s.started], ['In Progress', false, [[20, 'review']]]);
 });
+
+for (const broken of ['Status', 'AI Status']) {
+    for (const at of [{ status: 'Review' }, { status: 'DoD' }]) {
+        test(`🙋 を外したあとで ${broken} を書けなくても（${at.status}）、だれも動かさない様子で残らず、直す worker に渡る`, async () => {
+            const s = onGithub(at);
+            const write = s.deps.applyIntents;
+            // 本物の applyIntents と同じく 1 つずつ書き、失敗した所で止まる
+            s.deps.applyIntents = async (ctx, id, intents) => {
+                for (const x of intents) {
+                    if (x.field === broken) throw new Error('x');
+                    await write(ctx, id, [x]);
+                }
+            };
+            await s.round(false);
+            s.deps.applyIntents = write;
+            await s.round(true);
+            const phase = P.phaseForItem(s.state.board.items[0], { issueLabel: false, prLabel: false, pr: 21 });
+            assert.equal(phase, 'address-review');
+            workIo.deliverTalks(s.state, 20, tmp(), { phase });
+            assert.deepEqual([s.get().fix.state, s.get().fix.to, s.offIssue()], ['given', 20, 1]);
+        });
+    }
+}
 
 test('確かめの番でない 🙋（人間が自分で付けたもの・Blocked）は外さず、頼みは残る', async () => {
     for (const at of [{ status: 'In Progress', aiStatus: 'Implementing' }, { status: 'Blocked' }]) {
