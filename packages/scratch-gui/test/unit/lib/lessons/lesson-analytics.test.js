@@ -531,6 +531,25 @@ describe('most of a course is done (course_mostly_done)', () => {
         expect(lessonAnalyticsSnapshot(stateAfter(8)).mostlyDoneCourseId).toBeNull();
     });
 
+    // 高校の「情報Ⅰ」のコース。どれも同じ数え方（表・回数・途中の値・空欄・書きかえの種類によらない）
+    test.each([
+        ['trace-table', 10, 7],
+        ['array-index', 9, 7],
+        ['nested-loops', 15, 11],
+        ['time-model', 9, 7],
+    ])('%s: of %i challenges, the %ith is the time', (courseId, total, goal) => {
+        const ids = findCourse(courseId).lessons.flatMap((lesson) => lesson.challenges.map((c) => c.id));
+        expect(ids).toHaveLength(total);
+        const reached = ids.filter((id, index) => {
+            const challenges = Object.fromEntries(
+                ids.slice(0, index + 1).map((done) => [done, { completedAt: '2027-01-01T00:00:00.000Z' }]),
+            );
+            const now = { courseId, challengeId: id, justCompletedId: id, progress: { version: 1, challenges } };
+            return lessonAnalyticsSnapshot(stateAfter(1, now)).mostlyDoneCourseId === courseId;
+        });
+        expect(reached).toEqual([ids[goal - 1]]);
+    });
+
     test('doing the 7th one again is not the time', () => {
         expect(lessonAnalyticsSnapshot(stateAfter(7, { justCompletedNew: false })).mostlyDoneCourseId).toBeNull();
     });

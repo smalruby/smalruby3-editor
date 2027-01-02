@@ -1,9 +1,9 @@
 # Group Domain Model
 # ドメインモデル - ビジネスルールとバリデーションを持つ
 class Group
-  attr_reader :id, :name, :host_id, :domain, :created_at, :use_websocket, :polling_interval_seconds
+  attr_reader :id, :name, :host_id, :domain, :created_at, :use_websocket, :polling_interval_seconds, :unlisted
 
-  def initialize(id:, name:, host_id:, domain:, created_at:, use_websocket: true, polling_interval_seconds: nil)
+  def initialize(id:, name:, host_id:, domain:, created_at:, use_websocket: true, polling_interval_seconds: nil, unlisted: false)
     @id = id
     @name = name
     @host_id = host_id
@@ -11,6 +11,7 @@ class Group
     @created_at = created_at
     @use_websocket = use_websocket
     @polling_interval_seconds = polling_interval_seconds
+    @unlisted = unlisted
 
     validate!
   end

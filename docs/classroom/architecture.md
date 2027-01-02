@@ -194,7 +194,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 |--------|------|------|
 | `POST` | `/classrooms` | 課題作成。任意の `meshGroupLimit`（`6` / `0`・Issue #1255）でメッシュのグループの人数の上限を設定する（`0` = 制限なし。送らなくても `6` を必ず保存する。それ以外の値は 400）。レスポンスに `meshGroupLimit` を含む。任意の `standardSource`（下記「作るもとにした標準課題」・Issue #3035）を保存する（送らない・`null` なら保存しない。形の誤りは 400）。レスポンスに `standardSource`（無ければ `null`）を含む。任意の `lessonDateUndecided: true`（授業日が未定・下記「課題の `topic` / `sortDate`」・Issue #3481）を保存する（送らない・`false` なら保存しない。boolean でない値は 400）。未定でも `sortDate` は消さない（送らなければ作成時刻）。レスポンスに `lessonDateUndecided`（boolean）を含む |
 | `GET` | `/classrooms` | 課題一覧（既定は active のみ。`?includeArchived=1` でアーカイブ済みも返す。各要素に `status` と `meshGroupLimit`（未設定は `0` = 制限なし）、`archivedAt`（アーカイブした日時。active は `null`、日時を持たない古いアーカイブ済み課題は `updatedAt`）を含む。任意の `unreturnedCount` = 返却していない提出の数。下の「返却していない提出の数」参照）。各要素に `standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）を含む。各要素に `taught`（授業をしたか。下の「授業をしたか（`taught`）」）を含む |
-| `GET` | `/classrooms/{id}` | 課題詳細（`archivedAt`（active なので常に `null`）と `meshGroupLimit` を含む。未設定は `0` = 制限なし。`standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）も含む） |
+| `GET` | `/classrooms/{id}` | 課題詳細。無い・アーカイブ済み・**管理していない課題は、どれも同じ 404**（401 はログインが切れたときだけ。ほかの口は、管理していない課題に 401 を返す）（`archivedAt`（active なので常に `null`）と `meshGroupLimit` を含む。未設定は `0` = 制限なし。`standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）も含む） |
 | `PATCH` | `/classrooms/{id}` | 課題更新。`{status: 'active'}` でアーカイブ済み課題の復元も行う。任意の `meshGroupLimit`（`6` / `0`）を受け付ける（送らなければ保存済みの値を変えない。それ以外の値は 400）。レスポンスに `meshGroupLimit` と `archivedAt` を含む。archived にすると `archivedAt` を記録し、active に戻すと消す。任意の `lessonDateUndecided`（boolean・Issue #3481）: `true` で授業日を未定にし、`sortDate`（授業日）か `false` を送ると未定を外す（両方を送ったときは `true` が勝つ）。boolean でない値は 400。レスポンスに `lessonDateUndecided` を含む |
 | `POST` | `/classrooms/{id}/today-lesson` | 今日の課題にする（先生の画面は `use-today-assignment.js` から、配信の前に呼ぶ）。本文なし。1 回の呼び出しで、その課題をクラスの「今日の課題」（`todayAssignmentId`・📌）にし、授業日（`sortDate`）を**今日（日本時間）**の 0 時にして授業日が未定（`lessonDateUndecided`）を外す。もう今日の授業日（未定でない）なら `sortDate` はそのまま。応答は `{classroomId, groupId, todayAssignmentId, sortDate, lessonDateUndecided: false, previousSortDate, previousLessonDateUndecided}`（`previous*` は変える前の授業日。画面が「12/15 → 今日」を出すため）。クラスの所有者・共同管理者だけ（クラスの 📌 も書くので、📌 の口と同じ。課題だけの共同管理者や、クラスの共同管理者から外れた課題の持ち主を含め、ほかは 401）。無い・非 active・TTL 切れの課題は 404、クラスに属さない課題は 400。課題を書いてからクラスの 📌 を書く（途中で落ちても 📌 だけが付くことはない）。📌 の口（`PATCH /classroom-groups/{groupId}` の `todayAssignmentId`）と授業日の口（`PATCH /classrooms/{id}`）はそのまま使える。**同じ日（日本時間）に別の課題へ決め直したら**、前に決めた課題の授業日を決める前に戻し、応答に `restored: {classroomId, sortDate, lessonDateUndecided}` を足す。生徒がもう参加した・決めたあとに先生が授業日を変えた・参加者を数えられないときは戻さない（`restored` も無い） |
 | `DELETE` | `/classrooms/{id}` | 課題削除 (アーカイブ)。`archivedAt` を記録する。soft-delete でメンバー・提出メタ・S3 は保持され、PATCH で復元可能。生徒の遮断は status ガード（join / lookup / verify-session / 提出がすべて非 active を拒否） |
@@ -223,8 +223,8 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/teacher/evaluation-quota` | 自分（先生）の今日の AI 評価の使用量 `{quota: {used, limit, resetsAt}}`。数を読むだけで増やさない（まだ使っていない日は `used: 0`） |
 | `GET` | `/classrooms/{id}/grading` | 課題の採点（下記「課題の採点（grading）」）。`{grading}`、無ければ `{grading: null}`。認可は `PUT /assignment` と同じ（所有者か共同管理者・ほかは 401）。アーカイブ済みの課題も読める（無い課題は 404） |
 | `PUT` | `/classrooms/{id}/grading` | 課題の採点の保存。本文の `rubric` / `grades` / `confirmedAt` のうち**送ったキーだけ**を置きかえる（どれも無い本文は 400）。レスポンスは `{grading}`（保存後）。認可は `PUT /assignment` と同じ。active な課題だけ（ほかは 404） |
-| `GET` | `/notifications` | お知らせ一覧（EPIC #1111）。自分宛て（自分の sub と、共同の先生として自分のメールに届いた分を合わせたもの）の直近 50 件 + `unreadCount` を返す。書き込みは admin スタックのみ（単一ライター）。全員へのお知らせのうち、いま出しているものを別の項目 `broadcasts` に新しい順で返す（読めなかったときは `null`。`unreadCount` には数えない。形は下記「全員へのお知らせ」） |
-| `POST` | `/notifications/mark-read` | お知らせ既読化。`{notificationIds?}` — 省略時は一覧窓（直近 50 件）の未読を全既読化（パネルの「すべて既読にする」） |
+| `GET` | `/notifications` | お知らせ一覧（EPIC #1111）。自分宛て（自分の sub と、共同の先生として自分のメールに届いた分を合わせたもの）の直近 50 件 + `unreadCount` を返す。書き込みは admin スタックのみ（単一ライター）。全員へのお知らせのうち、いま出しているものを別の項目 `broadcasts` に新しい順で返す（読めなかったときは `null`。`unreadCount` には数えない。形は下記「全員へのお知らせ」）。もう管理していない課題のお知らせは除く。管理しているかを読めなかったときは `notifications` と `unreadCount` が `null`（下記「管理できなくなった課題のお知らせ」） |
+| `POST` | `/notifications/mark-read` | お知らせ既読化。`{notificationIds?}` — 省略時は一覧窓（直近 50 件から、もう管理していない課題の分を除いたもの）の未読を全既読化（パネルの「すべて既読にする」）。このとき管理しているかを読めなければ、何も既読にせず 500 を返す |
 | `POST` | `/notifications/broadcasts/mark` | 全員へのお知らせに、自分の「読んだ」「閉じた」の印を付ける。`{notificationIds, read?: true, dismissed?: true}`（id は 1〜50 件。`read` と `dismissed` は片方か両方で、`true` だけ。ほかは 400）。いま出しているお知らせの id だけに付け、ほかの id は飛ばす。レスポンスは `{updated}`（印を付けた件数） |
 
 ### みんなの課題 (共有課題ライブラリ・先生 ID Token 認証)
@@ -281,10 +281,10 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | Method | Path | 認証 | 説明 |
 |--------|------|------|------|
 | `POST` | `/classrooms/{id}/play-share` | Session Token / 先生の ID Token | 出す。`{projectName, size}`（`size` はバイト・10MB まで）→ 201 `{shareId, uploadUrl}`。前に出したものは、この時点で開けなくなる。設定が切なら 403 + `reason: 'playShareDisabled'`、課題が終わっていれば 404 |
-| `POST` | `/classrooms/{id}/play-share/{shareId}/complete` | 同上 | 確定。`uploadUrl` に PUT したあとに呼ぶ → `{shareId, code, projectName, expiresAt}`。`shareId` が QR に入れる値、`code` が合言葉。ファイルが無ければ 409、出し直した・やめたあとは 404。2 回呼んでも期限は延びない |
+| `POST` | `/classrooms/{id}/play-share/{shareId}/complete` | 同上 | 確定。`uploadUrl` に PUT したあとに呼ぶ → `{shareId, code, projectName, expiresAt, meshDomain}`。`shareId` が QR に入れる値、`code` が合言葉、`meshDomain` がスマホとつなぐメッシュのドメイン。ファイルが無ければ 409、出し直した・やめたあとは 404。2 回呼んでも期限は延びない |
 | `DELETE` | `/classrooms/{id}/play-share` | 同上 | 自分が見せているものをやめる（無くても 204）。移った先の課題からでもやめられる |
 | `POST` | `/play/open`・`/play/code/open` | 不要 | `{id}` か `{code}` で開く → `{projectName, expiresAt}` |
-| `POST` | `/play/start`・`/play/code/start` | 不要 | 同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
+| `POST` | `/play/start`・`/play/code/start` | 不要 | 同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）と `meshDomain`（出した人に返したものと同じ）も返す |
 
 ### Google Classroom 連携 (ID Token + Access Token)
 
@@ -626,12 +626,13 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 
 | `shareKey` | 中身 |
 |---|---|
-| `seat:<classSeatId>` / `teacher:<sub>` | 本体: `shareId`・`code`・`role`・`classroomId`・`memberId`・`classSeatId`・`joinedAt`・`projectName`・`status`（`uploading` / `ready`）・`seconds`・`issuedAt`（出した時刻・ミリ秒）・`confirmBefore`・`expiresAt`（ミリ秒）・`etag`・`size`・`ttl` |
+| `seat:<classSeatId>` / `teacher:<sub>` | 本体: `shareId`・`code`・`meshDomain`・`role`・`classroomId`・`memberId`・`classSeatId`・`joinedAt`・`projectName`・`status`（`uploading` / `ready`）・`seconds`・`issuedAt`（出した時刻・ミリ秒）・`confirmBefore`・`expiresAt`（ミリ秒）・`etag`・`size`・`ttl` |
 | `id:<shareId>` | QR の値から本体を引く（`ownerKey`・`shareId`・`ttl`） |
 | `code:<合言葉>` | 合言葉から本体を引く（同上） |
 
 - **1 人が同時に見せられるのは 1 つ**。本体の鍵が人ごとに 1 つなので、出し直すと上書きされる。開くときに、引く行と本体の `shareId` が同じかを見るので、古い QR と合言葉は、行が残っていても開けない。
 - QR の値は 128 ビットの乱数。合言葉は参加コードと同じ 32 種の文字で 8 文字（大文字・全角・空白・ハイフンが入っても読む）。
+- メッシュのドメイン（`meshDomain`）は、QR コード 1 つに 1 つの、別の 128 ビットの乱数（16 進の 32 文字）。出すときに作り、出し直すと変わる。メッシュのサーバーはドメインをログに残すので、ログから作品を開けないよう、QR の値・合言葉からは作らない（参加コード・出席番号・クラスの値からも作らない）。合言葉で開いた人は QR の値を知らないので、画面の側で計算せず、サーバーが返す。`meshDomain` の無い古い記録は、この項目なしで、いままでどおり開ける。
 - 作品は、提出のバケットの `play/<shareId>/project.sb3`。署名つきの PUT に大きさを入れるので、申告とちがう大きさは S3 が断る。確定で大きさと ETag を記録し、開くたびに ETag が同じかを確かめる。
 - 期限は確定から `PLAY_SHARE_MINUTES` 分（無ければ 60。上限は 1 日）。変え方は [運用手順書](operations.md#作品をスマホで見せる時間を変える)、値が Lambda に届くしくみは [infra のデプロイ経路](../infra-deploy/README.md) の「作品をスマホで開ける時間を変える」。確かめのために、prod のほかでは、出すときの `expiresInSeconds` で短くできる（長くはできない）。
 
@@ -694,7 +695,23 @@ erDiagram
 - **メールで置く理由**: 共同の先生はメールで登録され、sub はどこにも残っていない。まだ一度もログインしていない先生にも、あとでログインしたときに届く。
 - **読むのは本人だけ**: classroom API は、ID トークンのメール（課題を管理できるかの判定と同じもの）からキーを作る。
 - **1 回だけ届く**: 1 回の送信は、どの宛先にも同じ `notificationId` で書く。持ち主が自分のメールを共同の先生にも入れているなど、sub とメールの両方に届いたときは、一覧で 1 件にまとめる（`infra/smalruby-classroom/lambda/inbox-lib.ts`）。既読は両方の行に付ける。
-- **送ったあとに共同の先生から外しても**、届いたお知らせは残る（`ttl` で消える）。行き先の課題を開けるかは、開くときに確かめる。
+
+#### 管理できなくなった課題のお知らせ
+
+送ったあとに共同の先生から外れるなどして、行き先の課題（`link.kind` が `classroom`）を管理できなくなった先生には、そのお知らせを見せない。`GET /notifications` が、一覧と `unreadCount` の両方から除く（`handler.ts` の `withoutUnmanaged`）。
+
+| 場合 | 見せるか |
+|---|---|
+| 課題か、課題が入っているクラスを管理している | 見せる |
+| 課題・クラスの行が残っていて、どちらも管理していない（アーカイブ・削除済みでも、行の持ち主と共同の先生で決める） | 見せない |
+| 課題の行がもう無い。課題は管理しておらず、クラスの行がもう無い | 見せる（管理外とは分からない） |
+| 課題に結びつかない（`shared-mine`・行き先なし） | 見せる（確かめない） |
+| 課題かクラスを読めなかった | `notifications` と `unreadCount` を `null` で返す。`broadcasts` はいつもどおり |
+
+- **`null` は「読めなかった」**。空の配列（0 件）と違い、画面は前の結果を使い続ける。そのまま返すと、外れた先生にまた見えてしまう。
+- 行は消さない。管理に戻れば、前の既読のまままた出る。
+- 直近 50 件に切ったあとで除くので、50 件より少ないことがある。
+- 読むのは BatchGet で、課題の表が 1 回と、直接は管理していない課題があるときのクラスの表が 1 回。課題に結びつくお知らせが無ければ読まない。
 
 #### 全員へのお知らせ（EPIC #3859）
 
@@ -703,6 +720,7 @@ erDiagram
 | 行 | `teacherSub` (PK) | `notificationId` (SK) | ほかの項目 | 書くのは |
 |---|---|---|---|---|
 | お知らせの本体 | `broadcast#all` | 受信箱と同じ形（`createdAt` + `#` + UUID） | 下の表 | admin のスタックだけ |
+| 送信の番号 | `broadcast-send#<送信の番号>` | `claim` | `createdAt`・`ttl`（本体と同じ値） | admin のスタックだけ（本体と同じトランザクション） |
 | 先生ごとの印 | `broadcast-read#<先生の sub>` | 本体と同じ id | `readAt`・`dismissedAt`（ISO8601。付けた印だけ）・`ttl`（本体と同じ値） | classroom の `POST /notifications/broadcasts/mark` だけ |
 
 本体の項目:
@@ -714,6 +732,7 @@ erDiagram
 | `startsAt` / `endsAt` | ✅ | 出す期間。UTC の ISO8601（`2027-01-10T03:00:00.000Z`）。`startsAt` は含み、`endsAt` は含まない。無い・読めないときは出さない |
 | `link` | | 行き先（上の「行き先」の表）。種類の確かめは書く側（admin）が行い、classroom API はそのまま返す |
 | `canceledAt` / `canceledBy` | | 取り消した日時と、取り消した admin の email。あれば出さない（行は消さない。`canceledBy` は API では返さない） |
+| `sendId` | | 送信の番号。同じ番号の送り直しを 1 件にする（`docs/admin/README.md`。API では返さない） |
 | `createdAt` / `createdBy` | ✅ | 作った日時と、送った admin の email（`createdBy` は API では返さない） |
 | `ttl` | ✅ | Unix timestamp（秒）。`endsAt` の 180 日後。`endsAt` より先に行が消えると、期間の途中で出なくなる |
 

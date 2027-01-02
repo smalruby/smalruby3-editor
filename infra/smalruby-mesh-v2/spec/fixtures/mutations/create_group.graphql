@@ -4,6 +4,7 @@ mutation CreateGroup(
   $domain: String!
   $maxConnectionTimeSeconds: Int
   $useWebSocket: Boolean!
+  $unlisted: Boolean
 ) {
   createGroup(
     name: $name
@@ -11,6 +12,7 @@ mutation CreateGroup(
     domain: $domain
     maxConnectionTimeSeconds: $maxConnectionTimeSeconds
     useWebSocket: $useWebSocket
+    unlisted: $unlisted
   ) {
     id
     domain

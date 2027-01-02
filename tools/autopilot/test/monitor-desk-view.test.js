@@ -17,7 +17,8 @@ const EVIL = '<img src=x onerror=alert(1)>';
 function page({ store = {}, visible = true, blocked, fetch = async () => { throw new Error('offline'); } } = {}) {
     const els = {};
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, contains: () => false,
-        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
+        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {}, focus() {}, scrollIntoView() {} });
+    const toasts = [];
     const ctx = vm.createContext({
         crypto: { randomUUID: () => 'id' },
         console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
@@ -35,8 +36,8 @@ function page({ store = {}, visible = true, blocked, fetch = async () => { throw
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); }, tasks: (t) => { lastTasks = t; }, learn: (l) => { lastLearn = l; },'
         + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou, mergeCheck: (n) => checkMergeEpic(findForYou(n), null), setAside, settleAside,'
-        + ' last: () => lastDesk, table: (d) => { lastBoard = d; for (const g of d.epicGroups) openGroups.add(g.key); renderInbox(d); renderBoard(d); } }; toast = () => {};', ctx);
-    return { ...ctx.api, rows: () => el('rows').innerHTML, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
+        + ' last: () => lastDesk, table: (d) => { lastBoard = d; for (const g of d.epicGroups) openGroups.add(g.key); renderInbox(d); renderBoard(d); } }; this.menu = []; openMenu = (a, entries) => { this.menu = entries; }; toast = (m) => { toasts.push(m); };', Object.assign(ctx, { toasts }));
+    return { ...ctx.api, toasts, menu: (n) => { vm.runInContext(`openRowMenu(null, ${n})`, ctx); return ctx.menu; }, rows: () => el('rows').innerHTML, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
 }
 const item = (issue, o = {}) => ({ issue, title: `題 ${issue}`, status: 'Sprint Backlog', kind: 'Issue', hitl: true, waitReason: 'go', labels: [], prs: [], ...o });
 const board = (items, o = {}) => ({ updatedAt: new Date(2027, 0, 1, 10, 0).getTime(), items, running: [], monitorQuestions: [], ...o });
@@ -79,6 +80,51 @@ test('代わりの案が返った行（#6101）: 主ボタンは確認の画面�
     assert.ok(calls.some((u) => /release-check\/merge-check\?issue=7/.test(u)), calls.join());
     p.render(b);
     assert.match(p.html(), /data-testid="inbox-merge-refused"[^]*CI が落ちています/);
+});
+
+test('小さな PR の「認める」（#6120）: 同じボタンで確かめ、押せない理由は行に出る。版が変わると古い理由は消える。EPIC の言葉を使わない', async () => {
+    let res = { ok: false, status: 409, json: { code: 'ci-failed', message: 'PR の CI が落ちています' } };
+    const p = page({ fetch: async () => ({ ok: res.ok, status: res.status, headers: { get: () => null }, json: async () => res.json, text: async () => '' }) });
+    const row = (head) => board([item(7, { status: 'DoD', waitReason: 'dod', prs: [{ number: 9, state: 'OPEN', base: 'develop', head }],
+        screenSort: { pr: 9, kind: 'human', label: '人間が先に見る', reason: '1 行を足す', when: '授業の時間の外に本番に出る', points: [], shot: 'abc1234', check: { state: 'ok', round: 2, again: [], reply: '' } } })]);
+    p.render(row('abc1234'));
+    assert.match(p.html(), /data-testid="desk-tag">認める</);
+    assert.match(p.html(), /data-testid="desk-sort"[^]*授業の時間の外に本番に出る/);
+    await p.mergeCheck(7);
+    p.render(row('abc1234'));
+    assert.match(p.html(), /data-testid="inbox-merge-refused"[^]*CI が落ちています/);
+    p.render(row('bcd2345'));
+    assert.ok(!p.html().includes('inbox-merge-refused'));
+    res = { ok: true, status: 200, json: { ok: true, pr: 9, head: 'bcd2345', notes: [], url: 'https://github.com/o/r/pull/9' } };
+    await p.mergeCheck(7);
+    p.render(row('bcd2345'));
+    assert.match(p.html(), /data-testid="inbox-merge-opened"[^]*確かめた版[^]*は終わる/);
+    assert.ok(!/EPIC #|topic/.test(p.html()));
+});
+
+test('画面の確認に替える（#6121）: ⋯ からも、行の中で確かめてから送る。「いまはやらない」に外した行でも確かめが出て、行が無ければ送らない', () => {
+    const sent = [];
+    const p = page({ fetch: async (url) => { sent.push(String(url)); throw new Error('offline'); } });
+    const b = (o) => board([item(7, { status: 'DoD', waitReason: 'dod', prs: [{ number: 9, state: 'OPEN', base: 'develop', head: 'abc1234' }],
+        screenSort: { pr: 9, kind: 'ai', label: 'AI が確かめる', reason: '知らせが消える', when: '本番には出ない', points: [], shot: 'abc1234', before: true, shown: true, swap: 'yes' } })], { aside: [], ...o });
+    const press = () => p.menu(7).find((e) => e.label === '🖼 画面の確認に替える').act();
+    p.render(b());
+    assert.ok(!p.html().includes('desk-sort-confirm'));
+    press();
+    assert.match(p.html(), /data-testid="desk-sort-confirm"/);
+
+    const q = page({ fetch: async (url) => { sent.push(String(url)); throw new Error('offline'); } });
+    q.render(b({ aside: [7] }));
+    assert.strictEqual(q.last().aside.length, 1);
+    q.menu(7).find((e) => e.label === '🖼 画面の確認に替える').act();
+    assert.match(q.html(), /data-testid="desk-sort-confirm"/);
+
+    const gone = page({ fetch: async (url) => { sent.push(String(url)); throw new Error('offline'); } });
+    gone.render(b());
+    gone.last().next = null; // 探す欄で絞って、作業机に行が無い
+    gone.menu(7).find((e) => e.label === '🖼 画面の確認に替える').act();
+    assert.match(gone.toasts.join(), /#7 は作業机に出ていません/);
+    assert.deepStrictEqual(sent.filter((u) => /screen-check\/switch/.test(u)), []);
 });
 
 test('質問は閉じた行で出し、開くと選択肢が出る。頼み・学び・止まっている worker も出る（M11）', () => {
@@ -266,4 +312,16 @@ test('表と流れ（#6073）: ホストに頼んでいる定期のタスクは�
         assert.strictEqual(m.card(n - 10).now, `子の #${n} が ${now}（1 / 4）`);
     }
     assert.deepStrictEqual(m.table[14], ['stop', '人間: 止まった']);
+});
+
+test('分けた先・理由・いつ本番に出るかを、次の 1 件とそのあとの両方に出す。文はエスケープする（#6117）', () => {
+    const p = page();
+    const pr = (issue, number, screenSort) => item(issue, { status: 'Review', waitReason: 'review', prs: [{ number, state: 'OPEN' }], screenSort: { pr: number, points: [], ...screenSort } });
+    p.render(board([
+        pr(1, 11, { kind: 'human', label: '人間が先に見る', reason: EVIL, when: '授業の時間の外に本番に出る' }),
+        pr(2, 12, { kind: 'none', label: '画面の確認なし', reason: '文書だけ', when: '本番には出ない' }),
+    ]));
+    assert.match(p.html(), /data-testid="desk-sort" data-sort="human"><b>人間が先に見る<\/b>/);
+    assert.match(p.html(), /data-testid="desk-sort" data-sort="none"><b>画面の確認なし<\/b> 文書だけ · 本番には出ない/);
+    assert.ok(!p.html().includes('<img'));
 });

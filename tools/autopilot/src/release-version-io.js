@@ -196,7 +196,7 @@ async function watchVersions(ctx, deps = {}) {
             if (turn.tone === 'ai' && turn.key !== 'reading' && rec && !rec.ai && !rec.recheck) putVersion(ctx, issue, { ...rec, ai: true });
             continue;
         }
-        const head = ((item.prs || []).find((p) => p && p.state === 'OPEN') || {}).head;
+        const head = v.boardHead(item);
         if (!v.shortVersion(head)) continue;
         if (!rec) { putVersion(ctx, issue, { round: null, version: head }); continue; }
         if (v.sameVersion(rec.version, head) && !rec.recheck) {

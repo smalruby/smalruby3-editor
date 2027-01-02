@@ -3,7 +3,7 @@
 > **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された機能
 
 レッスンのヒントの吹き出しを、画面のどこに置き、どこを照らすかの決まり。吹き出しの中身・動きは
-[`docs/lessons/README.md`](../../lessons/README.md) の「ヒントの吹き出し」。
+[`docs/lessons/hints.md`](../../lessons/hints.md) の「ヒントの吹き出し」。
 
 ## 決まり
 

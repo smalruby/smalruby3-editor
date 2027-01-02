@@ -18,6 +18,12 @@
 | 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
 | 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
+| 画面の確認の分け | 小さなタスクの「PR を見る」と「認める」の行。分けた先（人間が先に見る / AI が確かめる / 画面の確認なし）・理由・いつ本番に出るか。AI のレビューのあとに付く。EPIC の子と、分けを始める前からある PR には出ない（[決まり](../small-pr-check.md)） | `desk-sort`（`data-sort` は `human`・`ai`・`none`） |
+| 画面を見る | 「人間が先に見る」小さなタスクの画面を、AI が撮り終えたとき。「画面が変わる。前と後を見て答える」と出て、押すと版を確かめてから[確認の画面](release-page.md)を開く。⋯ の PR には、見るまで「まだ画面を見ていません」と添える。直ったあとは「R1 を、もう一度見て答える」、全部［よい］のあとは「PR を見る」になる | `inbox-action` |
+| 前と後を見る | 「AI が確かめる」小さなタスクの画面を、AI が撮り終えたとき。行に「AI が画面を確かめた（前と後あり）」（前が撮れなければ「後だけ」）と付く。押すと[確認の画面](release-page.md)が、答える所なしで開く | `desk-sort-view` |
+| 画面の確認に替える | 「PR を見る」の行のうち、エディタか公開のページを変えたもの。押すと行の中で確かめ、［替える］で［画面を見る］の行になる（画面がまだ無ければ、AI が撮り終えてから戻る）。⋯ にも同じ項目があり、見る画面が無い PR では押せない形で出る。取り消しは無い（[決まり](../small-pr-check.md#人間が画面の確認に替える)） | `desk-sort-switch` → `desk-sort-confirm`（`desk-sort-switch-do` / `desk-sort-switch-cancel`） |
+| 認める（小さなタスク） | 画面に全部［よい］と答えたあと。EPIC と同じ「GitHub で Approve してマージする」と「確認の画面を開く」。コンフリクト・CI の失敗のあいだも残り、理由を添える（[決まり](../small-pr-check.md#認める)）。見本は `../screenshots/monitor-desk-approve-*.png` | `inbox-action`・`inbox-secondary` |
+| AI が画面を撮っています | 「小さなタスクのいま」。撮る順番を待つあいだも出る。2 時間動かなければ、［Issue を見る］の行になる | — |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
 | 行の 2 つ目のボタン | 設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」は、押すとすぐ送る。マージ待ちの「確認の画面を開く」は画面を開き、代わりの案が返ったときの「GitHub で Approve してマージする」は、確かめが通れば PR を開く | `inbox-secondary` |
 | ［いまはやらない］ | 次の 1 件は文字のボタン、そのあとは「↓」。作業机から外す（下の「[いまはやらない](#いまはやらない)」） | `desk-aside-btn` |
@@ -37,6 +43,20 @@
 ![作業机（ライト）](../screenshots/monitor-for-you-light.png)
 ![作業机（ダーク）](../screenshots/monitor-for-you-dark.png)
 ![作業机（スマホの幅）](../screenshots/monitor-for-you-phone.png)
+![画面の確認の分け（ライト）](../screenshots/monitor-desk-sort-light.png)
+![画面の確認の分け（ダーク）](../screenshots/monitor-desk-sort-dark.png)
+![画面の確認の分け（スマホの幅）](../screenshots/monitor-desk-sort-phone.png)
+
+![画面を見る の行（ライト）](../screenshots/monitor-desk-screen-light.png)
+![画面を見る の行（ダーク）](../screenshots/monitor-desk-screen-dark.png)
+![画面を見る の行（スマホの幅）](../screenshots/monitor-desk-screen-phone.png)
+
+「AI が確かめる」の行と、画面の確認に替える前の確かめ（見本のデータ）:
+
+![AI が確かめた行（ライト）](../screenshots/monitor-desk-checked-light.png)
+![AI が確かめた行（ダーク）](../screenshots/monitor-desk-checked-dark.png)
+![AI が確かめた行（スマホの幅）](../screenshots/monitor-desk-checked-phone.png)
+![画面の確認に替える前の確かめ](../screenshots/monitor-desk-switch-confirm.png)
 ![することが無いとき](../screenshots/monitor-desk-empty.png)
 ![外したものを開いたところ（ライト）](../screenshots/monitor-aside-light.png)
 ![外したものを開いたところ（ダーク）](../screenshots/monitor-aside-dark.png)
@@ -136,7 +156,7 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 EPIC を作らない Issue（小さなタスク）が、人間の手を離れたあとどうなったかを見る欄。EPIC は右の流れで見えるが、小さなタスクは流れに出ないため。
 
 - 行は、題名・札（AI の番・待ち・済み）・`#番号`・いまの様子。数は「いま動けるもの」に入れない。
-- マージすると「本番へ出るのを待っています」、出ると「済み」になる。済みは見た日の終わりまで出す
+- マージすると「本番へ出るのを待っています」、出ると「済み」になる。済みは見た日の終わりまで出す。画面を見ないままマージした小さなタスクには「見ないまま出す」と付く
   （[マージから本番まで](epic-flow.md#マージから本番まで) と同じ決まり）。
 - 人間の番のものは上の列に出すので、ここには出さない。定期・見張りのタスク（Kind=Task）と、人間の作業も出さない。
 - 探す欄で絞ると、ここの行も絞る。
@@ -169,6 +189,7 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
 | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | 返事 | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
 | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
+| 「人間が先に見る」小さな PR が、いまの版の画面を見る前に Review で止まった（直しきれない指摘・相談） | 確かめる | PR を見る | 一文は「AI が途中で止まった。画面の確認はまだ。PR の指摘か相談に答えて 🙋 を外すと、［画面を見る］へ進む」。「Approve 待ち」とは言わない（[決まり](../small-pr-check.md#人間が先に見る-pr-の進み方)） |
 | Blocked（分ける前の EPIC も） | 確かめる | Issue を見る | Issue を開く。直したら 🙋 を外す |
 | 🧭 EPIC が Blocked（Release Check・区切り・子が残っている、のどれでも。**🙋 を外したあとも同じ**） | 確かめる | Issue を見る | Issue を開く。いまの一文は「止まった。理由はコメントにある」。🙋 を外したあとは「止まったまま。🙋 を外すだけでは動かない」。確認ページで答えても先へ進まないので、［確認ページを開く］［答えを AI に渡す］は出さない。🙋 を外すだけでも動かないので、ツールチップに動き出す手順を書く（下の「[止まった EPIC](#止まった-epic)」） |
 | 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く。Release Check のまま In Progress でないものは、Backlog でもここに入る。答えても AI が動かないので［確かめる］は出さず、🙋 を残したまま Status だけを In Progress に戻してもらう）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
