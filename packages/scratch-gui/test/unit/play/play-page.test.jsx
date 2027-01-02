@@ -104,12 +104,30 @@ describe('PlayPage', () => {
         show(props);
         expect(props.player.connectMesh).not.toHaveBeenCalled();
         fireEvent.click(await screen.findByRole('button', { name: 'はじめる' }));
-        await waitFor(() => expect(props.player.connectMesh).toHaveBeenCalledWith('abc123'));
+        await waitFor(() => expect(props.player.connectMesh).toHaveBeenCalledWith('abc123', expect.any(Function)));
         expect(props.player.load).toHaveBeenCalledTimes(1);
         expect(props.player.greenFlag).not.toHaveBeenCalled();
         finish();
         await screen.findByTestId('fake-stage');
         expect(props.player.greenFlag).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['it can still be used', () => Promise.resolve({}), false],
+        ['it cannot be used any more', () => Promise.reject(new PlayError('unavailable')), true],
+        ['it could not be checked', () => Promise.reject(new PlayError('network')), false],
+    ])('tells the mesh whether the QR code is gone (%s)', async (name, answer, gone) => {
+        const props = makeProps();
+        show(props);
+        fireEvent.click(await screen.findByRole('button', { name: 'はじめる' }));
+        await screen.findByTestId('fake-stage');
+        const [, isShareGone] = props.player.connectMesh.mock.calls[0];
+        props.open.mockClear();
+        props.open.mockImplementation(answer);
+        expect(await isShareGone()).toBe(gone);
+        expect(props.open.mock.calls).toEqual([[{ id: 'abc' }]]);
+        // 開けなかった数には入れない（作品は動いている）
+        expect(props.track.mock.calls).toEqual([['opened']]);
     });
 
     test('shows the name of the work', async () => {

@@ -136,11 +136,12 @@ const createPlayer = ({ locale, messages }) => {
     /**
      * メッシュを使う作品なら、作った生徒の端末とつなぐ。つながらなくても、失敗にしない。
      * @param {string} domain - この QR コードだけのドメイン。
+     * @param {function(): Promise<boolean>} isShareGone - この QR コードが、もう使えないか。
      * @returns {Promise<void>} つながるか、あきらめたら終わる。
      */
-    const connectMesh = async (domain) => {
+    const connectMesh = async (domain, isShareGone) => {
         if (!work.usesMesh) return;
-        mesh = createPhoneMesh(vm.runtime, domain);
+        mesh = createPhoneMesh(vm.runtime, domain, isShareGone);
         await mesh.connect();
     };
 

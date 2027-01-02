@@ -18,7 +18,7 @@ QR コードか 8 文字の合言葉で開く。
 | 動かす | ［はじめる］のあと。ステージ・［最初から］と、作品が使うキーのボタンだけ | [0102](screenshots/0102-run-667x320.png)・[0103（タブレット）](screenshots/0103-run-1024x768.png) |
 | 答える | 作品が質問しているとき。ステージの下のボタン（0102）を押すと、質問の文と欄が画面の上に並ぶ | [0106](screenshots/0106-answer-667x150.png)・[0107（コンソール）](screenshots/0107-console-667x320.png) |
 | キー | キーで動かす作品 | [0108](screenshots/0108-keys-667x320.png)・[0109（文字盤）](screenshots/0109-keyboard-667x320.png)・[0110（多いとき）](screenshots/0110-many-keys-667x320.png) |
-| メッシュ | メッシュのブロックを使う作品を動かしているあいだ。ステージの左に、つながっているかと［もう一度つなぐ］ | [0112](screenshots/0112-mesh-connected-667x320.png)・[0113（切れた）](screenshots/0113-mesh-lost-667x320.png)・[0111（生徒がまだ）](screenshots/0111-mesh-not-yet-667x320.png) |
+| メッシュ | メッシュのブロックを使う作品を動かしているあいだ。ステージの左に、つながっているかと［もう一度つなぐ］ | [0112](screenshots/0112-mesh-connected-667x320.png)・[0113（切れた）](screenshots/0113-mesh-lost-667x320.png)・[0111（生徒がまだ）](screenshots/0111-mesh-not-yet-667x320.png)・[0114（QR コードを出し直した）](screenshots/0114-mesh-new-code-667x320.png) |
 | 横に向けて | 縦に持っているあいだ（作品は動き続ける） | [0104](screenshots/0104-portrait-320x667.png) |
 | 合言葉 | QR コードの値なしで開いたとき（`smalruby.app/play`） | [0201](screenshots/0201-code-667x320.png) |
 | いまは、開けません | 期限が切れた・やめた・切にした など（わけは出さない） | [0202](screenshots/0202-unavailable-667x320.png) |
@@ -177,6 +177,7 @@ QR コードを読んだスマホだけと、生徒の端末をメッシュで�
 | つながりました | つながっているあいだ、ずっと | 無い |
 | 切れました | 生徒がやめた・35 分たった・通信が切れた | 押せる |
 | 作った人の画面で［スマホとメッシュでつなぐ］を押してもらってください | 生徒がまだつないでいない。やめた・時間が来たあとに押したときも | 押せる |
+| 作った人の新しい QR コードを読んでください | 生徒がつないでいないうえに、この QR コードがもう使えない（出し直した・期限が来た・やめた・設定を切にした） | 押せる（つながるのは、新しい QR コードを読んだとき） |
 | つながりませんでした | 10 秒待ってもつながらない・通信が止められている | 押せる |
 | つないでいます… | ［もう一度つなぐ］を押したあと | 押せない（薄い色） |
 
@@ -185,6 +186,9 @@ QR コードを読んだスマホだけと、生徒の端末をメッシュで�
 - 生徒がやめたことは、すぐ分かる。生徒の端末が急に消えたとき（閉じた・通信が切れた）は、次の合図まで分からず、長くて 5 分ほどかかる。
 - 通信の短い切れは、自動で戻る。切れているあいだの文は、あとから届かない。
 - つなぎ直すのに QR コードの期限は関わらない（ドメインは、作品を開いたときに受け取ったものを使う）。ページを読み直すと［はじめる］からになる。
+- QR コードを出し直すとドメインが変わるので、前の QR コードのスマホは、生徒がつないでも会えない。つなごうとしてグループが無かったときだけ、
+  この QR コードがまだ使えるかをサーバーに 1 回聞き（作品を開く API の `open`）、使えなければ新しい QR コードを読むよう出す。
+  使えるとき・確かめられなかったときは「押してもらってください」のまま。この確かめも、上の 10 秒に入る。
 - 通信の方式（WebSocket・ポーリング）は生徒の側で決まる。学校で WebSocket が通り、スマホで通らないときは「つながりませんでした」になる。
 - スマホから送るものに、参加コードと出席番号は入らない。スマホのノードの id は、ページを開くたびに変わるでたらめな文字。ドメインは画面のあいだだけ覚え、端末に残さない。
 - **同じ作品を 2 台で動かすと、「センサーの値」は、どちらが書いたかによらず、最後に書いたほうになる**（授業のメッシュと同じ）。
@@ -311,7 +315,7 @@ category は `play_share`。使われた数だけを数え、`action` のほか�
 ## 確かめ方
 
 - 見せる側の通し（stg の API。生徒・先生・スマホのページまで）: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-share-e2e.mjs`（`DOCS_SHOTS=1` で 03xx の画像を撮り直す）
-- スマホと生徒の端末の 2 台の通し（stg のクラスと stg のメッシュ）: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-phone-mesh.mjs`（場面は `ONLY=` で選ぶ。`DOCS_SHOTS=1` で 0111〜0113 を撮り直す）
+- スマホと生徒の端末の 2 台の通し（stg のクラスと stg のメッシュ）: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-phone-mesh.mjs`（場面は `ONLY=` で選ぶ。`DOCS_SHOTS=1` で 0111〜0114 を撮り直す）
 - 見せる側の単体テスト: `test/unit/lib/play-share.test.js`・`test/unit/containers/play-share-modal.test.jsx`・`test/unit/reducers/classroom-play-share.test.js`
 - 単体テスト: `test/unit/play/`・`test/unit/lib/play-share-analytics.test.js`
 - 計測: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-analytics.mjs`（本物の GTM を読ませ、GA4 へ送ろうとした中身に QR コードの値・合言葉・題が無いことを見る。GA4 には送らない）

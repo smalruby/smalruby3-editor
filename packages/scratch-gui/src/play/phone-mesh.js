@@ -19,10 +19,13 @@ const usesMesh = (project) =>
  * 自動でつなぐのは、［はじめる］のときの 1 回だけ。切れたあとは、押されるまで探さない（通信の量を増やさない）。
  * @param {object} runtime - VM の runtime。メッシュの拡張機能を読み終えていること。
  * @param {string} domain - この QR コードだけのドメイン。どこにも保存しない。
+ * @param {function(): Promise<boolean>} isShareGone - この QR コードが、もう使えないと分かれば true。生徒が QR コードを
+ *   出し直すとドメインが変わり、ここでは会えない。グループが無いときだけ聞く。
  * @returns {{connect: Function, getState: Function, subscribe: Function}} `getState` は `connecting`（つないでいる）・
- *   `connected`・`lost`（切れた）・`notYet`（生徒がまだつないでいない）・`failed`（つながらなかった）。
+ *   `connected`・`lost`（切れた）・`notYet`（生徒がまだつないでいない）・
+ *   `newCode`（グループが無く、この QR コードももう使えない）・`failed`（つながらなかった）。
  */
-const createPhoneMesh = (runtime, domain) => {
+const createPhoneMesh = (runtime, domain, isShareGone) => {
     const extension = runtime.peripheralExtensions[EXTENSION_ID];
     const listeners = new Set();
     let state = 'failed';
@@ -37,10 +40,20 @@ const createPhoneMesh = (runtime, domain) => {
         if (state === 'connecting' || state === 'connected') return;
         change('connecting');
         // 通信が全部止まっていると、通信の部品はずっと送り直し、返事が来ない
-        const timer = setTimeout(() => extension.disconnect(), CONNECT_TIMEOUT_MS);
+        let joining = true;
+        let timer;
+        const timeUp = new Promise((resolve) => {
+            timer = setTimeout(() => {
+                if (joining) extension.disconnect();
+                resolve(false);
+            }, CONNECT_TIMEOUT_MS);
+        });
         const { result } = await extension.joinOneTimeGroup(domain);
+        joining = false;
+        const needsNewCode = result === 'noGroup' && (await Promise.race([isShareGone(), timeUp]));
         clearTimeout(timer);
-        change({ connected: 'connected', noGroup: 'notYet' }[result] || 'failed');
+        if (needsNewCode) change('newCode');
+        else change({ connected: 'connected', noGroup: 'notYet' }[result] || 'failed');
     };
     return {
         connect,

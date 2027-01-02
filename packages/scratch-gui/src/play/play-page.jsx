@@ -198,7 +198,12 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, track, onShareCh
             await open(share);
             await playerRef.current.load();
             // つながるか、あきらめてから動かす。はじめに送るメッセージを、相手に届けるため
-            await playerRef.current.connectMesh(meshDomainRef.current);
+            await playerRef.current.connectMesh(meshDomainRef.current, () =>
+                open(share).then(
+                    () => false,
+                    (error) => error.reason === 'unavailable',
+                ),
+            );
             setPhase('playing');
             track('opened');
         } catch (error) {
