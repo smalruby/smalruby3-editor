@@ -27,6 +27,9 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-design-private-light.png` / `monitor-design-private-dark.png` / `monitor-design-private-phone.png` | 公開しないことかもしれない言葉を聞くページ（#6136） |
 | `monitor-design-retry.png` | GitHub に 1・2・3 回書けなかったときの枠（#6136） |
 | `monitor-design-queue-compare.png` | 合意した絵（上）と実装した欄（下）（#6124） |
+| `monitor-design-ahead-ask.png` / `monitor-design-ahead-light.png` / `monitor-design-ahead-dark.png` / `monitor-design-ahead-phone.png` | 相談中の並び（［ストーリーの案まで頼む］）と、案ができたとき（1470×830・スマホの幅）（#6141） |
+| `monitor-design-ahead-turn.png` / `monitor-design-both.png` | 相談が終わって人間の番に出たとき / 相談のページが 2 つあるとき（#6141） |
+| `monitor-design-ahead-compare.png` | 合意した絵（上）と実装した欄（下）（#6141） |
 | `monitor-d-phone.png` | 幅 400px のとき。欄をタブに切りかえる（#2404） |
 | `monitor-for-you-light.png` / `monitor-for-you-dark.png` / `monitor-for-you-phone.png` | 作業机。「次の 1 件」と「そのあと」の 1 列（#6028） |
 | `monitor-desk-empty.png` | 作業机に、人間がすることが無いとき（#6028） |
