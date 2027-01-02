@@ -11,7 +11,7 @@
 
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { deskPriority, deskWaiters, deskBehind } = require('./monitor-desk');
-const { finishedRows } = require('./monitor-finished');
+const { finishedRows, finishedNote } = require('./monitor-finished');
 
 /**
  * EPIC の段。設計がまだか（合意の行）を先に見る（D18）。本文を読めていない（agreed が null）ときだけ、分解済みかで決める。
@@ -56,9 +56,9 @@ function flowWords(r, kid) {
 /**
  * EPIC の流れの中身。
  * @param {object} o { board: GET /board, desk: deskModel の結果（探す欄で絞る前）, blocked: [{key, issue}]（止まっている worker）, today: 'YYYY-MM-DD' }
- * @returns {{stages: {on:object[], wait:object[], count:number}[], past:object[], total:number, orderUnknown:boolean}}
- *   on は人間・AI の番と済み、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait'|'done', now, priority }。
- *   past は、前の日までに済んだ EPIC と小さなタスク（#6031・D10・D52。段の数には入れない）
+ * @returns {{stages: {on:object[], wait:object[], count:number}[], past:object[], doneNote:string, total:number, orderUnknown:boolean}}
+ *   on は人間・AI の番と済み、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait'|'done', now, priority, links }（links は、本番へのデプロイが失敗したときの見に行く先）。
+ *   past は、前の日までに済んだ EPIC と小さなタスク（#6031・D10・D52。段の数には入れない）。doneNote は、済みだけの日に添える、いつ消えるか（G1）
  */
 function flowModel(o) {
     const board = o.board || {};
@@ -132,10 +132,11 @@ function flowModel(o) {
     }
     // マージした EPIC（#6031）。板からは消えているので、daemon の記録から出す
     const finished = finishedRows(board, o.today);
-    const card = (f) => ({ issue: f.issue, title: f.title, url: f.url, stage: 3, who: f.view.state === 'waiting' ? 'wait' : 'done', now: f.view.now,
+    const card = (f) => ({ issue: f.issue, title: f.title, url: f.url, stage: 3, who: f.view.state === 'waiting' ? 'wait' : 'done', now: f.view.now, links: f.view.links,
         prs: [{ number: f.pr }], status: null, priority: f.priority || 'P2', behind: 0 });
     for (const f of finished) if (f.size === 'epic' && f.view.state !== 'past') cards.push(card(f));
     const past = finished.filter((f) => f.view.state === 'past').sort((a, b) => b.doneAt - a.doneAt || a.issue - b.issue).map(card);
+    const doneNote = past.length ? '' : finishedNote(finished.filter((f) => f.size === 'epic'), o.today);
     const place = (c) => { const i = numbers ? numbers.indexOf(c.issue) : -1; return i < 0 ? Infinity : i; };
     const byRank = (a, b) => (a.priority < b.priority ? -1 : a.priority > b.priority ? 1 : 0) || b.behind - a.behind || a.issue - b.issue;
     const stages = [0, 1, 2, 3].map((s) => {
@@ -152,7 +153,7 @@ function flowModel(o) {
         }
         return { on, wait: waits, count: list.length };
     });
-    return { stages, past, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
+    return { stages, past, doneNote, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */

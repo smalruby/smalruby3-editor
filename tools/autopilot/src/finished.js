@@ -12,6 +12,7 @@
  * I/O・時計を持ち込まない。画面での出し方（きょう・たたむ・消える）は monitor-finished.js。
  */
 const { TERMINAL_STATUSES, isAssignee } = require('./phases');
+const { finishedDays } = require('./monitor-finished');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** エディタ（smalruby.app）を出す workflow・ジョブ・段。名前が本物と合うかは test/finished.test.js が見る */
@@ -20,10 +21,13 @@ const SITE_JOB = 'build-and-deploy';
 const SITE_UPLOAD_STEP = 'Upload to the S3 site bucket';
 /** infra を出す workflow。ジョブは `[<project>] deploy prod`（人間が承認して出すときは、うしろに（…）が付く） */
 const INFRA_WORKFLOW = 'deploy-infra-stg.yml';
+/** デプロイのジョブの前で止めるジョブ。落ちると、デプロイのジョブは「飛ばした」になり、本番へは出ない */
+const RELEASE_GATE_JOB = 'release-gate';
+const INFRA_SELECT_JOB = '対象プロジェクトの選定';
 /** この日数より前に閉じた・マージしたものは載せない（daemon が止まっていた週末の分は拾う） */
 const LOOK_BACK_DAYS = 7;
-/** 済んでから、記録を残す日数（見ていないあいだと、見た日のうちは、過ぎても残す）。画面で出すのは 7 日分（端の日を、画面の時計のずれで欠かさない） */
-const KEEP_DAYS = 9;
+/** 済んでから、記録を残す日数（見ていないあいだと、見た日のうちは、過ぎても残す）。画面で出す日数より長くする（端の日を、画面の時計のずれで欠かさない） */
+const KEEP_DAYS = finishedDays() + 2;
 /** 本番に出ないまま、これだけたったら追うのをやめる（出なかった topic などを、いつまでも読み続けない） */
 const WAIT_MAX_DAYS = 30;
 /** GitHub の時刻の秒の丸めと、Project の書きこみが一覧に出るまでの遅れをみる幅 */
@@ -92,6 +96,22 @@ function runDeployFacts(jobs) {
 }
 
 /**
+ * 1 つの run のジョブから、どこへ出せなかったかを読む（P1）。取り消し（あとの push が追いこした）・飛ばし（授業の時間）は失敗ではない。
+ * @param {object[]} jobs [{name, conclusion}]
+ * @param {string} event run のきっかけ（push・schedule・workflow_dispatch）
+ * @returns {{site:boolean, infra:string[], select:boolean}} select は、どの infra を出すかを選ぶ段で止まった（プロジェクトは分からない）
+ */
+function runDeployFailures(jobs, event) {
+    const failed = (jobs || []).filter((j) => j && ['failure', 'timed_out'].includes(j.conclusion)).map((j) => String(j.name));
+    const project = (name, stage) => (name.startsWith('[') && name.includes(`] deploy ${stage}`) ? name.slice(1, name.indexOf(']')) : null);
+    const infra = new Set(failed.map((n) => project(n, 'prod')));
+    // マージの run は stg → prod の順に出し、stg が 1 つでも落ちると、どのプロジェクトも prod へ出ない
+    if (event === 'push' && failed.some((n) => project(n, 'stg'))) for (const j of jobs) infra.add(project(String(j.name), 'stg'));
+    infra.delete(null);
+    return { site: failed.includes(SITE_JOB) || failed.includes(RELEASE_GATE_JOB), infra: [...infra].sort(), select: failed.includes(INFRA_SELECT_JOB) };
+}
+
+/**
  * 中を読む run。マージのあとに始まって終わったものを、古い順に（初めて出た時刻を残すため）。PR の run は本番へ出ないので除く
  * （ブランチの名前だけで絞ると、外の人の fork の develop も混ざる）。
  * @param {object[]} runs [{id, attempt, sha, event, status, createdAt}]
@@ -117,6 +137,36 @@ function applyDeploys(entry, facts) {
     const need = [...(t.site ? ['site'] : []), ...t.infra.map((p) => `infra/${p}`)];
     const done = need.every((k) => deployed[k]);
     return { ...entry, deployed, doneAt: done ? Math.max(entry.mergedAt, ...need.map((k) => deployed[k])) : null };
+}
+
+/**
+ * 出せなかったことを entry に足す。出た先には付けない（あとの失敗は、別の変更のもの・D40）。先ごとに、いちばん新しい run を残す。
+ * @param {object} entry
+ * @param {{site:boolean, infra:string[], select:boolean}} failed runDeployFailures の結果
+ * @param {{sha:string, event:string, createdAt:number, url:string}} run
+ * @returns {object} 新しい entry。当たるものが無ければ、同じ entry
+ */
+function applyFailures(entry, failed, run) {
+    const select = failed.select && (run.event === 'schedule' || run.sha === entry.sha);
+    const keys = [...(entry.targets.site && failed.site ? ['site'] : []),
+        ...entry.targets.infra.filter((p) => select || failed.infra.includes(p)).map((p) => `infra/${p}`)]
+        .filter((k) => !entry.deployed[k] && !(entry.failed && entry.failed[k] && entry.failed[k].at > run.createdAt));
+    if (!keys.length) return entry;
+    return { ...entry, failed: { ...entry.failed, ...Object.fromEntries(keys.map((k) => [k, { at: run.createdAt, url: run.url }])) } };
+}
+
+/** 画面に渡す失敗。まだ出ていない先だけを、エディタ・サーバーの順に、run ごとに 1 つ */
+function publicFailures(entry) {
+    const out = [];
+    for (const [k, v] of Object.entries(entry.failed || {}).sort(([a], [b]) => (b === 'site') - (a === 'site') || (a < b ? -1 : 1))) {
+        if (entry.deployed[k]) continue;
+        const where = k === 'site' ? 'site' : 'infra';
+        const projects = where === 'site' ? [] : [k.slice('infra/'.length)];
+        const same = out.find((x) => x.where === where && x.url === v.url);
+        if (same) same.projects.push(...projects);
+        else out.push({ where, projects, url: v.url });
+    }
+    return out;
 }
 
 /**
@@ -168,13 +218,13 @@ function markSeen(store, issues, date, now) {
  * @returns {object[]}
  */
 function publicFinished(store) {
-    return Object.values((store && store.items) || {}).map((e) => ({
+    return Object.values((store && store.items) || {}).map((e) => [e, publicFailures(e)]).map(([e, failed]) => ({
         issue: e.issue, title: e.title, url: e.url || null, size: e.size, priority: e.priority || null, pr: e.pr, mergedAt: e.mergedAt, doneAt: e.doneAt,
-        toProd: !e.targets || e.targets.site || e.targets.infra.length > 0, seenOn: e.seenOn || null, ...(e.unseen ? { unseen: true } : {}),
+        toProd: !e.targets || e.targets.site || e.targets.infra.length > 0, seenOn: e.seenOn || null, ...(e.unseen ? { unseen: true } : {}), ...(failed.length ? { failed } : {}),
     }));
 }
 
 module.exports = {
-    SITE_WORKFLOW, SITE_JOB, SITE_UPLOAD_STEP, INFRA_WORKFLOW, LOOK_BACK_DAYS, DAY_MS, SLACK_MS,
-    deployTargets, selectFinishedCandidates, checkedKey, mergedPrNumber, runDeployFacts, runsToRead, applyDeploys, reconcileFinished, markSeen, publicFinished,
+    SITE_WORKFLOW, SITE_JOB, SITE_UPLOAD_STEP, INFRA_WORKFLOW, RELEASE_GATE_JOB, INFRA_SELECT_JOB, KEEP_DAYS, LOOK_BACK_DAYS, DAY_MS, SLACK_MS,
+    deployTargets, selectFinishedCandidates, checkedKey, mergedPrNumber, runDeployFacts, runDeployFailures, runsToRead, applyDeploys, applyFailures, reconcileFinished, markSeen, publicFinished,
 };
