@@ -16,7 +16,7 @@ export function request(ctx) {
   }
 
   // 新規グループ作成
-  const { name, hostId, domain, maxConnectionTimeSeconds, useWebSocket } = ctx.args;
+  const { name, hostId, domain, maxConnectionTimeSeconds, useWebSocket, unlisted } = ctx.args;
 
   // Domain文字列のバリデーション（最大256文字）
   if (domain.length > 256) {
@@ -52,31 +52,36 @@ export function request(ctx) {
   const ttlSeconds = +(ctx.env.MESH_HOST_HEARTBEAT_TTL_SECONDS || '150');
   const ttl = nowEpoch + ttlSeconds;
 
+  const attributes = {
+    id: groupId,
+    domain: domain,
+    fullId: fullId,
+    name: name,
+    hostId: hostId,
+    createdAt: now,
+    expiresAt: expiresAt,
+    heartbeatAt: nowEpoch,
+    ttl: ttl,
+    useWebSocket: useWebSocket,
+    pollingIntervalSeconds: pollingInterval,
+    // GSI用（groupId -> domain の逆引き検索）
+    gsi_pk: `GROUP#${groupId}`,
+    gsi_sk: `DOMAIN#${domain}`
+  };
+  // GSI2用（name prefix -> 全ドメイン横断検索）
+  // unlisted のグループは書かない。索引に載らず、searchGroupsByNamePrefix に出ない (issue #6021)
+  if (unlisted !== true) {
+    attributes.gsi2_pk = 'ALL_GROUPS';
+    attributes.gsi2_sk = name;
+  }
+
   return {
     operation: 'PutItem',
     key: util.dynamodb.toMapValues({
       pk: `DOMAIN#${domain}`,
       sk: `GROUP#${groupId}#METADATA`
     }),
-    attributeValues: util.dynamodb.toMapValues({
-      id: groupId,
-      domain: domain,
-      fullId: fullId,
-      name: name,
-      hostId: hostId,
-      createdAt: now,
-      expiresAt: expiresAt,
-      heartbeatAt: nowEpoch,
-      ttl: ttl,
-      useWebSocket: useWebSocket,
-      pollingIntervalSeconds: pollingInterval,
-      // GSI用（groupId -> domain の逆引き検索）
-      gsi_pk: `GROUP#${groupId}`,
-      gsi_sk: `DOMAIN#${domain}`,
-      // GSI2用（name prefix -> 全ドメイン横断検索）
-      gsi2_pk: 'ALL_GROUPS',
-      gsi2_sk: name
-    })
+    attributeValues: util.dynamodb.toMapValues(attributes)
   };
 }
 

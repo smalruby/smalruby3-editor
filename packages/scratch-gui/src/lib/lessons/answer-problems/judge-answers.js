@@ -23,9 +23,9 @@ export const tableFields = ({ given, rows }) =>
     );
 
 /**
- * 回数の問いの欄。
- * @param {Array<number>} answers - problem-program.js の countAnswers。
- * @returns {Array<{key: string, expected: number}>} 欄。
+ * 回数と途中の値の問いの欄。
+ * @param {Array} answers - problem-program.js の countAnswers。
+ * @returns {Array<{key: string, expected: *}>} 欄。
  */
 export const countFields = (answers) => answers.map((expected, index) => ({ key: String(index), expected }));
 

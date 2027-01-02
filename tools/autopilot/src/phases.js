@@ -705,6 +705,9 @@ const IN_FLIGHT_WORK_PHASE_BY_AI_STATUS = {
     'Running DoD': 'verify',
 };
 
+/** 小さな PR の画面を、AI がまだ撮っていない DoD か（screen-sort.js の planShot が置く・#6118） */
+const isShotWaiting = (item) => item.status === 'DoD' && item.aiStatus === PHASE_BY_COMMAND.verify.aiStatus;
+
 /** {@link IN_FLIGHT_WORK_PHASE_BY_AI_STATUS} の再開フェーズ集合（hitl 結果の Blocked 振り分け・#1310） */
 const IN_FLIGHT_WORK_PHASES = new Set(Object.values(IN_FLIGHT_WORK_PHASE_BY_AI_STATUS));
 
@@ -2009,6 +2012,8 @@ function phaseForItem(item, ctx = {}) {
         // 出口は daemon の自動マージ（epic-merge.js の applyEpicAutoMerge）。ctx.autoMerge は
         // epic-flow.js の markAutoMergeContexts が gate ctx の prBase から立てる。
         if (status === 'Review' && ctx.autoMerge) return null;
+        // 小さな PR の画面を撮る前の DoD（#6118）。印は AI Status で、撮り終えると消える（人間が 🙋 を外した DoD には付いていない）
+        if (isShotWaiting(item)) return 'verify';
         return 'address-review';
     }
     // Blocked も人間ゲート: run 失敗・stall 時に autopilot が入れる状態で、Blocked コメントは
@@ -3070,11 +3075,13 @@ function renderSticky(item) {
     if (reason) lines.push('', `> いま: ${reason.icon} ${reason.label} — ${reason.detail}`);
     // DoD では daemon が headful 検証手順を別コメント（autopilot:dod-handoff マーカー）として
     // 生成する（sticky 本体は上書きしない）。sticky には 1 行ポインタだけ足す（#821）。
-    if (item && item.status === 'DoD') {
+    // 画面を撮って渡した小さな PR（#6118）には、そのコメントが無い。item からは見分けられないので、両方の見方を書く。
+    if (item && isShotWaiting(item)) lines.push('', '> 📷 AI が、前の画面とあとの画面を撮る番です。撮り終えると、人間の番になります。');
+    else if (item && item.status === 'DoD') {
         lines.push(
             '',
-            '> 🧪 **DoD 引き継ぎあり** — このスレッドの `autopilot:dod-handoff` コメント'
-                + '（headful Playwright の検証手順）を参照。',
+            '> 🧪 **動作の確認** — 画面が変わる小さな PR は、モニターの作業机の［画面を見る］（崩れを直したものは［前と後を見る］）で見る。'
+                + '人間が手で DoD にしたものは、このスレッドの `autopilot:dod-handoff` コメント（headful Playwright の検証手順）を参照。',
         );
     }
     // Awaiting Continuation（EPIC #906）: daemon が continuation ファイルの内容を別コメント
@@ -3167,19 +3174,24 @@ function normalizeBoardEnrichment(node) {
             completed: summary.completed || 0,
             percent: summary.percentCompleted || 0,
         },
-        prs: nodes.filter(Boolean).map((n) => ({
-            number: n.number,
-            state: n.state,
-            isDraft: Boolean(n.isDraft),
-            // GitHub が判定するコンフリクト有無（MERGEABLE / CONFLICTING / UNKNOWN・#1348）。
-            // 初回は非同期計算中の UNKNOWN になりうる（次の再取得で確定する）。
-            mergeable: n.mergeable || null,
-            // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
-            branch: n.headRefName || null,
-            base: n.baseRefName || null,
-            // 先頭の commit（#6078。人間の確認のあいだに版が変わったかを、追加の読み取りなしで見る）
-            ...(n.headRefOid ? { head: n.headRefOid } : {}),
-        })),
+        prs: nodes.filter(Boolean).map(normalizeBoardPr),
+    };
+}
+
+/** 板に載せる PR 1 つ（連携 PR と、topic → develop の PR・#6142） */
+function normalizeBoardPr(n) {
+    return {
+        number: n.number,
+        state: n.state,
+        isDraft: Boolean(n.isDraft),
+        // GitHub が判定するコンフリクト有無（MERGEABLE / CONFLICTING / UNKNOWN・#1348）。
+        // 初回は非同期計算中の UNKNOWN になりうる（次の再取得で確定する）。
+        mergeable: n.mergeable || null,
+        // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
+        branch: n.headRefName || null,
+        base: n.baseRefName || null,
+        // 先頭の commit（#6078。人間の確認のあいだに版が変わったかを、追加の読み取りなしで見る）
+        ...(n.headRefOid ? { head: n.headRefOid } : {}),
     };
 }
 
@@ -3494,7 +3506,7 @@ function extractDodChecklist(body) {
  */
 function needsDodHandoff(item, ctx = {}) {
     if (!item || isTrackerItem(item) || isTaskItem(item)) return false;
-    if (item.status !== 'DoD') return false;
+    if (item.status !== 'DoD' || isShotWaiting(item)) return false;
     if (!ctx.hasPr) return false;
     return !ctx.hasHandoffComment;
 }
@@ -6520,6 +6532,7 @@ module.exports = {
     phaseForItem,
     isActionable,
     isStuckCandidate,
+    isShotWaiting,
     itemOwner,
     ownsItem,
     isAssignee,
@@ -6620,7 +6633,7 @@ module.exports = {
     READY_STATUSES,
     selectPrSyncCandidates,
     selectBoardItems,
-    normalizeBoardEnrichment,
+    normalizeBoardEnrichment, normalizeBoardPr,
     selectHitlActivityTargets,
     normalizeHitlTimeline, normalizeHitlUnlabels,
     hitlAnsweredAfter,

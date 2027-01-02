@@ -10,6 +10,8 @@
  * 自分の iframe からの決めた操作だけを通し、Issue の番号は中から受け取らない。
  */
 
+const { FRAME_SANDBOX } = require('./frame-page');
+
 const RELEASE_VIEW_CSS = `
   /* ---- 確認の画面の窓（#6075・docs/autopilot/design-system.md） ---- */
   #relview { position: fixed; inset: 0; z-index: 55; display: none; flex-direction: column; background: var(--ap-bg); }
@@ -25,7 +27,7 @@ const RELEASE_VIEW_HTML = `<div id="relview" role="dialog" aria-modal="true" ari
   <div class="rv-top"><button type="button" class="ibtn" id="relviewback" data-testid="release-view-close">← 作業机に戻る</button>
     <a id="relviewpage" target="_blank" rel="noopener" data-testid="release-view-page" hidden>claude.ai の確認ページを開く ↗</a>
     <button type="button" class="ibtn" data-act="tk-open" data-testid="release-view-talk">新しいアイデアを話す</button></div>
-  <iframe id="relviewframe" title="確認の画面" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="about:blank"></iframe>
+  <iframe id="relviewframe" title="確認の画面" sandbox="${FRAME_SANDBOX}" referrerpolicy="no-referrer" src="about:blank"></iframe>
 </div>`;
 
 const RELEASE_VIEW_SCRIPT = String.raw`
@@ -107,19 +109,31 @@ async function sendReleaseView(issue, m) {
   if (relSending) return;
   relSending = true;
   let answered = false;
+  let stale = false; // 前の版の画面から送った（小さな PR・#6119）。断った文は知らせに出し、新しい絵で作り直す
   const reply = (r) => { answered = true; if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:sent' }, r)); } };
   try {
     // ［続きを送る］は、もう届いている答えで進むので、保存できない言葉があっても止めない
     if (!(await flushReleaseDraft(issue)) && m.type !== 'autopilot:resume') { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
     await runOp({ op: 'release-check/review', issue, body: m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen },
-      ok: () => '#' + issue + ' の答えが AI に届きました', err: () => null,
+      ok: (j) => '#' + issue + (j && j.allOk ? ' の答えが届きました。［GitHub を開く］で Approve してマージできます' : ' の答えが AI に届きました'), err: (m, e) => (e && e.body && e.body.reload ? m : null),
       onOk: (j) => reply({ ok: true, turn: j.turn }),
-      onErr: (e) => { const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
+      onErr: (e) => { const b = (e && e.body) || {}; stale = Boolean(b.reload); reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
   } finally {
     relSending = false;
     if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });
   }
+  if (stale && relViewIssue === issue) loadReleaseView(issue);
   refresh();
+}
+// 終わったあとに残った書きかけを、新しい Issue にする（小さな PR・#6119）
+async function makeIssueFromWords(issue, words) {
+  // 先に保存しきる。あとから保存が届くと、作ったあとに書きかけが戻る
+  await flushReleaseDraft(issue);
+  let done = { ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' };
+  await runOp({ op: 'screen-check/new-issue', issue, body: { issue, words }, ok: (j) => '#' + j.number + ' を作りました', err: () => null,
+    onOk: (j) => { done = { ok: true, number: j.number, url: j.url }; delete relDrafts[issue]; },
+    onErr: (e) => { done = { ok: false, message: e && e.status ? e.message : 'autopilot とつながりません。作れたか分かりません。もう一度押しても、二重には作りません。' }; } });
+  if (relViewIssue === issue) tellReleaseView(Object.assign({ type: 'autopilot:newissue-done' }, done));
 }
 function showReleaseTurn(turn) {
   if (relPageTurn && JSON.stringify([relPageTurn.key, relPageTurn.open, relPageTurn.note]) === JSON.stringify([turn.key, turn.open, turn.note])) return;
@@ -128,9 +142,10 @@ function showReleaseTurn(turn) {
 }
 // ---- 認める（#6080） ----
 // 確かめ（POST /release-check/merge-check。読むだけ）。結果は画面と作業机の行で同じものを使う。通らない理由も、中身として返す
-async function askMergeCheck(issue, btn) {
+// auto は、画面を開いているあいだの自動の確かめ（#6214）
+async function askMergeCheck(issue, btn, auto) {
   let r = null;
-  await runOp({ op: 'release-check/merge-check', issue, btn, query: { issue }, body: {}, ok: () => null, err: () => null,
+  await runOp({ op: 'release-check/merge-check', issue, btn, query: auto ? { issue, auto: 1 } : { issue }, body: {}, ok: () => null, err: () => null,
     onOk: (j) => { r = j; },
     onErr: (e) => { r = Object.assign({}, e && e.body, { ok: false, message: (e && e.body && e.body.message) || (e && e.status ? e.message : 'autopilot とつながりません。つながると、もう一度確かめます。') }); } });
   return r || { ok: false, message: 'いま確かめています。終わるまで待ってください。' };
@@ -149,8 +164,12 @@ async function checkReleaseApprove(issue) {
   clearTimeout(relCheckTimer);
   if (relViewIssue !== issue || seenOnGithub()) return;
   // 見ていないあいだは、GitHub を読まない
-  if (!document.hidden) tellApprove(issue, await askMergeCheck(issue));
-  else relCheckTimer = setTimeout(() => checkReleaseApprove(issue), MERGE_RECHECK_MS);
+  if (!document.hidden) {
+    const r = await askMergeCheck(issue, null, true);
+    // 押せない理由を、小さな PR の行にも出す（#6120・D17）。前に開いたときの「開きました」も、これで消える
+    if (!r.ok && r.code && (findItem(issue) || {}).screenSort) { noteMergeCheck(issue, r); rerender(); }
+    tellApprove(issue, r);
+  } else relCheckTimer = setTimeout(() => checkReleaseApprove(issue), MERGE_RECHECK_MS);
 }
 function tellApprove(issue, r, blocked) {
   // 先に頼んだ確かめの結果が、あとから届いても、GitHub を読んで分かった番を古い板の番に戻さない
@@ -178,8 +197,11 @@ function approveSig(d, issue) {
   const it = ((d && d.items) || []).find((x) => x && x.issue === issue) || null;
   const run = ((d && d.running) || []).find((r) => r.issue === issue);
   const turn = answerTurn(it, { running: run ? run.phase : null, finished: ((d && d.finished) || []).find((f) => f.issue === issue) || null });
-  const pr = it && it.releaseMerge ? (it.prs || []).find((p) => p && p.number === it.releaseMerge.pr) || {} : {};
-  return JSON.stringify([turn.key, it && it.releaseMerge ? [it.releaseMerge.head, pr.head, pr.state] : null, pr.mergeable || null]);
+  // 小さな PR は、確かめた版を画面の確認の分け（撮った版）で見る（#6120）
+  const s = it && it.screenSort;
+  const m = it && (it.releaseMerge || (s && s.check && s.check.state === 'ok' ? { pr: s.pr, head: s.shot } : null));
+  const pr = m ? [it.topicPr].concat(it.prs || []).find((p) => p && p.number === m.pr) || {} : {};
+  return JSON.stringify([turn.key, m ? [m.head, pr.head, pr.state] : null, pr.mergeable || null]);
 }
 // 「認める」・案を考えている・マージのあとは、画面ごと作り直す（案・書きかけ・3 つの文が変わる）。板の様子が変わったときに 1 回だけ
 function reloadForApprove(d, turn) {
@@ -212,6 +234,8 @@ function syncReleaseView(d) {
     loadReleaseView(relViewIssue);
     return;
   }
+  // 画面を撮り終えた（#6118）。絵が増えているので読み直す
+  if (relPageTurn.key === 'shooting' && (turn.key === 'screen' || turn.key === 'checked')) { relPageTurn = null; loadReleaseView(relViewIssue); return; }
   if (reloadForApprove(d, turn)) { relReply = reply; return; }
   // 画面のほうが先にマージに気づいていることがある（GitHub を読み直した結果）。板が追いつくまで戻さない
   if (relPageTurn.key === 'waiting' && ['waiting', 'done', 'closed'].indexOf(turn.key) < 0) return;
@@ -264,6 +288,7 @@ function releaseViewMessage(ev) {
   } else if (m.type === 'autopilot:check') checkReleaseApprove(issue);
   else if (m.type === 'autopilot:github') openMergePr(issue).then((x) => { noteMergeCheck(issue, x.result); tellApprove(issue, x.result, x.blocked); });
   else if (m.type === 'autopilot:notyet') sendNotYet(issue, m);
+  else if (m.type === 'autopilot:newissue' && typeof m.words === 'string') makeIssueFromWords(issue, m.words);
   else if (m.type === 'autopilot:send' || m.type === 'autopilot:resume') sendReleaseView(issue, m);
 }
 `;

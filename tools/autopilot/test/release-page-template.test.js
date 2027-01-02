@@ -1327,3 +1327,108 @@ test('「撮った版」は、絵があるときだけ出す。訳だけのと�
     const gone = await open({ shots: [], version: null, why }, { shots: [], version: 'a1b2c3d', why: '答えたときの画面は、残っていません' });
     assert.ok(!gone.card('R1').textContent.includes('撮った版'), '直す前の絵が無いときも同じ');
 });
+
+// ---- 小さな PR（#6119） ----
+function smallPr(over = {}) {
+    const d = monitorData().monitor;
+    return { decisions: [], points: [{ id: 'R1', title: '見出し' }, { id: 'R2', title: 'ボタン', carriedFrom: 1 }], monitor: { ...d, small: { reason: '1 行を足す', when: '授業の時間の外に本番に出る', side: '前の画面' }, ...over } };
+}
+test('小さな PR: 見る点に答えて送れる。前に［よい］と答えた点は、たたんで選び直せない', async () => {
+    const p = await hosted(smallPr(), { results: { R2: { verdict: 'ok', note: '' } }, decisions: {}, comment: '' });
+    const send = () => p.doc.getElementById('send');
+    assert.match(p.box('release-page-kept').textContent, /ボタン[^]*で、よいと答えた/);
+    assert.equal(p.buttons(p.doc.body, 'よい').length, 1);
+    assert.equal(send().disabled, true);
+    p.press(p.card('R1'), '気になる');
+    assert.equal(send().disabled, true, '言葉か印が要る（D12）');
+    const t = areas(p.card('R1'))[0]; t.value = '字が小さい'; t.oninput();
+    assert.equal(send().disabled, false);
+});
+test('小さな PR: 「develop のプレビューで撮った」は、前の画面の絵が 1 枚でもあるときだけ書く。変わる理由と本番に出る時は、いつも書く（#6191）', async () => {
+    const pic = { shots: [{ src: shotUrlOf('a.png'), caption: '' }], version: 'a1b2c3d', why: '' };
+    const none = (why) => ({ shots: [], version: null, why });
+    const fresh = none('前の画面は、もともとありません（新しい画面）'); const failed = none('前の画面は、撮れませんでした（ログインできない）'); const yet = none('まだ撮れていません（AI が、前の画面をまだ置いていない）');
+    for (const [name, r1, r2, shown] of [['全部に絵', pic, pic, true], ['1 つ目だけ', pic, fresh, true], ['2 つ目だけ', failed, pic, true], ['もともと無い', fresh, fresh, false], ['撮れなかった', failed, failed, false], ['まだ', yet, yet, false], ['訳が混ざる', fresh, yet, false]]) {
+        const o = smallPr(); o.monitor.points.R1.agreed = r1; o.monitor.points.R2.agreed = r2;
+        const why = (await hosted(o)).box('release-page-small-why').textContent;
+        assert.equal(why, '変わる理由: 1 行を足す（授業の時間の外に本番に出る）。' + (shown ? '前の画面は、develop のプレビューで撮ったものです。' : ''), name);
+    }
+    const epic = await hosted();
+    assert.equal(epic.box('release-page-small-why'), undefined, 'EPIC の画面には出さない');
+    assert.ok(!epic.text().includes('develop のプレビュー'));
+});
+test('小さな PR: 直したあとは、前の画面・直す前・直したあとの 3 つが並ぶ（D10）', async () => {
+    const o = smallPr(); const shot = (n) => ({ src: shotUrlOf(n), caption: '', round: 1, version: 'a1b2c3d' });
+    o.monitor.points.R1 = { ...o.monitor.points.R1, chip: '直した所', fixed: true, before: { shots: [shot('b.png')], version: 'a1b2c3d', why: '' }, talk: [SAID, AI()] };
+    const p = await hosted(o);
+    assert.deepEqual([...p.card('R1').walk()].filter((n) => n.tagName === 'IMG').map((n) => n.src), ['a.png', 'b.png', 'n.png'].map(shotUrlOf));
+    for (const t of ['前の画面', '直す前', '直した所']) assert.ok(p.card('R1').textContent.includes(t), t);
+});
+test('小さな PR: 終わったあとに残った書きかけは、［新しい Issue にする］で渡せる。答える所は出ない（D42）', async () => {
+    const p = await hosted(smallPr({ leftover: '字が小さい', newIssue: true }), null, { key: 'closed', label: '閉じた', tone: 'done', note: 'PR は閉じています。', open: false });
+    assert.equal(p.buttons(p.doc.body, '気になる').length, 0);
+    p.box('release-page-new-issue').click();
+    assert.deepEqual(p.of('autopilot:newissue').map((m) => m.words), ['字が小さい']);
+    assert.equal(p.box('release-page-new-issue').disabled, true, '2 度押せない');
+});
+test('EPIC の画面には、［新しい Issue にする］を出さない', async () => {
+    const p = await hosted({ decisions: [], monitor: { ...monitorData().monitor, leftover: '字が小さい' } }, null, { key: 'done', label: '済み', tone: 'done', note: '', open: false });
+    assert.equal(p.box('release-page-new-issue'), undefined);
+});
+
+test('小さな PR の「認める」: EPIC と同じ画面で、AI の一言と、PR に残る理由を出す（#6120）', async () => {
+    const approve = { round: 2, pr: 9, version: 'abcdef1', words: WORDS, asks: [], dropped: true, reason: '', reply: '字を 14px にした' };
+    const p = await hosted(smallPr({ approve, leftover: '' }), null, APPROVE);
+    for (const w of WORDS) assert.ok(p.text().includes(w.v), w.k);
+    assert.match(p.box('release-page-approve-reply').textContent, /AI の返事: 字を 14px にした/);
+    assert.match(p.box('release-page-plan-dropped').textContent, /PR に残っています/);
+    p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'PR の CI が落ちています。AI が直して CI が通ると、押せるようになります', words: WORDS, version: 'abcdef1' } });
+    assert.deepEqual([p.box('release-page-github').disabled, p.box('release-page-not-yet').disabled], [true, false]);
+});
+
+test('小さな PR の「認める」: 返事の無い理由は、開いたまま版が変わっても「まだ返事がありません」と残る。返事のあるものは消える（#6213）', async () => {
+    const open = (asks, more = {}) => hosted(smallPr({ approve: { round: 2, pr: 9, version: 'abcdef1', words: WORDS, asks, dropped: false, reason: '', reply: '', ...more }, leftover: '' }), null, APPROVE);
+    const waiting = { n: 2, reason: '色も薄く', plan: null }; const answered = { n: 1, reason: '名前を短く', plan: { text: '短くした', issues: [] } };
+    const NEWS = { 'autopilot:approve': { result: { ok: false, message: 'x', words: WORDS, version: 'bbbbbbb' } }, 'autopilot:notyet-sent': { ok: false, message: 'x', version: 'bbbbbbb' } };
+    for (const [type, body] of Object.entries(NEWS)) {
+        let p = await open([answered, waiting], { reply: '字を 14px にした' });
+        p.hear({ type, ...body });
+        assert.match(p.box('release-page-plan').textContent, /^人間色も薄くAIまだ返事がありません$/, type);
+        assert.ok(!p.box('release-page-plan-dropped'), type);
+        assert.equal(p.box('release-page-approve-reply'), undefined, '前の一言を、返事の無い理由への返事のように並べない');
+        p = await open([waiting, answered]);
+        p.hear({ type, ...body });
+        assert.ok(!p.box('release-page-plan') && p.box('release-page-plan-dropped'), type);
+        // EPIC は、いままでどおり消す
+        p = await approving({ asks: [waiting] });
+        assert.match(p.box('release-page-plan').textContent, /まだ案がありません/);
+        p.hear({ type, ...body });
+        assert.ok(!p.box('release-page-plan') && p.box('release-page-plan-dropped'), type);
+    }
+});
+
+const LAST_ASK = { round: 2, n: 2, reason: '「かかった時間」を「時間」にして', plan: { text: '「時間」にした', issues: [12] }, version: 'abcdef1' };
+test('小さな PR: もう一度見る画面の上に、［まだ出さない］の理由と AI の返事が 1 組で出る。次の「認める」にも出る（#6192）', async () => {
+    const said = (p) => p.box('release-page-last-ask');
+    let p = await hosted(smallPr({ lastAsk: LAST_ASK, version: 'abcdef1' }));
+    assert.match(said(p).textContent, /人間「かかった時間」を「時間」にして[^]*AI「時間」にした（#12）/);
+    assert.doesNotMatch(said(p).textContent, /版/, '返事の版が、見ている版と同じなら書かない');
+    const order = [...p.doc.body.walk()];
+    assert.ok(order.indexOf(said(p)) < order.indexOf(p.card('R1')), '見る点より上');
+    const approve = { round: 3, pr: 9, version: 'bbbbbbb', words: WORDS, asks: [], dropped: false, reason: '', reply: '' };
+    p = await hosted(smallPr({ approve, leftover: '', lastAsk: LAST_ASK, version: 'bbbbbbb' }), null, APPROVE);
+    assert.match(said(p).textContent, /「時間」にした[^]*前の版（abcdef1）/);
+    // 新しい理由を送ると、そちらに替わる。返事は、AI が読んでいるあいだは「まだ」と書かない
+    p.press(p.doc.body, 'まだ出さない');
+    const t = areas(p.doc.body)[0]; t.value = 'やっぱりまだ'; t.oninput();
+    p.press(p.doc.body, 'AI に伝える');
+    p.hear({ type: 'autopilot:notyet-sent', ok: true, turn: SHUT });
+    assert.match(said(p).textContent, /やっぱりまだ/);
+    assert.doesNotMatch(said(p).textContent, /かかった時間|まだ返事/);
+    p = await hosted(smallPr({ lastAsk: { ...LAST_ASK, plan: null, version: null, waits: true } }));
+    assert.match(said(p).textContent, /まだ返事がありません/);
+    p = await hosted(smallPr({ lastAsk: { ...LAST_ASK, plan: null, version: null, waits: false } }));
+    assert.match(said(p).textContent, /「時間」にして/);
+    assert.doesNotMatch(said(p).textContent, /まだ返事/, '答え直したあとは、もう返事は来ない');
+    assert.equal((await hosted(smallPr())).box('release-page-last-ask'), undefined);
+});

@@ -771,3 +771,11 @@ test('Backlog に置いた分解済みの EPIC は「まだ始めていない」
     const started = humanAction({ ...epic, status: 'In Progress' }, { kids, running: [], questions: [], repoUrl: REPO });
     assert.strictEqual(started.act, 'delegate');
 });
+
+test('#6215: 「人間が先に見る」PR が画面を見る前に Review で止まったら、Approve でなく、答えると画面の確認へ進むと書く', () => {
+    const it = { issue: 7, status: 'Review', hitl: true, kind: 'Issue', labels: [], prs: [{ number: 9, state: 'OPEN' }], screenSort: { pr: 9, kind: 'human' } };
+    const a = humanAction(it, { repoUrl: REPO });
+    assert.deepStrictEqual([a.kind, a.act, a.button, a.url, a.beforeLook], ['check', 'open', 'PR を見る', REPO + '/pull/9', true]);
+    assert.match(a.state, /^AI が途中で止まった。画面の確認はまだ。/);
+    for (const o of [{ screenSort: null }, { screenSort: { pr: 9, kind: 'ai' } }, { screenSort: { pr: 8, kind: 'human' } }, { status: 'DoD' }]) assert.ok(!humanAction({ ...it, ...o }, { repoUrl: REPO }).beforeLook, JSON.stringify(o));
+});

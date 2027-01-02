@@ -54,6 +54,29 @@ RSpec.describe "searchGroupsByNamePrefix Query", type: :request do
     end
   end
 
+  describe "名前の索引に載せないグループ（createGroup の unlisted）" do
+    let(:create_query) { File.read(File.join(__dir__, "../fixtures/mutations/create_group.graphql")) }
+    let(:prefix) { SecureRandom.hex(3) }
+
+    def create_with(unlisted, suffix)
+      host_id = "#{prefix}#{suffix}#{timestamp}"
+      variables = {name: host_id, hostId: host_id, domain: "domain-unlisted-#{timestamp}", useWebSocket: true}
+      variables[:unlisted] = unlisted unless unlisted == :omitted
+      execute_graphql(create_query, variables)["data"]["createGroup"]["id"]
+    end
+
+    it "true のグループだけが出てこない" do
+      listed = {"a" => :omitted, "b" => nil, "c" => false}.map { |suffix, value| create_with(value, suffix) }
+      unlisted = create_with(true, "d")
+
+      response = execute_graphql(search_query, {namePrefix: prefix})
+
+      ids = response["data"]["searchGroupsByNamePrefix"].map { |g| g["id"] }
+      expect(ids).to match_array(listed)
+      expect(ids).not_to include(unlisted)
+    end
+  end
+
   describe "プレフィックスの長さ" do
     it "1文字のプレフィックスで検索できる" do
       host_id = "a#{timestamp}00000000000000000000000"

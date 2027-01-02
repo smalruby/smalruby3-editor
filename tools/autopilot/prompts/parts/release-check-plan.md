@@ -33,9 +33,9 @@ round は進めない。観点・確認ページ・「全部 OK」の目印に�
 4. 結果:
    - **A**（と、版が変わっていたとき）→ 人間に返す。`allOk`・`pr`・`headSha` は、「全部 OK」の目印（`autopilot-release-result round=N allOk=1`）の値を
      そのまま書く。**いまの PR の版に書きかえない**（版が変わったかは daemon が比べる）:
-     `{"issue":N,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check","allOk":true,"pr":<PR>,"headSha":"<目印の head>","round":<round>,"summary":"代わりの案を返した（round N）"}`
+     `{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check","allOk":true,"pr":<PR>,"headSha":"<目印の head>","round":<round>,"summary":"代わりの案を返した（round N）"}`
    - **B** → 子を待つ（済むと、次の round のリリース確認に入る）:
-     `{"issue":N,"phase":"release-check","signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...],"round":<round>,"summary":"…"}`
+     `{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...],"round":<round>,"summary":"…"}`
 
 ## License
 

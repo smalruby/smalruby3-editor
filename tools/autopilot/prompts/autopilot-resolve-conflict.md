@@ -128,7 +128,9 @@ develop が外した skyway-js 系 43 パッケージを lock から外し、PR 
 
 ## CI の直し（`AUTOPILOT_CONFLICT_MODE=ci-fix` のとき）
 
-develop を topic に取り込んだ PR（`AUTOPILOT_SYNC_PR`）の CI が落ちたときに起動する。手順 1〜4 の代わりに、次を行う。
+develop を topic に取り込んだ PR（`AUTOPILOT_SYNC_PR`）か、人間がマージを待っている小さな PR（base が develop）の CI が落ちたときに起動する。
+手順 1〜4 の代わりに、次を行う。小さな PR では、取りこみの解きまちがいより先に、その PR の変更で落ちたかを疑う。見た目や文は変えない
+（人間が見て［よい］と答えたあとなので。変えないと直らないときは `signal:"hitl"`）。
 マージの途中ではない（`MERGE_HEAD` は無くてよい）。
 
 1. `AUTOPILOT_CI_FAILURES_FILE`（空なら `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/ci-failures "$AUTOPILOT_SYNC_PR"`）を読み、落ちた理由を調べる。

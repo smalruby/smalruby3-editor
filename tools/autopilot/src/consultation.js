@@ -337,6 +337,7 @@ module.exports = {
     MAX_EVALUATION_LINE,
     REQUEST_OPTION_KEYS,
     evaluationProblems,
+    earlierProblems,
     questionEvaluationErrors,
     questionsAllKeepErrors,
     evaluationLines,
