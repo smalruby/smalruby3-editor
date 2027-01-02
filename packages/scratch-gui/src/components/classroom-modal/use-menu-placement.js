@@ -25,7 +25,7 @@ const visibleArea = (element) => {
 /**
  * Where a dropdown list opens so that it can be seen at once (#6319). It is drawn below its
  * toggle first; when the frame around it cuts it there and it fits on the other side, it turns
- * to that side before the browser paints. Where neither side has room it stays, and the frame scrolls.
+ * to that side before the browser paints. With no room above either, the frame scrolls to show it.
  * @param {boolean} open - whether the list is shown
  * @param {boolean} alignRight - whether the list goes toward the left from the toggle's right edge
  * @param {object} wrapperRef - ref of the element the list is placed against (the toggle's box)
@@ -40,8 +40,13 @@ const useMenuPlacement = (open, alignRight, wrapperRef, listRef) => {
         const toggle = wrapperRef.current.getBoundingClientRect();
         const list = listRef.current.getBoundingClientRect();
         const gap = list.top - toggle.bottom;
+        const cutBelow = list.bottom > area.bottom;
+        const above = cutBelow && toggle.top - gap - list.height >= area.top;
+        if (cutBelow && !above && listRef.current.scrollIntoView) {
+            listRef.current.scrollIntoView({ block: 'nearest' });
+        }
         setTurned({
-            above: list.bottom > area.bottom && toggle.top - gap - list.height >= area.top,
+            above,
             across: alignRight
                 ? list.left < area.left && toggle.left + list.width <= area.right
                 : list.right > area.right && toggle.right - list.width >= area.left,

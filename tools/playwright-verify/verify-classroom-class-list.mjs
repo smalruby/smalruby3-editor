@@ -222,13 +222,15 @@ const r6Detail = (m) =>
 
 // Presses a ⋮ and looks at its items where they are drawn: a locator's click scrolls to the item, and
 // jsdom has no layout, so neither sees an item that is cut off. Returns what is wrong, or null.
-const cutMenu = async (menuId) => {
+// `scroll`: for a list taller than the frame (a phone), each item may be scrolled to first.
+const cutMenu = async (menuId, scroll) => {
     await page.locator(tid(menuId)).click({ timeout: 5000 });
     await page.waitForSelector(tid(`${menuId}-list`), { timeout: 5000 });
-    const wrong = await page.evaluate((listId) => {
+    const wrong = await page.evaluate(([listId, scrollFirst]) => {
         const list = document.querySelector(`[data-testid="${listId}"]`);
         const seen = [];
         for (const item of list.querySelectorAll('[role="menuitem"]')) {
+            if (scrollFirst) item.scrollIntoView({ block: 'nearest' });
             const r = item.getBoundingClientRect();
             const points = [
                 [r.left + 3, r.top + 3],
@@ -240,19 +242,19 @@ const cutMenu = async (menuId) => {
             if (cut.length) seen.push(`${item.dataset.testid}:${cut.map((p) => p.map(Math.round)).join('/')}`);
         }
         return seen.join(' ') || null;
-    }, `${menuId}-list`);
+    }, [`${menuId}-list`, scroll]);
     await page.keyboard.press('Escape');
     await page.waitForSelector(tid(`${menuId}-list`), { state: 'detached', timeout: 5000 });
     return wrong;
 };
-const checkMenus = async (name, prefix, shotName) => {
+const checkMenus = async (name, prefix, shotName, scroll = false) => {
     const ids = await page.evaluate(
         (p) => Array.from(document.querySelectorAll(`button[data-testid^="${p}"]`)).map((e) => e.dataset.testid),
         prefix,
     );
     const wrong = [];
     for (const id of ids) {
-        const cut = await cutMenu(id).catch((e) => e.message.split('\n')[0]);
+        const cut = await cutMenu(id, scroll).catch((e) => e.message.split('\n')[0]);
         if (cut) wrong.push(`${id} → ${cut}`);
     }
     record(name, ids.length > 0 && wrong.length === 0, `menus=${ids.length} cut=${wrong.length} ${wrong.slice(0, 3).join(' | ')}`);
@@ -303,7 +305,7 @@ const menuPart = async () => {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(500);
         await checkMenus(`⋮ of the topics ${width}x${height}`, 'classroom-topic-menu-', `topic-menu-${width}`);
-        await checkMenus(`⋮ of the assignments ${width}x${height}`, 'classroom-board-row-menu-', `row-menu-${width}`);
+        await checkMenus(`⋮ of the assignments ${width}x${height}`, 'classroom-board-row-menu-', `row-menu-${width}`, height < 600);
     }
     await page.setViewportSize(VIEWPORT);
 };

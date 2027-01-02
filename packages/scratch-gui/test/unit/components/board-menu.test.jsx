@@ -161,18 +161,30 @@ describe('BoardMenu — the list stays where it can be seen (#6319)', () => {
         fireEvent.click(byTestId('menu'));
         return byTestId('menu-list').getAttribute('data-placement');
     };
-    afterEach(() => jest.restoreAllMocks());
+    const scrollIntoView = jest.fn();
+    beforeEach(() => {
+        scrollIntoView.mockClear();
+        // jsdom does not have it.
+        Element.prototype.scrollIntoView = scrollIntoView;
+    });
+    afterEach(() => {
+        delete Element.prototype.scrollIntoView;
+        jest.restoreAllMocks();
+    });
 
     test('opens below, toward the left, when there is room', () => {
         expect(openAt(box(300, 200, 330, 230), box(130, 234, 330, 274))).toBe('below-left');
+        expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
     test('opens above when the frame cuts it below', () => {
         expect(openAt(box(300, 460, 330, 490), box(130, 494, 330, 534))).toBe('above-left');
+        expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    test('stays below when there is no room above either', () => {
+    test('stays below and scrolls the frame when there is no room above either', () => {
         expect(openAt(box(300, 120, 330, 150), box(130, 154, 330, 554))).toBe('below-left');
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     });
 
     test('opens toward the right when the frame cuts it on the left', () => {
