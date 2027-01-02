@@ -26,7 +26,9 @@
 
 ![その場の答え（暗い色）](../screenshots/monitor-talk-answer-dark.png)
 
-![ホストの Claude に貼る文（スマホの幅）](../screenshots/monitor-talk-host-phone-light.png)
+![ホストの Claude に貼る文（暗い色）](../screenshots/monitor-talk-host-dark.png)
+
+![ホストの Claude に貼る文（スマホの幅）](../screenshots/monitor-talk-host-phone.png)
 
 ![いまの作業に送る](../screenshots/monitor-talk-send-light.png)
 

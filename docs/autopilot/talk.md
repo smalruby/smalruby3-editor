@@ -434,6 +434,7 @@ EPIC・小さなタスクの所で、**作業を止めずに**聞く・頼む（
 | `tools/autopilot/src/monitor-talk.js`・`monitor-talk-view.js` | 行き先・欄・そろったか・作業机の行の**純粋関数** / 窓の見た目 |
 | `tools/autopilot/src/talk-public.js`・`monitor-talk-make-view.js` | GitHub に出る文・印・画像の選びの**純粋関数** / 窓のうち、作る前に確かめる所 |
 | `tools/autopilot/src/talk-make.js` | GitHub に作る順番・言葉の見直し |
+| `tools/autopilot/src/talk-inquiry.js`・`talk-send.js`・`monitor-talk-reply-view.js` | その場で答える・いまの作業に送るの**純粋関数** / 窓のうち、答えと、送る先を選ぶ所 |
 | `tools/autopilot/src/talk-task.js`・`talk-task-io.js` | 予定の読み方・タスクの題と本文の**純粋関数** / 作る画面の URL・人間が作ったタスクと結ぶ所 |
 | `tools/autopilot/src/talk-split.js`・`talk-propose.js`・`monitor-talk-shape-view.js` | 分ける・順番 / 作る前の案の**純粋関数** / 窓のうち、聞く・案から選ぶ・分ける・案を先に見る所 |
 | `tools/autopilot/src/talk-host.js`・`monitor-talk-hand-view.js` | ホストの Claude に貼る文の**純粋関数** / 窓のうち、定期タスクと貼る文の所 |

@@ -46,12 +46,12 @@ test('答え・見た所・確かめていないことと、3 つのボタンが
     assert.ok(c.sent.some((x) => x[0].includes('talks/got')));
 });
 
-test('ホストに渡すとなった質問は、分かった所と貼る文が見える', () => {
+test('ホストに渡すとなった質問は、分かった所の入った貼る文が 1 つだけ見える', () => {
     const p = page();
-    p.set([talk({ paste: '貼る文', inquiry: q({ reply: { kind: 'host', text: '一部', saw: ['a'], unsure: [], found: ['b'], plan: ['c'], outside: [] } }) })]);
+    p.set([talk({ paste: '分かったこと: b', inquiry: q({ reply: { kind: 'host', text: '', saw: ['a'], unsure: [], found: ['b'], plan: ['c'], outside: [] } }) })]);
     p.open(ID);
-    assert.match(p.body(), /一部/);
-    assert.match(p.body(), /data-testid="talk-paste-text"/);
+    assert.match(p.body(), /data-testid="talk-paste-text">分かったこと: b</);
+    assert.ok(!p.body().includes('talk-inquiry-answer'), '同じことを 2 度出さない');
     assert.match(p.body(), /data-act="tk-handed"/);
 });
 

@@ -9,7 +9,7 @@
 
 const TALK_REPLY_CSS = `
   .tk-sendto { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; }
-  :is(#talkscroll, #workscroll) .tk-sendto button { max-width: 100%; text-align: left; overflow-wrap: anywhere; margin-top: 0; }
+  :is(#talkscroll, #workscroll) .tk-sendto button { display: block; max-width: 100%; text-align: left; overflow-wrap: anywhere; margin-top: 0; }
   .tk-sendto button .tk-sub { font-weight: 400; color: inherit; }
   #tkother { flex: 1 1 260px; min-width: 0; max-width: 100%; min-height: 40px; box-sizing: border-box; font: inherit; color: var(--ap-ink); background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: 6px 10px; }
 `;
@@ -30,9 +30,11 @@ function tkInquiryHtml(t) {
   if (q.phase === 'late') return '<p class="tk-note" role="status" data-testid="talk-inquiry-late">めやす（' + clock + '）を過ぎても、答えが付いていません。' + (q.error ? 'わけ: ' + lr(q.error) + '。' : '') + 'もう一度頼むか、分かった所までをホストに貼る文にできます。</p>';
   const r = q.reply;
   if (!r) return '';
-  return '<div class="tk-form" data-testid="talk-inquiry-answer"><h4>' + (r.kind === 'answer' ? '答え' : '分かった所まで') + (workUnseen(t) ? ' <span class="kind c-done">新しい答え</span>' : '') + '</h4>'
+  const end = workUnseen(t) ? '<i data-wk-end="' + t.id + '"></i>' : '';
+  if (r.kind !== 'answer') return end; // 分かった所までは、下の「ホストの Claude に貼る文」に全部入っている
+  return '<div class="tk-form" data-testid="talk-inquiry-answer"><h4>答え' + (workUnseen(t) ? ' <span class="kind c-done">新しい答え</span>' : '') + '</h4>'
     + (r.text ? '<p class="tk-words">' + lr(r.text) + '</p>' : '') + wkListHtml('分かったこと', r.found, 'talk-inquiry-found')
-    + wkListHtml('見た所', r.saw, 'talk-inquiry-saw') + wkListHtml('確かめていません', r.unsure, 'talk-inquiry-unsure') + '</div>' + (workUnseen(t) ? '<i data-wk-end="' + t.id + '"></i>' : '');
+    + wkListHtml('見た所', r.saw, 'talk-inquiry-saw') + wkListHtml('確かめていません', r.unsure, 'talk-inquiry-unsure') + '</div>' + end;
 }
 function tkInquiryButtons(t) {
   const q = t.inquiry || {};
