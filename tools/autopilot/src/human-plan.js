@@ -131,7 +131,7 @@ function normalizeDraft(list) {
     if (!Array.isArray(list) || !list.length || list.length > MAX_DRAFT) return null;
     const out = [];
     for (const e of list) {
-        const what = oneLine(sanitizeForSurface(String((e && e.what) || '').replace(/<!--|-->/g, ' ').replace(/[<>]/g, ' ').replace(/@/g, '＠'), MAX_WHAT));
+        const what = oneLine(sanitizeForSurface(String((e && e.what) || '').replace(/<(?:!--)?|(?:--!?)?>/g, ' ').replace(/@/g, '＠'), MAX_WHAT));
         if (!e || !isValidDateKey(e.at) || !WHO_WORD[e.who] || !what) return null;
         out.push({ at: e.at, who: e.who, what });
     }

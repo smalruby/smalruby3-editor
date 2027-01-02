@@ -202,7 +202,7 @@ test('控えのコメントは、書いて読み直しても同じ。目印を�
 });
 
 test('W5: AI の案は、形を確かめてから使う（日・だれ・1 行の文。メンションと目印は消す）', () => {
-    const ok = P.normalizeDraft([{ at: '2027-02-01', who: 'host', what: ' 測る\n@owner <!-- x --> ' }, { at: '2027-01-01', who: 'human', what: 'a' }]);
+    const ok = P.normalizeDraft([{ at: '2027-02-01', who: 'host', what: ' 測る\n@owner <!-- x --!> ' }, { at: '2027-01-01', who: 'human', what: 'a' }]);
     assert.deepStrictEqual(ok.map((e) => e.at), ['2027-01-01', '2027-02-01']);
     assert.ok(!/[@<>\n]/.test(ok[1].what));
     for (const bad of [null, [], [{ at: 'x', who: 'host', what: 'a' }], [{ at: '2027-01-01', who: 'ai', what: 'a' }], [{ at: '2027-01-01', who: 'host', what: ' ' }]]) assert.strictEqual(P.normalizeDraft(bad), null);
