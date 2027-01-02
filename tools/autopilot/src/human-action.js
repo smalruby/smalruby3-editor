@@ -124,7 +124,7 @@ function humanAction(it, ctx) {
     }
     // 案だけを頼んだ設計（design-ahead.js・#6141）。人間の番でなければ、設計を待つ並びの行に出すだけ
     const ahead = it.designAhead;
-    if (ahead && ahead.human) return r('check', ahead.ask.label, ahead.again ? 'コンテナの AI が、ストーリーの案をもう一度作る' : 'ストーリーの相談のページが開く', ahead.note, 'design-ask', null, [it.issue]);
+    if (ahead && ahead.human) return r('check', ahead.ask.label, 'ストーリーの相談のページが開く', ahead.note, 'design-ask', null, [it.issue]);
     const parent = it.parent && it.parent.number != null ? it.parent.number : null;
     const delegateOk = Boolean(it.delegate && it.delegate.ok);
     // 設計がまだの EPIC の番号（自分か、いちばん近い親・#6029）。始めるボタンを出さない

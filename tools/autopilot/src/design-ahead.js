@@ -28,8 +28,16 @@ function settledOf(recs, epic) {
         return a ? [`${r.epic}:${a.run}`] : [];
     });
 }
-/** この案を作り始めたあとに決まったもの。basis は、案を作る AI に渡したときに、もう決まっていたもの */
+/** この案がまだ知らない、決まったもの。basis は、案を作った AI に渡したときに、もう決まっていたもの。失敗した回に渡したもの（giving）は、まだ案に入っていないので数えない */
 const freshOf = (rec, recs) => (rec.basis ? settledOf(recs, rec.epic).filter((k) => !rec.basis.includes(k)) : []);
+
+/** 案を作る AI に渡すものを控える（giving）。はじめの案では、もう決まっていたことは EPIC の本文で読める */
+const giveBasis = (rec, recs) => { const giving = settledOf(recs, rec.epic); return { basis: rec.basis || giving, giving }; };
+/** 案が届いた。渡したものは、案に入った */
+function tookBasis(rec) {
+    const { giving, ...rest } = rec;
+    return giving ? { ...rest, basis: giving } : rest;
+}
 
 /** 案を、人間に出す前に直すか（D17）。人間がもう見たもの（答えたことがある）は、渡す直前の照らし合わせで見る（D44） */
 function outdated(rec, recs) {
@@ -78,7 +86,7 @@ function waitText(epic, o) {
 }
 
 /**
- * 案だけを頼んだ設計の、並びの行に出す形。
+ * 案だけを頼んだ設計の、並びの行に出す形。止まったもの（again）は並びに置かず、ふつうの設計と同じ枠に出す（design-io.js の `attachDesigns`）。
  * @param {object} rec
  * @param {{now:number, staleMs:number, recs:object[], paused?:boolean, hostOnly?:boolean, busy?:{epic:number, label:string}}} o
  * @returns {{state:string, human:boolean, again:boolean, run:number, note:string, ask:(object|null)}} human は人間の番に数えるか（D42）。ask が null なら、押すものが無い
@@ -95,9 +103,9 @@ function aheadView(rec, o) {
                 : rec.seed ? `先の相談で決まったことに合わせて、AI がストーリーの案を${rec.startedAt ? '直しています' : `直します。${wait}`}`
                     : rec.startedAt ? 'AI が、ストーリーの案を作っています' : `ストーリーの案を頼んであります。${wait}`;
     const plan = askPlan(rec, { epic: rec.epic, recs: o.recs, stale });
-    const ask = o.hostOnly ? null : again ? { label: 'もう一度頼む', why: '', code: '' }
-        : ready || !talks.length ? { label: '設計を頼む', why: plan.why ? `${talkText(talks)}で開けます` : '', code: plan.code || '' } : null;
-    return { state: again || stale || rec.stopped ? 'stopped' : ready ? 'ready' : 'making', human: again || (ready && !talks.length), again, run: rec.run, note, ask };
+    const ask = !o.hostOnly && !again && (ready || !talks.length) ? { label: '設計を頼む', why: plan.why ? `${talkText(talks)}で開けます` : '', code: plan.code || '' } : null;
+    // ホストに移ったものは、ここでは開けないので、人間の番に出さない
+    return { state: stale || rec.stopped ? 'stopped' : ready ? 'ready' : 'making', human: again || (!o.hostOnly && ready && !talks.length), again, run: rec.run, note, ask };
 }
 
 /**
@@ -113,4 +121,4 @@ function othersFor(rec, recs) {
     });
 }
 
-module.exports = { talksOf, settledOf, outdated, recheckDue, toRecheck, askPlan, askView, waitText, aheadView, othersFor };
+module.exports = { talksOf, giveBasis, tookBasis, outdated, recheckDue, toRecheck, askPlan, askView, waitText, aheadView, othersFor };

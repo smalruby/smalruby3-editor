@@ -102,10 +102,11 @@ function designStopBtns(issue) {
 }
 // 設計中に GitHub で閉じられた EPIC（D28）。板に出なくなったものもあるので、daemon の記録から出す
 function designClosedHtml(d) {
+  const label = (x) => x.ask ? x.ask.label : '続きから頼む';
   const row = (x) => '<section class="dsg" data-testid="design-closed" data-issue="' + x.epic + '" aria-label="閉じられた設計 #' + x.epic + '"><div class="dsg-head"><span class="kind c-idle">止めた</span>'
     + ilink(x.epic) + '<span class="dk-title">' + esc(shortTitle(x.title)) + '</span></div>'
-    + '<div class="dsg-note human" role="status">設計中に EPIC が GitHub で閉じられたので、AI を止めました。作りかけ（' + esc(x.label) + '）は残してあります。続けるなら、GitHub で開き直してから［続きから頼む］を押してください。</div>'
-    + '<div class="dk-acts">' + designAskBtn(x.epic, false, x.ask ? x.ask.label : '続きから頼む', x.ask && x.ask.why)
+    + '<div class="dsg-note human" role="status">設計中に EPIC が GitHub で閉じられたので、AI を止めました。作りかけ（' + esc(x.label) + '）は残してあります。続けるなら、GitHub で開き直してから［' + label(x) + '］を押してください。' + (x.ask && x.ask.why ? esc(x.ask.why) + '。' : '') + '</div>'
+    + '<div class="dk-acts">' + designAskBtn(x.epic, false, label(x), x.ask && x.ask.why)
     + '<button type="button" class="ibtn" data-act="design-seen" data-issue="' + x.epic + '" data-op-key="' + opKey('design/seen', x.epic) + '" data-testid="design-seen" title="この知らせをたたむ。作りかけは 30 日残る">分かった</button></div>' + designAskConfirm(x.epic) + '</section>';
   return (d.designClosed || []).filter((x) => !x.seen).map(row).join('');
 }
@@ -114,7 +115,7 @@ function designClosedSeenHtml(d) {
   const row = (x) => '<div class="dk-row" data-issue="' + x.epic + '"><div class="dk-title">' + esc(shortTitle(x.title)) + '</div><div class="dk-meta">' + ilink(x.epic) + '<span class="kind c-idle">作りかけあり（' + esc(x.label) + '）</span>'
     + '<span class="acts-r">' + designAskBtn(x.epic, false, x.ask ? x.ask.label : '続きから頼む', x.ask && x.ask.why) + '</span></div>' + (x.ask && x.ask.why ? '<div class="dk-hint">' + esc(x.ask.why) + '</div>' : '') + designAskConfirm(x.epic) + '</div>';
   const seen = (d.designClosed || []).filter((x) => x.seen);
-  return seen.length ? '<details class="fy-fold" data-fold="designClosed" data-testid="design-closed-seen"' + (deskFolds.designClosed ? ' open' : '') + '><summary>閉じられた設計 · ' + seen.length + '</summary><div class="dk-hint">続けるなら、GitHub で開き直してから［続きから頼む］を押してください。閉じてから 30 日で消えます</div>' + seen.map(row).join('') + '</details>' : '';
+  return seen.length ? '<details class="fy-fold" data-fold="designClosed" data-testid="design-closed-seen"' + (deskFolds.designClosed ? ' open' : '') + '><summary>閉じられた設計 · ' + seen.length + '</summary><div class="dk-hint">続けるなら、GitHub で開き直してから、行のボタンで頼んでください。閉じてから 30 日で消えます</div>' + seen.map(row).join('') + '</details>' : '';
 }
 // 設計中の EPIC を 1 つずつ。人間の番 → AI の番 → 渡したもの。渡した次の日からは、場所を取らないようにたたむ（#6136）
 function designCardsHtml(d) {

@@ -392,3 +392,37 @@ test('相談中の EPIC がホストに移ったら、次の相談を待たせ�
     s.state.board.items.find((x) => x.issue === 5).labels.push('🖥 ホストで続ける');
     assert.strictEqual(item(6).designAhead.human, true);
 });
+
+test('案ができた EPIC のほうがホストに移っても、作業机を描ける。押せない［設計を頼む］を人間の番に出さない', async () => {
+    const { humanAction } = require('../src/human-action');
+    const { s, item } = await withAhead();
+    await io.quitDesign(s.ctx, { issue: 5 });
+    assert.strictEqual(item(6).designAhead.human, true);
+    item(6).labels.push('🖥 ホストで続ける');
+    assert.strictEqual(item(6).designAhead.human, false);
+    assert.doesNotThrow(() => humanAction(item(6)));
+});
+
+test('案作りが続けて止まったら、ふつうの設計と同じ枠で、やめる・ホストで続ける道も出す（D19）', async () => {
+    const { s, item } = await withAhead();
+    s.state.designs[6] = { ...s.state.designs[6], draft: null, stalls: 3, stopped: { at: 1, reason: '理由' } };
+    const it = item(6);
+    assert.strictEqual(it.designAhead, undefined);
+    assert.deepStrictEqual([it.design.turn, it.design.again, it.design.canQuit, it.design.hostText !== ''], ['human', true, true, true]);
+    const r = await io.askDesign(s.ctx, { issue: 6 });
+    assert.deepStrictEqual([r.status, r.body.ahead], [200, true], '頼み直しても、相談中は案まで');
+});
+
+test('断るときは、前の設計の記録も、GitHub の Status も変えない（D42・D43）', async () => {
+    const { s } = await withAhead();
+    const set = [];
+    s.deps.setField = async (...a) => { set.push(a); };
+    s.deps.botToken = async () => 't';
+    s.state.board.items.push(epic(7), epic(8, { status: 'Close' }));
+    s.state.designs[7] = { ...s.state.designs[5], epic: 7, stage: 'handoff', turn: 'done', draft: null };
+    s.state.designs[8] = { ...s.state.designs[5], epic: 8, stage: 'criteria', rest: { at: 1, why: 'closed' } };
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 7 })).body.code, 'slot');
+    assert.strictEqual(s.state.designs[7].turn, 'done', '渡した設計の答えを消さない');
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 8 })).body.code, 'later');
+    assert.deepStrictEqual([set.length, s.state.board.items.find((x) => x.issue === 8).status], [0, 'Close']);
+});

@@ -114,6 +114,15 @@ test('案を作っているあいだに先の相談で決まったら、届い�
     assert.ok(ask(r, [verifying(5), r]).rec.seed);
 });
 
+test('直す回が失敗して、やり直すまでに先の設計を渡し終えても、決まったことを AI に渡す（D17）', () => {
+    const b = designStep(ready(9), { type: 'recheck', at: 1, recs: [verifying(5)] }).rec;
+    const again = designStep(start(b, [verifying(5)]), { type: 'fail', run: b.run, reason: 'x', at: 1 }).rec;
+    const handed = verifying(5, { turn: 'done', stage: 'handoff' });
+    assert.deepStrictEqual(othersFor(again, [handed]).map((x) => x.epic), [5]);
+    const fixed = result(start(again, [handed]), [handed]);
+    assert.deepStrictEqual([fixed.turn, othersFor(fixed, [handed])], ['human', []], '渡したあとは、もう知っている');
+});
+
 test('直した案に、前の案で書いた言葉が移る', () => {
     const form = { run: 1, rev: 1, rows: { T1: { bad: true, words: '違うわけ' } }, choices: {}, free: '', next: 'again' };
     const b = ready(9, { form });
@@ -151,7 +160,7 @@ test('待っているあいだは、何を待っているかを出し、2 時間
         assert.match(x.note, /いまは #5 の「検証」を進めています/);
     }
     const stopped = aheadView(start(b), { now: 1e9, staleMs: 10, recs: [page(5)] });
-    assert.deepStrictEqual([stopped.human, stopped.again, stopped.ask.label], [true, true, 'もう一度頼む']);
+    assert.deepStrictEqual([stopped.human, stopped.again], [true, true]);
 });
 
 test('並びのボタン: 相談が無ければ何も変えず、相談中は［ストーリーの案まで頼む］。押せないときは理由（G3）', () => {

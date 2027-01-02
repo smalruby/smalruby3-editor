@@ -16,7 +16,7 @@ const { staleMsOf } = require('./epic-turn-http');
 const { framePageHeaders, frameNotice } = require('./frame-page');
 const { renderDesignPage } = require('./design-page');
 const { cleanDesignPatch, emptyForm, answersForWorker } = require('./design-answer');
-const { askView, aheadView, recheckDue, othersFor } = require('./design-ahead');
+const { askPlan, askView, aheadView, recheckDue, othersFor } = require('./design-ahead');
 const { DESIGN_STAGES, designStep, designView, designOwner, designIsOpen, designNext, designHolds, designKeptView, normalizeDesignRecord } = require('./design');
 const { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, keepVerifyFiles, restoreVerifyFiles } = require('./design-verify-io');
 const { readForCheck, writeHandoff } = require('./design-handoff-io');
@@ -265,6 +265,10 @@ async function askDesign(ctx, body) {
     const open = Boolean(rec) && rec.turn !== 'done';
     // 渡す途中で書けなくなったものは、自分の書いた合意の行が本文にあることがある
     if (hasAgreementLine(meta.body) && !(open && rec.handoff && rec.handoff.sent)) return no('この EPIC は、もう合意ずみです（本文に「合意:」の行があります）');
+    // 断るなら、前の記録を消す・GitHub の Status を戻す前に
+    const stale = open && viewOf(cfg, state, rec).stale;
+    const plan = askPlan(open ? rec : null, { epic: issue, recs: liveRecords(state), stale });
+    if (plan.why) return no(plan.why, plan.code ? { code: plan.code } : undefined);
     // やめてあるあいだに、会話で設計が始まっていることがある
     const owner = open && !rec.rest ? null : designOwner(it);
     if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
@@ -272,7 +276,6 @@ async function askDesign(ctx, body) {
     if (['Close', 'Done'].includes(it.status)) await reopenOnBoard(ctx, it);
     // 渡したあとで合意の行が消えた EPIC。前の設計の仕様書・試作を、新しい設計に混ぜない
     if (rec && !open) closeDesigns(ctx, [issue], '新しく頼み直した');
-    const stale = open && viewOf(cfg, state, rec).stale;
     const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale, firstRun: firstRunAt(cfg.now()) });
     if (!r.ok) return no(r.why, r.code ? { code: r.code } : undefined);
     asideIo.forgetAside(state, issue, log, { env: deps.env });
@@ -393,7 +396,9 @@ function attachDesigns(cfg, state) {
         delete it.designKept;
         delete it.designAhead;
         delete it.designAsk;
-        if (rec && rec.ahead && designIsOpen(rec)) { it.designAhead = aheadView(rec, viewCtx(cfg, state, rec)); continue; }
+        // 止まった案は、ふつうの設計と同じ枠に出す（もう一度頼む・やめる・ホストで続ける道・D19）
+        const ahead = rec && rec.ahead && designIsOpen(rec) ? aheadView(rec, viewCtx(cfg, state, rec)) : null;
+        if (ahead && !ahead.again) { it.designAhead = ahead; continue; }
         const ask = isEpicLike(it) && it.designBlock === it.issue ? askView(rec, it.issue, liveRecords(state)) : null;
         if (ask) it.designAsk = ask;
         if (rec && rec.rest) it.designKept = designKeptView(rec);

@@ -11,7 +11,7 @@ const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlie
 const { newVerify, isVerify, agreedOf, verifyWork, verifyRan, verifyAnswer, verifyNote } = require('./design-verify');
 const { newHandoff, isHandoff, handoffHold, writeDue, handoffWork, handoffAnswer, handoffWrote, handoffNote, dayOf } = require('./design-handoff');
 const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, hostText } = require('./design-back');
-const { settledOf, outdated, recheckDue, toRecheck, askPlan, waitText } = require('./design-ahead');
+const { giveBasis, tookBasis, outdated, recheckDue, toRecheck, askPlan, waitText } = require('./design-ahead');
 
 /** 設計の段。並びは進む順（docs/autopilot/state-machine.md の「設計の段と番」） */
 const DESIGN_STAGES = Object.freeze([
@@ -143,8 +143,8 @@ const STEPS = {
         if (rec.stage === 'handoff' && handoffHold(rec)) return { why: 'ホストの結果を待っています' };
         if (rec.stage === 'handoff' && rec.handoff && rec.handoff.step === 'write') return !rec.startedAt && writeDue(rec, ev.at) ? { rec: { ...rec, startedAt: ev.at, stalledAt: null, aiAt: ev.at } } : { why: 'いまは書く番ではない' };
         // 前の回の止まりは、もう数えてある。この回の止まりは別に数える
-        // basis は、この案を作る AI に渡す、ほかの設計の決まったこと（D17）
-        const basis = rec.stage === 'story' ? { basis: settledOf(ev.recs, rec.epic) } : {};
+        // この案を作る AI に渡す、ほかの設計の決まったこと（D17）
+        const basis = rec.stage === 'story' ? giveBasis(rec, ev.recs) : {};
         return rec.turn === 'ai' && !rec.startedAt ? { rec: { ...rec, ...basis, startedAt: ev.at, stalledAt: null, aiAt: ev.at } } : { why: 'AI の番ではないか、もう動いています' };
     },
     result(rec, ev) {
@@ -154,7 +154,8 @@ const STEPS = {
         const problems = designDraftProblems(ev.draft, rec.stage);
         if (problems.length) return { rec: retryOrStop(rec, { at: ev.at, problems }) };
         // 作っているあいだに、ほかの相談で決まったことがあれば、出す前に直す（D17）
-        return { rec: outdated(rec, ev.recs) ? toRecheck(rec, ev.draft, ev.at) : showPage(rec, ev.draft, ev.at) };
+        const made = tookBasis(rec);
+        return { rec: outdated(made, ev.recs) ? toRecheck(made, ev.draft, ev.at) : showPage(made, ev.draft, ev.at) };
     },
     // 先の相談が終わった。できている案を、決まったことに合わせて直す（daemon・D17）
     recheck(rec, ev) { return recheckDue(rec, ev.recs) ? { rec: toRecheck(rec, rec.draft, ev.at) } : { why: '直す案が無い' }; },
@@ -361,7 +362,7 @@ function designView(rec, o) {
         page, samples: page && Boolean((rec.draft.samples || []).length || rec.draft.items.some((x) => x.html || x.htmlBefore)), form: page ? rec.form || emptyForm(rec.run) : null, run: rec.run, aiAt: rec.aiAt,
         // 送る前に先を越された言葉（次のページに入る）と、ここまでの答え
         left: page ? '' : formWords(rec.form || null, rec.form ? pageOfRun(rec, rec.form.run) : null),
-        history: historyView(rec, DESIGN_STAGES, !locked && !o.hostOnly), answered: rec.answers.length,
+        history: historyView(rec, DESIGN_STAGES, !locked && !o.hostOnly && !rec.ahead), answered: rec.answers.length,
     };
 }
 
