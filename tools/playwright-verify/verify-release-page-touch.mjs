@@ -1,6 +1,7 @@
-// 確認の画面（モニターと iPhone の枠の中身）の、押すものの高さを測る（#6201）。
+// 確認の画面（モニターと iPhone の枠の中身）の、押すものの高さを測る（#6201・#6236）。
 //   node tools/playwright-verify/verify-release-page-touch.mjs [直す前の template.html]
-// 幅 390・320 では、どの番でも 44px 以上で、横にはみ出さない。直す前のテンプレートを渡すと、幅 1300・1470 の大きさと位置が同じかも比べる。
+// 幅 390・320 と、iPhone を横にした形（844×390・667×375。指で押す画面）では、どの番でも 44px 以上で、横にはみ出さない。
+// 直す前のテンプレートを渡すと、幅 1300・1470 の大きさと位置が同じかも比べる。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
@@ -59,9 +60,10 @@ let seen = 0;
 let marked = 0;
 try {
     const errors = [];
-    // 1 枚の画面で、幅を 1 つ受け持つ。幅ごとに同時に測る
-    const open = async width => {
-        const page = await browser.newPage({viewport: {width, height: 800}});
+    // 1 枚の画面で、大きさを 1 つ受け持つ。大きさごとに同時に測る。touch なら、指で押す画面（pointer: coarse）にする
+    const open = async (width, {height = 800, touch = false} = {}) => {
+        const page = await browser.newPage({viewport: {width, height}, hasTouch: touch});
+        assert.equal(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches), touch, '指で押す画面かどうか');
         page.setDefaultTimeout(5000);
         page.on('pageerror', e => errors.push(e.message));
         const shown = {page, width, html: ''};
@@ -102,8 +104,8 @@ try {
         }
         return all;
     };
-    const narrow = async width => {
-        const shown = await open(width);
+    const narrow = async (width, screenOf) => {
+        const shown = await open(width, screenOf);
         for (const [name, screen] of Object.entries(SCREENS)) {
             const all = await walk(shown, NOW, screen);
             seen += all.length;
@@ -114,12 +116,12 @@ try {
         const shown = await open(width);
         for (const [name, screen] of Object.entries(SCREENS)) assert.deepEqual(await walk(shown, NOW, screen), await walk(shown, before, screen), `幅 ${width} ${name}: 直す前と同じ`);
     };
-    await Promise.all([narrow(390), narrow(320), ...(before ? [wide(1300), wide(1470)] : [])]);
+    await Promise.all([narrow(390), narrow(320), narrow(844, {height: 390, touch: true}), narrow(667, {height: 375, touch: true}), ...(before ? [wide(1300), wide(1470)] : [])]);
     assert.deepEqual(errors, []);
 } finally {
     await browser.close();
 }
 assert.ok(marked > 0, '印を付けた形も測った');
-assert.deepEqual([...new Set(bad)], [], '幅の狭い画面で、押すものは 44px 以上');
-console.log(`ok  幅 390・320: ${Object.keys(SCREENS).length} つの番の押すもの（のべ ${seen}）が 44px 以上で、横にはみ出さない`);
+assert.deepEqual([...new Set(bad)], [], '幅の狭い画面と、横にした iPhone で、押すものは 44px 以上');
+console.log(`ok  幅 390・320 と、横にした iPhone（844×390・667×375）: ${Object.keys(SCREENS).length} つの番の押すもの（のべ ${seen}）が 44px 以上で、横にはみ出さない`);
 if (before) console.log('ok  幅 1300・1470: 押すものの大きさと位置が、直す前と同じ');
