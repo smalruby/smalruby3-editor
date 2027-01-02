@@ -9,6 +9,7 @@
  * I/O・時計を持ち込まない。ファイルの中身は引数で受ける。
  */
 const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlierOf, optionProblems, numberedRows } = require('./design-check');
+const { hostProblems, hostPage, SUMMARY } = require('./design-host');
 const { checkEpicStory, sectionProblems } = require('./epic-story');
 const { escapeMarkers } = require('./phases');
 
@@ -21,7 +22,7 @@ const VERIFY_MAX_MORE = 4;
 const VERIFY_STEPS = ['spec', 'scenes', 'proto', 'run', 'fix'];
 /** 区切りごとに、できていなければならないファイル */
 const NEEDS = { spec: ['story.md', 'ops.md'], scenes: ['scenes.mjs'], proto: ['proto.mjs'], fix: [] };
-const DESIGNER_KEYS = ['more', 'memo', 'summary', 'changes', 'decided', 'questions', 'openAnswers', 'again'];
+const DESIGNER_KEYS = ['more', 'memo', 'summary', 'changes', 'decided', 'questions', 'openAnswers', 'again', 'hosts'];
 const WORK_KEYS = { spec: DESIGNER_KEYS, scenes: ['more', 'memo'], proto: DESIGNER_KEYS, fix: DESIGNER_KEYS };
 /** 検証で決めたことの番号。`epic-verify` が、場面の `from` に書いてよい番号として知っている形 */
 const DECIDED_ID_RE = /^[DE]\d{1,3}$/;
@@ -84,7 +85,7 @@ function agreedOf(answers) {
     const g = { stories: [], criteria: [], decided: [], samples: [], choices: [] };
     let n = 0;
     for (const { page, form, next } of answers) {
-        if (!page || !form || page.kind === 'private') continue;
+        if (!page || !form || ['private', 'host'].includes(page.kind)) continue;
         for (const q of page.questions || []) {
             const c = form.choices[q.id];
             if (!c) continue;
@@ -171,8 +172,8 @@ function importProblems(name, text) {
 }
 
 /** 届いたファイルの検査（内部用） */
-function fileProblems(step, files, agreed) {
-    const out = NEEDS[step].filter((n) => !str(files[n])).map((n) => `${n} が無いか空`);
+function fileProblems(step, files, agreed, hostOnly) {
+    const out = (hostOnly ? [] : NEEDS[step]).filter((n) => !str(files[n])).map((n) => `${n} が無いか空`);
     if (str(files['story.md'])) out.push(...storyProblems(files['story.md'], agreed.stories));
     for (const n of ['proto.mjs', 'scenes.mjs']) if (str(files[n])) out.push(...importProblems(n, files[n]));
     return out;
@@ -215,8 +216,8 @@ function noteOpens(opens, texts) {
  * worker の 1 区切りの結果を読む。
  * @param {object} v 検証の記録
  * @param {object} agreed 合意した内容
- * @param {{work:object, files?:Object<string,string>, fileProblems?:string[]}} ev files は、fix では前に流したときから変わったものだけ
- * @returns {{problems:string[]}|{verify:object, page?:object}} page があれば人間に見せる
+ * @param {{work:object, files?:Object<string,string>, fileProblems?:string[], hosts?:object[]}} ev hosts は、もう記録にあるホストへの頼み。 files は、fix では前に流したときから変わったものだけ
+ * @returns {{problems:string[]}|{verify:object, page?:object, hosts?:object[]}} page があれば人間に見せる。hosts は新しい頼み
  */
 function verifyWork(v, agreed, ev) {
     const w = ev.work;
@@ -229,7 +230,10 @@ function verifyWork(v, agreed, ev) {
         if (v.more >= VERIFY_MAX_MORE) out.push(`続きから始めた回が ${VERIFY_MAX_MORE} 回を超えた。この回で終える`);
         return out.length ? { problems: out } : { verify: { ...v, more: v.more + 1, memo: str(w.memo).slice(0, MAX_TEXT) } };
     }
-    out.push(...fileProblems(v.step, files, agreed));
+    // ホストの手が要るので、この区切りはまだできていない（D23）
+    const asked = Array.isArray(w.hosts) ? w.hosts : [];
+    const hostOnly = asked.length > 0 && !(w.changes || []).length && !(w.questions || []).length;
+    out.push(...hostProblems(w.hosts, ev.hosts), ...fileProblems(v.step, files, agreed, hostOnly));
     const lists = {};
     for (const k of ['changes', 'decided', 'questions', 'again']) {
         lists[k] = w[k] === undefined ? [] : w[k];
@@ -262,8 +266,8 @@ function verifyWork(v, agreed, ev) {
     }
     const opens = v.opens.map((o) => (Object.prototype.hasOwnProperty.call(openAnswers, o.id) ? { ...o, answer: openAnswers[o.id] } : o));
     const respec = lists.decided.length || Object.keys(openAnswers).length || lists.again.length || files['story.md'] !== undefined || files['ops.md'] !== undefined;
-    const asks = items.length || lists.questions.length;
-    if (v.step === 'fix') {
+    const asks = items.length || lists.questions.length || asked.length;
+    if (v.step === 'fix' && !hostOnly) {
         for (const o of opens) if (!o.answer) out.push(`${o.id}（${o.text.slice(0, 60)}）に、どの決め・基準が答えるかが無い（openAnswers）`);
         if (!respec && !asks && !Object.keys(files).length) out.push('何も直していない');
     }
@@ -271,8 +275,9 @@ function verifyWork(v, agreed, ev) {
     if (out.length) return { problems: out };
 
     const base = { ...v, opens, decided, again: lists.again, more: 0, memo: '', fresh: false };
+    if (hostOnly) return { verify: base, hosts: asked, page: hostPage('verify', str(w.summary).slice(0, MAX_TEXT) || SUMMARY.ask) };
     if (asks) {
-        return { verify: base, page: { stage: 'verify', kind: 'changes', summary: str(w.summary).slice(0, MAX_TEXT) || (items.length ? '検証で、ここが変わります。これでよいですか？' : '検証の途中で、決めてほしいことが出ました。'),
+        return { verify: base, hosts: asked, page: { stage: 'verify', kind: 'changes', summary: str(w.summary).slice(0, MAX_TEXT) || (items.length ? '検証で、ここが変わります。これでよいですか？' : '検証の途中で、決めてほしいことが出ました。'),
             items, questions: lists.questions } };
     }
     // 試作を書くあいだに足した決めも、場面の AI に見せてから流す。見せないと、その決めを確かめる場面が無いまま合格する
@@ -326,6 +331,7 @@ function verifyAnswer(v, page, said) {
     const back = { stage: 'criteria', verify: v };
     if (page.kind === 'failed') return said.next === 'agree' ? { stage: 'verify', verify: { ...again, step: 'fix' } } : back;
     if (Object.keys(said.rows).length) return back;
+    // ホストの結果を見たときは、下の「合意」と同じく、仕様書から検証し直す（D22）
     // 言葉だけ・「どれでもない」は、合意とみなさない。変わる所のページをもう一度出す
     if (said.next !== 'agree') return { stage: 'verify', verify: { ...v, step: 'spec', reply: true, fresh: true } };
     return { stage: 'verify', verify: { ...again, step: 'spec', proto: false, reply: false } };

@@ -16,6 +16,8 @@ const { staleMsOf } = require('./epic-turn-http');
 const { framePageHeaders, frameNotice } = require('./frame-page');
 const { renderDesignPage } = require('./design-page');
 const { cleanDesignPatch, emptyForm, answersForWorker } = require('./design-answer');
+const { cleanHostMarks } = require('./design-host');
+const { collectHostResults, removeHostFiles, hostsFileWriter } = require('./design-host-io');
 const { designStep, designView, designOwner, designNext, designHolds, designKeptView, normalizeDesignRecord } = require('./design');
 const { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, keepVerifyFiles, restoreVerifyFiles } = require('./design-verify-io');
 const { readForCheck, writeHandoff } = require('./design-handoff-io');
@@ -52,8 +54,11 @@ function save(state, epic, rec, log, env) {
 function apply(ctx, epic, ev) {
     const { cfg, state, log, deps = {} } = ctx;
     const r = designStep((state.designs || {})[epic] || null, { at: cfg.now(), ...ev });
-    if (r.ok) save(state, epic, r.rec, log, deps.env);
-    else log(`design: #${epic} ${ev.type} を受け取らない: ${r.why}`);
+    const was = (state.designs || {})[epic];
+    if (r.ok) {
+        save(state, epic, r.rec, log, deps.env);
+        if (!r.rec && was) removeHostFiles(cfg, was.hosts, log);
+    } else log(`design: #${epic} ${ev.type} を受け取らない: ${r.why}`);
     return r;
 }
 
@@ -103,12 +108,17 @@ async function runWorker(ctx, rec, mine, handoff) {
     const key = scenes ? SCENES_KEY : `design-${epic}`;
     const file = path.join('tmp', `autopilot-${key}.json`);
     let beatAt = cfg.now();
+    // ホストへの頼みの様子。場面を書く worker には渡さない（e4）
+    const hostsFile = !scenes && (rec.hosts || []).length ? path.join('tmp', `autopilot-${key}-hosts.json`) : null;
+    let giveHosts = null;
     const onAlive = () => {
+        if (giveHosts && mine()) { try { giveHosts(state.designs[epic]); } catch (e) { log(`design: #${epic} の AI にホストの結果を渡せない: ${e.message}`); } }
         if (cfg.now() - beatAt < BEAT_MS || !mine()) return;
         beatAt = cfg.now();
         apply(ctx, epic, { type: 'beat', run });
     };
     const env = { AUTOPILOT_DESIGN_RUN: String(run), AUTOPILOT_DESIGN_FILE: file, ...(step ? { AUTOPILOT_DESIGN_STEP: step } : {}),
+        ...(hostsFile ? { AUTOPILOT_DESIGN_HOSTS_FILE: hostsFile } : {}),
         ...(scenes ? {} : { AUTOPILOT_DESIGN_EPIC: String(epic), AUTOPILOT_DESIGN_STAGE: stage }) };
     let at = null;
     const r = await (deps.runDetachedWorker || runDetachedWorker)({
@@ -122,8 +132,9 @@ async function runWorker(ctx, rec, mine, handoff) {
             if (verifying) giveFiles(deps.env, rec, cwd);
             else fs.rmSync(path.join(cwd, WORK_DIR), { recursive: true, force: true });
             fs.writeFileSync(path.join(cwd, file), JSON.stringify(scenes ? sceneMaterial(rec) : { ...workOf(rec), ...(handoff ? { handoff } : {}) }, null, 2), { mode: 0o600 });
+            if (hostsFile) { giveHosts = hostsFileWriter(path.join(cwd, hostsFile)); giveHosts(state.designs[epic] || rec); }
         },
-    }, deps).finally(() => { if (at) fs.rmSync(path.join(at, file), { force: true }); });
+    }, deps).finally(() => { giveHosts = null; if (at) for (const f of [file, hostsFile].filter(Boolean)) fs.rmSync(path.join(at, f), { force: true }); });
     if (!verifying || !at) return { ...r, step };
     // 閉じた・頼み直したあとの分は、置き場に戻さずに消す
     if (!mine()) { fs.rmSync(path.join(at, WORK_DIR), { recursive: true, force: true }); return { ...r, step }; }
@@ -210,6 +221,9 @@ function countStalls(ctx) {
     }
 }
 
+/** ホストへの頼みの見回り（指示書を書く・戻った結果を受ける）。手元のファイルだけを見る。巡回・画面の読み直しのたびに呼ぶ */
+function collectHosts(ctx) { collectHostResults(ctx, (epic, ev) => apply(ctx, epic, ev)); }
+
 /**
  * 次の設計を 1 つ始める（頼まれたとき・巡回ごと・1 つ終わったとき）。待たずに返す。一時停止中・枠が無いときは、次の巡回で始まる。
  * @param {object} ctx { cfg, state, log, deps:{ checkTrust(item), pickSlot(cand), workerCommand, … } }
@@ -218,6 +232,7 @@ function countStalls(ctx) {
 function startNextDesign(ctx) {
     const { cfg, state, log, deps = {} } = ctx;
     countStalls(ctx);
+    collectHosts(ctx);
     if (state.paused || state.designBusy || !records(state).length) return false;
     const rec = designNext(records(state).filter((r) => !isHostOnlyItem(itemOf(state, r.epic))), cfg.now());
     if (!rec) return false;
@@ -314,12 +329,13 @@ function saveDesignDraft(ctx, body) {
     return patch ? humanStep(ctx, body.issue, { type: 'save', run: body.run, patch }) : MALFORMED;
 }
 
-/** `POST /design/answer`: 答えを送る。body は { issue, run, seen: 画面に見えていた答え, key: 押した 1 回の印 }。受けたら、すぐ AI を始める（G5） */
+/** `POST /design/answer`: 答えを送る。body は { issue, run, seen: 画面に見えていた答え, hosts: 見えていたホストへの頼みの様子, key: 押した 1 回の印 }。受けたら、すぐ AI を始める（G5） */
 function answerDesign(ctx, body) {
     const seen = isRun(body) ? cleanDesignPatch(body.seen) : null;
-    if (!seen || !seen.rows || !seen.choices || seen.free === undefined || !seen.next || typeof body.key !== 'string' || !/^[\w-]{1,64}$/.test(body.key)) return MALFORMED;
+    const hosts = body && cleanHostMarks(body.hosts);
+    if (!seen || !hosts || !seen.rows || !seen.choices || seen.free === undefined || !seen.next || typeof body.key !== 'string' || !/^[\w-]{1,64}$/.test(body.key)) return MALFORMED;
     if (isHostOnlyItem(itemOf(ctx.state, body.issue))) return { status: 409, body: { error: 'ホストで続ける EPIC なので、コンテナの AI は続きを始められません', notNow: true } };
-    const r = humanStep(ctx, body.issue, { type: 'answer', run: body.run, seen, key: body.key }, () => keepVerifyFiles(ctx.deps && ctx.deps.env, body.issue, body.run));
+    const r = humanStep(ctx, body.issue, { type: 'answer', run: body.run, seen, hosts, key: body.key }, () => keepVerifyFiles(ctx.deps && ctx.deps.env, body.issue, body.run));
     if (r.status === 200) startNextDesign(ctx);
     return r;
 }
@@ -351,6 +367,24 @@ function quitDesign(ctx, body) {
 /** `POST /design/seen`: 閉じられた知らせを見た（D28）。作りかけは残す */
 function seenDesign(ctx, body) { return isIssue(body) ? humanStep(ctx, body.issue, { type: 'seen' }) : BAD_REQUEST; }
 
+/** `POST /design/withdraw`: ホストへの頼みを取り下げる（D46）。body は { issue, n }。置き場を消すので、まだ始めていないホストでは指示書が見つからずに止まる */
+function withdrawHost(ctx, body) {
+    if (!isIssue(body) || !Number.isInteger(body.n)) return BAD_REQUEST;
+    const was = (((ctx.state.designs || {})[body.issue] || {}).hosts || []).filter((h) => h.n === body.n);
+    const r = humanStep(ctx, body.issue, { type: 'hostWithdraw', n: body.n });
+    if (r.status === 200) removeHostFiles(ctx.cfg, was, ctx.log);
+    return r;
+}
+
+/** `POST /design/host`: ［ホストで続ける］（D45）。body は { issue } */
+function continueOnHost(ctx, body) {
+    if (!isIssue(body)) return BAD_REQUEST;
+    if (isHostOnlyItem(itemOf(ctx.state, body.issue))) return { status: 409, body: { error: 'ホストで続ける EPIC なので、ここからは頼めません', notNow: true } };
+    const r = humanStep(ctx, body.issue, { type: 'hostContinue', staleMs: staleMsOf(ctx.cfg) });
+    if (r.status === 200) collectHosts(ctx);
+    return r;
+}
+
 const PAGE_HEADERS = framePageHeaders({ img: 'data:', frame: "'none'" });
 const notice = (status, message) => frameNotice('相談のページ', status, message);
 
@@ -363,7 +397,7 @@ function designPageOnce(ctx, q) {
     if (rec && rec.rest) return notice(409, 'この設計はやめてあります。続きから頼むと、もう一度開けます。');
     if (!rec) return notice(404, `#${issue} の設計は、まだ頼まれていません。`);
     if (rec.turn !== 'human' || !rec.draft || rec.run !== num('run')) return notice(409, 'このページは、もう新しくなっています。モニターを読み直してください。');
-    return { status: 200, html: renderDesignPage({ page: rec.draft, form: rec.form || emptyForm(rec.run), theme: q.get('theme'), repo: ctx.cfg.repo }) };
+    return { status: 200, html: renderDesignPage({ page: rec.draft, form: rec.form || emptyForm(rec.run), hosts: viewOf(ctx.cfg, ctx.state, rec).hosts, theme: q.get('theme'), repo: ctx.cfg.repo }) };
 }
 
 function viewOf(cfg, state, rec) {
@@ -435,7 +469,8 @@ function isDesignHeld(state, item, phase) {
 
 /** 答えの本文の上限（全部の欄に、書ける長さまで書いても入る大きさ） */
 const MAX_BODY = 2_000_000;
-const POSTS = { '/design/ask': askDesign, '/design/draft': saveDesignDraft, '/design/answer': answerDesign, '/design/back': backDesign, '/design/quit': quitDesign, '/design/seen': seenDesign };
+const POSTS = { '/design/ask': askDesign, '/design/draft': saveDesignDraft, '/design/answer': answerDesign, '/design/back': backDesign, '/design/quit': quitDesign, '/design/seen': seenDesign,
+    '/design/withdraw': withdrawHost, '/design/host': continueOnHost };
 
 /** daemon の HTTP に `/design/*` の口を足す。扱ったら true */
 function handleDesignHttp(req, res, url, ctx) {
@@ -455,4 +490,4 @@ function handleDesignHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { loadDesigns, designWorkers, startNextDesign, askDesign, saveDesignDraft, answerDesign, backDesign, quitDesign, seenDesign, attachDesigns, closeDesigns, designsClosed, closedDesigns, closedEpics, reconcileDesigns, isDesignHeld, handleDesignHttp };
+module.exports = { loadDesigns, designWorkers, startNextDesign, collectHosts, withdrawHost, continueOnHost, askDesign, saveDesignDraft, answerDesign, backDesign, quitDesign, seenDesign, attachDesigns, closeDesigns, designsClosed, closedDesigns, closedEpics, reconcileDesigns, isDesignHeld, handleDesignHttp };

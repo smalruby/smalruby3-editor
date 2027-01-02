@@ -70,6 +70,9 @@ const DESIGN_QUEUE_NEED = 'design-queue#';
 const isQueued = (it) => (it.kind === 'EPIC' || Boolean(it.tracker)) && it.designBlock === it.issue && !(it.design && it.design.turn !== 'done')
     && !(it.turn && !it.turn.stale) && !['Close', 'Done'].includes(it.status);
 
+/** ホストの結果が戻ったら、同じページでも別の用（#6139）。見ずに外したままにしない */
+const hostBacks = (design) => (design.hosts || []).filter((h) => ['done', 'refused'].includes(h.state)).map((h) => `/h${h.n}`).join('');
+
 /** 1 件の用。worker が走っているあいだは、決められないので null */
 function itemNeeds(it, ctx) {
     const needs = deskNeedsOf(it, ctx);
@@ -93,7 +96,7 @@ function deskNeedsOf(it, ctx) {
     }
     if (q) out.push(`question#${q.round == null ? '' : q.round}:${q.askedAt ? Date.parse(q.askedAt) : ''}`);
     // 設計中は、ほかの用の行が出ない。次の回の案は、別の用
-    if (design) return design.turn === 'human' ? [...out, `design-${design.again ? 'stopped' : design.stage}#${design.run}`] : out;
+    if (design) return design.turn === 'human' ? [...out, `design-${design.again ? 'stopped' : design.stage}#${design.run}${hostBacks(design)}`] : out;
     // AI が確かめ中・直し中のあいだは、確かめる用は無い（済んで戻ってくるのは次の回）。開いている質問の行は、そのあいだも出ている
     if (turn && !turn.stale && !closing && ['checking', 'fixing'].includes(turn.state)) return out;
     if (turn && turn.state === 'asking') out.push(`asking#${turn.at || ''}`);

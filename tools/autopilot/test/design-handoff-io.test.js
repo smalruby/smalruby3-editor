@@ -215,13 +215,16 @@ test('外の人の文が見つかった・書く文がそろわないときは�
     assert.match(s.rec().stopped.reason, /外の人/);
 });
 
-test('D22: ホストの結果を待つあいだは動かず、戻ると自動で渡す', async () => {
+test('D22・D46: ホストの結果を待つあいだは渡さず、人間の番にする。取り下げて送ると渡す', async () => {
     const s = setup();
-    s.state.designs[5] = { ...s.rec(), hosts: [{ state: 'waiting' }] };
+    s.state.designs[5] = { ...s.rec(), hosts: [{ n: 1, what: '測る', why: '開けない', check: 'そろう', stage: 'criteria', run: 1, at: 1, state: 'waiting' }] };
     await s.go();
     assert.deepStrictEqual([s.calls.length, s.writes()], [0, []]);
-    s.state.designs[5] = { ...s.rec(), hosts: [] };
-    await s.go();
+    assert.deepStrictEqual([s.rec().turn, s.rec().draft.kind], ['human', 'host']);
+    assert.strictEqual(io.withdrawHost(s.ctx, { issue: 5, n: 1 }).status, 200);
+    const seen = { rows: {}, choices: {}, free: '', next: 'again' };
+    assert.strictEqual(io.answerDesign(s.ctx, { issue: 5, run: s.rec().run, seen, hosts: [{ n: 1, state: 'withdrawn' }], key: 'k' }).status, 200);
+    await until(() => !s.state.designBusy);
     assert.strictEqual(s.rec().turn, 'done');
 });
 

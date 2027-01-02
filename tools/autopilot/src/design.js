@@ -10,7 +10,8 @@ const { emptyForm, designLacks, mergeDesignPatch, sentForm, sameForm, formWords,
 const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlierOf, optionProblems, numberedRows, designResultErrors } = require('./design-check');
 const { newVerify, isVerify, agreedOf, verifyWork, verifyRan, verifyAnswer, verifyNote } = require('./design-verify');
 const { newHandoff, isHandoff, handoffHold, writeDue, handoffWork, handoffAnswer, handoffWrote, handoffNote, dayOf } = require('./design-handoff');
-const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, hostText } = require('./design-back');
+const { isBack, isHosts, openHosts, hostProblems, addHosts, hostPage, SUMMARY, issuedStep, hostBackStep, withdrawStep, seeHosts, hostsMoved, hostsView } = require('./design-host');
+const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, continueAsk } = require('./design-back');
 
 /** 設計の段。並びは進む順（docs/autopilot/state-machine.md の「設計の段と番」） */
 const DESIGN_STAGES = Object.freeze([
@@ -32,11 +33,14 @@ const WORKING = {
 const DESIGN_MAX_TRIES = 3;
 /** 段ごとに、案に入れてよい欄。ほかの段の中身が混ざった案は差し戻す（G7）。検証（verify）は案を作らず、design-verify.js の区切りで進む */
 const DRAFT_KEYS = {
-    story: ['stage', 'summary', 'items', 'questions'],
-    criteria: ['stage', 'summary', 'items', 'questions', 'decided', 'samples', 'noSample'],
+    story: ['stage', 'summary', 'items', 'questions', 'hosts'],
+    criteria: ['stage', 'summary', 'items', 'questions', 'decided', 'samples', 'noSample', 'hosts'],
 };
 /** 受け入れ基準の 1 行に要る欄（.claude/skills/epic-design の 3 の表） */
 const CRITERIA_FIELDS = ['now', 'gone', 'check'];
+/** ホストへの頼みだけを返したか（D23）。作業の途中でホストの手が要るとき */
+const HOST_ONLY_KEYS = ['stage', 'summary', 'hosts'];
+const isHostOnly = (draft) => Array.isArray(draft.hosts) && draft.hosts.length > 0 && Object.keys(draft).every((k) => HOST_ONLY_KEYS.includes(k));
 /** 見本の数 */
 const MAX_SAMPLES = 5;
 /**
@@ -50,16 +54,18 @@ const DECIDED_ID_RE = /^[a-zDE]\d/;
  * AI の案を、人間に見せてよいか。前の決めの無い項目・質問は、見せる前に AI へ差し戻す（D12）。
  * @param {*} draft { stage, summary, items:[{id, text, earlier}], questions:[{id, text, earlier, options, recommend}] }
  * @param {string} stage いまの段
+ * @param {object[]} [hosts] もう記録にある、ホストへの頼み
  * @returns {string[]} 直すこと。空なら見せてよい
  */
-function designDraftProblems(draft, stage) {
+function designDraftProblems(draft, stage, hosts) {
     if (!isObject(draft)) return ['案（draft）が無い'];
     const allowed = DRAFT_KEYS[stage];
     if (!allowed || draft.stage !== stage) return [`案の段（stage）が、いまの段（${stage}）と違う`];
     const out = [];
     const extra = Object.keys(draft).filter((k) => !allowed.includes(k));
     if (extra.length) out.push(`この段の案に入れられない欄がある: ${extra.join('・').slice(0, 200)}`);
-    out.push(...textProblems('summary', draft.summary));
+    out.push(...textProblems('summary', draft.summary), ...hostProblems(draft.hosts, hosts));
+    if (isHostOnly(draft)) return out;
     const items = draft.items;
     const questions = draft.questions === undefined ? [] : draft.questions;
     if (!Array.isArray(items) || !items.length || items.length > MAX_ROWS) return [...out, `items は 1〜${MAX_ROWS} 個にする`];
@@ -112,6 +118,21 @@ function showPage(rec, draft, at) {
 /** 次の区切りへ進める（検証） */
 const nextStep = (rec, at, problems = []) => ({ ...rec, run: rec.run + 1, tries: 0, stalls: 0, stalledAt: null, problems, startedAt: null, aiAt: at });
 
+/**
+ * 渡す段で AI の番になっても、ホストの結果がそろうまでは始められない。だれの番でもないまま止まらないよう、頼みだけのページを人間の番に出す（D22・D46）。
+ * 合格したとき・答えたとき・頼み直したときのどれでも起きるので、移ったあとの 1 か所で見る
+ */
+function holdForHosts(rec, at) {
+    if (!rec || rec.rest || rec.stage !== 'handoff' || rec.turn !== 'ai' || rec.startedAt || !openHosts(rec).length || !handoffHold(rec)) return rec;
+    return showPage(rec, hostPage('handoff', SUMMARY.handoff), at);
+}
+
+/** ［ホストで続ける］を出すか（D19）。続けて止まり、いまも止まっているとき */
+function canHost(rec, o) {
+    const stale = isStale(rec, o.now, o.staleMs);
+    return !rec.rest && !lockedWhy(rec) && (stale || Boolean(rec.stopped)) && (rec.stalls || 0) + (stale && !rec.stalledAt ? 1 : 0) >= HOST_AFTER_STALLS;
+}
+
 /** 起きることごとの移り方。戻す・やめる・閉じた・止まったの中身は design-back.js */
 const STEPS = {
     // firstRun は、はじめの回の番号。閉じて頼み直した設計の回が前の設計の回と重なると、開いたままの前のページから、見ていない案に答えられてしまう
@@ -136,18 +157,19 @@ const STEPS = {
         const why = notMine(rec, ev);
         if (why) return { why };
         if (ev.stage !== rec.stage || !DRAFT_KEYS[rec.stage]) return { why: `いまの段（${rec.stage}）の結果ではない` };
-        const problems = designDraftProblems(ev.draft, rec.stage);
+        const problems = designDraftProblems(ev.draft, rec.stage, rec.hosts);
         if (problems.length) return { rec: retryOrStop(rec, { at: ev.at, problems }) };
-        return { rec: showPage(rec, ev.draft, ev.at) };
+        const { hosts, ...draft } = ev.draft;
+        return { rec: showPage(addHosts(rec, hosts, ev.at), isHostOnly(ev.draft) ? hostPage(rec.stage, draft.summary) : draft, ev.at) };
     },
     // 検証の 1 区切りの結果（worker）。流す区切り（run）の結果は、worker からは受け取らない（G7）
     work(rec, ev) {
         const why = notMine(rec, ev);
         if (why) return { why };
         if (rec.stage !== 'verify' || !rec.verify || ev.step === 'run' || ev.step !== rec.verify.step) return { why: 'いまの区切りの結果ではない' };
-        const r = verifyWork(rec.verify, agreedOf(rec.answers), ev);
+        const r = verifyWork(rec.verify, agreedOf(rec.answers), { ...ev, hosts: rec.hosts });
         if (r.problems) return { rec: retryOrStop(rec, { at: ev.at, problems: r.problems }) };
-        const next = { ...rec, verify: r.verify };
+        const next = addHosts({ ...rec, verify: r.verify }, r.hosts, ev.at);
         return { rec: r.page ? showPage(next, r.page, ev.at) : nextStep(next, ev.at) };
     },
     // 流した結果（daemon が `epic-verify` を走らせたもの）。合格したら、聞かずに渡す段へ（G8）
@@ -207,14 +229,18 @@ const STEPS = {
         const page = rec.draft;
         const form = rec.form || emptyForm(rec.run);
         if (!sameForm(page, ev.seen, form)) return { code: 'changed', why: '別の画面で書きかえられていたので、送りませんでした。いまの書きかけを出しました。確かめてから、もう一度送ってください' };
-        const lacks = designLacks(page, form);
+        // 頼みだけのページは、結果を見るためのもの。見ていない結果があれば、送らずに見てもらう
+        if (page.kind === 'host' && hostsMoved(rec, ev.hosts)) return { code: 'changed', why: 'ホストの結果が変わっていたので、送りませんでした。いまの結果を見てから、もう一度送ってください' };
+        const lacks = designLacks(page, form, openHosts(rec));
         if (lacks.length) return { code: 'lacks', why: lacks.join('') };
         const said = sentForm(page, form);
-        const answers = [...rec.answers, { stage: rec.stage, run: rec.run, at: ev.at, next: said.next, page, form: said, key: ev.key, was: wasOf(rec) }];
-        const to = rec.stage === 'verify' ? verifyAnswer(rec.verify, page, said) : rec.stage === 'handoff' ? handoffAnswer(rec, page, said) : { stage: said.next === 'agree' ? STAGE_KEYS[STAGE_KEYS.indexOf(rec.stage) + 1] : rec.stage };
+        const { saw, hosts } = seeHosts(rec, ev.hosts);
+        const answers = [...rec.answers, { stage: rec.stage, run: rec.run, at: ev.at, next: said.next, page, form: said, key: ev.key, was: wasOf(rec),
+            ...(saw.length ? { hosts: saw.map(({ n, what, state }) => ({ n, what, state })) } : {}) }];
+        const to = rec.stage === 'verify' ? verifyAnswer(rec.verify, page, said) : rec.stage === 'handoff' ? handoffAnswer(rec, page, said, saw.some(isBack)) : { stage: said.next === 'agree' && page.kind !== 'host' ? STAGE_KEYS[STAGE_KEYS.indexOf(rec.stage) + 1] : rec.stage };
         // 見本と基準に（もう一度）合意したら、検証ははじめから。前の検証で決めたことは、合意したページに入っている
         if (rec.stage === 'criteria' && to.stage === 'verify') to.verify = newVerify();
-        return { rec: { ...rec, ...to, answers, turn: 'ai', run: rec.run + 1, tries: 0, problems: [], draft: null, form: null, redo: false, startedAt: null } };
+        return { rec: { ...rec, ...to, ...(rec.hosts ? { hosts } : {}), answers, turn: 'ai', run: rec.run + 1, tries: 0, problems: [], draft: null, form: null, redo: false, startedAt: null } };
     },
     fail(rec, ev) {
         if (rec.turn !== 'ai' || ev.run !== rec.run) return { why: '前の回の失敗' };
@@ -235,6 +261,17 @@ const STEPS = {
     quit: quitStep,
     // 長く動いていないことを、1 回だけ数える（daemon の巡回・D19）
     stall: stallStep,
+    // ホストへの頼み（design-host.js）: 指示書ができた・結果か断りが戻った・取り下げた
+    hostIssued: issuedStep,
+    hostBack: hostBackStep,
+    hostWithdraw: withdrawStep,
+    // ［ホストで続ける］（D45）。回を進めて、止まっている AI の結果を使わない。結果は同じページに戻る
+    hostContinue(rec, ev) {
+        if (!canHost(rec, { now: ev.at, staleMs: ev.staleMs })) return { why: 'いまは、ホストで続けるときではありません。AI が動き出したか、もう頼んであります', code: 'moved' };
+        const next = { ...rec, run: rec.run + 1, stopped: null, startedAt: null, ...(rec.handoff ? { handoff: { ...rec.handoff, step: 'check', fails: 0, error: '', nextAt: null } } : {}) };
+        const had = openHosts(rec).some((h) => h.kind === 'continue' && h.state === 'waiting');
+        return { rec: showPage(had ? next : addHosts(next, [continueAsk(rec, DESIGN_STAGES)], ev.at), hostPage(rec.stage, SUMMARY.continue), ev.at) };
+    },
     // EPIC が閉じられた（D28）・その知らせを人間が見た
     closed: closedStep,
     seen(rec) { return rec.rest && !rec.rest.seen ? { rec: { ...rec, rest: { ...rec.rest, seen: true } } } : { rec }; },
@@ -252,7 +289,7 @@ function designStep(rec, ev) {
     const step = Object.prototype.hasOwnProperty.call(STEPS, ev.type) ? STEPS[ev.type] : null;
     if (!step || (!rec && ev.type !== 'ask')) return { ok: false, rec, why: step ? 'この EPIC の設計の記録が無い' : 'まだ受け取れない操作' };
     const r = step(rec, ev);
-    return r.why ? { ok: false, rec, why: r.why, ...(r.code ? { code: r.code } : {}) } : { ok: true, rec: r.rec, ...(r.late ? { late: true } : {}) };
+    return r.why ? { ok: false, rec, why: r.why, ...(r.code ? { code: r.code } : {}) } : { ok: true, rec: holdForHosts(r.rec, ev.at), ...(r.late ? { late: true } : {}) };
 }
 
 /** 進めている設計か（渡したもの・やめたもの・閉じられたものは入れない） */
@@ -327,7 +364,8 @@ function designView(rec, o) {
     const last = rec.answers[rec.answers.length - 1] || null;
     const page = rec.turn === 'human' && Boolean(rec.draft);
     const got = last ? '答えを受け取りました。' : '頼んであります。';
-    const note = stale ? 'AI が長く動いていません。止まっているかもしれません。［もう一度頼む］を押すと、答えを残したまま続きから始まります。'
+    const note = page && rec.draft.kind === 'host' ? 'ホストに頼みたいことがあります。'
+        : stale ? 'AI が長く動いていません。止まっているかもしれません。［もう一度頼む］を押すと、答えを残したまま続きから始まります。'
         : rec.stage === 'verify' ? verifyNote(rec, o)
         : rec.stage === 'handoff' ? handoffNote(rec, o)
         : rec.stopped ? `AI が ${label} の案を作れませんでした。${rec.stopped.reason}`
@@ -336,7 +374,7 @@ function designView(rec, o) {
                     : o.paused ? `${got}autopilot を一時停止しているので、再開すると自動で始まります。` : `${got}AI の手が空くと、自動で始まります。`;
     return {
         epic: rec.epic, title: rec.title, stage: rec.stage, turn, who: WHO[turn], stale, stopped: Boolean(rec.stopped), again, note,
-        canQuit: !locked, locked, redo: page && Boolean(rec.redo), hostText: again && stalls >= HOST_AFTER_STALLS ? hostText(rec, DESIGN_STAGES) : '', stalls,
+        canQuit: !locked, locked, redo: page && Boolean(rec.redo), canHost: !o.hostOnly && canHost(rec, o), stalls, hosts: hostsView(rec),
         stages: DESIGN_STAGES.map((s, i) => ({ key: s.key, label: s.label, state: i < at ? 'done' : i === at ? 'now' : 'todo' })),
         ...(rec.doneAt ? { doneOn: dayOf(rec.doneAt) } : {}),
         page, samples: page && Boolean((rec.draft.samples || []).length || rec.draft.items.some((x) => x.html || x.htmlBefore)), form: page ? rec.form || emptyForm(rec.run) : null, run: rec.run, aiAt: rec.aiAt,
@@ -349,14 +387,14 @@ function designView(rec, o) {
 /** 休んでいる設計の、並びの行に出す形（作りかけがどこまであるか） */
 function designKeptView(rec) {
     const label = DESIGN_STAGES.find((s) => s.key === rec.stage).label;
-    return { epic: rec.epic, title: rec.title, why: rec.rest.why, at: rec.rest.at, seen: Boolean(rec.rest.seen), label, page: rec.turn === 'human' && Boolean(rec.draft) };
+    return { epic: rec.epic, title: rec.title, why: rec.rest.why, at: rec.rest.at, seen: Boolean(rec.rest.seen), label, page: rec.turn === 'human' && Boolean(rec.draft), hostBack: (rec.hosts || []).some(isBack) };
 }
 
 /** ファイルから読んだ記録。形の合わないものは使わない（null） */
 function normalizeDesignRecord(v) {
     const ok = isObject(v) && Number.isInteger(v.epic) && v.epic > 0 && STAGE_KEYS.includes(v.stage) && TURNS.includes(v.turn)
         && Number.isInteger(v.run) && v.run > 0 && Number.isInteger(v.tries) && Array.isArray(v.answers) && Array.isArray(v.problems)
-        && (v.verify === undefined || isVerify(v.verify)) && (v.handoff === undefined || isHandoff(v.handoff));
+        && (v.verify === undefined || isVerify(v.verify)) && (v.handoff === undefined || isHandoff(v.handoff)) && (v.hosts === undefined || isHosts(v.hosts));
     return ok ? v : null;
 }
 

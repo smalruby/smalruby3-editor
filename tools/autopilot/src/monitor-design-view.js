@@ -34,6 +34,10 @@ const DESIGN_CSS = `
   .dsg-ans .ibtn { margin-left: 8px; white-space: nowrap; }
   .dsg-hist .fy-confirm { margin: 6px 0 10px; }
   .dsg-hint { font-size: var(--ap-font-sm); color: var(--ap-ink-2); overflow-wrap: anywhere; }
+  .dsg-asks { border-top: 1px solid var(--ap-line); padding-top: 10px; font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
+  .dsg-asks h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
+  .dsg-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 0; }
+  .dsg-ask > span { flex: 1 1 240px; min-width: 0; }
   .dsg-stop { border-top: 1px solid var(--ap-line); padding-top: 10px; }
   .dsg-left { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--ap-line); border-radius: 6px; font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
   .dsg-head > .ilink, .dsg-note .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -84,8 +88,16 @@ function designBackConfirm(issue, v, h) {
 }
 // 続けて止まったときの、もう 1 つの道（D19）
 function designHostHtml(issue, v) {
-  return v.hostText ? '<div class="fy-confirm" data-testid="design-host"><span>' + v.stalls + ' 回続けて止まりました。ホストで続けることもできます。ホストの Claude に、ここまでの答えの入った文を貼ってください。'
-    + 'ホストで合意の行が EPIC に書かれると、ここは自動で片づきます。</span><span class="cbtns"><button type="button" class="ibtn" data-act="design-host-copy" data-issue="' + issue + '" data-testid="design-host-copy">ホストに貼る文をコピー</button></span></div>' : '';
+  const key = opKey('design/host', issue);
+  return v.canHost ? '<div class="fy-confirm" data-testid="design-host"><span>' + v.stalls + ' 回続けて止まりました。続きを、ホストの Claude に頼むこともできます。ここまでの答えを入れた指示書を作り、結果はこのページに戻ります。</span>'
+    + '<span class="cbtns"><button type="button" class="ibtn" data-act="design-host-continue" data-issue="' + issue + '" data-op-key="' + key + '" data-testid="design-host-continue"' + (busyOps.has(key) ? ' disabled' : '') + '>ホストで続ける</button></span></div>' : '';
+}
+// ページが出ていないあいだの、ホストへの頼み（#6139）。ページがあるときは、枠の中に出る
+function designAsksHtml(issue, v) {
+  if (v.page || v.turn === 'done' || !(v.hosts || []).length) return '';
+  const now = { waiting: '結果を待っています', done: '結果が戻りました。次のページに出ます', refused: '断られました。わけは次のページに出ます', withdrawn: '取り下げました' };
+  return '<div class="dsg-asks" data-testid="design-hosts"><h4>ホストに頼むこと</h4>' + v.hosts.map((h) => '<div class="dsg-ask"><span>頼み ' + h.n + ': ' + lr(h.what) + ' <span class="small">' + now[h.state] + '</span></span>'
+    + (h.state === 'waiting' ? '<button type="button" class="ibtn" data-act="hg-open" data-issue="' + issue + '" data-ask="' + h.n + '">手順を見る</button>' : '') + '</div>').join('') + '</div>';
 }
 // やめる・あとで（G12）。渡したあとは、代わりにどうすればよいかを出す（D1）
 function designStopHtml(issue, v) {
@@ -131,7 +143,7 @@ function designCardsHtml(d) {
       + (v.page ? '' : '<div class="dsg-note' + ({ human: ' human', done: ' done' }[v.turn] || '') + '" role="status" data-testid="design-note">' + lr(v.note) + '</div>')
       + (v.again ? '<div class="dk-acts">' + designAskBtn(it.issue, true, 'もう一度頼む') + '</div>' : '') + designHostHtml(it.issue, v)
       + (v.redo ? '<div class="dsg-note human" role="status" data-testid="design-redo">答えを取り消して、ページを出し直しました。前に送った中身が入っています。直して、もう一度送ってください。</div>' : '')
-      + (v.page ? designFrameHtml(it.issue, v) : '') + designHistoryHtml(it.issue, v) + designStopHtml(it.issue, v) + '</section>';
+      + (v.page ? designFrameHtml(it.issue, v) : '') + designAsksHtml(it.issue, v) + designHistoryHtml(it.issue, v) + designStopHtml(it.issue, v) + '</section>';
   };
   list.sort((a, b) => rank[a.design.turn] - rank[b.design.turn] || a.issue - b.issue);
   const past = list.filter(old);
@@ -180,8 +192,10 @@ async function seenDesign(issue, btn) {
   await runOp({ op: 'design/seen', issue, btn, body: { issue }, ok: () => '#' + issue + ' の知らせをたたみました。作りかけは「閉じられた設計」に残っています', err: (m) => '#' + issue + ' の知らせを消せませんでした: ' + m });
   await refresh();
 }
-async function copyDesignHost(issue) {
-  if (await copyText(designOf(issue).hostText || '')) toast('コピーしました。ホストの Claude に貼ってください');
+async function continueDesignOnHost(issue, btn) {
+  await runOp({ op: 'design/host', issue, btn, body: { issue }, ok: () => '#' + issue + ' の続きの指示書を作りました。「ホストに頼むこと」の［手順を見る］から、ホストの Claude に貼ってください',
+    err: (m) => '#' + issue + ' の続きをホストに頼めませんでした: ' + m });
+  await refresh();
 }
 function openDesign(issue) {
   const el = document.getElementById('design-' + issue);
@@ -195,6 +209,7 @@ const dsgRev = {};     // 枠に出ている書きかけの番号
 const dsgTimers = {};
 const dsgChain = {};   // 保存の順番
 const dsgKeys = {};    // 送る 1 回の印。返事を受け取れずに押し直しても、2 度届かない
+const dsgHosts = {};   // 枠に出ている、ホストへの頼みの様子
 const dsgSending = new Set();
 const dsgId = (issue, run) => issue + ':' + run;
 const designFrames = () => Array.from(document.querySelectorAll('iframe[data-design-frame]'));
@@ -206,6 +221,15 @@ function tellDesign(issue, run, m) {
 function showDesignForm(issue, run, form) {
   dsgRev[dsgId(issue, run)] = form.rev;
   tellDesign(issue, run, { type: 'monitor:form', form });
+}
+// ホストの結果が戻ったら、枠を作り直さずに中だけを替える（書いている途中を壊さない）
+function showDesignHosts(issue, run, v) {
+  const hosts = ((v && v.hosts) || []).map((h) => ({ n: h.n, state: h.state, what: h.what, why: h.why, check: h.check, text: h.text }));
+  const key = JSON.stringify(hosts);
+  const id = dsgId(issue, run);
+  if ((dsgHosts[id] || '[]') === key) return;
+  dsgHosts[id] = key;
+  tellDesign(issue, run, { type: 'monitor:hosts', hosts });
 }
 function flushDesign(issue, run) {
   const id = dsgId(issue, run);
@@ -235,7 +259,7 @@ async function saveDesign(issue, run) {
   tellDesign(issue, run, { type: 'monitor:saved', ok: r.ok && !r.late, message: r.message });
   return r;
 }
-async function sendDesign(issue, run, seen) {
+async function sendDesign(issue, run, seen, hosts) {
   const id = dsgId(issue, run);
   if (dsgSending.has(id)) return;
   dsgSending.add(id);
@@ -244,7 +268,7 @@ async function sendDesign(issue, run, seen) {
     const saved = await flushDesign(issue, run);
     if (!saved.ok || saved.late) { reply({ ok: false, over: Boolean(saved.late), message: '送りませんでした。' + saved.message }); return; }
     if (!dsgKeys[id]) dsgKeys[id] = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
-    await runOp({ op: 'design/answer', issue, body: { issue, run, seen, key: dsgKeys[id] },
+    await runOp({ op: 'design/answer', issue, body: Object.assign({ issue, run, seen, key: dsgKeys[id] }, hosts && hosts.length ? { hosts } : {}),
       ok: () => '#' + issue + ' の答えが届きました。AI が続きを始めます', err: () => null,
       onOk: () => reply({ ok: true }),
       onErr: (e) => {
@@ -265,15 +289,19 @@ function designMessage(ev) {
   const id = dsgId(issue, run);
   if (m.type === 'design:height') f.style.height = m.height + 'px';
   else if (m.type === 'design:narrow') closeDesignWide();
+  else if (m.type === 'design:host') openHostAsk(issue, m.n, f);
   else if (m.type === 'design:ready') {
     dsgRev[id] = m.rev;
+    const v = designOf(issue);
+    delete dsgHosts[id]; // 枠を読みこむあいだに戻った結果も渡す
+    if (v.run === run) showDesignHosts(issue, run, v);
     // 前に保存できなかった書きかけを、画面に戻す
     if (dsgPending[id]) { tellDesign(issue, run, { type: 'monitor:pending', patch: dsgPending[id] }); flushDesign(issue, run); }
   } else if (m.type === 'design:draft') {
     dsgPending[id] = dsgPending[id] ? mergeDesignPatch(dsgPending[id], m.patch) : m.patch;
     clearTimeout(dsgTimers[id]);
     dsgTimers[id] = setTimeout(() => flushDesign(issue, run), 500);
-  } else sendDesign(issue, run, m.seen);
+  } else sendDesign(issue, run, m.seen, m.hosts);
 }
 // 板を読み直したら、もう片方の画面で書いたものを出す。まだ送っていない書きかけがあるあいだは、上書きしない
 function syncDesignPages(d) {
@@ -282,6 +310,7 @@ function syncDesignPages(d) {
     const run = Number(f.dataset.run);
     const id = dsgId(issue, run);
     const v = ((d.items || []).find((x) => x && x.issue === issue) || {}).design;
+    if (v && v.run === run && v.page) showDesignHosts(issue, run, v);
     if (!v || v.run !== run || !v.form || dsgPending[id] || dsgSending.has(id) || dsgRev[id] === undefined) continue;
     if (v.form.rev > dsgRev[id]) showDesignForm(issue, run, v.form);
   }

@@ -10,6 +10,7 @@
 const crypto = require('crypto');
 const { MAX_ROWS, MAX_TEXT, str, isObject, textProblems } = require('./design-check');
 const { newVerify, agreedOf, privateAnswers, swapWords, oneLine, decidedByHuman, verifyWork, passedLine } = require('./design-verify');
+const { isBack } = require('./design-host');
 const { checkEpicStory } = require('./epic-story');
 const { checkEpicVerification } = require('./epic-verify');
 const { hasAgreementLine } = require('./epic-design-gate');
@@ -39,12 +40,13 @@ const normalize = (body) => String(body || '').replace(/\r\n?/g, '\n');
 const bodyKey = (body) => crypto.createHash('sha256').update(normalize(body).trimEnd()).digest('hex').slice(0, 16);
 
 /**
- * 渡すのを待つ理由。ホストの結果を待つあいだは渡さない（D22）。`hosts` は、ホストで調べてもらう子が足す。
- * @param {object} rec { hosts?: [{state:'waiting'|…}] }
+ * 渡すのを待つ理由。ホストの結果を待つあいだも、戻った結果を人間が見るまでも渡さない（D22・D46）。
+ * @param {object} rec { hosts?: [{state:'waiting'|…, seen?}] }（design-host.js）
  * @returns {string|null}
  */
 function handoffHold(rec) {
-    return (rec.hosts || []).some((h) => h && h.state === 'waiting') ? 'ホストの結果を待っています。戻ってきて確かめ終わるまで、autopilot には渡しません。' : null;
+    return (rec.hosts || []).some((h) => h && h.state === 'waiting') ? 'ホストの結果を待っています。戻ってきて確かめ終わるまで、autopilot には渡しません。'
+        : (rec.hosts || []).some((h) => h && isBack(h)) ? 'ホストの結果が戻っています。見て送るまで、autopilot には渡しません。' : null;
 }
 
 /** いま書いてよい時刻か。人間の番に出したあとも、時刻が来たら自動で書き直す（D40） */
@@ -221,13 +223,20 @@ function handoffWork(rec, ev) {
 
 /**
  * 公開しないことのページへの答え（D39）。言い換えは合意した文が変わるので、仕様書から検証し直す。
+ * ホストの結果を見たときも、もう一度検証する（D22）。頼みを全部取り下げただけなら、渡す前の確かめへ進む（D46）。
+ * @param {boolean} [results] この答えで、ホストの結果か断りを見たか
  * @returns {{stage:string, verify?:object, handoff:(object|undefined)}}
  */
-function handoffAnswer(rec, page, said) {
+function handoffAnswer(rec, page, said, results) {
     const h = rec.handoff;
+    const redo = { ...newVerify(), fresh: true, opens: rec.verify.opens, decided: rec.verify.decided };
+    if (page.kind === 'host') {
+        const words = said.next !== 'agree';
+        return words || results ? { stage: 'verify', verify: { ...redo, reply: words }, handoff: undefined } : { stage: 'handoff', handoff: { ...h, step: 'check' } };
+    }
     const swapped = h.swapped || page.questions.some((q) => (said.choices[q.id] || {}).choice === 0);
     if (said.next !== 'agree') return { stage: 'handoff', handoff: { ...h, step: 'check', reply: true, swapped } };
-    if (swapped) return { stage: 'verify', verify: { ...newVerify(), fresh: true, opens: rec.verify.opens, decided: rec.verify.decided }, handoff: undefined };
+    if (swapped || results) return { stage: 'verify', verify: redo, handoff: undefined };
     return { stage: 'handoff', handoff: { ...h, step: 'write' } };
 }
 

@@ -4481,6 +4481,8 @@ function startHttp(cfg, state, log, hooks = {}) {
             // 観測時刻を記録する（D）: 誰も見ていない間は定期 refreshBoard を抑制して
             // board の read（listItems/enrichment）を撃たないため（shouldRefreshBoardPeriodic）。
             state.boardWatchedAt = cfg.now();
+            // ホストから戻った結果も、巡回を待たずに出す（手元のファイルだけを見る・#6139）
+            designIo.collectHosts(designContext(cfg, state, log));
             return send(200, boardResponse(cfg, state));
         }
         if (req.method === 'GET' && url.pathname === '/status') {

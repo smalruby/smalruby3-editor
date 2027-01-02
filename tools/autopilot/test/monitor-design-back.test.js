@@ -29,7 +29,7 @@ function page(reply = () => ({ ok: true })) {
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + '\ntoast = (m) => { toasts.push(m); }; refresh = async () => {}; copyText = async (t) => { copied.push(t); return true; }; opPost = async (path, body) => { posts.push([path, JSON.parse(JSON.stringify(body))]); return reply(body); };'
-        + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); renderBoard(d); }, askBack: askDesignBack, back: backDesign, quit: quitDesign, ask: askDesign, seen: seenDesign, copyHost: copyDesignHost };', ctx);
+        + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); renderBoard(d); }, askBack: askDesignBack, back: backDesign, quit: quitDesign, ask: askDesign, seen: seenDesign, onHost: continueDesignOnHost };', ctx);
     return { ...ctx.api, html: () => el('inbox-wait').innerHTML, posts: () => JSON.parse(JSON.stringify(posts)), toasts, copied };
 }
 const part = (html, testid) => { const i = html.indexOf(`data-testid="${testid}"`); return i < 0 ? '' : html.slice(i, html.indexOf('</section>', i)); };
@@ -121,9 +121,9 @@ test('止まったら［もう一度頼む］で続きからと分かる。3 回
     assert.ok(!card.includes('design-host'));
     p.render(on({ ...s, stalls: 3, stalledAt: 9 }, { now: 1e7 }));
     card = part(p.html(), 'design-card');
-    assert.match(part(card, 'design-host'), /3 回続けて[\s\S]*ホスト[\s\S]*data-act="design-host-copy"/);
-    await p.copyHost(5);
-    assert.match(p.copied[0], /#5[\s\S]*ここまでの人間の答え/);
+    assert.match(part(card, 'design-host'), /3 回続けて[\s\S]*ホスト[\s\S]*data-act="design-host-continue"/);
+    await p.onHost(5);
+    assert.deepStrictEqual(p.posts(), [['/design/host', { issue: 5 }]]);
 });
 
 test('設計中に閉じられた EPIC は、板に無くても知らせ、［続きから頼む］と［分かった］を出す（D28・D48）', async () => {

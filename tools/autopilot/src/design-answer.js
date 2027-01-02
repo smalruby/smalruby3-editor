@@ -11,6 +11,8 @@
  * （埋め込む関数どうしの呼び出しはよい）。I/O・時計を持ち込まない。
  */
 
+const { cleanHostMarks, hostLines } = require('./design-host');
+
 const emptyForm = (run) => ({ run, rev: 0, rows: {}, choices: {}, free: '', next: 'again' });
 
 // ---- ここから、画面にも埋め込む関数 ----
@@ -19,7 +21,7 @@ const emptyForm = (run) => ({ run, rev: 0, rows: {}, choices: {}, free: '', next
 function designRows(page) { return [].concat(page.samples || [], page.items || [], page.decided || []); }
 
 /** 送れない理由（D11・D34）。空なら送れる */
-function designLacks(page, form) {
+function designLacks(page, form, hosts) {
     const MAX_SEND = 4000;
     const out = [];
     const long = (id, t) => { if (t.length > MAX_SEND) out.push(id + ' の言葉が長すぎます（' + MAX_SEND + ' 字まで。いま ' + t.length + ' 字）。'); };
@@ -37,6 +39,9 @@ function designLacks(page, form) {
         } else if (!Number.isInteger(c.choice) || c.choice >= q.options.length) out.push(q.id + ' に答えてください。');
     }
     long('「ほかに伝えたいこと」', form.free);
+    // 頼みだけのページは、全部戻るか、取り下げるか、言葉を書くと送れる（D22・D46）
+    const left = page.kind === 'host' && !form.free.trim() ? (hosts || []).filter((h) => h.state === 'waiting').map((h) => '頼み ' + h.n) : [];
+    if (left.length) out.push('ホストの結果がまだ戻っていません（' + left.join('・') + '）。');
     return out;
 }
 
@@ -44,8 +49,8 @@ function designLacks(page, form) {
 function answerNext(page, form) {
     if (designRows(page).some((x) => (form.rows[x.id] || {}).bad)) return 'again';
     if ((page.questions || []).some((q) => (form.choices[q.id] || {}).choice === 'other')) return 'again';
-    // 検証に合格しなかったページでは、言葉があれば見本と基準に戻る（D38）
-    return form.free.trim() && (page.kind === 'failed' || form.next !== 'agree') ? 'again' : 'agree';
+    // 検証に合格しなかったページでは、言葉があれば見本と基準に戻る（D38）。頼みだけのページの言葉は、合意とみなさない
+    return form.free.trim() && (page.kind === 'failed' || page.kind === 'host' || form.next !== 'agree') ? 'again' : 'agree';
 }
 
 /** 画面から届いた書きかけの変更（欄ごと）。形が違えば null。知らない欄は捨てる */
@@ -84,7 +89,7 @@ function mergeDesignPatch(a, b) {
 }
 
 /**
- * 枠の中のページから届いた知らせ（e3）。決めた 5 つだけを、形を確かめて通す。ほかは null。
+ * 枠の中のページから届いた知らせ（e3）。決めた 6 つだけを、形を確かめて通す。ほかは null。
  * EPIC の番号は受け取らない（どの枠から来たかで決める）。高さは、枠を中身に合わせるためだけに使う数。
  */
 function cleanDesignMessage(m) {
@@ -92,14 +97,17 @@ function cleanDesignMessage(m) {
     if (m.type === 'design:height') return Number.isFinite(m.height) && m.height > 0 && m.height <= 30000 ? { type: m.type, height: Math.ceil(m.height) } : null;
     if (m.type === 'design:ready') return Number.isInteger(m.rev) && m.rev >= 0 ? { type: m.type, rev: m.rev } : null;
     if (m.type === 'design:narrow') return { type: m.type };
+    if (m.type === 'design:host') return Number.isInteger(m.n) && m.n > 0 ? { type: m.type, n: m.n } : null;
     if (m.type !== 'design:draft' && m.type !== 'design:send') return null;
     const name = m.type === 'design:draft' ? 'patch' : 'seen';
     const v = cleanDesignPatch(m[name]);
     if (!v || (name === 'seen' && !(v.rows && v.choices && v.free !== undefined && v.next))) return null;
-    return { type: m.type, [name]: v };
+    if (name === 'patch' || m.hosts === undefined) return { type: m.type, [name]: v };
+    const hosts = cleanHostMarks(m.hosts);
+    return hosts && { type: m.type, seen: v, hosts };
 }
 
-const DESIGN_ANSWER_CLIENT_FNS = [designRows, designLacks, answerNext, cleanDesignPatch, mergeDesignPatch, cleanDesignMessage];
+const DESIGN_ANSWER_CLIENT_FNS = [designRows, designLacks, answerNext, cleanDesignPatch, mergeDesignPatch, cleanHostMarks, cleanDesignMessage];
 
 // ---- ここから、daemon だけで使う関数 ----
 
@@ -166,16 +174,18 @@ function carryForm(from, was, page, run, onto) {
 
 /** 「ここまでの答え」に出す行（G6） */
 function answerLines(a) {
+    const hosts = hostLines(a.hosts);
+    if (a.page.kind === 'host') return [...hosts, ...(a.form.free.trim() ? [`ほかに: ${a.form.free.trim()}`] : [])];
     const choices = (a.page.questions || []).flatMap((q) => {
         const c = a.form.choices[q.id];
         return !c ? [] : c.choice === 'other' ? [`${q.id} はどれでもない: ${c.words.trim()}`] : [`${q.id}: ${q.options[c.choice]}`];
     });
     const wrong = Object.entries(a.form.rows).map(([id, r]) => `${id} は違う: ${r.words.trim()}`);
     const free = a.form.free.trim();
-    if (a.page.kind === 'failed' && !free) return ['合格しなかったので、もう一度試してもらう'];
+    if (a.page.kind === 'failed' && !free) return ['合格しなかったので、もう一度試してもらう', ...hosts];
     // 公開しないことのページには、「違う」を付ける項目が無い
-    if (a.page.kind === 'private') return [...choices, ...(free ? [`ほかに: ${free}`] : [])];
-    return [...(wrong.length || free ? wrong : ['違う所は無し']), ...choices, ...(free ? [`ほかに: ${free}${a.next === 'agree' ? '（合意して、次へ）' : ''}`] : [])];
+    if (a.page.kind === 'private') return [...choices, ...(free ? [`ほかに: ${free}`] : []), ...hosts];
+    return [...(wrong.length || free ? wrong : ['違う所は無し']), ...choices, ...(free ? [`ほかに: ${free}${a.next === 'agree' ? '（合意して、次へ）' : ''}`] : []), ...hosts];
 }
 
 /** worker に渡す、これまでの答え。人間の言葉は、どの項目への言葉かが分かるデータにする。見本の HTML は重いので、最後の答えの分だけ */
