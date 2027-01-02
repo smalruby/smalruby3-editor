@@ -10,8 +10,8 @@
  * `TALK_TASK_CLIENT_FNS` はブラウザへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（monitor-talk.js・talk-public.js の関数は呼んでよい）。
  * HTML のコメントの始まりを分けて書くわけは talk-public.js と同じ。I/O・時計を持ち込まない（`now` は引数）。
  */
-const { talkPlace, talkFields, talkReady } = require('./monitor-talk');
-const { talkSwap, talkQuote, talkName } = require('./talk-public');
+const { talkPlace, talkFields, talkReady, talkFirst, talkFirstWhy } = require('./monitor-talk');
+const { talkSwap, talkQuote, talkName, talkProposalLines } = require('./talk-public');
 
 /**
  * 時刻の書き方だけの文字（空白なし・NFKC）を読む。空なら undefined、読めなければ null。
@@ -134,7 +134,7 @@ function talkTaskInput(t) {
     const last = talkLast(t);
     // 予定の行は 1 行で、` #` から後ろは説明として捨てられる（する人のすぐ後ろに来る、頭の # も）。HTML と @ の知らせが効かない文字にする
     const line = (s) => s.replace(/\s+/g, ' ').replace(/ #/g, '#').replace(/</g, '＜').replace(/>/g, '＞').replace(/@/g, '＠').replace(/`/g, "'").trim().replace(/^#/, '＃');
-    const input = { title: talkName(t), prompt: '<' + '!-- autopilot-talk-task id=' + t.id + ' -->\n\n## 何をする\n\n' + talkQuote(swap(value('what')).trim()) };
+    const input = { title: talkName(t), prompt: '<' + '!-- autopilot-talk-task id=' + t.id + ' -->\n\n## 何をする\n\n' + talkQuote(swap(value('what')).trim()) + talkProposalLines(t).map((l) => '\n' + l).join('') };
     if (when.at) input.at = when.at;
     if (when.cron) input.cron = when.cron;
     if (when.from) input.from = when.from;
@@ -151,7 +151,7 @@ function talkTaskPublic(t) {
     const what = talkFields(t).find((f) => f.name === 'what');
     const lines = ['at', 'cron', 'from', 'last'].filter((k) => input[k]).map((k) => 'autopilot-task-' + k + ': ' + input[k]);
     return { title: input.title, body: lines.join('\n') + '\n\n' + input.prompt + '\n',
-        plain: [input.title, talkSwap(what ? what.value : '', t.marks).trim(), input.last || ''].filter(Boolean).join('\n') };
+        plain: [input.title, talkSwap(what ? what.value : '', t.marks).trim(), talkSwap(talkFirst(t).text, t.marks), input.last || ''].filter(Boolean).join('\n') };
 }
 
 /**
@@ -164,11 +164,12 @@ function talkTaskMake(t, now) {
     const place = talkPlace(t);
     if (!place || place.kind !== 'task' || ['done', 'stopped', 'closed'].indexOf(t.state) >= 0) return null;
     const r = talkReady(t);
-    if (r.missing.length) return { ok: false, why: '「教えてください」の所（' + r.missing.join('・') + '）を書くと、押せます', when: '' };
+    const wait = talkFirstWhy(t);
+    if (r.missing.length) return { ok: false, why: wait || '「教えてください」の所（' + r.missing.join('・') + '）を書くと、押せます', when: '' };
     const value = (name) => talkFields(t).find((f) => f.name === name).value;
     const w = talkWhen(value('from'), value('every'));
     const past = w.at && Date.parse(w.at.replace(' ', 'T') + ':00+09:00') <= now;
-    return { ok: w.ok && !past && !r.marks, when: w.label, why: !w.ok ? w.why : past ? '「いつから」の日時を、もう過ぎています。先の日時を書いてください。' : r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '' };
+    return { ok: w.ok && !past && !r.marks && !wait, when: w.label, why: !w.ok ? w.why : past ? '「いつから」の日時を、もう過ぎています。先の日時を書いてください。' : wait || (r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '') };
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */

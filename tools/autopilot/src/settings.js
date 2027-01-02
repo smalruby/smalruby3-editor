@@ -96,6 +96,7 @@ const DEFAULT_SETTINGS = {
         'release-answer': { model: 'sonnet' },
         // 人間が話したことの行き先を見分ける、読むだけの job（#6130。Issue のフェーズではない）。迷う境目が多いので opus
         'talk-sort': { model: 'opus' },
+        'talk-propose': { model: 'opus' },
         // 学びを PR にする前の見直し（#4488。Issue のフェーズではない・モニタのボタンからだけ起動）。全体像を読んで考え直すので opus
         'learnings-review': { model: 'opus' },
     },

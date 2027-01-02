@@ -3,13 +3,14 @@
 /**
  * monitor-talk-view.js — 「新しいアイデアを話す」の窓の見た目（#6133・EPIC #6013）。
  *
- * monitor.js の HTML に差しこむ CSS・入口・窓の枠・ページのスクリプトの断片（文字列）。行き先・欄・そろったかは monitor-talk.js が決める。GitHub に作る前に確かめる所は monitor-talk-make-view.js、定期タスクとホストに貼る文は monitor-talk-hand-view.js。
+ * monitor.js の HTML に差しこむ CSS・入口・窓の枠・ページのスクリプトの断片（文字列）。行き先・欄・そろったかは monitor-talk.js が決める。GitHub に作る前に確かめる所は monitor-talk-make-view.js、定期タスクとホストに貼る文は monitor-talk-hand-view.js、聞く・案から選ぶ・分ける・案を先に見るは monitor-talk-shape-view.js。
  * 書く欄（#talkbox）と探す欄は枠に置いたまま描き直さず、読み直しで変わる所（#talkbody・#talkrows）だけを入れかえる。
  * 話した言葉・AI の文は `esc` か `lr`（linkIssueRefs）を通してから HTML に入れる。
  */
 
 const { TALK_MAKE_CSS, TALK_MAKE_SCRIPT } = require('./monitor-talk-make-view');
 const { TALK_HAND_CSS, TALK_HAND_SCRIPT } = require('./monitor-talk-hand-view');
+const { TALK_SHAPE_CSS, TALK_SHAPE_SCRIPT } = require('./monitor-talk-shape-view');
 
 const TALK_CSS = `
   /* ---- 新しいアイデアを話す（#6133・docs/autopilot/design-system.md） ---- */
@@ -63,7 +64,7 @@ const TALK_CSS = `
   .tk-row .tk-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: var(--ap-font-sm); color: var(--ap-muted); }
   #talkscroll .tk-row .ibtn, #talkscroll .tk-row .vbtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
   #talkscroll [hidden] { display: none; }
-${TALK_MAKE_CSS}${TALK_HAND_CSS}  .tk-near { margin: 2px 0 0; padding: 0; list-style: none; }
+${TALK_MAKE_CSS}${TALK_HAND_CSS}${TALK_SHAPE_CSS}  .tk-near { margin: 2px 0 0; padding: 0; list-style: none; }
   .tk-near li { margin-top: 6px; overflow-wrap: anywhere; }
   .tk-near .tk-why { display: block; }
   #talkscroll .tk-near .ibtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
@@ -96,7 +97,7 @@ const TALK_MODAL_HTML = `${TALK_FLOAT_HTML}
   </div>
 </div></div>`;
 
-const TALK_SCRIPT = TALK_MAKE_SCRIPT + TALK_HAND_SCRIPT + String.raw`
+const TALK_SCRIPT = TALK_MAKE_SCRIPT + TALK_HAND_SCRIPT + TALK_SHAPE_SCRIPT + String.raw`
 const TALK_BOX_KEY = 'autopilot:talkBox';       // 渡す前の言葉
 const TALK_FIELDS_KEY = 'autopilot:talkFields'; // まだ daemon に届いていない欄の書きかけ
 const TALK_IMAGES_MAX = 6;
@@ -109,6 +110,7 @@ let tkOpen = null;         // 窓で開いている話の id。null なら書く
 let tkMore = null;         // 「種類を替える」を開いている話の id（閉じたものは '-id'）
 let tkGone = null;         // 消すかを確かめている話の id
 let tkImages = [];         // 渡す前の画像 { type, data（base64） }
+let tkAttachTo = null;     // 選んだ画像を付ける先。null は上の書く欄、id なら、その話への答え
 let tkHtml = '';           // 前に描いた中身（書いている文を除く）
 let tkRowsHtml = '';
 let tkComposing = false;
@@ -170,17 +172,19 @@ const tkBase64 = (blob) => new Promise((done) => {
   r.onerror = () => done(null);
   r.readAsDataURL(blob);
 });
-async function addTalkImages(files) {
+async function addTalkImages(files, to) {
   const no = [];
+  const list = to ? tkAnswerImages[to] || (tkAnswerImages[to] = []) : tkImages;
   for (const f of files) {
     if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].indexOf(f.type) < 0) { no.push('PNG・JPEG・GIF・WebP の画像だけ付けられます'); continue; }
     if (f.size > TALK_IMAGE_BYTES_MAX) { no.push('画像が大きすぎます（1 枚 5 MB まで）'); continue; }
     const data = await tkBase64(f);
     if (!data) { no.push('画像を読めませんでした'); continue; }
-    if (tkImages.length >= TALK_IMAGES_MAX) { no.push('画像は ' + TALK_IMAGES_MAX + ' 枚までです'); break; }
-    tkImages.push({ type: f.type, data });
+    if (list.length >= TALK_IMAGES_MAX) { no.push('画像は ' + TALK_IMAGES_MAX + ' 枚までです'); break; }
+    list.push({ type: f.type, data });
   }
   if (no.length) toast(no.filter((x, i) => no.indexOf(x) === i).join('。'), true, { list: false });
+  if (to) { renderTalk(); return; }
   paintImages();
   tkSaveImages();
 }
@@ -197,7 +201,7 @@ const tkBtn = (act, label, o) => {
     + (x.op ? ' data-op-key="' + esc(opKey('talks', x.id)) + '"' : '') + (x.off ? ' disabled' : '') + (x.tip ? ' title="' + esc(x.tip) + '"' : '') + (x.attr || '') + '>' + esc(label) + '</button>';
 };
 // 替える先。迷ったときは、はじめから開いておく（D41）
-const tkMoreOpen = (t) => (tkMore === t.id ? true : tkMore === '-' + t.id ? false : t.phase === 'read' && (Boolean(talkDoubt(t)) || talkPlace(t).kind === 'which'));
+const tkMoreOpen = (t) => (tkMore === t.id ? true : tkMore === '-' + t.id ? false : t.phase === 'read' && Boolean(talkDoubt(t)));
 function tkChoicesHtml(t) {
   const list = talkChoices(t);
   const off = list.filter((c) => !c.ok);
@@ -209,7 +213,7 @@ const TK_READY = '<p class="tk-sub" id="talkready" role="status" data-testid="ta
 function tkFormHtml(t) {
   const place = talkPlace(t);
   const fields = talkFields(t);
-  const title = place.kind === 'task' ? '予定を決めてください' : (place.form === 'bug' ? '不具合のこと' : 'ストーリー') + (fields.some((f) => f.value && t.reply && t.reply.fields && t.reply.fields[f.name]) ? '（AI の案。違う所を書きかえてください）' : '');
+  const title = place.kind === 'task' ? '予定を決めてください' : (place.form === 'bug' ? '不具合のこと' : 'ストーリー') + (fields.some((f) => f.value && talkAiFields(t)[f.name]) ? '（AI の案。違う所を書きかえてください）' : '');
   return '<div class="tk-form" data-testid="talk-form"><h4>' + title + '</h4>' + fields.map((f) => '<label class="tk-l" for="tkf-' + f.name + '">' + f.label
     + ' <span class="kind" data-tag="' + f.name + '"></span></label><textarea id="tkf-' + f.name + '" rows="1" maxlength="20000" data-act="tk-field" data-fk="f-' + f.name + '" data-talk="' + t.id + '" data-field="' + f.name
     + '" placeholder="' + esc(f.hint) + '">' + esc(f.value) + '</textarea>'
@@ -225,17 +229,17 @@ function tkSimilarHtml(t) {
       : t.picked && !t.reply && !t.searched ? '<p class="tk-sub" data-testid="talk-not-searched">AI を待たずに種類を選んだので、似たものはまだ探していません。作る直前に探します</p>' : '');
 }
 function tkOneHtml(t) {
-  const words = '<p class="tk-words" data-testid="talk-words"><b>人間</b>' + esc(talkText(t)) + '</p>' + tkImgs(t);
+  const words = '<p class="tk-words" data-testid="talk-words"><b>人間</b>' + esc(talkText(t)) + '</p>' + tkMoreWordsHtml(t) + tkImgs(t);
   const head = (label) => '<h4 id="talkhead" tabindex="-1" data-testid="talk-place">' + esc(label) + '</h4>';
   const clock = (ms) => esc(talkClock(ms, Date.now()));
-  const wrap = (body) => '<div class="tk-one" data-testid="talk-one" data-phase="' + esc(t.phase || t.state) + '">' + words + body
+  const wrap = (body) => '<div class="tk-one" data-testid="talk-one" data-phase="' + esc(t.phase || t.state) + '">' + words + body + tkFamilyHtml(t)
     + '<div class="tk-acts">' + tkBtn('tk-new', '閉じて、ほかのことを話す') + '</div></div>';
   const made = t.result && t.result.issue ? t.result : null;
   if (['done', 'stopped', 'closed'].indexOf(t.state) >= 0) {
     const place = talkPlace(t);
     return wrap('<div class="tk-place"><b>様子:</b>' + head(talkState(t).label) + '</div>' + (place ? '<p class="tk-sub">行き先: ' + esc(talkPlaceWords(place).label) + '</p>' : '')
       + (place && talkReady(t).makes ? '<div class="tk-form"><dl>' + talkFields(t).map((f) => '<dt>' + f.label + '</dt><dd>' + (f.value.trim() ? esc(f.value) : '（書いていません）') + '</dd>').join('') + '</dl></div>' : '')
-      + (t.result && ['host', 'task'].indexOf(t.result.kind) >= 0 ? tkHandedHtml(t) : made ? tkDoneHtml(made) : '<p class="tk-note end">' + (t.made ? lr('#' + t.made.issue) + ' は GitHub に残っています。' : '') + 'ここからは、もう作れません。同じことを話すときは、言葉を写してから渡してください。</p>') + '<div class="tk-acts">' + tkBtn('tk-copy', '言葉を写して、書き直す', { id: t.id }) + (t.paste ? tkCopyButton(t) : '') + '</div>' + (t.paste ? tkPasteHtml(t) : ''));
+      + (t.result && t.result.kind === 'split' ? '<p class="tk-note end" data-testid="talk-done">分けました。それぞれを開いて、1 つずつ決めてください。</p>' : t.result && ['host', 'task'].indexOf(t.result.kind) >= 0 ? tkHandedHtml(t) : made ? tkDoneHtml(made) : '<p class="tk-note end">' + (t.made ? lr('#' + t.made.issue) + ' は GitHub に残っています。' : '') + 'ここからは、もう作れません。同じことを話すときは、言葉を写してから渡してください。</p>') + '<div class="tk-acts">' + tkBtn('tk-copy', '言葉を写して、書き直す', { id: t.id }) + (t.paste ? tkCopyButton(t) : '') + '</div>' + (t.paste ? tkPasteHtml(t) : ''));
   }
   if (t.making) return wrap(tkMakingHtml(t));
   if (t.made) return wrap(tkMadeHtml(t));
@@ -257,15 +261,15 @@ function tkOneHtml(t) {
   const mine = place.by === 'human';
   return wrap('<div class="tk-place"><b>種類:</b>' + head(w.label) + tkBtn('tk-more', open ? '閉じる' : '種類を替える', { id: t.id, attr: ' aria-expanded="' + open + '"' }) + '</div>'
     + (talkDoubt(t) ? '<p class="tk-sub" data-testid="talk-doubt">' + esc(talkDoubt(t)) + '</p>' : '') + (open ? tkChoicesHtml(t) : '')
-    + '<p class="tk-sub">' + esc(w.note) + '</p>'
+    + '<p class="tk-sub">' + esc(talkFirst(t).on ? tkFirstNote(t) : w.note) + '</p>'
     // 言葉と大きさの食い違い・できないという見立ては、AI の選んだ行き先についての言葉。人間が替えたあとは、食い違いを出さない
     + (mine ? '' : line(r.mismatch, 'talk-mismatch')) + (!open && r.cannot ? line('autopilot だけではできない見こみです: ' + r.cannot, 'talk-cannot-note') : '')
-    + (r.ask && (makes || !mine) ? line((makes ? 'AI が知りたいこと: ' : '') + r.ask, 'talk-ask') : '')
+    + (r.ask && (makes || !mine) && place.kind !== 'which' ? line((makes ? 'AI が知りたいこと: ' : '') + r.ask, 'talk-ask') : '')
     + (place.kind === 'send' && (r.targets || []).length ? '<p class="tk-sub" data-testid="talk-targets">' + lr(r.targets.map((n) => '#' + n).join('・')) + ' への返事に見えます</p>' : '')
-    + (makes && !mine && r.first ? '<p class="tk-sub" data-testid="talk-first">AI は、作る前に案を見せたほうがよいと見ました。案を見せる所はまだ無いので、このまま作るか、言い直してください。</p>' : '')
+    + (place.kind === 'which' ? tkAnswerHtml(t) : place.kind === 'vague' ? tkOptionsHtml(t) : place.kind === 'split' ? tkSplitHtml(t) + tkMarksHtml(t) : '')
     + tkSimilarHtml(t)
-    + (makes ? tkFormHtml(t) + tkMarksHtml(t) + (talkMake(t) || tkAddOf(t) ? tkMakeHtml(t) : tkTaskHtml(t)) : t.paste ? tkPasteHtml(t, true) : '')
-    + '<div class="tk-acts">' + (t.paste ? tkHandButtons(t) : tkMakeButtons(t)) + tkEnd(t) + '</div>' + (makes ? TK_READY : ''));
+    + (makes ? tkFormHtml(t) + tkFirstHtml(t) + tkMarksHtml(t) + (talkMake(t) || tkAddOf(t) ? tkMakeHtml(t) : tkTaskHtml(t)) : t.paste ? tkPasteHtml(t, true) : '')
+    + '<div class="tk-acts">' + (t.paste ? tkHandButtons(t) : place.kind === 'split' ? tkSplitButtons(t) : tkMakeButtons(t)) + (place.kind === 'vague' ? tkBtn('tk-stop', 'やめる', { id: t.id, op: true }) : tkEnd(t)) + '</div>' + (makes ? TK_READY : ''));
 }
 const tkIntroHtml = () => '<p class="tk-sub">このあと、AI が種類を見分けて、足りないことだけを聞きます。質問や、困っていることも書けます。</p><ul class="tk-intro" data-testid="talk-intro">'
   + talkIntro().map((x) => '<li><b>' + x.title + (x.notYet ? '<span class="kind a-hand">まだできない</span>' : '') + '</b><span>' + x.how + '</span><span>→ ' + x.to + '</span></li>').join('') + '</ul>';
@@ -286,6 +290,7 @@ function paintTalkForm(t) {
     if (unk) unk.hidden = !f.missing;
   }
   paintTalkMake(now);
+  paintTalkFirst(now);
   const line = tkEl('talkready');
   if (!line) return;
   const text = (tkAddOf(now) || talkMake(now) || talkTaskMake(now, Date.now()) || { why: '' }).why
@@ -401,6 +406,8 @@ async function openTalk(id, from) {
   if (id) tkFocus(); else tkEl('talkbox').focus();
   // 終えた話（似ているものの［見る］など）は、5 秒ごとの一覧に無い。次の読み直しを待たずに読む
   if (id && !getTalk(id)) { await syncTalk(); if (tkShown && tkOpen === id) tkFocus(); }
+  // 分けたものの様子と順番は、ほかの分を作ると変わる。1 つずつ続けて開くので、次の読み直しを待たない
+  else if (id && getTalk(id).family && await loadTalkLog()) { talkAll.forEach(putTalk); renderTalk(); }
 }
 function closeTalk() {
   if (!tkShown) return;
@@ -477,7 +484,7 @@ async function talkAction(act, b) {
   if (act === 'tk-show') { await openTalk(id, b); return; }
   if (act === 'tk-close') { closeTalk(); return; }
   if (act === 'tk-send') { sendTalk(b); return; }
-  if (act === 'tk-attach') { tkEl('talkfile').click(); return; }
+  if (act === 'tk-attach') { tkAttachTo = null; tkEl('talkfile').click(); return; }
   if (act === 'tk-unattach') { tkImages.splice(Number(b.dataset.i), 1); paintImages(); tkSaveImages(); tkEl('talkattach').focus(); return; }
   if (act === 'tk-new') { tkOpen = null; renderTalk(); tkEl('talkbox').focus(); return; }
   if (act === 'tk-more') { tkMore = tkMoreOpen(getTalk(id)) ? '-' + id : id; renderTalk(); return; }
@@ -488,7 +495,7 @@ async function talkAction(act, b) {
     if (await talkOp((o) => runOp({ op: 'talks/unknown', ...o }), id, { field: b.dataset.to }, { ok: () => '' })) tkFocus('f-' + b.dataset.to);
     return;
   }
-  if (act === 'tk-again') { await talkOp((o) => runOp({ op: 'talks/again', ...o }), id, {}, { ok: (j) => 'もう一度頼みました。めやすは ' + talkClock(j.talk.etaAt, Date.now()) + ' ごろです' }); return; }
+  if (act === 'tk-again') { await talkOp((o) => runOp({ op: 'talks/again', ...o }), id, {}, { ok: (j) => 'もう一度頼みました。めやすは ' + talkClock((j.talk.proposal || j.talk).etaAt, Date.now()) + ' ごろです' }); return; }
   if (act === 'tk-stop') { await talkOp((o) => runOp({ op: 'talks/stop', ...o }), id, {}, { ok: (j) => 'やめました。' + (j.talk.made ? '#' + j.talk.made.issue + ' は GitHub に残っています。' : (j.talk.adding ? '#' + j.talk.adding + ' に足した文か、選んだ画像が、GitHub に残っているかもしれません。' : 'GitHub には何も書いていません。')) + '前に話したことから探せます' }); return; }
   if (act === 'tk-redo') {
     const r = await talkOp((o) => runOp({ op: 'talks/close', ...o }), id, {}, { ok: () => '書いた言葉を戻しました。直して、もう一度渡してください' });
@@ -510,19 +517,19 @@ async function talkAction(act, b) {
     return;
   }
   if (['tk-task', 'tk-copytext', 'tk-copybody', 'tk-handed'].indexOf(act) >= 0) { await talkHandAction(act, b); return; }
-  await talkMakeAction(act, b);
+  if (!await talkShapeAction(act, b)) await talkMakeAction(act, b);
 }
 `;
 
 /** ページのイベントの断片（起動の所に差しこむ） */
 const TALK_EVENTS = String.raw`
 tkEl('talkbox').addEventListener('input', tkSaveBox);
-tkEl('talkfile').addEventListener('change', (e) => { addTalkImages(Array.from(e.target.files)).then(() => tkEl('talkattach').focus()); e.target.value = ''; });
+tkEl('talkfile').addEventListener('change', (e) => { const to = tkAttachTo; addTalkImages(Array.from(e.target.files), to).then(() => { if (to) tkFocus('tk-ansattach'); else tkEl('talkattach').focus(); }); e.target.value = ''; });
 tkEl('talkmodal').addEventListener('paste', (e) => {
   const files = Array.from((e.clipboardData && e.clipboardData.files) || []);
-  if (files.length) { e.preventDefault(); addTalkImages(files); }
+  if (files.length) { e.preventDefault(); addTalkImages(files, e.target.id === 'tkans' ? e.target.dataset.talk : null); }
 });
-tkEl('talkbody').addEventListener('input', (e) => { if (e.target.dataset.act === 'tk-field') talkFieldInput(e.target); else if (e.target.dataset.act === 'tk-word') talkWordInput(e.target); });
+tkEl('talkbody').addEventListener('input', (e) => { if (e.target.dataset.act === 'tk-field') talkFieldInput(e.target); else if (e.target.dataset.act === 'tk-word') talkWordInput(e.target); else if (e.target.dataset.act === 'tk-anstext') tkKeepAnswer(e.target.dataset.talk, e.target.value); });
 tkEl('talkbody').addEventListener('compositionstart', () => { tkComposing = true; });
 tkEl('talkbody').addEventListener('compositionend', () => { tkComposing = false; renderTalk(); });
 tkEl('talkq').addEventListener('input', renderTalkRows);

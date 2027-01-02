@@ -46,15 +46,15 @@ function talkPlaceWords(place) {
         answer: ['質問', 'ここで答えることは、まだできません。' + host],
         send: ['作業への返事', 'ここから作業に送ることは、まだできません。' + host],
         unsure: ['行き先を決められません', 'AI には、どれか決められませんでした。' + host + '種類を替えることもできます。'],
-        which: ['先に聞きたいこと', '何のことかが分かると、行き先を決められます。言い直すか、種類を替えてください。'],
-        vague: ['案を出してもらう', 'まだ形が決まっていないようです。したいことが決まっていれば、言い直すか、種類を替えてください。'],
-        split: ['2 つ以上の頼み', '頼みが 2 つ以上あるようです。1 つずつ言い直すか、種類を替えて 1 つにまとめてください。'],
+        which: ['先に聞きたいこと', '何のことかが分かると、行き先を決められます。答えると、AI がもう一度読みます。'],
+        vague: ['案を出してもらう', 'まだ形が決まっていないようです。近い案を選ぶと、足りないことだけを聞きます。'],
+        split: ['2 つ以上の頼み', '頼みが 2 つ以上あるようです。分けると、それぞれに合った聞き方ができます。'],
     }[talkPlaceKey(place)];
     return { label: words[0], note: words[1] };
 }
 
 /**
- * 替えられる先（画面に出す順）。「答える」「いまの作業に送る」は、できるようになるまで出さない（I1）。
+ * 替えられる先（画面に出す順）。人間が替えたあとは、AI が聞いたこと・出した案・分けた形にも戻れる。「答える」「いまの作業に送る」は、できるようになるまで出さない（I1）。
  * AI が autopilot でできないと見たものは、EPIC とホストのほかを、理由を付けて替えられない形にする（D1・D72）。
  * @returns {{key:string, label:string, ok:boolean, why:string}[]}
  */
@@ -71,9 +71,11 @@ function talkChoices(t) {
         const first = r.second === 'small' && r.form === 'bug' ? 'bug' : r.second === 'answer' || r.second === 'send' ? 'host' : r.second;
         if (keys.indexOf(first) >= 0) keys = [first].concat(keys.filter((k) => k !== first));
     }
+    const back = t.picked && ['which', 'vague', 'split'].indexOf(r.kind) >= 0 ? r.kind : null;
+    if (back) keys.push(back);
     return keys.filter((k) => k !== now).map((key) => {
-        const ok = !r.cannot || key === 'epic' || key === 'host';
-        return { key, label: talkPlaceWords(key === 'bug' ? { kind: 'small', form: 'bug' } : { kind: key }).label, ok, why: ok ? '' : 'autopilot ではできないため、選べません: ' + r.cannot };
+        const ok = !r.cannot || key === 'epic' || key === 'host' || key === back;
+        return { key, label: talkPlaceWords(key === 'bug' ? { kind: 'small', form: 'bug' } : { kind: key }).label + (key === back ? 'に戻る' : ''), ok, why: ok ? '' : 'autopilot ではできないため、選べません: ' + r.cannot };
     });
 }
 
@@ -85,6 +87,14 @@ function talkDoubt(t) {
     return 'AI は「' + label + '」とも迷いました。' + (r.second === 'answer' || r.second === 'send' ? 'いまは、選ぶとホストに貼る文になります。' : '違っていたら、替えてください。');
 }
 
+/** 欄の AI の案。選んだ案・1 つにまとめた頼みからは「何をする」だけが分かる */
+function talkAiFields(t) {
+    const r = t.reply || {};
+    if (t.chosen) return { what: t.chosen.what };
+    if (r.kind === 'split') return { what: r.parts.map((p) => p.title).join('。') };
+    return r.fields || {};
+}
+
 /**
  * 聞く欄と、いまの中身。人間が書いたものが先で、無ければ AI の案。
  * @returns {{name:string, label:string, hint:string, value:string, unknown:boolean, missing:boolean}[]}
@@ -93,7 +103,7 @@ function talkFields(t) {
     const place = talkPlace(t);
     if (!place) return [];
     const mine = t.fields || {};
-    const ai = (t.reply && t.reply.fields) || {};
+    const ai = talkAiFields(t);
     return talkFieldDefs(place.kind, place.form).map((d) => {
         const value = typeof mine[d[0]] === 'string' ? mine[d[0]] : ai[d[0]] || '';
         const empty = !value.trim();
@@ -114,6 +124,49 @@ function talkReady(t) {
     return { ok: live && fields.length > 0 && !missing.length && !marks, makes: fields.length > 0, missing, marks };
 }
 
+/** 「AI も意見して」「提案して」と書いてあるか（H18）。AI がほかの種類と見たあと、小さなタスクに替えたときにも使う（D78） */
+function talkAsks(t) {
+    return /意見(?:を|も)?(?:して|ください|下さい|聞かせて|ほしい|欲しい)|提案(?:を|も)?(?:して|ください|下さい)/.test(String(t.text || ''));
+}
+
+/** 案を頼んだときの欄の中身。あとで直したかを比べる（D63） */
+function talkBasis(t) {
+    return JSON.stringify(talkFields(t).map((f) => [f.name, f.value.trim()]));
+}
+
+/**
+ * 「作る前に案を見せる」の様子（D38・D63）。小さなタスクと定期タスクだけ。EPIC は、設計で必ず案を見せる。
+ * @returns {{can:boolean, on:boolean, state:string, ready:boolean, text:string, edited:boolean}} state は none・reading・late・read。
+ *   ready は、案のことで作るのを止めないか。text は「よい」とする案（on で、読めたときだけ）
+ */
+function talkFirst(t) {
+    const place = talkPlace(t);
+    const can = Boolean(place) && (place.kind === 'small' || place.kind === 'task') && ['done', 'stopped', 'closed'].indexOf(t.state) < 0;
+    const on = can && (typeof t.first === 'boolean' ? t.first : Boolean((t.reply && t.reply.first) || talkAsks(t)));
+    const p = on && t.proposal ? t.proposal : null;
+    const read = Boolean(p) && p.state === 'read';
+    return { can, on, state: p ? p.phase || p.state : 'none', ready: !on || read, text: read ? p.text : '', edited: read && p.basis !== talkBasis(t) };
+}
+
+/** 案を待っていて押せないわけ。止めないときは空 */
+function talkFirstWhy(t) {
+    const f = talkFirst(t);
+    return f.ready ? '' : f.state === 'none' ? '「案を見せてもらう」を押すと、AI が案を書きます' : '案を待っています。「案を待たない」を選ぶと、待たずに進められます';
+}
+
+/**
+ * 気持ちだけの話に AI が出した案（D36・D78）。選べないものには理由を付ける（D1）。
+ * @returns {{n:number, title:string, what:string, label:string, ok:boolean, why:string}[]}
+ */
+function talkOptions(t) {
+    const r = t.reply;
+    if (!r || r.kind !== 'vague') return [];
+    return r.options.map((o, n) => {
+        const ok = !r.cannot || o.kind === 'epic';
+        return { n, title: o.title, what: o.what, label: talkPlaceWords({ kind: o.kind }).label, ok, why: ok ? '' : 'autopilot ではできないため、選べません: ' + r.cannot };
+    });
+}
+
 /** 話した言葉。画像だけのときの言葉は D8 */
 function talkText(t) {
     return String(t.text || '').trim() || '（画像だけ）';
@@ -128,19 +181,22 @@ function talkDeskRow(t) {
     const title = talkText(t).slice(0, 200);
     if (t.phase === 'late') return { title, now: '話したことを、AI がまだ読み終わっていません', late: true, ready: false };
     if (t.phase !== 'read' || t.making) return null;
+    const first = talkFirst(t);
+    if (!t.made && first.state === 'late') return { title, now: '頼んだ案が、まだ返ってきていません', late: true, ready: false };
+    if (!t.made && first.state === 'reading') return null; // AI の番
     if (t.made) return { title, now: '#' + t.made.issue + ' はできました。続きを押すと、並びに入ります', late: false, ready: true };
     const place = talkPlace(t);
     const r = talkReady(t);
     if (t.paste) return { title, now: talkPlaceWords(place).label + ' · 文をコピーして、ホストの Claude に渡す', late: false, ready: true, host: true };
     if (t.opening && place.kind === 'task') return { title, now: '定期タスク · GitHub で作るのを待っています', late: false, ready: true };
-    const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
+    const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : place.kind === 'vague' ? '近い案を選んでください' : place.kind === 'split' ? '分けてよいか決めてください' : first.state === 'read' ? '案が返りました。よいか決めてください' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
     return { title, now: talkPlaceWords(place).label + (more ? ' · ' + more : ''), late: false, ready: r.ok };
 }
 
 /** 様子の札 */
 function talkState(t) {
     const words = { reading: ['読んでいます', 'ai'], late: ['読み終わっていません', 'human'], read: ['決めるのを待っています', 'human'], done: ['済みました', 'done'], stopped: ['やめました', 'idle'], closed: ['言い直しました', 'idle'] };
-    const w = words[t.phase || t.state] || words.read;
+    const w = talkFirst(t).state === 'reading' ? ['案を待っています', 'ai'] : t.result && t.result.kind === 'split' ? ['分けました', 'done'] : words[t.phase || t.state] || words.read;
     return { label: w[0], tone: w[1] };
 }
 
@@ -178,9 +234,9 @@ function talkIntro() {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const TALK_CLIENT_FNS = [talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkFields, talkReady, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro];
+const TALK_CLIENT_FNS = [talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkAiFields, talkFields, talkReady, talkAsks, talkBasis, talkFirst, talkFirstWhy, talkOptions, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro];
 
 module.exports = {
-    talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkFields, talkReady, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro,
+    talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkAiFields, talkFields, talkReady, talkAsks, talkBasis, talkFirst, talkFirstWhy, talkOptions, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro,
     TALK_CLIENT_FNS,
 };

@@ -79,6 +79,7 @@ paths:
 | `src/talk-public.js` / `src/image-clean.js` | 話したことのうち GitHub に出る文・公開しない言葉の印・画像の選び / 画像から位置などを落とす**純粋関数**（#6134） | 画面が見せる文と daemon が書く文を別々に組み立てない。人間の言葉は `talkQuote` を通す。埋め込む関数に `<!--` を生で書かない |
 | `src/talk-make.js` / `src/monitor-talk-make-view.js` | GitHub に作る順番と、書く直前の言葉の見直し / 窓の確かめる所 | 始めてよい形にするのは最後の 1 歩だけ。1 歩ごとに置き場へ書く。見直せなかったら書かない。話した言葉をログ・プロセスの引数に出さない |
 | `src/talk-similar.js` / `src/talk-add.js` | 似たものの様子・足せるか・本文への足し方・書いたあとの確かめの**純粋関数** / EPIC の本文に足す順番（#6135） | 様子の見分けを別に作らない（`flowStage`・`hasAgreementLine` を使う）。足せるかを板だけで決めて書かない（書く直前に読み直す）。もとの本文を変えない。書いたあとの確かめを省かない |
+| `src/talk-split.js` / `src/talk-propose.js` / `src/monitor-talk-shape-view.js` | 頼みを分ける・分けたものの順番の**純粋関数** / 作る前の案の**純粋関数** / 窓のうち、聞く・案から選ぶ・分ける・案を先に見る所（#6140） | 分けたものの `split.whole`（言葉の全部）を、公開する文・AI の材料に入れない。案を待たせるかの判断を別に書かない（`talkFirst` を通す） |
 | `src/talk-task.js` / `src/talk-task-io.js` / `src/talk-host.js` / `src/monitor-talk-hand-view.js` | 定期タスクの予定の読み方と本文の**純粋関数** / 作る画面の URL と、人間が作ったタスクとの結び付け / ホストの Claude に貼る文の**純粋関数** / 窓の見た目（#6138） | Bot の名義でタスクを作らない。読めない予定を近いものに替えない。書き手を確かめる前に話と結ばない。置いてある `paste` を作り直さない |
 | `src/monitor-task-last.js` / `src/monitor-task-last-view.js` | タスクの最後に人間かホストがすることの中身・貼る文の**純粋関数**（モニターへ埋め込む） / 窓の見た目（#6138） | 🙋 を使わない（無いことがゴーサイン）。見えていない回を済みにしない |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |

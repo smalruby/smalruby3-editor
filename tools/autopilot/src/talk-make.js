@@ -15,7 +15,7 @@ const path = require('path');
 const { phaseSettings } = require('./settings');
 const { AUTOPILOT_LABEL, HITL_LABEL, EPIC_STAGE_FIELD, EPIC_STAGE_DESIGN, workerLaunchEnv, sanitizeForSurface, isAutopilotMarkerComment } = require('./phases');
 const { cleanImage } = require('./image-clean');
-const { talkPlace, talkReady } = require('./monitor-talk');
+const { talkPlace } = require('./monitor-talk');
 const P = require('./talk-public');
 const T = require('./talk');
 const S = require('./talk-similar');
@@ -63,7 +63,7 @@ async function checkPublicText(cfg, text, okWords, deps = {}) {
 async function findSimilar(t, { cfg, state, io }, deps = {}) {
     const github = await io.readGithub(cfg, state);
     if (!github.ok) throw new Error('github not readable');
-    const { plain } = publicOf(t, cfg);
+    const { plain } = publicOf(t, cfg, state);
     const found = await askRules(cfg, 'talk-similar.md', { text: plain, epics: github.epics, small: github.small }, (out) => S.readSimilarCheck(out, github), deps);
     // AI が読んだ話なら、前に話したことは、そのときに比べてある
     const talks = t.reply ? [] : T.addUnshownSimilar({ similar: [] }, t, state.talkStore.list(), []).similar;
@@ -201,9 +201,9 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
     try {
         if (!t.made) {
             const place = talkPlace(t);
-            const doc = publicOf(t, cfg);
+            const doc = publicOf(t, cfg, state);
             if (!place || !['epic', 'small'].includes(place.kind)) refused = no(400, 'not makeable', 'この種類では作れません。');
-            else if (!talkReady(t).ok) refused = no(400, 'not ready', '空いている欄か、どうするか選んでいない言葉があるので、まだ作れません。');
+            else if (!P.talkMake(t).ok) refused = no(400, 'not ready', `まだ作れません。${P.talkMake(t).why}`);
             else if (body.title !== doc.title || body.text !== doc.body) refused = no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。', true);
             else if (doc.body.length > BODY_MAX) refused = no(400, 'too long', '文が長すぎて、GitHub に出せません。欄を短くするか、言い直して短くしてください。');
             if (refused) return refused;
