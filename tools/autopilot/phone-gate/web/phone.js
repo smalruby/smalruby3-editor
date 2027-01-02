@@ -11,6 +11,10 @@ let firstTime = false;
 let learnedBefore = 0; // 待ちはじめたときの、覚えた日時（覚えていなければ 0）
 let timer = 0;
 let turn = 0;
+// 返事を待つ長さ（#6202）。Mac が寝た・電波が弱いときは、切れたと分からないまま返事だけが来ない。決めた訳は docs/autopilot/phone-gate.md の「返事を待つ長さ」
+const READ_LIMIT_MS = 8000; // すぐ返るもの（1 回だけの番号・番の一覧・開けるか）
+const WORK_LIMIT_MS = 70000; // Mac が GitHub を読み書きするもの。中継がモニターを待つ 60 秒（monitor-link.js）より長くする
+const CALL_MS = 5000; // 長く待つあいだ、中継に声をかける間
 let unread = ''; // まだ Mac に届いていない QR コードの文字（つながらなかったら、もう一度送る）
 
 const SCREENS = {
@@ -59,18 +63,45 @@ async function readKeys(make) {
     return get();
 }
 
+/** 送って、返事を最後まで読む。limit を過ぎたら投げる。stop を渡すと、外からもやめられる */
+async function ask(path, options, limit, stop = new AbortController()) {
+    const end = setTimeout(() => stop.abort(), limit);
+    try {
+        return await (await fetch(path, { ...options, signal: stop.signal })).json();
+    } finally {
+        clearTimeout(end);
+    }
+}
+const readNonce = () => ask('/api/nonce', {}, READ_LIMIT_MS);
+
+/** 時間のかかるものを待つ。GitHub が遅いだけか、つながりが止まったのかを見分けるため、待つあいだ中継に声をかけ、返事が無ければやめる */
+async function askWork(path, options) {
+    const stop = new AbortController();
+    let timer = 0;
+    let waiting = true;
+    const call = () => {
+        if (waiting) timer = setTimeout(() => readNonce().then(call, () => stop.abort()), CALL_MS);
+    };
+    call();
+    try {
+        return await ask(path, options, WORK_LIMIT_MS, stop);
+    } finally {
+        waiting = false;
+        clearTimeout(timer);
+    }
+}
+
 /** 署名を付けて送る。1 回だけの番号が古くなっていたら、1 回だけやり直す */
 async function send(path, data, keys) {
     const jwk = await crypto.subtle.exportKey('jwk', keys.publicKey);
     const body = JSON.stringify({ ...data, publicKey: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y } });
+    const quick = path !== '/api/monitor' || data.door === 'GET /board';
     for (let i = 0; ; i++) {
-        const { nonce } = await (await fetch('/api/nonce')).json();
+        const { nonce } = await readNonce();
         const text = await signedText({ method: 'POST', path, host: location.host, nonce, body });
         const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, new TextEncoder().encode(text));
-        const res = await fetch(path, {
-            method: 'POST', headers: { 'content-type': 'application/json', 'x-phone-nonce': nonce, 'x-phone-sign': b64(sig) }, body,
-        });
-        const out = await res.json();
+        const options = { method: 'POST', headers: { 'content-type': 'application/json', 'x-phone-nonce': nonce, 'x-phone-sign': b64(sig) }, body };
+        const out = quick ? await ask(path, options, READ_LIMIT_MS) : await askWork(path, options);
         if (out.state !== 'retry' || i) return out;
     }
 }

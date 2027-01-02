@@ -536,3 +536,203 @@ test('きのう書いた答えは、日も付けて聞く', async () => {
     const d = new Date(START);
     assert.ok(p.text().includes(`${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:`), p.text());
 });
+
+// ---- 返事が来ないまま（#6202）。待つのをやめるまでの時間は phone-wait.test.js ----
+/** 次の 1 回だけ、届いたあとの返事を止める。@returns {(r?: Error) => void} 離す */
+function hold(mon, door) {
+    const real = mon.send;
+    let free;
+    const gate = new Promise((ok) => { free = ok; });
+    mon.send = async (body) => {
+        if (body.door !== door) return real(body);
+        mon.send = real;
+        const out = await real(body);
+        const e = await gate;
+        if (e) throw e;
+        return out;
+    };
+    return free;
+}
+const hhmm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+test('J9: 質問の画面でも、切れたら何時何分の様子かを出す', async () => {
+    const { mon, p } = await start();
+    await write(p);
+    mon.up = false;
+    await p.poll();
+    assert.ok(p.text().includes(`見えているのは ${hhmm(START)} の様子です。`), p.text());
+});
+
+test('送っているあいだは「送っています」と出す。待つのをやめると「まだ送れていません」と、つなぎ直す・GitHub で答えるが出る', async () => {
+    const { mon, p } = await start();
+    await write(p);
+    assert.ok(!p.text().includes('送っています'));
+    const free = hold(mon, 'POST /answer');
+    await p.press('答えて、先へ進める');
+    assert.match(p.text(), /送っています/);
+    await p.poll();
+    assert.match(p.text(), /送っています/, '読み直しても消えない');
+    await p.run('0', free(new Error('timeout')));
+    for (const w of ['まだ送れていません', 'つなぎ直して送る', 'GitHub で答える']) assert.ok(p.text().includes(w), w);
+    await p.poll();
+    assert.equal(mon.got.length, 1, '本当は届いていた答えを、もう一度は届けない');
+    assert.match(p.text(), /答えを受け取りました/);
+});
+
+test('J8: 待つのをやめたあとで、daemon がまだ書いている途中でも、つながると 1 回だけ届く', async () => {
+    const { mon, p } = await start();
+    await write(p);
+    let wrote;
+    const real = mon.store.get;
+    const slow = new Promise((ok) => { wrote = ok; });
+    const got = [];
+    const post = (body) => answerOnce({ store: mon.store, onProceed: async (n) => { got.push(n); await slow; return { status: 200, body: {} }; } }, body);
+    const send = mon.send;
+    let first = true;
+    mon.send = async (body) => {
+        if (body.door !== 'POST /answer' || !body.data.proceed) return send(body);
+        const reply = post(JSON.parse(JSON.stringify(body.data)));
+        if (first) { first = false; throw new Error('timeout'); } // 受けたあとで、返事が来ない
+        const r = await reply;
+        return { state: 'ok', status: r.status, data: r.body };
+    };
+    await p.press('答えて、先へ進める');
+    await p.poll();
+    assert.match(p.text(), /まだ送れていません/, '書いている途中は、二重に受けない');
+    wrote();
+    await p.poll();
+    await p.poll();
+    assert.equal(got.length, 1);
+    assert.match(p.text(), /答えを受け取りました/);
+    assert.equal(p.local.map.size, 0);
+    assert.equal(mon.store.get, real);
+});
+
+test('［つなぎ直して送る］・［もう一度つなぐ］は、待つあいだ押せない形にし、だめなら戻す', async () => {
+    const { mon, p } = await start();
+    await write(p);
+    mon.up = false;
+    await p.press('答えて、先へ進める');
+    const free = hold(mon, 'GET /board');
+    mon.up = true;
+    await p.press('つなぎ直して送る');
+    assert.equal(p.find('button', '送っています…').disabled, true);
+    mon.up = false;
+    await p.run('0', free(new Error('timeout')));
+    assert.equal(p.find('button', 'つなぎ直して送る').disabled, false);
+    await p.press('番の一覧へ');
+    mon.up = true;
+    const again = hold(mon, 'GET /board');
+    await p.press('もう一度つなぐ');
+    assert.equal(p.find('button', 'つないでいます…').disabled, true);
+    await p.run('0', again(new Error('timeout')));
+    assert.equal(p.find('button', 'もう一度つなぐ').disabled, false);
+});
+
+test('J9: 確認の画面でも、切れたら帯の下に、いつの様子かと、つなぎ直す道・GitHub を出す。つながると消えて 1 回だけ届く', async () => {
+    const { mon, p, draft, press } = await look();
+    const bar = () => p.page.document.getElementById('relviewoff');
+    assert.equal(bar().hidden, true);
+    await draft();
+    await p.later();
+    mon.up = false;
+    await p.poll();
+    assert.ok(bar().textContent.includes(`つながっていません。見えているのは ${hhmm(START)} の様子です。`), bar().textContent);
+    for (const w of ['もう一度つなぐ', 'GitHub で答える']) assert.ok(bar().textContent.includes(w), w);
+    await press();
+    for (const w of ['まだ送れていません', 'つなぎ直して送る', 'GitHub で答える']) assert.ok(bar().textContent.includes(w), `${w}: ${bar().textContent}`);
+    mon.up = true;
+    for (let i = 0; i < 3; i++) await p.poll();
+    assert.equal(mon.reviews.length, 1);
+    assert.equal(bar().hidden, true);
+    mon.up = false;
+    await p.run('closeReleaseView()');
+    await p.poll();
+    assert.equal(bar().hidden, true, '閉じたあとは出さない');
+});
+
+test('切れたと分かったら、残りの答えを 1 つずつ試さない（つながらない時間が、答えの数だけ延びない）', async () => {
+    const { mon, p } = await start();
+    mon.ask(1, 6);
+    await p.poll();
+    for (const n of [5, 6]) {
+        await p.run(`openAsk(${n})`);
+        await p.press('案A');
+        mon.up = false;
+        await p.press('答えて、先へ進める');
+        await p.press('番の一覧へ');
+        if (n === 5) { await p.run(`keepPut('answer', 5, { ...keepGet('answer', 5) }); online = true`); }
+    }
+    const real = mon.send;
+    mon.doors.length = 0;
+    mon.up = true;
+    mon.send = async (body) => { if (body.door === 'POST /answer') mon.up = false; return real(body); };
+    await p.poll();
+    assert.equal(mon.doors.filter(([d]) => d === 'POST /answer').length, 1);
+});
+
+test('確認の画面の絵は 2 枚ずつ読む（一度に頼むと、ほかの通信が順番待ちになり、つながっているのに「返事が無い」とまちがえて絵が欠ける）。閉じたら、残りは頼まない', async () => {
+    const { mon, p } = await look();
+    const real = mon.send;
+    const waiting = [];
+    mon.send = (body) => (body.door === 'GET /release-check/shot' ? new Promise((ok) => { waiting.push(() => ok({ state: 'ok', status: 200, data: { type: 'image/png', base64: 'AA==' } })); }) : real(body));
+    p.page.pics = [];
+    await p.run("document.getElementById('relviewframe').contentWindow.postMessage = (m) => { if (m.type === 'phone:shot') pics.push(m.url); }");
+    const want = (n) => p.run(`for (let i = 0; i < ${n}; i++) frameMessage({ source: document.getElementById('relviewframe').contentWindow, data: { type: 'phone:shot', src: '/release-check/shot?issue=7&file=' + i } }); 0`); // 終わりの 0: 絵の返事を待たない
+    await want(7);
+    let asked = 0;
+    while (waiting.length) {
+        assert.ok(waiting.length <= 2, `同時に ${waiting.length} 枚`);
+        asked += 1;
+        waiting.shift()();
+        await p.run('0');
+    }
+    assert.equal(asked, 7);
+    assert.deepEqual([p.page.pics.length, p.page.pics.every((u) => u.startsWith('data:image/png'))], [7, true]);
+    await want(7);
+    await p.run('closeReleaseView()');
+    for (const free of waiting.splice(0)) free();
+    await p.run('0');
+    assert.equal(waiting.length, 0);
+});
+
+test('切れたまま別の確認の画面を開くと、［つなぎ直して送る］は、いま開いている画面の答えを送る', async () => {
+    const { mon, p, draft, press } = await look();
+    await draft();
+    await p.later();
+    mon.up = false;
+    await press();
+    await p.run("keepPut('look', 8, keepGet('look', 7)); relViewIssue = 8; tellView()");
+    mon.send = () => new Promise(() => {});
+    const bar = p.page.document.getElementById('relviewoff');
+    bar.kids.flatMap((k) => k.kids).find((b) => b.textContent === 'つなぎ直して送る').on.click();
+    assert.deepEqual([await p.run('pressed.has(7)'), await p.run('pressed.has(8)')], [false, true]);
+});
+
+test('残した確認の答えを送る途中で切れても、もう届いていた分の画面は「受け取りました」に替わる', async () => {
+    const { mon, p, draft, press } = await look();
+    await draft();
+    await p.later();
+    mon.up = false;
+    await press();
+    await p.run("closeReleaseView(); for (const n of [8, 9]) keepPut('look', n, { ...keepGet('look', 7), id: 'x' + n }); openLook(7)");
+    assert.match(p.text(), /まだ送れていません/);
+    mon.up = true;
+    const real = mon.send;
+    const id = await p.run("keepGet('look', 7).id");
+    mon.send = async (body) => {
+        if (body.door !== 'GET /board') throw new Error('offline');
+        const out = await real(body);
+        out.data.deliveredAnswers = [{ issue: 7, round: 5, ids: [id] }];
+        return out;
+    };
+    await p.poll();
+    assert.match(p.text(), /答えを受け取りました/);
+});
+
+test('待つボタンは、途中で失敗しても、押せる形に戻る', async () => {
+    const { p } = await start();
+    const b = await p.run("waitButton('', 'つなぐ', 'つないでいます…', async () => { throw new Error('x'); })");
+    await assert.rejects(b.on.click());
+    assert.deepEqual([b.disabled, b.textContent], [false, 'つなぐ']);
+});
