@@ -121,6 +121,12 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
   検証・コメント・ラベルは daemon が行う（`release-answer-job.js`）。
 - 作業フォルダは repo の `tmp/` の中にする。OS の一時フォルダでは、Claude が信用の確認を出して終わる。
 
+## モニターから頼む設計の job（design）
+
+- `autopilot-design` も Issue に属さない job（`AUTOPILOT_ISSUE=0`）。`PHASE_BY_COMMAND`・`phaseForItem` に足さない（AI Status の選択肢が要らない形を保つ）。
+- 設計の決まりを手順書に写さず、`.claude/skills/epic-design/` を指す。段を足すときは、契約 §2.7・`design.js` の `DRAFT_KEYS`・手順書を対で直す。
+- 検証の場面を書く `autopilot-design-scenes` に、EPIC の番号・答え・試作・流した結果を渡さない（環境変数・材料・worktree・手順書のどれにも。`design-verify-io.test.js` が見張る）。
+
 ## 現在地を作る job（current-status）
 
 - `autopilot-current-status` は **Issue に属さない割り込み型の job**（`AUTOPILOT_ISSUE=0`）。`PHASE_BY_COMMAND` に
