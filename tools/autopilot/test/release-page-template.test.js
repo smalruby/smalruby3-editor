@@ -1344,6 +1344,19 @@ test('小さな PR: 見る点に答えて送れる。前に［よい］と答え
     const t = areas(p.card('R1'))[0]; t.value = '字が小さい'; t.oninput();
     assert.equal(send().disabled, false);
 });
+test('小さな PR: 「develop のプレビューで撮った」は、前の画面の絵が 1 枚でもあるときだけ書く。変わる理由と本番に出る時は、いつも書く（#6191）', async () => {
+    const pic = { shots: [{ src: shotUrlOf('a.png'), caption: '' }], version: 'a1b2c3d', why: '' };
+    const none = (why) => ({ shots: [], version: null, why });
+    const fresh = none('前の画面は、もともとありません（新しい画面）'); const failed = none('前の画面は、撮れませんでした（ログインできない）'); const yet = none('まだ撮れていません（AI が、前の画面をまだ置いていない）');
+    for (const [name, r1, r2, shown] of [['全部に絵', pic, pic, true], ['1 つ目だけ', pic, fresh, true], ['2 つ目だけ', failed, pic, true], ['もともと無い', fresh, fresh, false], ['撮れなかった', failed, failed, false], ['まだ', yet, yet, false], ['訳が混ざる', fresh, yet, false]]) {
+        const o = smallPr(); o.monitor.points.R1.agreed = r1; o.monitor.points.R2.agreed = r2;
+        const why = (await hosted(o)).box('release-page-small-why').textContent;
+        assert.equal(why, '変わる理由: 1 行を足す（授業の時間の外に本番に出る）。' + (shown ? '前の画面は、develop のプレビューで撮ったものです。' : ''), name);
+    }
+    const epic = await hosted();
+    assert.equal(epic.box('release-page-small-why'), undefined, 'EPIC の画面には出さない');
+    assert.ok(!epic.text().includes('develop のプレビュー'));
+});
 test('小さな PR: 直したあとは、前の画面・直す前・直したあとの 3 つが並ぶ（D10）', async () => {
     const o = smallPr(); const shot = (n) => ({ src: shotUrlOf(n), caption: '', round: 1, version: 'a1b2c3d' });
     o.monitor.points.R1 = { ...o.monitor.points.R1, chip: '直した所', fixed: true, before: { shots: [shot('b.png')], version: 'a1b2c3d', why: '' }, talk: [SAID, AI()] };

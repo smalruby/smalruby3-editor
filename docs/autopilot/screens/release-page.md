@@ -28,7 +28,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版。その PR は EPIC を閉じないので Issue からはたどれず、daemon が覚えた番号（`epic-topic-prs.json`。全部 OK のあとは確かめた PR）で、板を読む 1 回の問い合わせに足して読む（板の行の `topicPr`）。番号が分からない EPIC では「いま読めません」と出し、版を確かめずに答えを受ける | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す。閉じると、開いた絵のボタンにフォーカスが戻る（画面は動かない） | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
 | 前の画面といまの画面 | 小さな PR（[`../small-pr-check.md`](../small-pr-check.md)）のとき。「合意した絵」の代わりに、撮った版を付けた前の画面が並ぶ。無いときは「もともとありません」「撮れませんでした」の訳と、プレビューを開く入口。直したあとは、前の画面・直す前・直したあとの 3 つ。題は「画面の確認: 」 | `release-page-pair` |
-| 変わる理由 | 小さな PR のとき。理由・いつ本番に出るか・前の画面をどこで撮ったか | `release-page-small-why` |
+| 変わる理由 | 小さな PR のとき。理由・いつ本番に出るか。前の画面をどこで撮ったかは、前の画面の絵が 1 枚でもあるときだけ | `release-page-small-why` |
 | AI が確かめた画面 | 「AI が確かめる」小さな PR のとき。前の画面といまの画面だけが並び、答える所は無い。答えたいときは、作業机で画面の確認に替える | `release-page-pair` |
 | 認める（小さな PR） | 全部［よい］のあと。EPIC と同じ 3 つの文・［GitHub を開く］・［まだ出さない］。違うのは、PR に直接書いて直させたときの AI の一言が出ることと、理由が PR に残ること（[決まり](../small-pr-check.md#認める)） | `release-page-approve`・`release-page-approve-reply` |
 | 新しい Issue にする | 小さな PR が終わったあとに、送っていない書きかけが残っているとき。押すと、その言葉で Issue を作る。できると番号とリンクが出る | `release-page-new-issue`・`release-page-made` |

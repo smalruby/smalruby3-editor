@@ -1388,7 +1388,9 @@ function renderHosted(app, d) {
   // 「認める」では、GitHub を開く口を［GitHub を開く］の 1 つだけにする（B10）
   if (d.prNumber && !approving) links.append(link(d.prUrl, (HOSTED.small ? 'PR #' : 'topic → develop の PR #') + d.prNumber));
   if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, (HOSTED.small ? 'Issue #' : 'トラッカー #') + d.epic));
-  if (HOSTED.small && !over) { const w = linked('p', 'small muted', '変わる理由: ' + HOSTED.small.reason + '（' + HOSTED.small.when + '）。前の画面は、develop のプレビューで撮ったものです。'); w.dataset.testid = 'release-page-small-why'; app.append(w); }
+  // 前の画面が訳だけのときに撮った場所を書くと、訳と食い違う（#6191）
+  const shotBefore = Object.values(HOSTED.points || {}).some((x) => x.agreed.shots.some(shotSrc));
+  if (HOSTED.small && !over) { const w = linked('p', 'small muted', '変わる理由: ' + HOSTED.small.reason + '（' + HOSTED.small.when + '）。' + (shotBefore ? '前の画面は、develop のプレビューで撮ったものです。' : '')); w.dataset.testid = 'release-page-small-why'; app.append(w); }
   if (approving) renderApprove(app);
   if (over || approving) leftoverBox(app, over);
   app.append(links);
