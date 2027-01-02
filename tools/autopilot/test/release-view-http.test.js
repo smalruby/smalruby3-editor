@@ -155,6 +155,17 @@ test('モニター: ⋯ から claude.ai の確認ページと、確認の結果
     const paused = monitorPage(item({ aiStatus: 'Awaiting Continuation' })).menu(7);
     for (const t of ['確認の画面を開く', `href="${PAGE}"`, '確認ページの答えを AI に渡す']) assert.ok(paused.includes(t), t);
 });
+test('モニター: claude.ai へのリンク（窓の上・⋯・画面の中）は、行き先が https://claude.ai/ のときだけ出す（#6351）', async () => {
+    for (const [url, shown] of [[PAGE, true], ['https://evil.example/artifact/abc', false], ['https://claude.ai.evil.example/abc', false], ['https://claude.ai@evil.example/abc', false]]) {
+        const p = monitorPage(item({ releasePageUrl: url }));
+        assert.strictEqual(p.menu(7).includes('確認ページを開く'), shown, `⋯ ${url}`);
+        assert.strictEqual(p.menu(7).includes(url), shown, url);
+        await p.go(7, null);
+        assert.deepStrictEqual([p.el('relviewpage').hidden, p.el('relviewpage').href], [!shown, shown ? url : '#'], `窓 ${url}`);
+        const d = dataOf((await world({ item: { releasePageUrl: url } }).view()).html);
+        assert.strictEqual(d.monitor.pageUrl, shown ? url : null, `画面の中 ${url}`);
+    }
+});
 test('窓の iframe は、モニターの合言葉に届かない（allow-same-origin を付けない）', () => {
     const tag = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<iframe'), MONITOR_HTML.indexOf('</iframe>'));
     assert.match(tag, /sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/);

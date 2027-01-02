@@ -2389,7 +2389,7 @@ function openRowMenu(anchor, issue) {
   // 人間の番なら、claude.ai のページを作れなかった確認でも、画面は見られる
   const checking = Boolean(wait && wait.release) || Boolean(it.aiStatus === 'Release Check' && it.releasePageUrl);
   if (checking) entries.push({ label: '🖼 確認の画面を開く', act: () => openReleaseView(issue) });
-  if (checking && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
+  if (checking && claudeHref(it.releasePageUrl) !== '#') entries.push({ label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
   // 分解案の確認待ちの EPIC（#2768）は、分解案のコメントのある Issue を開けるようにする
   const fyw = findForYou(issue);
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });

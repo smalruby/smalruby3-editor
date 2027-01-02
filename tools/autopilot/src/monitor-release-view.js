@@ -32,13 +32,13 @@ const RELEASE_VIEW_HTML = `<div id="relview" role="dialog" aria-modal="true" ari
 
 /**
  * 窓のスクリプトのうち、モニターと iPhone のページ（phone-gate/web/desk.js・#6127）の両方で使う部分。
- * 外から使うもの: findItem・safeHref・runOp・refresh・answerTurn・lastBoard と、ページごとに違う loadReleaseView・askMergeCheck・openMergePr・noteMergeCheck。
+ * 外から使うもの: findItem・safeHref・claudeHref・runOp・refresh・answerTurn・lastBoard と、ページごとに違う loadReleaseView・askMergeCheck・openMergePr・noteMergeCheck。
  */
 const RELEASE_VIEW_CORE = String.raw`
 let relViewIssue = null;
 function openReleaseView(issue) {
   const it = findItem(issue) || {};
-  const page = it.releasePageUrl ? safeHref(it.releasePageUrl) : '#';
+  const page = claudeHref(it.releasePageUrl);
   const link = document.getElementById('relviewpage');
   link.hidden = page === '#';
   link.href = page;

@@ -143,3 +143,10 @@ test('iPhone が証明書を信じずに切ったことだけを見分ける（D
     assert.equal(r.isTrustRefusal('ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_UNKNOWN'), true, 'OpenSSL 3.5 からの書き方');
     for (const c of ['ECONNRESET', 'ERR_SSL_HTTP_REQUEST', undefined]) assert.equal(r.isTrustRefusal(c), false);
 });
+
+test('証明書の案内は、信じる設定のあとに QR コードを読む順で、警告が出たら進まずに閉じるよう伝える（#6351）', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../phone-gate/web/admin.html'), 'utf8');
+    const steps = html.slice(html.indexOf('id="steps"'), html.indexOf('</ol>'));
+    const at = ['証明書信頼設定', 'ここまで済ませてから、QR コードを読みます', '警告の画面が出たら、進まずに閉じます', '証明書を信じる設定を済ませてから、もう一度読みます'].map((w) => steps.indexOf(w));
+    assert.ok(at.every((n, i) => n > (i ? at[i - 1] : 0)), String(at));
+});

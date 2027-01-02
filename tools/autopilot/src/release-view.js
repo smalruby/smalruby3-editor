@@ -10,6 +10,7 @@
  */
 
 const { shortVersion, sameVersion, changeText } = require('./release-version');
+const { claudeHref } = require('./monitor-inbox');
 
 /** 合意した絵の名前。フォルダの区切りを許さない（本文に書かれたパスを、そのまま開かないため） */
 const PICTURE_NAME_RE = /^[A-Za-z0-9][\w.-]{0,79}\.(?:png|jpg|jpeg|webp)$/i;
@@ -263,7 +264,7 @@ function releaseViewData(p) {
             version: shortVersion(p.head), change: back ? { text: back } : changeOf(p.data, p.note, p.head),
             more: talks.more.map(talkLine), gone: talks.gone.map((g) => ({ title: g.title, talk: g.talk.map(talkLine) })),
             theme: p.theme === 'dark' || p.theme === 'light' ? p.theme : null,
-            turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points, marks: p.marks || null, textMax: p.textMax || null, sendMax: p.sendMax || null,
+            turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: claudeHref(p.pageUrl) === '#' ? null : p.pageUrl, points, marks: p.marks || null, textMax: p.textMax || null, sendMax: p.sendMax || null,
             approve: p.approve || null, leftover: p.leftover || '',
         },
     };
