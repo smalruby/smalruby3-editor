@@ -34,6 +34,7 @@ worker（子 claude）の起動構成は `tools/autopilot/src/settings.js` の
 - `away` は、席を離れているときの知らせ（[`screens/desk.md`](screens/desk.md#席を離れているときの知らせ)）。`idleMinutes`（さわっていないとみなすまで・既定 5）・
   `gatherMinutes`（知らせの間隔・既定 10）・`lateAnswerHours`（あとから GitHub に書いた答えに返事をする時間・既定 24）・
   `login`（知らせる相手の GitHub の名前。既定は daemon の担当）。`login` は開発者ごとの設定に書き、リポジトリの `settings.json` には書かない。
+- `talk` は、話したことを AI が読み終わる・案を書き終わるめやすの分（`baseMinutes`・`perWaitingMinutes`・`maxMinutes`）と、同時に読む数（`maxWorkers`。既定 2）。[`talk.md`](talk.md#めやす)。
 - `workerContext` は起動時に読み込むもの。`{"rules":"phase","skills":false,"connectors":false}` が既定（フェーズに要る決まりだけ・スキルの一覧と
   claude.ai のコネクターは無し）。前の形に戻すなら `{"rules":"all","skills":true,"connectors":true}`。理由と一覧は [`prompts.md`](prompts.md)。
 - 人間のメモリは、設定によらずいつも読み書きさせない（[`compromise.md`](compromise.md) の「worker を人間のメモリに触れさせない」）。

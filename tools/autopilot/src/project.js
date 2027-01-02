@@ -817,6 +817,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
+        // 子の数（話したことを EPIC の本文に足してよいか・#6135）
+        ...(j.sub_issues_summary ? { subTotal: j.sub_issues_summary.total || 0 } : {}),
         // 作った時刻（定期のタスクの、最初の予定の起点・#4644）
         ...(j.created_at ? { createdAt: j.created_at } : {}),
     };
@@ -1715,6 +1717,36 @@ async function createBranchFrom(repo, branch, from, token, deps = {}) {
 }
 
 /**
+ * 画像を、ほかの枝とつながらない枝 1 本に置く（REST・Bot 名義・#6134）。本文から raw の URL で見せるため。枝を消せば、置いた画像だけが消える。
+ * もう枝があれば（前の回が途中で止まった）、中身を置きかえる。
+ * @param {string} repo `owner/name`
+ * @param {string} branch
+ * @param {{path:string, bytes:Buffer}[]} files
+ */
+async function putImagesOnBranch(repo, branch, files, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const post = async (what, args) => String(await ghFn(['api', '--method', 'POST', `repos/${repo}/git/${what}`, ...args, '--jq', '.sha // .object.sha'], { token, caller: 'putImagesOnBranch' })).trim();
+    const tree = [];
+    for (const f of files) {
+        const sha = await post('blobs', ['-f', `content=${f.bytes.toString('base64')}`, '-f', 'encoding=base64']);
+        tree.push('-f', `tree[][path]=${f.path}`, '-f', 'tree[][mode]=100644', '-f', 'tree[][type]=blob', '-f', `tree[][sha]=${sha}`);
+    }
+    const commit = await post('commits', ['-f', `message=chore: images for ${branch}`, '-f', `tree=${await post('trees', tree)}`]);
+    try { await post('refs', ['-f', `ref=refs/heads/${branch}`, '-f', `sha=${commit}`]); } catch (e) {
+        if (!/Reference already exists/i.test(`${(e && e.message) || ''} ${(e && e.stderr) || ''} ${(e && e.stdout) || ''}`)) throw e;
+        await ghFn(['api', '--method', 'PATCH', `repos/${repo}/git/refs/heads/${branch}`, '-f', `sha=${commit}`, '-F', 'force=true'], { token, caller: 'putImagesOnBranch' });
+    }
+}
+
+/** 枝を消す（REST・Bot 名義・#6134）。もう無ければ、そのままでよい */
+async function deleteBranch(repo, branch, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try { await ghFn(['api', '--method', 'DELETE', `repos/${repo}/git/refs/heads/${branch}`], { token, caller: 'deleteBranch' }); } catch (e) {
+        if (!/Reference does not exist|HTTP 404/i.test(`${(e && e.message) || ''} ${(e && e.stderr) || ''} ${(e && e.stdout) || ''}`)) throw e;
+    }
+}
+
+/**
  * ブランチがあるか（REST 1 回・follow-up の base を決める・#3785）。404 なら false、
  * ほかの失敗は分からない（null）として返す（呼び出し側は「ある」側に倒す）。
  * @returns {Promise<boolean|null>}
@@ -1747,6 +1779,25 @@ async function addAssignees(repo, issueNumber, logins, token, deps = {}) {
 async function updateIssueBody(repo, issueNumber, body, token, deps = {}) {
     const ghFn = deps.gh || gh;
     await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `body=${body}`], { token, caller: 'updateIssueBody' });
+}
+
+/**
+ * Issue の本文の、新しい順の版（GraphQL 1 回・#6135）。書いたあとに、同じときに直した人の文が消えていないかを確かめるためだけに使う。
+ * 一度も直していない Issue では空。
+ * @returns {Promise<{body:string}[]>}
+ */
+async function getBodyRevisions(repo, issueNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = String(repo).split('/');
+    const query = 'query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){userContentEdits(first:10){nodes{diff}}}}}';
+    const out = await ghFn(['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `n=${Number(issueNumber)}`], { token, caller: 'getBodyRevisions' });
+    return JSON.parse(out).data.repository.issue.userContentEdits.nodes.map((e) => ({ body: (e && e.diff) || '' }));
+}
+
+/** Issue の題と本文を書きかえる（REST・Bot 名義・話したことから作った Issue・#6134） */
+async function updateIssueText(repo, issueNumber, { title, body }, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `title=${title}`, '-f', `body=${body}`], { token, caller: 'updateIssueText' });
 }
 
 /** PR の本文を書きかえる（REST・Bot 名義） */
@@ -1934,5 +1985,5 @@ module.exports = {
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
-    getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,
+    getEpicPrFacts, createDraftPr, createBranchFrom, putImagesOnBranch, deleteBranch, updateIssueText, getBodyRevisions, updatePrBody, listRecentMergedPrs,
 };
