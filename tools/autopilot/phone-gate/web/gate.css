@@ -105,7 +105,7 @@ ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
 .picked { margin-bottom: 0; }
 p.words { white-space: pre-line; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
-.about a, .rv-top a { color: var(--check); }
+.about a, .rv-top a { color: var(--check); display: inline-flex; align-items: center; justify-self: start; min-height: 44px; }
 #relview { position: fixed; inset: 0; z-index: 5; display: none; flex-direction: column; background: var(--bg); }
 #relview.open { display: flex; }
 .rv-top {
