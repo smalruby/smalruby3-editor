@@ -282,7 +282,7 @@ async function keepWords(ctx, item, deps = {}) {
     const row = rowOf(state, issue);
     const pr = deps.pr || Math.max(0, ...((row || item).prs || []).filter((p) => p.base === 'develop' && p.state !== 'CLOSED').map((p) => p.number)) || prOf(state, issue);
     // 起動した直後は、板がまだ無くて PR が分からない。閉じてしまうと、もう見直さない
-    if (!pr) return state.boardBooting ? '板をまだ読んでいない' : null;
+    if (!pr) return state.boardBooting && !state.board ? '板をまだ読んでいない' : null;
     const tries = mapOf(state, 'screenKeepTries');
     const made = mapOf(state, 'screenKept');
     const io = { ...project, ...deps };
