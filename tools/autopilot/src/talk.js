@@ -8,7 +8,7 @@
  * 置き場は talk-io.js、見分ける worker は talk-sort-job.js。I/O・時計を持ち込まない（`now` は引数）。
  */
 
-const { talkPlace, talkPlaceKey, talkChoices, talkFields } = require('./monitor-talk');
+const { talkPlace, talkPlaceKey, talkChoices, talkFields, talkOptions } = require('./monitor-talk');
 const { talkHostText } = require('./talk-host');
 
 /** AI が返してよい行き先（`prompts/parts/talk-sorting.md` の表と同じ） */
@@ -57,8 +57,11 @@ const etaMinutes = (waiting, limits) => Math.min(limits.maxMinutes, limits.baseM
 /** AI の返事を待っているか。読めなかったもの・人間が行き先を選んだものには、もう返事が来ない（使わない） */
 const awaitsReply = (t) => t.state === 'reading' && !t.error && !t.picked;
 
+/** AI に頼んでいるもの。話の見分けと、作る前の案（`job: 'propose'`・talk-propose.js）を、同じめやす・同じ順番で扱う */
+const asksOf = (talks) => talks.filter((t) => !ENDS.includes(t.state)).flatMap((t) => [t, ...(t.proposal ? [{ ...t.proposal, id: t.id, job: 'propose' }] : [])]).filter(awaitsReply);
+
 /** AI の返事を待っているものの数 */
-const waitingCount = (talks) => talks.filter(awaitsReply).length;
+const waitingCount = (talks) => asksOf(talks).length;
 
 /**
  * 人間が渡したものの形を確かめる。画像の中身は置く側（talk-io.js）が確かめる。
@@ -119,14 +122,32 @@ function askAgain(t, { now, waiting, limits }) {
 
 /**
  * AI の返事を受け取る。先に来たほうを使い、あとから来たもの・人間が行き先を替えたあとのもの・終えたあとのものは捨てる（D81）。
- * 捨てたときは、同じものをそのまま返す。
+ * 「何のことですか」に答えたあとは、答える前に頼んだ回（`since` より前）の返事も捨てる。捨てたときは、同じものをそのまま返す。
  * @param {object} t
  * @param {{no:number, reply:object, now:number, searched?:boolean}} r no は何回めに頼んだものか。searched は、似たものを GitHub で探せたか
  */
 function takeReply(t, { no, reply, now, searched }) {
-    if (t.state !== 'reading' || t.picked) return t;
-    return withPaste({ ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: (reply.secret || []).map((m) => ({ ...m, state: 'open' })),
+    if (t.state !== 'reading' || t.picked || no < (t.since || 1)) return t;
+    const old = t.marks || [];
+    const secret = (reply.secret || []).filter((m) => !old.some((x) => x.words === m.words));
+    return withPaste({ ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: [...old, ...secret.map((m) => ({ ...m, state: 'open' }))],
         ...(searched === undefined ? {} : { searched }) });
+}
+
+/**
+ * 「何のことですか」に答える。AI がもう一度読む（D37）。答えの言葉は公開しない（D52）。
+ * @param {object} t
+ * @param {{text:string, images:object[]}} a images は、話の画像に続きの番号を付けたもの
+ * @param {{now:number, waiting:number, limits:object}} c
+ */
+function answerAsk(t, { text, images }, { now, waiting, limits }) {
+    if (t.state !== 'read' || (talkPlace(t) || {}).kind !== 'which') return null;
+    const { searched: _, seen: _seen, paste: _paste, ...rest } = t;
+    return {
+        ...rest, ...pressed(t), state: 'reading', reply: null, readAt: null, error: null, try: t.try + 1, since: t.try + 1,
+        askedAt: now, etaAt: now + etaMinutes(waiting, limits) * MIN_MS, images: [...t.images, ...images],
+        answers: [...(t.answers || []), { ask: t.reply.ask, text, images: images.map((im) => im.n), at: now }],
+    };
 }
 
 /** ホストに貼る文（talk-host.js）を、行き先が決まったときに作って置く。ほかの行き先に替えたら外す */
@@ -158,16 +179,31 @@ function endTalk(t, state, now) {
 function pickPlace(t, to, now) {
     if (!talkChoices(t).some((c) => c.key === to && c.ok)) return null;
     const cur = talkPlace(t);
+    // 替えた言葉と先をためる（D43）。話したことと一緒に置くので、消すと一緒に消える
+    const moves = [...(t.moves || []), { from: cur ? talkPlaceKey(cur) : null, to, at: now }];
+    // AI が聞いたこと・出した案・分けた形に戻る。書いた欄は残す
+    if (['which', 'vague', 'split'].includes(to)) return withPaste({ ...t, ...pressed(t), picked: null, chosen: null, proposal: null, unknown: [], moves });
     const kind = to === 'bug' ? 'small' : to;
     // 小さなタスクと EPIC の行き来では、欄の形（不具合か）を保つ（D40）
     const form = to === 'bug' ? 'bug' : to === 'epic' ? (cur && cur.form) || (t.reply && t.reply.form) || 'story' : to === 'small' ? 'story' : null;
     // ホストに貼る文に「いまの欄」を入れるため、替える前の作れる行き先を覚える
     const was = kind === 'host' && cur && MAKE_KINDS.includes(cur.kind) ? { was: { kind: cur.kind, form: cur.form } } : {};
     return withPaste({
-        ...t, ...pressed(t), state: 'read', error: null, picked: { kind, form, at: now, ...was },
-        // 替えた言葉と先をためる（D43）。話したことと一緒に置くので、消すと一緒に消える
-        moves: [...(t.moves || []), { from: cur ? talkPlaceKey(cur) : null, to, at: now }],
+        ...t, ...pressed(t), state: 'read', error: null, picked: { kind, form, at: now, ...was }, moves,
+        // 案は、前の行き先と欄を読んで書いたもの。要るなら、もう一度頼む（D63）
+        proposal: null,
         unknown: kind === 'epic' ? t.unknown || [] : [],
+    });
+}
+
+/** 気持ちだけの話に出した案を 1 つ選ぶ（D36）。もとの言葉は変えず、案の種類の欄を聞く */
+function chooseOption(t, n, now) {
+    const o = ENDS.includes(t.state) || t.picked ? null : talkOptions(t).find((x) => x.n === n && x.ok);
+    if (!o) return null;
+    const { kind, title, what } = t.reply.options[n];
+    return withPaste({
+        ...t, ...pressed(t), picked: { kind, form: kind === 'task' ? null : 'story', at: now }, chosen: { title, what }, proposal: null, unknown: [],
+        moves: [...(t.moves || []), { from: 'vague', to: kind, at: now }],
     });
 }
 
@@ -187,7 +223,7 @@ function writeFields(t, fields) {
 }
 
 /** 動いている worker の名前。もう一度頼むと、同じものに 2 つ動くことがある */
-const runKey = (t) => `${t.id}#${t.try}`;
+const runKey = (t) => `${t.id}${t.job === 'propose' ? '/p' : ''}#${t.try}`;
 
 /**
  * 次に読み始めるもの。もう一度頼んだものは、前の回が枠をふさいでいても始める。
@@ -198,9 +234,9 @@ const runKey = (t) => `${t.id}#${t.try}`;
 function nextReads(talks, running, limits) {
     const keys = new Set(running);
     const busy = new Set([...keys].map((k) => k.split('#')[0]));
-    const wait = talks.filter((t) => awaitsReply(t) && !keys.has(runKey(t))).sort((a, b) => a.askedAt - b.askedAt);
-    const again = wait.filter((t) => busy.has(t.id));
-    return [...again, ...wait.filter((t) => !busy.has(t.id)).slice(0, Math.max(0, limits.maxWorkers - busy.size))];
+    const inBusy = (t) => busy.has(runKey(t).split('#')[0]);
+    const wait = asksOf(talks).filter((t) => !keys.has(runKey(t))).sort((a, b) => a.askedAt - b.askedAt);
+    return [...wait.filter(inBusy), ...wait.filter((t) => !inBusy(t)).slice(0, Math.max(0, limits.maxWorkers - busy.size))];
 }
 
 // ---- AI の返事の形 ----
@@ -262,8 +298,17 @@ function checkReply(raw) {
     const parts = rows(raw.parts, 'parts', (x, n) => {
         const i = Number(n.slice(6, -1));
         if (given(x.after) && !(Number.isInteger(x.after) && x.after >= 1 && x.after <= i)) errors.push(`${n}.after は、それより前の順番（1 から）`);
+        // 置いた返事をもう一度確かめるときは、中身が reply に入っている
+        const { text, after, ...flat } = x;
+        const rest = flat.reply && typeof flat.reply === 'object' ? flat.reply : flat;
         // 人間の言葉そのものなので、渡せる長さまで受け取る（短く切らせない）
-        return { text: line(x.text, `${n}.text`, TEXT_MAX), title: line(x.title, `${n}.title`), kind: oneOf(x.kind, PLACE_KINDS, `${n}.kind`), after: given(x.after) ? x.after : null };
+        const one = { text: line(text, `${n}.text`, TEXT_MAX), title: line(x.title, `${n}.title`), kind: oneOf(x.kind, PLACE_KINDS, `${n}.kind`), after: given(after) ? after : null };
+        if (!PLACE_KINDS.includes(x.kind)) return one;
+        if (given(rest.secret) && rest.secret.length !== 0) errors.push(`${n}.secret は、分ける前の secret に書く`);
+        const names = FIELDS[x.kind === 'task' ? 'task' : rest.form === 'bug' ? 'bug' : 'story'];
+        const sub = checkReply({ ...(MAKE_KINDS.includes(x.kind) ? { fields: Object.fromEntries(names.map((k) => [k, null])) } : {}), ...rest, kind: x.kind, title: x.title });
+        errors.push(...sub.errors.map((e) => `${n}: ${e}`));
+        return { ...one, reply: sub.reply };
     });
     if (kind === 'split' ? parts.length < 2 : parts.length) errors.push('parts は、split のときだけ 2 つ以上');
     if (kind === 'which' && !given(raw.ask)) errors.push('which のときは ask（聞くこと）が要る');
@@ -307,6 +352,9 @@ function parseSortingExamples(md) {
 
 // ---- 次の AI が読むもの ----
 
+/** 分けて閉じたもの。分けたそれぞれが代わりになるので、前の話・似たものに数えない */
+const isSplit = (t) => Boolean(t.result && t.result.kind === 'split');
+
 /** まだ片づけていない「公開しないほうがよい言葉」の印 */
 const openMarks = (t) => (t.marks || []).filter((m) => m.state === 'open');
 
@@ -329,20 +377,24 @@ function looksSimilar(a, b) {
 }
 
 /**
- * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ。
+ * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ（分けたものなら、その全部）。
  * まだ読んでいないもの（公開しない言葉があるか分からない）と、印の残ったものは渡さない。すぐ前の 1 つがそれなら、もっと前の話で代えない
  * （「本件」を、ちがう話に当ててしまう）。
  * @param {object} me いま読むもの
  * @param {object[]} talks 全部（消したものは、もう入っていない）
  */
 function relatedTalks(me, talks) {
-    const earlier = talks.filter((t) => t.id !== me.id && t.at <= me.at).sort((a, b) => b.at - a.at);
+    const earlier = talks.filter((t) => t.id !== me.id && t.at <= me.at && !isSplit(t)).sort((a, b) => b.at - a.at);
+    // 分けたものは同時にできるので、どれが「すぐ前」かを 1 つに決められない。全部を渡すか、渡せないものがあればどれも渡さない
+    const [last] = earlier;
+    const just = last && last.split ? earlier.filter((t) => t.split && t.split.from === last.split.from) : earlier.slice(0, 1);
+    const canShow = (t) => Boolean(t.reply) && !openMarks(t).length;
     const because = (t) => {
         if (me.issue && t.issue === me.issue) return 'same-issue';
         if (looksSimilar(me.text, t.text)) return 'similar';
-        return t === earlier[0] && POINTING.test(me.text.trim()) ? 'just-before' : null;
+        return just.includes(t) && just.every(canShow) && POINTING.test(me.text.trim()) ? 'just-before' : null;
     };
-    return earlier.filter((t) => t.reply && !openMarks(t).length).map((t) => ({ t, why: because(t) })).filter((x) => x.why).slice(0, RELATED_MAX)
+    return earlier.filter(canShow).map((t) => ({ t, why: because(t) })).filter((x) => x.why).slice(0, RELATED_MAX)
         .sort((a, b) => a.t.at - b.t.at)
         .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title, text: t.text.slice(0, LINE_MAX) }));
 }
@@ -357,7 +409,7 @@ function relatedTalks(me, talks) {
  */
 function addUnshownSimilar(reply, me, talks, shownIds) {
     const known = new Set([me.id, ...shownIds, ...reply.similar.map((x) => x.talk)]);
-    const more = talks.filter((t) => !known.has(t.id) && t.at <= me.at && looksSimilar(me.text, t.text)).sort((a, b) => b.at - a.at).slice(0, RELATED_MAX)
+    const more = talks.filter((t) => !known.has(t.id) && !isSplit(t) && t.at <= me.at && looksSimilar(me.text, t.text)).sort((a, b) => b.at - a.at).slice(0, RELATED_MAX)
         .map((t) => ({ issue: null, talk: t.id, why: '言葉が似ています（AI は中身を見ていません）' }));
     return more.length ? { ...reply, similar: [...reply.similar, ...more] } : reply;
 }
@@ -378,7 +430,7 @@ function workingNow(items, running) {
 
 module.exports = {
     KINDS, MAKE_KINDS, PLACE_KINDS, ENDS, FIELDS, TEXT_MAX, IMAGES_MAX, DEFAULT_TALK_LIMITS,
-    revOf, pickPlace, setUnknown, writeFields,
+    revOf, pressed, isSplit, withPaste, answerAsk, pickPlace, chooseOption, setUnknown, writeFields,
     talkLimits, etaMinutes, waitingCount, checkTalkInput, imageTypeOf, newTalk, talkPhase, askAgain, takeReply, failTry, endTalk, runKey, nextReads,
     checkReply, parseSortingExamples, openMarks, looksSimilar, relatedTalks, addUnshownSimilar, workingNow,
 };

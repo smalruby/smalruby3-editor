@@ -35,7 +35,7 @@ function tkTaskHtml(t) {
         + (o.hasBody ? '' : '<div class="tk-form"><h4>貼る本文</h4><p class="tk-sub">長くて、作る画面には入りませんでした。</p>' + tkPasteBox(o.body, 'talk-opened-body') + '<div class="tk-acts">' + tkBtn('tk-copybody', '本文をコピーする', { id: t.id }) + '</div></div>')
       : t.opening ? '<p class="tk-sub" data-testid="talk-opened-old">前に作る画面を開いたあとで、文が変わりました。まだ作っていなければ、もう一度開いてください。</p>' : '');
 }
-const tkTaskButton = (t) => tkBtn('tk-task', tkOpened(t) ? 'もう一度開く' : 'GitHub で作る画面を開く', { id: t.id, op: true, cls: 'vbtn a-check tk-main', attr: ' id="tktask" data-testid="talk-task"' });
+const tkTaskButton = (t) => tkBtn('tk-task', tkOpened(t) ? 'もう一度開く' : (talkFirst(t).text ? 'よい。この案で、' : '') + 'GitHub で作る画面を開く', { id: t.id, op: true, cls: 'vbtn a-check tk-main', attr: ' id="tktask" data-testid="talk-task"' });
 // 新しいタブは、押したその場でしか開けない（あとから開くとブラウザが止める）。先に空のタブを開き、確かめが通ったら移す
 async function openTaskNow(id) {
   const doc = tkOutDoc && tkOutDoc.id === id ? tkOutDoc : { title: '', body: '' };

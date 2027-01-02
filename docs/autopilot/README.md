@@ -303,7 +303,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/templates/current-status/` | 現在地のテンプレート（`template.html`）と改善メモの置き場（`IMPROVEMENTS.md`） |
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
 | `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
-| `tools/autopilot/src/talk.js`・`talk-io.js`・`talk-sort-job.js`・`talk-tools.js`・`talk-public.js`・`talk-make.js`・`talk-similar.js`・`talk-add.js`・`talk-task.js`・`talk-task-io.js`・`talk-host.js` / `prompts/autopilot-talk-sort.md` | 人間が話したことの置き場と、行き先を見分ける読むだけの worker・公開される文を確かめて EPIC か小さなタスクを作る・似た EPIC に足す・定期タスクを作る画面を開く・ホストの Claude に貼る文を出す所（[`talk.md`](talk.md)） |
+| `tools/autopilot/src/talk.js`・`talk-io.js`・`talk-sort-job.js`・`talk-tools.js`・`talk-public.js`・`talk-make.js`・`talk-similar.js`・`talk-add.js`・`talk-task.js`・`talk-task-io.js`・`talk-host.js`・`talk-split.js`・`talk-propose.js` / `prompts/autopilot-talk-sort.md`・`prompts/autopilot-talk-propose.md` | 人間が話したことの置き場と、行き先を見分ける読むだけの worker・公開される文を確かめて EPIC か小さなタスクを作る・似た EPIC に足す・定期タスクを作る画面を開く・ホストの Claude に貼る文を出す所（[`talk.md`](talk.md)） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |

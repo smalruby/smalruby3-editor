@@ -196,6 +196,7 @@ Backlog の Issue（#5 の Kind=EPIC・Task 以外）も、モニターの「AI 
 
 人間が「新しいアイデアを話す」の窓で、公開される文を確かめて押したときだけ、daemon が Bot の名前で作る（付けるものの表は [`talk.md`](talk.md) の「GitHub に作る」）。
 EPIC は Backlog + 🙋 + 段階 `✏️ 設計の順番を決める`（人間が設計を合意するまで始めない）、小さなタスクは Sprint Backlog・Kind=Issue・Size=small（triage を通さず implement から）。
+頼みを分けて作ったもので「1 つめのあとで」とあれば、本文に `autopilot-after: #<1 つめ>` が入り、ふだんの順番待ちと同じに待つ（1 つめを先に作ったときだけ）。案を待っているあいだは、何も作らない。
 
 ### follow-up の Issue の入口（#3785）
 

@@ -8,7 +8,7 @@
  * 文は、読み終わったとき・種類を替えたときに 1 回だけ作って置く（talk.js の takeReply・pickPlace）。あとから組み立て直すと、
  * 人間が読んだ文と貼った文が違ってしまう（D80）。I/O・時計を持ち込まない。
  */
-const { talkPlace, talkFieldDefs, talkText } = require('./monitor-talk');
+const { talkPlace, talkFieldDefs, talkAiFields, talkText } = require('./monitor-talk');
 
 /** ホストに貼る文になる行き先 */
 const HOST_PLACES = Object.freeze(['host', 'answer', 'send', 'unsure']);
@@ -37,7 +37,9 @@ function talkHostText(t) {
     const was = (t.picked && t.picked.was) || null;
     const human = ['次のことを相談させてください。', `人間の言葉:\n${talkText(t)}`];
     const ai = [];
-    const draft = (t.reply && t.reply.fields) || {};
+    // 何を聞いたかは AI の文なので、参考の側に置く（D79）
+    for (const a of t.answers || []) { human.push(`聞かれたことへの答え:\n${a.text.trim() || '（画像だけ）'}`); ai.push(`人間に聞いたこと: ${oneLine(a.ask)}`); }
+    const draft = talkAiFields(t);
     for (const [name, label] of was ? talkFieldDefs(was.kind, was.form) : []) {
         const mine = (t.fields || {})[name];
         if (typeof mine === 'string') { if (mine.trim()) human.push(`${label}: ${mine.trim()}`); } else if (draft[name]) ai.push(`${label}: ${oneLine(draft[name])}（AI の案）`);

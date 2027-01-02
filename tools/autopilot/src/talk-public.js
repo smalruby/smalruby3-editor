@@ -12,7 +12,7 @@
  * `TALK_PUBLIC_CLIENT_FNS` はブラウザへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（monitor-talk.js の関数と、一緒に埋め込むものは呼んでよい）。
  * I/O・時計を持ち込まない。
  */
-const { talkPlace, talkPlaceKey, talkFields, talkReady, talkText } = require('./monitor-talk');
+const { talkPlace, talkPlaceKey, talkFields, talkReady, talkFirst, talkFirstWhy, talkText } = require('./monitor-talk');
 
 const ENDS = ['done', 'stopped', 'closed'];
 /** 言い換えた言葉の長さ */
@@ -50,9 +50,19 @@ function talkQuote(text) {
 
 /** 題の中身（頭の `feat: ` などは付けない）。題の案が無いのは、AI を待たずに種類を選んだとき */
 function talkName(t) {
-    const name = talkSwap((t.reply && t.reply.title) || '', t.marks) || Array.from(talkSwap(talkText(t), t.marks).trim().split(/[\r\n\u2028\u2029]/)[0]).slice(0, 60).join('');
+    const name = talkSwap((t.chosen && t.chosen.title) || (t.reply && t.reply.title) || '', t.marks) || Array.from(talkSwap(talkText(t), t.marks).trim().split(/[\r\n\u2028\u2029]/)[0]).slice(0, 60).join('');
     // GitHub の題は 256 字まで
     return Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
+}
+
+/**
+ * 人間が「よい」とする案の節（D44）。案を使わないときは空。
+ * @returns {string[]} 本文の行。見出しに「合意」「決めたこと」を使わない（設計の道具が、EPIC の人間の決めと読む）
+ */
+function talkProposalLines(t) {
+    const f = talkFirst(t);
+    if (!f.text) return [];
+    return ['', '## 人間が「よい」とした案', '', talkQuote(talkSwap(f.text, t.marks))].concat(f.edited ? ['', '案のあとで、人間が欄を直しました。案と違う所は、欄のほうを正とします。'] : []);
 }
 
 /** 公開すると選んだ画像の行 */
@@ -80,7 +90,7 @@ function talkAddition(t) {
 
 /**
  * GitHub に出る文の全部。AI が調べたこと・方針・見立ては入れない（D77）。
- * @param {object} t 話したこと。`imageBase` は画像の置き場の URL（受け口が足す）
+ * @param {object} t 話したこと。`imageBase` は画像の置き場の URL、`afterIssue` は先に済ませる Issue の番号（どちらも受け口が足す）
  * @returns {{title:string, body:string, plain:string}} plain は、人間と AI の言葉だけをつないだもの（公開してよいかの見直しに使う）
  */
 function talkPublic(t) {
@@ -96,12 +106,15 @@ function talkPublic(t) {
     const out = ['<' + '!-- autopilot-talk id=' + t.id + ' -->', talkQuote(words), '', '上は、人間がモニターで話した言葉です。'];
     const plain = [title, words];
     out.push(...talkImageLines(t));
+    if (t.afterIssue) out.push('', 'autopilot-after: #' + t.afterIssue);
     out.push('', bug ? '## 不具合' : epic ? '## 話したときのストーリー' : '## ストーリー');
     for (const f of talkFields(t)) {
         const value = swap(f.value).trim();
         out.push('', '**' + f.label + '**', '', value ? talkQuote(value) : f.unknown ? 'まだ分からない（設計で決める）' : '（書いていません）');
         if (value) plain.push(f.label + ': ' + value);
     }
+    out.push(...talkProposalLines(t));
+    if (talkFirst(t).text) plain.push(swap(talkFirst(t).text));
     out.push('', epic ? 'まだ設計していません。人間とストーリーと受け入れ基準を決めてから始めます。'
         : '人間が、この形で' + (bug ? '直す' : '作る') + 'ことに合意しています。1 つの PR で終える、小さなタスクです。', '', '🤖 autopilot');
     return { title, body: out.join('\n'), plain: plain.join('\n') };
@@ -134,10 +147,12 @@ function talkBodyView(body) {
  */
 function talkMake(t) {
     const place = talkPlace(t);
-    const label = place && { epic: 'EPIC にして、設計を待つ', small: '小さなタスクにして、作ってもらう', bug: '小さなタスクにして、直してもらう' }[talkPlaceKey(place)];
+    const good = Boolean(place && talkFirst(t).text);
+    const label = place && { epic: 'EPIC にして、設計を待つ', small: good ? 'よい。この案で、作ってもらう' : '小さなタスクにして、作ってもらう', bug: good ? 'よい。この案で、直してもらう' : '小さなタスクにして、直してもらう' }[talkPlaceKey(place)];
     if (!label || ['done', 'stopped', 'closed'].indexOf(t.state) >= 0) return null;
     const r = talkReady(t);
-    return { label, ok: r.ok, why: r.missing.length ? '「教えてください」の所（' + r.missing.join('・') + '）を書くと、押せます' : r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '' };
+    const wait = talkFirstWhy(t);
+    return { label, ok: r.ok && !wait, why: wait || (r.missing.length ? '「教えてください」の所（' + r.missing.join('・') + '）を書くと、押せます' : r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '') };
 }
 
 /**
@@ -208,9 +223,9 @@ function readPublicCheck(out, text) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const TALK_PUBLIC_CLIENT_FNS = [talkSwap, talkQuote, talkName, talkImageLines, talkAddition, talkPublic, talkBodyView, talkMake, talkAdds];
+const TALK_PUBLIC_CLIENT_FNS = [talkSwap, talkQuote, talkName, talkProposalLines, talkImageLines, talkAddition, talkPublic, talkBodyView, talkMake, talkAdds];
 
 module.exports = {
-    TALK_MARKER_PREFIX, TALK_ADD_MARKER_PREFIX, ADD_HEADING, talkAddition, talkAdds, talkImageBranch, talkImageBase, talkSwap, talkQuote, talkName, talkPublic, talkBodyView, talkMake, chooseImage, settleMark, addMarks, readPublicCheck,
+    TALK_MARKER_PREFIX, TALK_ADD_MARKER_PREFIX, ADD_HEADING, talkAddition, talkAdds, talkImageBranch, talkImageBase, talkSwap, talkQuote, talkName, talkProposalLines, talkPublic, talkBodyView, talkMake, chooseImage, settleMark, addMarks, readPublicCheck,
     TALK_PUBLIC_CLIENT_FNS,
 };

@@ -155,3 +155,44 @@ test('前の daemon が残した作業場所（話した言葉の写し）を、
     job.cleanTalkWork(s.root);
     assert.deepEqual(fs.readdirSync(path.join(s.root, 'tmp')), ['other']);
 });
+
+test('分ける返事は、道具が確かめて置いたものを、もう一度確かめても通る（#6140）', async () => {
+    const raw = { kind: 'split', parts: [{ text: 'a', title: 'a', kind: 'small', similar: [{ issue: 5, why: '同じ' }] }, { text: 'b', title: 'b', kind: 'host', found: ['x'] }] };
+    const placed = T.checkReply(raw).reply;
+    assert.deepEqual(T.checkReply(placed), { errors: [], reply: placed });
+    const s = setup({ reply: placed });
+    const id = s.add('a と b');
+    await Promise.all(s.go());
+    assert.deepEqual([s.store.get(id).reply.parts.length, s.store.get(id).seen.map((x) => x.issue)], [2, [5]]);
+});
+
+test('作る前の案: 欄と答えを渡して頼み、読んだときの欄を覚える。取り消したら worker を止め、案を使わない（#6140）', async () => {
+    const R = require('../src/talk-propose');
+    const M = require('../src/monitor-talk');
+    const ready = (s) => {
+        const id = s.add('先生の方へ、を直す。AI も意見して');
+        const reply = T.checkReply({ ...REPLY, first: true }).reply;
+        s.store.put(R.askProposal({ ...T.takeReply(s.store.get(id), { no: 1, reply, now: 1 }), answers: [{ ask: 'どこ', text: '一覧', images: [] }] }, { now: 1, waiting: 0, limits: T.talkLimits({}) }));
+        return id;
+    };
+    const s = setup({ reply: { text: '「先生へ」がよいです。' } });
+    const id = ready(s);
+    await Promise.all(s.go());
+    const t = s.store.get(id);
+    assert.deepEqual([t.proposal.state, t.proposal.text, t.proposal.basis, M.talkFirst(t).edited], ['read', '「先生へ」がよいです。', M.talkBasis(t), false]);
+    const run = s.runs[0];
+    assert.deepEqual([run.skill, run.env.AUTOPILOT_TALK_JOB, run.material.kind, run.material.answers[0].text, run.material.github], ['autopilot-talk-propose', 'propose', 'small', '一覧', undefined]);
+    assert.equal(s.go().length, 0);
+
+    const stops = [];
+    const c = setup({ reply: { text: '案' }, during: ({ p, store }) => { stops.push(p.shouldStop()); const x = store.list()[0]; store.put(T.pickPlace(x, 'epic', 5)); stops.push(p.shouldStop()); } });
+    const cid = ready(c);
+    await Promise.all(c.go());
+    assert.deepEqual([stops, c.store.get(cid).proposal], [[false, true], null]);
+
+    const f = setup({ fail: true });
+    const fid = ready(f);
+    await Promise.all(f.go());
+    assert.equal(T.talkPhase(f.store.get(fid).proposal, 2), 'late');
+    assert.equal(f.go().length, 0, '自分からくり返し頼まない');
+});

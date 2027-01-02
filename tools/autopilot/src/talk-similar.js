@@ -53,8 +53,8 @@ function similarRows(t, { items, finished = [], talks }) {
         const row = (x) => ({ issue: s.issue || null, talk: s.issue ? null : s.talk, why: s.why, can: false, note: '', ...x });
         if (!s.issue) {
             const other = talks.find((x) => x.id === s.talk);
-            // 消したものは無い。言い直して閉じたものは、いまの話の前の形なので、似たものに数えない
-            if (!other || other.state === 'closed') return null;
+            // 消したものは無い。言い直して閉じたものは、いまの話の前の形、分けたものは、分けたそれぞれが代わりになるので、似たものに数えない
+            if (!other || other.state === 'closed' || (other.result && other.result.kind === 'split')) return null;
             const made = other.made || other.result;
             return row({ title: talkText(other).replace(/\s+/g, ' ').slice(0, 80), label: made && made.issue ? `#${made.issue} に出しました` : other.state === 'stopped' ? 'やめました' : 'まだ GitHub に出していません' });
         }

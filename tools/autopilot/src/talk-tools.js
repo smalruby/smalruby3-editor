@@ -14,6 +14,7 @@ const path = require('path');
 const outside = require('./outside-text-io');
 const { GATE_EXIT } = require('./outside-text');
 const { KINDS, checkReply } = require('./talk');
+const { checkProposal } = require('./talk-propose');
 
 const VIEW_FIELDS = Object.freeze({
     issue: 'number,title,state,labels,body,comments',
@@ -37,6 +38,12 @@ const TOOLS = Object.freeze([
     },
 ]);
 
+/** 作る前の案を書く worker（autopilot-talk-propose）の submit */
+const PROPOSE_TOOLS = Object.freeze(TOOLS.map((x) => (x.name !== 'submit' ? x : {
+    name: 'submit', description: '案を返す。形が合わなければ誤りが返るので、直してもう一度呼ぶ。受け取られたら終わり。',
+    inputSchema: { type: 'object', properties: { reply: { type: 'object', properties: { text: { type: 'string' }, outside: { type: 'array', items: { type: 'integer' } } }, required: ['text'] } }, required: ['reply'] },
+})));
+
 /** Bot のトークン（50 分は使い回す。寿命は 1 時間） */
 function createTokenReader() {
     let hit = null;
@@ -50,13 +57,14 @@ function createTokenReader() {
 }
 
 /**
- * @param {object} env AUTOPILOT_REPO・AUTOPILOT_TALK_REPLY_FILE・AUTOPILOT_RESULT_FILE
+ * @param {object} env AUTOPILOT_REPO・AUTOPILOT_TALK_REPLY_FILE・AUTOPILOT_RESULT_FILE・AUTOPILOT_TALK_JOB（`propose` なら、作る前の案）
  * @param {object} [deps] { runGate, token }（テスト用）
  */
 function createTalkTools(env, deps = {}) {
     const runGate = deps.runGate || outside.runGate;
     const token = deps.token || createTokenReader();
     const repo = env.AUTOPILOT_REPO;
+    const propose = env.AUTOPILOT_TALK_JOB === 'propose';
     /** 外の人の文に当たった番号。worker が書き忘れても、返事に入れる */
     const met = new Set();
     const say = (text, isError = false) => ({ text, isError });
@@ -92,17 +100,17 @@ function createTalkTools(env, deps = {}) {
             return gh([kind, 'list', '--repo', repo, '--state', state, '--limit', '30', ...(search ? [`--search=${search}`] : []), '--json', LIST_FIELDS], null);
         },
         submit({ reply }) {
-            const r = checkReply(reply);
+            const r = (propose ? checkProposal : checkReply)(reply);
             if (r.errors.length) return say(`形が合いません。直して、もう一度 submit を呼んでください。\n${r.errors.join('\n')}`, true);
             const body = { ...r.reply, outside: [...new Set([...r.reply.outside, ...met])].filter(Boolean) };
             fs.writeFileSync(env.AUTOPILOT_TALK_REPLY_FILE, JSON.stringify(body));
             // runner は、この結果のファイルができたら worker を終える。返事を置いたあとに書く
-            fs.writeFileSync(env.AUTOPILOT_RESULT_FILE, JSON.stringify({ issue: 0, phase: 'talk-sort', signal: 'done', summary: `見分けた（${body.kind}）`, hitl: false }));
+            fs.writeFileSync(env.AUTOPILOT_RESULT_FILE, JSON.stringify({ issue: 0, phase: propose ? 'talk-propose' : 'talk-sort', signal: 'done', summary: propose ? '案を書いた' : `見分けた（${body.kind}）`, hitl: false }));
             return say('受け取りました。これで終わりです。');
         },
     };
     return {
-        list: () => TOOLS,
+        list: () => (propose ? PROPOSE_TOOLS : TOOLS),
         call(name, args) {
             if (!Object.hasOwn(handlers, String(name))) return say('知らない道具です', true);
             try { return handlers[name](args && typeof args === 'object' ? args : {}); } catch (e) { return say(`できませんでした（${e.code || e.name}）`, true); }

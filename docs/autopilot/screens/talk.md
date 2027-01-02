@@ -16,6 +16,12 @@
 
 ![ホストの Claude に貼る文](../screenshots/monitor-talk-host-light.png)
 
+![案から選ぶ](../screenshots/monitor-talk-vague-light.png)
+
+![頼みを分ける](../screenshots/monitor-talk-split-light.png)
+
+![AI の案を見て「よい」](../screenshots/monitor-talk-first-light.png)
+
 ## 開く・閉じる
 
 - 上の帯の「新しいアイデアを話す」か、キー `n`（文字を書いている欄の中では効かない）。
@@ -43,6 +49,13 @@
 
 - **種類を替える**: 迷っているときは、はじめから開き、2 番めの見立てを先頭に置く。「答える」「いまの作業に送る」は並べない。
   autopilot だけではできない見こみのものは、EPIC にだけ替えられ、ほかは押せない形と理由を出す。
+- **先に聞きたいこと**: 聞くことは 1 つだけ。答えと画像を［答えを渡す］で渡すと、AI がもう一度読む。書きかけは localStorage（`autopilot:talkAnswers`）に残る（画像は、ページを閉じると消える）。渡しているあいだに足した画像は、上の書く欄に残る。話を消す・やめる・言い直すと、書きかけも消える。
+- **案を出してもらう**: 2〜3 個の案と種類。押すと、その種類の欄に進む。どれも違えば［言い直す］か［ホストに相談する］。
+- **2 つ以上の頼み**: 分けた形（題・種類・順番・その分の言葉）。［分けて、1 つずつ進める］で 1 つめが開き、下の「いっしょに分けたもの」からほかの分へ行ける。［1 つの EPIC にする］も選べる。
+  分けたものには「もとの言葉の全部」の折りたたみが付く。
+- 上の 3 つは、種類を替えたあとも［…に戻る］で戻れる。
+- **作る前に、案を見せてもらう**: 小さなタスクと定期タスクに出る。「意見して」「提案して」とあれば、はじめから入っている。入っているあいだは、作るボタンの代わりに［案を見せてもらう］。
+  待つあいだは、めやすと［案を待たない］。過ぎると［もう一度頼む］が出て、作業机の人間の番にも出る。届くと「AI の案」と［よい。この案で、作ってもらう］。
 - **似ているもの**: 様子の札・番号と題・わけ。前に話してまだ出していないものは［見る］で開く。足せないものには、そのわけも出す。
   探せなかった・まだ探していないときは、そう出す（作る直前に探し、見つかれば作らずにここに出す）。
 - **［#N に足す］**: 設計待ちの EPIC にだけ、作るボタンの隣に出る。押すとまだ書かず、枠が「#N に足す文（公開されます）」に替わる。
@@ -68,7 +81,7 @@
 ## 主な data-testid
 
 `talk-open`・`talk-float`・`release-view-talk`・`talk-window`・`talk-box`・`talk-send`・`talk-attach`・`talk-intro`・`talk-one`（`data-phase`）・`talk-place`・
-`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-similar`・`talk-near`・`talk-not-searched`・`talk-addto`・`talk-add`・`talk-when`・`talk-last`・`talk-task`・`talk-opened`・`talk-opened-old`・`talk-paste`・`talk-paste-text`・`talk-find`・`talk-row`・作業机の行は `inbox-talk`
+`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-similar`・`talk-near`・`talk-not-searched`・`talk-addto`・`talk-add`・`talk-when`・`talk-last`・`talk-task`・`talk-opened`・`talk-opened-old`・`talk-paste`・`talk-paste-text`・`talk-answer`・`talk-answered`・`talk-options`・`talk-split`・`talk-family`・`talk-after`・`talk-whole`・`talk-first`・`talk-proposing`・`talk-proposal`・`talk-proposal-late`・`talk-find`・`talk-row`・作業机の行は `inbox-talk`
 
 ## License
 

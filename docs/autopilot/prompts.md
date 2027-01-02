@@ -39,6 +39,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `recheck`・`task` | 外のものの確かめ直し・タスクの Issue | — |
 | `learnings`・`learnings-review` | 学びを PR にする・PR の前に見直す | — |
 | `current-status`・`release-answer` | 現在地のページ・確認ページの答えを写す（Issue に属さない job） | — |
+| `talk-propose` | 作る前に、人間に見せる案を書く（Issue に属さない job。`talk-sort` と同じ道具だけ） | いつも `talk-public` |
 | `talk-sort` | 人間が話したことの行き先を見分ける（Issue に属さない job。Bash も書きこみも使えない・[`talk.md`](talk.md)） | いつも `talk-sorting`・`talk-public` |
 
 | parts | 読むとき |

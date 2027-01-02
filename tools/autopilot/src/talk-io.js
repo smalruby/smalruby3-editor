@@ -16,6 +16,8 @@ const { talkPlace, talkChoices } = require('./monitor-talk');
 const { talkTaskPublic } = require('./talk-task');
 const P = require('./talk-public');
 const { similarRows } = require('./talk-similar');
+const { splitTalks, familyOf } = require('./talk-split');
+const R = require('./talk-propose');
 const { hostPasteOf } = require('./talk-host');
 
 const IMAGE_BYTES_MAX = 5 * 1024 * 1024;
@@ -83,10 +85,11 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
 
 /** 似たもののいまの様子。手元の板とマージしたものの記録から決め、GitHub は読まない（画面が 5 秒ごとに読む） */
 const nearOf = (t, state) => similarRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list() });
-/** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文 */
-const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state) });
+/** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文、family・after… は、いっしょに分けたもの */
+const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
+    ...(t.proposal ? { proposal: { ...t.proposal, phase: T.talkPhase(t.proposal, cfg.now()) } } : {}) });
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
-const publicOf = (t, cfg) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
+const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });
 const additionOf = (t, cfg) => P.talkAddition({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
 
 /** 届いた画像を確かめる。1 枚でも合わなければ、何も置かない */
@@ -105,7 +108,7 @@ function readImages(images) {
 /**
  * POST の 1 回分。
  * @param {object} ctx { cfg, state, log }
- * @param {string} op `add`・`again`・`stop`・`close`・`pick`・`unknown`・`draft`・`mark`・`images`・`handed`・`remove`
+ * @param {string} op `add`・`again`・`answer`・`choose`・`split`・`first`・`propose`・`stop`・`close`・`pick`・`unknown`・`draft`・`mark`・`images`・`handed`・`remove`
  * @param {object} body
  * @returns {{status:number, body:object}}
  */
@@ -158,6 +161,30 @@ function talkOnce({ cfg, state, log }, op, body) {
         const paste = hostPasteOf(t);
         return paste ? save({ ...T.endTalk(t, 'done', now), paste, result: { kind: 'host' } }, [], '保存できませんでした。もう一度押してください。') : no(400, 'nothing to hand', 'この種類には、ホストに貼る文がありません。');
     }
+    const others = () => ({ now, waiting: T.waitingCount(store.list().filter((x) => x.id !== id)), limits });
+    if (op === 'answer') {
+        if (t.state !== 'read' || (talkPlace(t) || {}).kind !== 'which') return no(400, 'nothing asked', 'いまは、聞いていることがありません。');
+        const p = T.checkTalkInput({ text: body.text, images: body.images });
+        if (!p.ok) return no(400, 'bad answer', p.error);
+        const { blobs, error } = readImages(p.images);
+        if (error) return no(400, 'bad image', error);
+        const from = Math.max(0, ...t.images.map((im) => im.n));
+        const images = blobs.map((b, i) => ({ n: from + i + 1, type: b.type, bytes: b.buf.length }));
+        return save(T.answerAsk(t, { text: p.text, images }, others()), [...t.images.map(() => null), ...blobs.map((b) => b.buf)], '保存できなかったので、渡せませんでした。書いた答えを残したまま、もう一度押してください。');
+    }
+    if (op === 'choose') {
+        const next = T.chooseOption(t, body.n, now);
+        return next ? save(next, [], '保存できなかったので、選べませんでした。もう一度押してください。') : no(400, 'bad option', 'その案は選べません。');
+    }
+    if (op === 'split') return splitOnce();
+    if (op === 'first') {
+        const next = R.setFirst(t, body.on);
+        return next ? save(next, [], '保存できませんでした。もう一度押してください。') : no(400, 'bad first', 'この種類では選べません。');
+    }
+    if (op === 'propose') {
+        const next = R.askProposal(t, others());
+        return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : no(400, 'nothing to propose', 'いまは、案を頼めません。');
+    }
     if (op === 'pick') {
         const next = T.pickPlace(t, body.to, now);
         const choice = talkChoices(t).find((c) => c.key === body.to);
@@ -179,11 +206,30 @@ function talkOnce({ cfg, state, log }, op, body) {
         const next = P.chooseImage(t, body.n, body.on);
         return next ? save(next, [], '保存できませんでした。もう一度押してください。') : no(400, 'bad image', 'その画像は選べません。');
     }
-    const next = T.askAgain(t, { now, waiting: T.waitingCount(store.list().filter((x) => x.id !== id)), limits });
+    const next = R.againProposal(t, others()) || T.askAgain(t, others());
     return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : changed();
+
+    /** 分けたものを全部置いてから、もとのものを閉じる。途中で書けなければ、置いた分を消して、分ける前に戻す */
+    function splitOnce() {
+        if (t.creating || t.adding) return no(409, 'writing was stopped', '前に GitHub に書く途中で止まっています。種類を戻して、もう一度作るか、やめてください。', { notNow: true, talk: talkView(t, cfg, false, state) });
+        const r = splitTalks(t, now);
+        if (!r) return no(400, 'not splittable', 'この話は分けられません。');
+        const put = [];
+        try {
+            const blobs = t.images.map((im) => fs.readFileSync(store.imageFile(id, im.n).file));
+            for (const c of r.children.filter((x) => !store.get(x.id))) { store.put(c, blobs); put.push(c.id); }
+            const parent = store.put(r.parent);
+            return { status: 200, body: { ok: true, talk: talkView(parent, cfg, false, state), talks: r.children.map((c) => talkView(store.get(c.id), cfg, false, state)) } };
+        } catch (e) {
+            log(`talks: not split: ${e.code || e.name}`);
+            for (const c of put) try { store.remove(c); } catch { /* 残ったものは、人間が消せる */ }
+            return no(500, 'talk not split', '保存できなかったので、分けられませんでした。もう一度押してください。');
+        }
+    }
 }
 
 const OPS = Object.freeze({ '/talks': 'add', '/talks/again': 'again', '/talks/stop': 'stop', '/talks/close': 'close', '/talks/pick': 'pick',
+    '/talks/answer': 'answer', '/talks/choose': 'choose', '/talks/split': 'split', '/talks/first': 'first', '/talks/propose': 'propose',
     '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/mark': 'mark', '/talks/images': 'images', '/talks/make': 'make', '/talks/task': 'task', '/talks/handed': 'handed', '/talks/add': 'addTo', '/talks/remove': 'remove' });
 
 /**
