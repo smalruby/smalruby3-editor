@@ -629,6 +629,25 @@ async function archiveItem(projectId, itemId, token, deps = {}) {
 }
 
 /**
+ * Project の項目を、別の項目のすぐ下へ動かす（設計の並びのいちばん下に入れる・#6276）。
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} afterId この項目のすぐ下に置く
+ * @param {string} token Bot のトークン
+ * @param {{gh?:Function}} [deps]
+ */
+async function moveItemAfter(projectId, itemId, afterId, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try {
+        await ghFn(['api', 'graphql',
+            '-f', 'query=mutation($p:ID!,$i:ID!,$a:ID!){updateProjectV2ItemPosition(input:{projectId:$p,itemId:$i,afterId:$a}){clientMutationId}}',
+            '-f', `p=${projectId}`, '-f', `i=${itemId}`, '-f', `a=${afterId}`], { token, caller: 'moveItemAfter' });
+    } finally {
+        invalidateItemsMemo();
+    }
+}
+
+/**
  * Bot の設定（`~/.config/smalruby-bot/config` の `APP_SLUG`）から、目印を信じる Bot の login と数値の id を引く（#2911）。
  * `bin/bot-token --bot-email` は `<slug>[bot]\t<id>+<slug>[bot]@...` を返す（読みは phases.js の `parseBotEmailOutput`）。
  * @param {object} [deps] { execFileP }（テスト用）
@@ -1958,7 +1977,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, withLargeFieldsInFiles, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
-    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
+    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, moveItemAfter, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber, hideOutsideTitles, getHostThreads, getHostOthers,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,

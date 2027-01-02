@@ -67,3 +67,18 @@ test('止めを外すと、記録のファイルも消え、子が動ける', ()
     assert.equal(io.isReturned(s.state, 11), false);
     assert.deepEqual(io.loadReturns({ env: s.env }), {});
 });
+
+test('設計に戻した EPIC は、どの入口からも起こさない（始まっている子も）', async () => {
+    const { dispatch, recoverStalledInFlightWorkers } = require('../src/daemon');
+    const s = setup();
+    io.stopEpic(s.ctx, talk, s.state.board.items[0]);
+    s.state.running = new Map();
+    s.state.stopRequests = new Set();
+    const cfg = { ...s.ctx.cfg, concurrency: 5 };
+    for (const phase of ['implement', 'review', 'resolve-conflict', 'release-check']) await dispatch({ issue: phase === 'release-check' ? 10 : 11, phase }, cfg, s.state, s.ctx.log);
+    assert.equal(s.state.running.size, 0);
+    assert.equal(s.logs.filter((l) => /設計に戻した EPIC なので/.test(l)).length, 4);
+    const woke = [];
+    await recoverStalledInFlightWorkers([s.state.board.items[1]], cfg, s.state, s.ctx.log, { dispatch: (it) => woke.push(it.issue) });
+    assert.deepEqual(woke, []);
+});

@@ -68,4 +68,7 @@ const canUndo = (rec, { design, turn }) => Boolean(rec) && !(design && design.tu
 /** 取り消すときに書く列。戻したときの値のままのものだけを、前の値にする（人間が変えたものを上書きしない） */
 const undoIntents = (rec, now) => (now.status === RETURNED_STATUS && rec.was.status !== RETURNED_STATUS ? [{ field: 'Status', value: rec.was.status }] : []);
 
-module.exports = { RETURNED_STATUS, returnedEpic, canReturn, startReturn, agreementOff, agreementOn, canUndo, undoIntents };
+/** 合意しなおしたか。本文を書きかえるより前に読んだ板は、戻す前の合意を見ているので使わない */
+const reagreed = (rec, item, readAt) => rec.state === 'stopped' && Boolean(rec.wrote.body) && readAt > rec.bodyAt && Boolean(item && item.agreed === true);
+
+module.exports = { RETURNED_STATUS, reagreed, returnedEpic, canReturn, startReturn, agreementOff, agreementOn, canUndo, undoIntents };

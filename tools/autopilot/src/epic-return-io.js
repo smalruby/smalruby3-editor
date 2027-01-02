@@ -77,4 +77,13 @@ function takeReturnStop(state, issue) {
     return true;
 }
 
-module.exports = { loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop };
+/** 板を読み直したとき。合意しなおした EPIC の止めを外す。前からある子は、止めたときの段から続く */
+function settleReagreed(ctx, items, readAt) {
+    for (const rec of Object.values(ctx.state.returns || {})) {
+        if (!R.reagreed(rec, items.find((x) => x.issue === rec.epic), readAt)) continue;
+        dropReturn(ctx, rec.epic);
+        ctx.log(`#${rec.epic}: 合意しなおしたので、止めを外した`);
+    }
+}
+
+module.exports = { settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop };

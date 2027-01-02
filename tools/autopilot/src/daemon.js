@@ -180,6 +180,7 @@ const talkIo = require('./talk-io');
 const { deliverTalks } = require('./talk-work-io');
 const talkFixIo = require('./talk-fix-io');
 const epicReturnIo = require('./epic-return-io');
+const { applyReturns } = require('./epic-return-write');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
@@ -3454,6 +3455,7 @@ async function tickInScope(cfg, state, log) {
     designIo.designsClosed(designContext(cfg, state, log), closedSet);
     // モニターで頼まれたこと（#6274）。引き戻した item を、このあとの復帰・着手・自動マージが新しい様子で見る
     // 設計に戻した EPIC とその下は、引き戻し・着手・自動マージのどれからも外す（#6276）
+    await applyReturns({ state, cfg, log });
     const active = (list) => list.filter((it) => !epicReturnIo.isReturned(state, it.issue));
     await talkFixIo.applyTalkFixes(cfg, state, active(openItems), log, {
         syncFaces: (it, intents) => syncFacesAfterIntents(it, intents, cfg, log),
@@ -3946,6 +3948,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const boardItems = orderItemsLikeBoard(withDirectives, cfg.statusOrder);
         let enrichment = {};
         let partial = null;
+        const readAt = cfg.now();
         const topicPrs = Object.fromEntries(boardItems.map((it) => [it.issue, releaseCheckHttp.topicPrNumber(state, it)]).filter(([, pr]) => pr));
         try {
             // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
@@ -4048,6 +4051,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
+        // 一部しか読めなかった板は、前の合意を写しているので使わない（#6276）
+        if (!partial) epicReturnIo.settleReagreed({ state, cfg, log }, enriched, readAt);
         designIo.reconcileDesigns(designContext(cfg, state, log));
         state.boardError = null;
         if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
