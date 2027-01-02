@@ -8,6 +8,10 @@
 
 ![公開しないほうがよい言葉・画像・GitHub に出る文](../screenshots/monitor-talk-public-light.png)
 
+![似ているものと「#N に足す」](../screenshots/monitor-talk-similar-light.png)
+
+![足す前に出る文](../screenshots/monitor-talk-add-light.png)
+
 ## 開く・閉じる
 
 - 上の帯の「新しいアイデアを話す」か、キー `n`（文字を書いている欄の中では効かない）。
@@ -28,13 +32,17 @@
 | 読んでいる | 「読みました」と、めやすの時刻。待たずに種類を自分で選べる |
 | めやすを過ぎた | ［もう一度頼む］。作業机の人間の番にも出る |
 | 読み終わった | 人間の言葉・種類と［種類を替える］・見立て・似ているもの・欄・公開する文・作るボタン。作業机の人間の番にも出る |
-| 作っている | 「GitHub に作っています」。ほかのことは押せない。窓を閉じても続く |
+| 作っている | 「GitHub に書いています」。ほかのことは押せない。窓を閉じても続く |
 | 途中で止まった | できた Issue の番号と［続きをする］。作業机の人間の番にも出る |
-| 作った | できた Issue へのリンクと、このあとどうなるか |
+| 作った・足した | Issue へのリンクと、このあとどうなるか |
 | 終えた | 中は見られるが、作れない。［言葉を写して、書き直す］で書く欄に戻せる |
 
 - **種類を替える**: 迷っているときは、はじめから開き、2 番めの見立てを先頭に置く。「答える」「いまの作業に送る」は並べない。
   autopilot だけではできない見こみのものは、EPIC にだけ替えられ、ほかは押せない形と理由を出す。
+- **似ているもの**: 様子の札・番号と題・わけ。前に話してまだ出していないものは［見る］で開く。足せないものには、そのわけも出す。
+  探せなかった・まだ探していないときは、そう出す（作る直前に探し、見つかれば作らずにここに出す）。
+- **［#N に足す］**: 設計待ちの EPIC にだけ、作るボタンの隣に出る。押すとまだ書かず、枠が「#N に足す文（公開されます）」に替わる。
+  ［この文を #N に足す］で足し、［足さずに戻る］で元に戻る。欄が空でも足せる。言葉の印が残っていれば押せない。
 - **欄**: 空いている欄に「教えてください」。EPIC では「まだ分からない（設計で決める）」を選べる。書いた文は 0.5 秒で daemon に置き、
   届くまでは localStorage（`autopilot:talkFields`）に残す。つながらない・保存できないあいだは、その場で知らせる。
 - **公開しないほうがよい言葉**: 橙の枠に、言葉・わけ・代わりの言葉の欄・［言い換える］・［出してよい］。全部決めるまで作れない。決めたあとも選び直せる。
@@ -53,7 +61,7 @@
 ## 主な data-testid
 
 `talk-open`・`talk-float`・`release-view-talk`・`talk-window`・`talk-box`・`talk-send`・`talk-attach`・`talk-intro`・`talk-one`（`data-phase`）・`talk-place`・
-`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-find`・`talk-row`・作業机の行は `inbox-talk`
+`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-similar`・`talk-near`・`talk-not-searched`・`talk-addto`・`talk-add`・`talk-find`・`talk-row`・作業机の行は `inbox-talk`
 
 ## License
 

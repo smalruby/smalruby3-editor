@@ -5,7 +5,7 @@
 人間がモニターでふつうの言葉で話すと、AI が行き先（EPIC・小さなタスク・定期タスク・答える・いまの作業に送る・ホストに相談）を見分け、
 欄の案を返す。人間が、公開される文を確かめて押すまで、GitHub には何も書かない。**話したことを、ホストの作業・Approve・マージを認めたことに使わない。**
 
-画面は [`screens/talk.md`](screens/talk.md)。EPIC と小さなタスクを作る所まであり、ほかの Issue に足す・定期タスクを作る・ホストに貼る文を出すボタンはまだ無い。
+画面は [`screens/talk.md`](screens/talk.md)。EPIC と小さなタスクを作る・似た EPIC に足す所まであり、定期タスクを作る・ホストに貼る文を出すボタンはまだ無い。
 
 ## 流れ
 
@@ -34,7 +34,8 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `state` | `reading`・`read`・`done`・`stopped`・`closed` | 下の表 | 全部 | 下の表 |
 | `try`・`askedAt`・`etaAt` | 何回めに頼んだか・頼んだ時刻・めやす | `POST /talks`・`/talks/again` | 画面・job | 頼みなおしたときだけ。ほかの待ちが減っても増えても変えない |
 | `error` | 読めなかった理由 | job | 画面 | 頼みなおすと消える |
-| `reply`・`readAt`・`repliedTry`・`searched` | AI の返事・読めた時刻・何回めの返事か・似たものを GitHub で探せたか | job（先に来た 1 つだけ） | 画面・作る子・次の AI | 1 回だけ |
+| `reply`・`readAt`・`repliedTry`・`searched` | AI の返事・読めた時刻・何回めの返事か・似たものを GitHub で探せたか | job（先に来た 1 つだけ）。`searched` は、作る直前に探せたときに `/talks/make` も真にする | 画面・作る子・次の AI | 1 回だけ（`searched` は探しなおしたときも） |
+| `similar`・`seen` | 作る直前に見つけた似たもの `{issue, talk, why}` / GitHub で見た、似たものの題と開いているか（板に無い Issue の様子に使う） | `/talks/make` / job・`/talks/make` | 画面に返す `near` | 探したとき |
 | `marks` | 公開しないほうがよい言葉の印 `{words, why, instead?, state, to?}`。`state` は `open`・`ok`（出してよい）・`reworded`（`to` に言い換える）。行き先を替えても消えない | job・`/talks/make`（`open`）・`/talks/mark` | 出る文・作る所（`open` が残れば作らせない）・次の AI への渡し方 | 人間が言い換える・「出してよい」を選ぶ |
 | `picked` | 人間が選んだ行き先 `{kind, form, at}` | `POST /talks/pick` | job（入ったあとに来た返事は捨てる）・画面・作る子 | 人間が替えたとき |
 | `moves` | 替えた記録 `{from, to, at}`。話した言葉といっしょに残し、見分けの決まりを直す材料にする（話を消すと消える） | `POST /talks/pick` | 見分けの決まりを直す人・AI | 替えるたびに足す |
@@ -46,9 +47,11 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `checked` | 最後に見直して、何も見つからなかった言葉の全部。同じ文なら、押し直したときに見直さない | `/talks/make` | `/talks/make` | 見直しが通ったとき |
 | `creating` | 画像と Issue を書きに行った。番号を覚える前に止まったかもしれない印 | `/talks/make` | `/talks/make`（真なら、作る前に同じ目印の Issue を探す） | 作る直前に真、番号を覚えたら偽 |
 | `made` | できた Issue `{issue, kind, fields?}`。`fields` は Project の列まで書けた印 | `/talks/make` | `/talks/make`（続きから進む）・画面・受け口（あれば、言葉も行き先も替えさせない） | 1 歩進むたび |
-| `result` | 作った・足した・渡した結果。作ったときは `{issue, kind}` | `/talks/make`・続きの子・#6098・#6099 | 画面 | 済んだとき |
+| `adding` | 足しに行った EPIC の番号。書けたと分かる前に止まったかもしれない印 | `/talks/add` | `/talks/add`・`/talks/make`（あれば、先にその EPIC を見て片づける）・画面 | 書く直前に番号、済むか取り消したら消える |
+| `result` | 作った・足した・渡した結果。作ったときは `{issue, kind}`、足したときは `{issue, kind: 'added'}` | `/talks/make`・`/talks/add`・続きの子・#6098・#6099 | 画面 | 済んだとき |
 
-足す・定期タスク・ホストに貼る文・案・分けるの `result` は、続きの子が書く。
+定期タスク・ホストに貼る文・案・分けるの `result` は、続きの子が書く。
+`phase`・`making`・`near`（似たものの題・様子・足せるか）は置かず、返すたびに作る。`near` は手元の板から決め、GitHub を読まない。
 欄を足すときは、この表に足す。
 
 | 様子 | いつ入るか | 次に行けるところ |
@@ -83,7 +86,8 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `POST /talks/draft` | `{id, fields}` 欄の書きかけ。`rev` は見ない（欄ごとに、あとから書いたほうが残る） |
 | `POST /talks/mark` | `{id, rev, words, to?}` 印の言葉を片づける。`to` があれば言い換え、無ければ「出してよい」。もとの言葉が残る言い換えは 400 |
 | `POST /talks/images` | `{id, rev, n, on}` 画像を 1 枚、公開する・しない |
-| `POST /talks/make` | `{id, rev, title, text}` GitHub に作る。`title`・`text` は、押した画面で見えていた文。GitHub に触るのは、この口だけ |
+| `POST /talks/make` | `{id, rev, title, text}` GitHub に作る。`title`・`text` は、押した画面で見えていた文。GitHub に触るのは、この口と `/talks/add` だけ |
+| `POST /talks/add` | `{id, rev, issue, text}` 設計待ちの EPIC の本文に足す。`text` は、押した画面で見えていた文 |
 | `POST /talks/close` | `{id, rev}` 言い直すために閉じる |
 | `POST /talks/stop` | `{id, rev}` やめる |
 | `POST /talks/remove` | `{id}` 1 つ消す |
@@ -126,6 +130,40 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 **続けて押しても・2 画面でも・途中で止まっても 1 つ**: 1 歩ごとに `talk.json` に書く。番号を覚える前に止まったら、押し直したときに、開いている Issue から
 同じ目印（書き手が autopilot の Bot のもの）を探す。探せなければ作らない。見つかれば、いま見えている題・本文・🙋 に直してから続ける。
 
+## 似たもの
+
+行き先が EPIC・小さなタスク・定期タスクのときだけ、GitHub の EPIC・小さなタスクと、まだ出していないアイデアを、様子つきで見せる。新しく作るのは止めない。
+
+- **様子**は、いまある判断（`flowStage`・`hasAgreementLine`）から決める。別の見分けを作らない。
+- **足せるのは、合意の前の EPIC だけ。** 設計の相談が始まっていても足せる。合意ずみ・作っている途中・確かめる番・済みは、知らせるだけ。
+  合意の行が無くても、子がある EPIC には足せない（合意の書き方が古いものがある）。
+- **探せなかったとき**（GitHub を読めない・AI を待たずに種類を選んだ）は、そう出して先へ進み、作る直前にもう一度探す。見つかれば、作らずに見せる。
+  もう一度押せば作れる。そのときも読めなければ、止めずに作る。
+- 似ているとみなす決まりは `prompts/parts/talk-similar.md` の 1 つ。
+
+## EPIC に足す
+
+1. 見えていた文と同じか・言葉の見直し・画像は、作るときと同じ。欄は空でもよい。
+2. 書く直前に GitHub を読み直し、閉じた・合意ずみ・子がある・本文の最後に閉じていない囲み（コードやコメント）があるなら断る。
+   外の人が本文を最後に書いたものも断る（Bot が書き直すと、信用できる本文に見えてしまうため）。
+3. 本文の**いちばんうしろ**に、`## 人間があとから話したこと` の節を足す。見出しの下に目印 `<!-- autopilot-talk-add id=<話の id> -->` を入れる。
+   もとの本文は 1 文字も変えない。続けて押しても、目印があれば 2 つめは入らない。
+4. GitHub には「ほかの人が直していたら書かない」という頼み方が無い。書いたあとに本文の版（`userContentEdits`）を見て、読んでから書くまでの
+   あいだに人間やほかの AI が直していたら、その本文に足し直す（3 回まで）。確かめきれなければ、そう伝える。
+
+### EPIC の本文を読み書きする所
+
+| 場所 | 読む / 書く | 足した節の影響 |
+|---|---|---|
+| `bin/epic-story`（`upsertStorySection`・`checkEpicStory`） | `## ストーリー` の節の置きかえ・検査 | 無い。次の `## ` の手前までしか触らない |
+| `bin/epic-verify`（`upsertVerification`・`criteriaDigest`） | 検証の結果の節・受け入れ基準の印 | 無い。独立した節なので、基準にも印にも入らない |
+| 合意の行（`hasAgreementLine`） | 読む | 無い。人間の言葉は引用になり、行の頭に `合意:` が来ない |
+| 人間の決め（`decisionSections`） | 見出しで読む | 無い。見出しに「決めたこと」「合意」を使わない |
+| `autopilot-base:`・`autopilot-after:`（`parseBaseBranch`・`parseAfterIssues`・`dropBaseDirective`） | 読む・消す | 無い。引用の中は効かない |
+| `bin/epic-followup`（子の一覧・印） | 読む・足す | 無い。自分の節と 1 行めだけを見る |
+| 決定待ちのまとめ | 読み書き | 本文でなくコメントなので、関わらない |
+| `/epic-design`（合意のとき）・人間（GitHub の画面） | 本文の全部を書く | 古い写しで上書きすると、足した節が消える。設計の手順に「渡す前に読み直す」を入れてある |
+
 印の部品（`readPublicCheck`・`addMarks`・`settleMark`・`talkSwap`・`checkPublicText`）は文を渡せば動くので、進んでいる作業の所で話すもの（#6098・#6099）も同じものを使う。
 
 ## 見分ける worker
@@ -163,10 +201,11 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `tools/autopilot/src/monitor-talk.js`・`monitor-talk-view.js` | 行き先・欄・そろったか・作業机の行の**純粋関数** / 窓の見た目 |
 | `tools/autopilot/src/talk-public.js`・`monitor-talk-make-view.js` | GitHub に出る文・印・画像の選びの**純粋関数** / 窓のうち、作る前に確かめる所 |
 | `tools/autopilot/src/talk-make.js` | GitHub に作る順番・言葉の見直し |
+| `tools/autopilot/src/talk-similar.js`・`talk-add.js` | 似たものの様子・足し方・書いたあとの確かめの**純粋関数** / EPIC の本文に足す順番 |
 | `tools/autopilot/src/image-clean.js` | 画像から位置などの情報を落とす**純粋関数** |
 | `tools/autopilot/src/talk-sort-job.js` | worker を動かす・材料を集める・返事を置く |
 | `tools/autopilot/src/talk-tools.js`・`bin/talk-mcp` | worker に渡す 3 つの道具 |
-| `tools/autopilot/prompts/autopilot-talk-sort.md`・`parts/talk-sorting.md`・`parts/talk-public.md` | 手順書・見分けの決まりと手本・公開しないほうがよい言葉 |
+| `tools/autopilot/prompts/autopilot-talk-sort.md`・`parts/talk-sorting.md`・`parts/talk-public.md`・`parts/talk-similar.md` | 手順書・見分けの決まりと手本・公開しないほうがよい言葉・似ているとみなす決まり |
 
 ## License
 

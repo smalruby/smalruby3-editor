@@ -78,6 +78,7 @@ paths:
 | `src/monitor-talk.js` / `src/monitor-talk-view.js` | 「新しいアイデアを話す」の行き先・欄・そろったか・作業机の行の**純粋関数**（`TALK_CLIENT_FNS` をモニターへ埋め込む・#6133） / 窓の見た目 | 書く欄（`#talkbox`）を描き直しの HTML に入れない。1 つの話への操作は `talkOp` を通し、見ていた `rev` を送る。話した言葉は `esc` か `lr` を通す |
 | `src/talk-public.js` / `src/image-clean.js` | 話したことのうち GitHub に出る文・公開しない言葉の印・画像の選び / 画像から位置などを落とす**純粋関数**（#6134） | 画面が見せる文と daemon が書く文を別々に組み立てない。人間の言葉は `talkQuote` を通す。埋め込む関数に `<!--` を生で書かない |
 | `src/talk-make.js` / `src/monitor-talk-make-view.js` | GitHub に作る順番と、書く直前の言葉の見直し / 窓の確かめる所 | 始めてよい形にするのは最後の 1 歩だけ。1 歩ごとに置き場へ書く。見直せなかったら書かない。話した言葉をログ・プロセスの引数に出さない |
+| `src/talk-similar.js` / `src/talk-add.js` | 似たものの様子・足せるか・本文への足し方・書いたあとの確かめの**純粋関数** / EPIC の本文に足す順番（#6135） | 様子の見分けを別に作らない（`flowStage`・`hasAgreementLine` を使う）。足せるかを板だけで決めて書かない（書く直前に読み直す）。もとの本文を変えない。書いたあとの確かめを省かない |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |
 | `src/api-ledger.js` | GitHub API の呼び出しの記録の**純粋関数**（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計）。`renderApiUsageHtml` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（#2697） | I/O・時計を持ち込まない |
 | `src/project-rest.js` | Project の項目を REST＋ETag で読むための**純粋関数**（パス・Link・応答の頭の読み取り・REST の項目を item-list の形にする・#2698） | I/O を持ち込まない（gh の呼び出しと ETag の覚えは project.js の `listItemsRest`） |
