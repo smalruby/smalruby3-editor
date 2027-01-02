@@ -2,10 +2,12 @@
 
 いまの作品を提出する画面。上の帯は「⑤ 提出」。
 
-- **前の画面**: メニューバーの「提出する」/「提出済み ✓」/「返却済み ✓」（`classroom-menu-submit`）。提出済み・返却済みからは、再提出の文言になる
+- **前の画面**: メニューバーの「提出する」/「提出済み ✓」/「返却済み ✓」（`classroom-menu-submit`）。提出済み・返却済みからは、再提出の文言になる。
+  開いている作品によっては、確認の代わりに[止まって確かめる画面](#止まって確かめるとき)が出る
 - **次の画面**: 提出できました。[ふりかえり](student-reflection.md)から移った課題では、提出できましたを出さずに、ふりかえりのその回へ戻る
-- **部品**: `student-submit-confirm.jsx`・`student-work-name-field.jsx`・`student-submit-done.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
-- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-menu-submit.mjs`（サムネイルの事前設定もふくむ。`PART=flow` で提出の画面だけ）
+- **部品**: `student-submit-screen.jsx`（画面の出し分け）・`student-submit-confirm.jsx`・`student-submit-before.jsx`・`student-work-name-field.jsx`・`student-submit-done.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
+- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-menu-submit.mjs`（サムネイルの事前設定もふくむ。`PART=flow` で提出の画面だけ）。
+  止まって確かめる画面は `DOCS_SHOTS=1 ONLY=week node tools/playwright-verify/on-preview.mjs --pr <PR> verify-classroom-submit-guard-e2e.mjs`（stg の API）
 
 画面全体の data-testid は `classroom-phase-submit-confirm`、提出したあとは `classroom-phase-submit-done`。
 
@@ -32,6 +34,44 @@
   - ［提出してから移る］: 移る前の確認を出した画面（[課題を移る](student-switch.md)の 2.）
   - クラスのストリームの「前回の作品を出す」「この作品を出す」: そのストリームの画面
 - **並べ方**: 帯 → 見出し → 左にサムネイル・右に「作品の名前」→ 確認の文 → 主ボタン（右）・「やめる」（左）。
+
+### 止まって確かめるとき
+
+前の時間に出した作品が、生徒の気づかないまま、別の作品や空の作品に置きかわらないようにする。次の週にエディタを開くと、前の時間の課題に参加したままで、
+作品は空から始まる。そのまま［提出する］を押すと、前の時間の提出が消えてしまうため。
+
+| 今日の課題がほかにある | 前に出した作品と置きかわる | まだ作っていない |
+|---|---|---|
+| ![今日の課題を案内する](../screenshots/0426-student-submit-today.png) | ![前といまの作品を並べる](../screenshots/0427-student-submit-replace.png) | ![空の作品は出せない](../screenshots/0428-student-submit-empty.png) |
+
+上から順に見て、はじめに当てはまったものを出す（`lib/classroom-open-work.js` の `submitViewOf`）。
+
+| 開いている作品 | 出る画面 |
+|---|---|
+| 何も作っていない（ブロックが 1 つも無く、絵も変えていない。ねこを動かしただけもふくむ。ルビーのタブに書いた文字があれば、作ったと見る） | **まだ作っていない** |
+| この課題にまだ出していない | いつもの「作品を提出します」 |
+| この課題に出した作品か、それを直したもの | いつもの「もう一度提出します」 |
+| 出した作品とは別に作ったもので、今日の課題がほかにある | **今日の課題がほかにある** |
+| 出した作品とは別に作ったもので、今日の課題がほかに無い・分からない | **前に出した作品と置きかわる** |
+
+| 画面 | 出るもの | 文言・押すと | data-testid |
+|---|---|---|---|
+| 今日の課題がほかにある | 見出し・文 | 「今日の課題は、『{今日の課題名}』です」「いま開いているのは、前の時間の課題『{課題名}』です。」「この作品を、今日の課題に出します。前の時間に出した作品は、そのまま残ります。」 | — |
+| | 主ボタン「今日の課題に出す」 | 作品を持ったまま今日の課題へ移り、そこの提出の画面を出す。「移りますか？」は重ねない。席が使われていれば、[いつもの待つ画面](student-switch.md)で待ち、空いたら提出の画面へ進む | `classroom-submit-to-today` |
+| | 小さなリンク「前の時間の課題に出す」 | 「前に出した作品と置きかわる」へ | `classroom-submit-to-open` |
+| 前に出した作品と置きかわる | 見出し | 「前に出した作品と、置きかわります」 | — |
+| | 前に出した作品 → いまの作品 | 絵を並べる。前の絵が無い・読めないときは「画像がありません」 | `classroom-submit-before`・`classroom-submit-preview` |
+| | 作品の名前・先生からのコメント・主ボタン「もう一度提出する」 | いつもの再提出と同じ | 上の表と同じ |
+| まだ作っていない | 見出し・文 | 「まだ作っていません」「何も作っていない作品は、提出できません。」。前に出した作品があれば「前に出した作品を開くと、続きから作れます。」 | — |
+| | 主ボタン「前に出した作品を開く」 | この課題に出した作品を開く。無ければ、前回の課題に出した作品。作品を変えていれば、置きかえる確認を先に出す | `classroom-submit-open-submitted` |
+| | 主ボタン「つくる」（代わり） | 前に出した作品が 1 つも無いとき。画面を閉じる | `classroom-submit-make` |
+| 3 つとも | 「やめる」 | いつもと同じ行き先 | `classroom-submit-cancel` |
+
+- **今日の課題**は、課題の一覧と同じ決め方。次のときは案内せず、置きかわる確認にする: いま開いている課題のほうが後の授業・今日の課題が作品を出さない課題・
+  レッスンの条件を満たさないと出せない課題・課題の一覧が読めなかった。
+- 前に出した作品の絵と、今日の課題が作品を出す課題かは、`GET /classrooms/{id}/my-class-submissions` で読む。別に作った作品のときだけ読むので、
+  はじめての提出と、出した作品の直しでは、通信は増えない。今日の課題を案内するかが決まるまでは「提出の状態を確かめています...」を出す。
+- ［提出してから移る］・ストリームの「前回の作品を出す」から開いたときも同じ。[ふりかえり](student-reflection.md)からの提出は、この画面を通らない。
 
 ### 作品の名前
 

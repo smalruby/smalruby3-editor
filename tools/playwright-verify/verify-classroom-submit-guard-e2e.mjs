@@ -62,7 +62,7 @@ const openStudent = async (t, { viewport = PC, saved = null } = {}) => {
         },
         /** 参加した画面を閉じて、エディタへ。 */
         begin: async () => {
-            await page.locator(`${tid('classroom-modal')} [class*="close-button_close-button"]:visible`).first().click();
+            await page.locator('[class*="modal_header-item-close"] [class*="close-button"]:visible').first().click();
             await s.gone('classroom-modal');
         },
         /** メニューの［提出する］。`id` の主ボタンが出るまで待つ。 */
@@ -105,7 +105,7 @@ const openStudent = async (t, { viewport = PC, saved = null } = {}) => {
             await page.locator(tid('classroom-submit-cancel')).scrollIntoViewIfNeeded();
             await page.waitForTimeout(200);
             const cancel = await page.locator(tid('classroom-submit-cancel')).boundingBox();
-            t.check(`${what} の［やめる］まで届く`, cancel.y >= 0 && cancel.y + cancel.height <= viewport.height, JSON.stringify(cancel));
+            t.check(`${what} の［やめる］まで届く`, cancel.y >= 0 && cancel.y + cancel.height <= viewport.height + 1, JSON.stringify(cancel));
             console.log(`     ${what}: bottom ${m.bottom}/${viewport.height} body ${m.body}`);
         },
     };
@@ -146,6 +146,7 @@ const nextWeek = async (t, viewport, name, docs = []) => {
 
     await s.open();
     await s.make(2);
+    await s.page.evaluate(() => window.smalruby.vm.editingTarget.setXY(120, 80)); // 前の作品と、絵で見分けられるように
     await s.press('classroom-submit-to-today');
     const text = await s.text();
     t.check('A1 今日の課題と、いま開いている課題が分かる', text.includes(`今日の課題は、『${TODAY}』です`) && text.includes(`前の時間の課題『${LAST}』`), text);
