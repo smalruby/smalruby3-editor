@@ -142,7 +142,7 @@ test('モニター: ⋯ から claude.ai の確認ページと、確認の結果
     assert.ok(html.includes(`href="${PAGE}"`));
     for (const t of ['確認の画面を開く', '確認ページの答えを AI に渡す', 'AI の回からやり直す']) assert.ok(html.includes(t), t);
     const busy = monitorPage(item({ turn: { state: 'checking' } })).menu(7);
-    assert.ok(busy.includes('確認の画面を開く') && busy.includes(PAGE));
+    assert.ok(busy.includes('確認の画面を開く') && busy.includes(`href="${PAGE}"`));
     assert.ok(!monitorPage(item({ aiStatus: 'EPIC Decomposed', hitl: false, releasePageUrl: null })).menu(7).includes('確認の画面を開く'));
     // claude.ai のページを作れなかった確認でも、人間の番なら画面は見られる
     const noPage = monitorPage(item({ releasePageUrl: null })).menu(7);
@@ -152,7 +152,7 @@ test('モニター: ⋯ から claude.ai の確認ページと、確認の結果
     assert.ok(kept.includes('確認の画面を開く') && !kept.includes('確かめる<'));
     // 確認を時間切れで区切った EPIC（🙋 で続きを待つ）でも、いままで開けた確認ページを消さない
     const paused = monitorPage(item({ aiStatus: 'Awaiting Continuation' })).menu(7);
-    for (const t of ['確認の画面を開く', PAGE, '確認ページの答えを AI に渡す']) assert.ok(paused.includes(t), t);
+    for (const t of ['確認の画面を開く', `href="${PAGE}"`, '確認ページの答えを AI に渡す']) assert.ok(paused.includes(t), t);
 });
 test('窓の iframe は、モニターの合言葉に届かない（allow-same-origin を付けない）', () => {
     const tag = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<iframe'), MONITOR_HTML.indexOf('</iframe>'));

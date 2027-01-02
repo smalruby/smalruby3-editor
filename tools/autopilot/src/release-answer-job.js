@@ -84,7 +84,7 @@ async function runOne(cfg, state, issue, log, deps) {
             finish({ read: 'failed', readError: partial ? `${r.missing.join('・')} に、まだ答えていません` : '確認ページの答えがまだ送られていません' });
             await http.releaseUndoOnce({ cfg, state, log }, issue, { ...deps, undoText: partial
                 ? `確認ページの答えに、まだ答えていない観点（${r.missing.join('・')}）があったので、使いませんでした。モニターの作業机の［確かめる］で、全部の観点に答えてください。`
-                : '確認ページの答えがまだ送られていません。確認ページで「答えを送る」を押してから、もう一度「答えを AI に渡す」を押してください。' });
+                : '確認ページの答えがまだ送られていません。確認ページで「答えを送る」を押してから、もう一度 ⋯ の「確認ページの答えを AI に渡す」を押してください。' });
             return;
         }
         if (r.action === 'stale-version') {

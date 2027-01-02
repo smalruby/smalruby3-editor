@@ -138,8 +138,7 @@ function deskParts(r, isNext) {
   const opens = w.act === 'open' || w.act === 'review' || w.act === 'release' || w.act === 'answer' || w.act === 'merge-epic';
   const btn = r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
     + ' title="' + esc('押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
-  // 2 つ目のボタン（#3267）: 確認ページのある Release Check の行の「答えを AI に渡す」。⋯ の項目と同じ 🙋 を外す操作で、押すとすぐ送る
-  // 「答えた」（設計の相談・#6030）と「渡すのを取り消す」も同じ形
+  // 2 つ目のボタン: 「答えた」（設計の相談・#6030）と「渡すのを取り消す」。押すとすぐ送る
   const secOp = w.secondary ? { 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act] : null;
   // 確認の画面を開くだけのもの（「認める」・#6080）
   const sec = w.secondary && w.secondary.act === 'open-review' ? '<button type="button" class="ibtn" data-act="open-review" data-issue="' + w.issue + '" data-testid="inbox-secondary" title="' + esc('押すと: ' + w.secondary.happens) + '">' + esc(w.secondary.button) + '</button>'
