@@ -109,13 +109,15 @@ function githubPlace(meta, issue) {
 // ---- 次の AI に渡す文（H11） ----
 
 const quote = (s) => String(s || '').trim().split(/\r?\n/).map((l) => `> ${l}`).join('\n');
-/** 人間の言葉。公開しないと決めて言い換えた所は、言い換えたあとの言葉で渡す（もとの言葉が GitHub に出る道を作らない） */
-const wordsOf = (t, text) => quote(talkSwap(text, t.marks).trim() || '（画像だけ）');
+/** 公開しないと決めて言い換えた所は、言い換えたあとの言葉で渡す（もとの言葉が GitHub に出る道を作らない）。AI の言葉にも人間の言葉が写っているので、どちらも通す */
+const said = (t, text) => talkSwap(text, t.marks);
+/** 人間の言葉 */
+const wordsOf = (t, text) => quote(said(t, text).trim() || '（画像だけ）');
 /** 渡してよいか。まだ読んでいないもの・言い直した・やめたもの・公開しない言葉の印が残るものは渡さない（D83） */
 const canGive = (t) => Boolean(t.reply) && !['closed', 'stopped'].includes(t.state) && !T.openMarks(t).length;
 
 /** AI が聞いて、人間が答えたこと。言葉だけでは分からなかったことなので、いつも一緒に渡す */
-const askedLines = (t) => (t.answers || []).flatMap((a) => [`AI が聞いたこと: ${talkSwap(a.ask, t.marks)}`, '', '人間の答え:', '', wordsOf(t, a.text), '']);
+const askedLines = (t) => (t.answers || []).flatMap((a) => [`AI が聞いたこと: ${said(t, a.ask)}`, '', '人間の答え:', '', wordsOf(t, a.text), '']);
 
 function oneTalk(t) {
     const r = t.reply;
@@ -123,9 +125,9 @@ function oneTalk(t) {
     const out = [head, '', '人間:', '', wordsOf(t, t.text)];
     if ((t.answers || []).length) out.push('', askedLines(t).slice(0, -1).join('\n'));
     if (t.purpose === 'work') {
-        if (r.request) out.push('', `AI の読み取り（参考）: ${r.request}`);
-        if (r.text) out.push('', 'AI の答え（参考）:', '', quote(r.text));
-        if (r.unsure.length) out.push('', `確かめていないこと: ${r.unsure.join(' / ')}`);
+        if (r.request) out.push('', `AI の読み取り（参考）: ${said(t, r.request)}`);
+        if (r.text) out.push('', 'AI の答え（参考）:', '', quote(said(t, r.text)));
+        if (r.unsure.length) out.push('', `確かめていないこと: ${r.unsure.map((x) => said(t, x)).join(' / ')}`);
     }
     return out.join('\n');
 }
@@ -140,7 +142,7 @@ function fixLines(fixes) {
         '- 結果ファイルに `"talkReplies": [{"id": "…", "did": "fixed|answered|changes|not-fixed", "text": "…"}]` を、下の全部について書く。`text` は人間がモニターで読む（何をどう直したか・答え・合意の何が変わるか・直せないわけ。1〜3 文）。',
         '- `fixed` は、直して push まで済んだときだけ。',
         '- 人間の言葉をコミット・PR・Issue・コードに写さない。直したことを自分の言葉で書く。', '',
-        ...fixes.flatMap((t) => [`### id: ${t.id}${t.reply.kind === 'maker' ? '（聞かれたこと）' : '（頼み）'}${t.about ? ` #${t.about} のこと` : ''}`, '', wordsOf(t, t.text), '', ...askedLines(t), `AI の読み取り: ${t.reply.request}`, '',
+        ...fixes.flatMap((t) => [`### id: ${t.id}${t.reply.kind === 'maker' ? '（聞かれたこと）' : '（頼み）'}${t.about ? ` #${t.about} のこと` : ''}`, '', wordsOf(t, t.text), '', ...askedLines(t), `AI の読み取り: ${said(t, t.reply.request)}`, '',
             ...(T.openMarks(t).length ? [`公開しないほうがよい言葉（GitHub・コミット・コードに書かない）: ${T.openMarks(t).map((m) => `「${m.words}」`).join('')}`, ''] : [])])];
 }
 
