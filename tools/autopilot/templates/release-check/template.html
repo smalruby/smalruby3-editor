@@ -446,7 +446,7 @@ function onParent(e) {
   }
   if (m.type === 'autopilot:notyet-sent' && HOSTED.approve) {
     const A = HOSTED.approve; sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
-    if (m.ok) { const said = { reason: A.reason.trim(), plan: null }; A.asks = A.asks.concat([said]); if (HOSTED.small) HOSTED.lastAsk = said; A.reason = ''; asking = false; }
+    if (m.ok) { const said = { reason: A.reason.trim(), plan: null, waits: true }; A.asks = A.asks.concat([said]); if (HOSTED.small) HOSTED.lastAsk = said; A.reason = ''; asking = false; }
     if (m.version && m.version !== A.version) { A.version = m.version; HOSTED.version = m.version; check = null; A.dropped = A.dropped || A.asks.length > 0; A.asks = []; tell({ type: 'autopilot:check' }); }
     if (m.turn) turn = m.turn;
     render();
@@ -1415,7 +1415,7 @@ function renderLastAsk(app) {
   const x = HOSTED.lastAsk; if (!x) return;
   const s = el('section', 'card'); s.dataset.testid = 'release-page-last-ask';
   const box = el('div', 'talk'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', '前に書いた［まだ出さない］のやりとり');
-  sayAsk(box, x, turn.tone === 'human' ? 'まだ返事がありません' : '');
+  sayAsk(box, x, x.waits && turn.tone === 'human' ? 'まだ返事がありません' : '');
   s.append(el('h3', null, '［まだ出さない］の理由と、AI の返事'), box);
   if (x.plan && x.version && x.version !== HOSTED.version) s.append(el('p', 'small muted', '返事は、前の版（' + x.version + '）のときに書いたものです。'));
   app.append(s);

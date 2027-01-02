@@ -1391,7 +1391,10 @@ test('小さな PR: もう一度見る画面の上に、［まだ出さない］
     p.hear({ type: 'autopilot:notyet-sent', ok: true, turn: SHUT });
     assert.match(said(p).textContent, /やっぱりまだ/);
     assert.doesNotMatch(said(p).textContent, /かかった時間|まだ返事/);
-    p = await hosted(smallPr({ lastAsk: { ...LAST_ASK, plan: null, version: null } }));
+    p = await hosted(smallPr({ lastAsk: { ...LAST_ASK, plan: null, version: null, waits: true } }));
     assert.match(said(p).textContent, /まだ返事がありません/);
+    p = await hosted(smallPr({ lastAsk: { ...LAST_ASK, plan: null, version: null, waits: false } }));
+    assert.match(said(p).textContent, /「時間」にして/);
+    assert.doesNotMatch(said(p).textContent, /まだ返事/, '答え直したあとは、もう返事は来ない');
     assert.equal((await hosted(smallPr())).box('release-page-last-ask'), undefined);
 });

@@ -248,6 +248,20 @@ test('［まだ出さない］の直しで点がもう一度開いたら、そ�
     assert.deepStrictEqual([d.monitor.approve.asks.map((x) => [x.reason, x.plan.text]), d.monitor.lastAsk], [[['やっぱりまだ', '待つ']], null]);
 });
 
+test('返事が無いまま点がもう一度開いた: 画面に答え直すまでは返事を待ち、答え直したら取り下げとみなす。理由は残る', async () => {
+    const w = world();
+    await w.approve();
+    await w.notYet('名前を短く');
+    w.head = V('c');
+    w.diff['b>c'] = own(A);
+    await w.back({ byte: 2 });
+    const last = async () => { const { lastAsk } = (await w.page()).monitor; return [lastAsk.reason, lastAsk.plan, lastAsk.waits]; };
+    assert.deepStrictEqual([await last(), Boolean(screenTasks(w.comments).notYet)], [['名前を短く', null, true], true]);
+    await w.send({ R1: ok });
+    await w.board();
+    assert.deepStrictEqual([key(w), await last(), Boolean(screenTasks(w.comments).notYet)], ['approve', ['名前を短く', null, false], false]);
+});
+
 test('［まだ出さない］を理由なしで送ったときの断りと、PR に残す文は、小さな PR の言葉で書く', async () => {
     const w = world();
     await w.approve();
