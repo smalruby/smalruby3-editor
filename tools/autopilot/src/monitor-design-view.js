@@ -1,11 +1,13 @@
 'use strict';
 /**
- * monitor-design-view.js — 作業机の「設計中」の枠と［設計を頼む］の見た目（#6126・EPIC #6012）。
+ * monitor-design-view.js — 作業机の「設計中」の枠・［設計を頼む］・相談のページの枠とのやりとり（#6126・#6128・EPIC #6012）。
  *
  * monitor.js の HTML に差しこむ CSS と、ページのスクリプトの断片（文字列）。だれの番か・段・いまの様子の文は design.js の
  * `designView` が決め、板の item の `design` に載って届く。ここでは HTML にするだけ（番を決め直さない）。
- * 案の文は AI が書いたものなので、どれも `esc` を通してから HTML に入れる（#2903）。
+ * 案の文は AI が書いたものなので、別の起源の枠（design-page.js）の中だけに出す。答えと言葉は、どれも `esc` を通してから HTML に入れる（#2903）。
+ * 枠から受けるのは、design-answer.js の `cleanDesignMessage` を通ったものだけ。どの EPIC・どの回への答えかは、枠から決める。
  */
+const { FRAME_SANDBOX } = require('./frame-page');
 
 const DESIGN_CSS = `
   /* ---- 作業机: 設計中の EPIC（#6126・docs/autopilot/design-system.md） ---- */
@@ -18,16 +20,17 @@ const DESIGN_CSS = `
   .dsg-stages li[data-state="done"] { color: var(--ap-done); }
   .dsg-note { padding: 8px 12px; border-radius: 6px; font-size: var(--ap-font-sm); background: var(--ap-ai-wash); color: var(--ap-ai); overflow-wrap: anywhere; }
   .dsg-note.human { background: var(--ap-human-wash); color: var(--ap-human); }
-  .dsg-page { display: flex; flex-direction: column; padding: 12px 16px; border: 1px solid var(--ap-line); border-radius: 8px; background: var(--ap-surface-2); min-width: 0; }
-  .dsg-page h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
-  .dsg-page p { margin: 0; font-size: var(--ap-font-md); overflow-wrap: anywhere; }
-  .dsg-page .small { font-size: var(--ap-font-sm); }
-  .dsg-page p + .dsg-item { margin-top: 8px; }
+  .dsg-frame { border: 2px solid var(--ap-line); border-radius: 8px; background: var(--ap-surface-2); min-width: 0; overflow: hidden; }
+  .dsg-frame iframe { display: block; width: 100%; height: 420px; border: 0; }
+  .dsg-bar { display: flex; justify-content: flex-end; padding: 6px 8px; border-bottom: 1px solid var(--ap-line); background: var(--ap-surface); }
+  .dsg-frame.wide { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; border: 0; border-radius: 0; }
+  .dsg-frame.wide iframe { flex: 1 1 auto; min-height: 0; height: auto !important; }
+  .dsg-hist { border-top: 1px solid var(--ap-line); padding-top: 10px; font-size: var(--ap-font-md); overflow-wrap: anywhere; }
+  .dsg-hist h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
+  .dsg-hist ul { margin: 0; padding-left: 20px; }
+  .dsg-ans, .dsg-left .w { white-space: pre-wrap; }
+  .dsg-left { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--ap-line); border-radius: 6px; font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
   .dsg-head > .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-  .dsg-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--ap-line-soft); font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
-  .dsg-item b { font-size: var(--ap-font-md); font-weight: 600; }
-  .dsg-item ul { margin: 0; padding-left: 20px; }
-  .dsg-item .small, .dsg-page > .small { color: var(--ap-ink-2); }
   .dq .dk-meta .vbtn.a-check { font-size: var(--ap-font-md); min-height: 36px; padding: 6px 16px; }
 `;
 
@@ -45,15 +48,20 @@ function designAskConfirm(issue) {
     + '<button type="button" class="vbtn a-start" data-act="design-ask-seen" data-issue="' + issue + '" data-op-key="' + opKey('design/ask', issue) + '">それでも頼む</button>'
     + '<button type="button" class="ibtn" data-act="design-ask-cancel">やめる</button></span></div>';
 }
-function designDraftHtml(v) {
-  const d = v.draft;
-  const label = (v.stages.find((s) => s.key === v.stage) || {}).label || '';
-  const row = (x, more) => '<div class="dsg-item" data-testid="design-item" data-id="' + esc(x.id) + '"><b>' + esc(x.id) + '　' + lr(x.text) + '</b>' + (more || '')
-    + '<span class="small">前の決め: ' + lr(x.earlier) + '</span></div>';
-  const options = (q) => '<ul>' + q.options.map((o, i) => '<li>' + lr(o) + (i === q.recommend ? '（おすすめ）' : '') + '</li>').join('') + '</ul>';
-  return '<div class="dsg-page" data-testid="design-draft"><h4>' + esc(label) + 'の案</h4><p>' + lr(d.summary) + '</p>'
-    + d.items.map((x) => row(x)).join('') + (d.questions || []).map((q) => row(q, options(q))).join('')
-    + '<p class="small" data-testid="design-draft-note">いまは、案を読めるところまでです。ここから答えを送ることは、まだできません。続きは、セッションの /epic-design で進めてください。</p></div>';
+// 相談のページ（#6128）。案の文は AI が書いたものなので、ここには入れず、別の起源の枠の中だけに出す（e3）。
+// data-keep が同じあいだは、作業机を描き直しても枠を作り直さない（patchKeep）
+function designFrameHtml(issue, v) {
+  const theme = (document.documentElement.dataset || {}).theme;
+  return '<div class="dsg-frame" data-keep="design:' + issue + ':' + v.run + '" data-testid="design-page">'
+    + (v.samples ? '<div class="dsg-bar"><button type="button" class="ibtn" data-act="design-wide" aria-pressed="false" data-testid="design-wide">見本を広げて見る</button></div>' : '')
+    + '<iframe title="#' + issue + ' の相談のページ" data-design-frame="' + issue + '" data-run="' + v.run + '" sandbox="${FRAME_SANDBOX}" referrerpolicy="no-referrer"'
+    + ' src="/design/page?issue=' + issue + '&amp;run=' + v.run + (theme ? '&amp;theme=' + encodeURIComponent(theme) : '') + '"></iframe></div>';
+}
+// ここまでの答え（G6）と、先に送られたので届かなかった言葉（D20）
+function designHistoryHtml(v) {
+  const row = (h) => '<div class="dsg-ans">' + esc(h.label) + ': ' + (h.lines.length === 1 ? lr(h.lines[0]) : '<ul>' + h.lines.map((l) => '<li>' + lr(l) + '</li>').join('') + '</ul>') + '</div>';
+  return (v.left ? '<div class="dsg-left" role="status" data-testid="design-left"><b>まだ送っていない言葉</b><span class="small">先に答えが送られていたので、次のページに残します</span><div class="w">' + lr(v.left) + '</div></div>' : '')
+    + (v.history && v.history.length ? '<div class="dsg-hist" data-testid="design-history"><h4>ここまでの答え</h4>' + v.history.map(row).join('') + '</div>' : '');
 }
 // 設計中の EPIC を 1 つずつ。人間の番 → AI の番の順
 function designCardsHtml(d) {
@@ -70,9 +78,10 @@ function designCardsHtml(d) {
       + '<span class="dk-title">' + tipTitle('span', 'd:' + it.issue, { issue: it.issue, title: it.title, status: it.status, note: '' }, shortTitle(it.title)) + '</span></div>'
       + '<ol class="dsg-stages" aria-label="設計の段">' + v.stages.map((s) => '<li data-stage="' + s.key + '" data-state="' + s.state + '"' + (s.state === 'now' ? ' aria-current="step"' : '') + '>'
         + (s.state === 'done' ? '✓ ' : '') + esc(s.label) + '</li>').join('') + '</ol>'
-      + '<div class="dsg-note' + (v.turn === 'human' ? ' human' : '') + '" role="status" data-testid="design-note">' + lr(v.note) + '</div>'
+      // ページが出ているあいだは、札とページで足りる（合意した絵と同じ）
+      + (v.page ? '' : '<div class="dsg-note' + (v.turn === 'human' ? ' human' : '') + '" role="status" data-testid="design-note">' + lr(v.note) + '</div>')
       + (v.again ? '<div class="dk-acts">' + designAskBtn(it.issue, true, 'もう一度頼む') + '</div>' : '')
-      + (v.draft ? designDraftHtml(v) : '') + '</section>';
+      + (v.page ? designFrameHtml(it.issue, v) : '') + designHistoryHtml(v) + '</section>';
   }).join('');
 }
 async function askDesign(issue, btn, seen) {
@@ -95,6 +104,121 @@ function openDesign(issue) {
   const el = document.getElementById('design-' + issue);
   if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); }
 }
+
+// ---- 相談のページの枠とのやりとり（#6128） ----
+// 鍵はどれも「<EPIC>:<回>」。前の回に書いた言葉を、次の回のページに混ぜない
+const dsgPending = {}; // まだ保存していない書きかけの変更（保存に失敗したものも持ち続ける）
+const dsgRev = {};     // 枠に出ている書きかけの番号
+const dsgTimers = {};
+const dsgChain = {};   // 保存の順番
+const dsgKeys = {};    // 送る 1 回の印。返事を受け取れずに押し直しても、2 度届かない
+const dsgSending = new Set();
+const dsgId = (issue, run) => issue + ':' + run;
+const designFrames = () => Array.from(document.querySelectorAll('iframe[data-design-frame]'));
+function tellDesign(issue, run, m) {
+  const f = designFrames().find((x) => Number(x.dataset.designFrame) === issue && Number(x.dataset.run) === run);
+  if (f && f.contentWindow) f.contentWindow.postMessage(m, '*');
+}
+// daemon にあるいまの書きかけを、枠にそろえる。ほかの画面で書いたものがあれば出す
+function showDesignForm(issue, run, form) {
+  dsgRev[dsgId(issue, run)] = form.rev;
+  tellDesign(issue, run, { type: 'monitor:form', form });
+}
+function flushDesign(issue, run) {
+  const id = dsgId(issue, run);
+  clearTimeout(dsgTimers[id]);
+  dsgChain[issue] = (dsgChain[issue] || Promise.resolve()).then(() => saveDesign(issue, run)).catch(() => ({ ok: false, message: '書きかけを保存できません。' }));
+  return dsgChain[issue];
+}
+async function saveDesign(issue, run) {
+  const id = dsgId(issue, run);
+  const patch = dsgPending[id];
+  if (!patch) return { ok: true };
+  delete dsgPending[id];
+  let r = { ok: false, message: '書きかけを保存できません。' };
+  await runOp({ op: 'design/draft', issue, body: { issue, run, patch }, ok: () => '', err: () => null,
+    onOk: (j) => {
+      r = { ok: true, late: Boolean(j.late), message: j.message };
+      if (j.late) return;
+      const gap = j.form && j.form.rev > (dsgRev[id] || 0) + 1;
+      if (j.form) dsgRev[id] = j.form.rev;
+      if (gap && !dsgPending[id]) showDesignForm(issue, run, j.form);
+    },
+    onErr: (e) => {
+      r = { ok: false, message: e && e.status ? e.message : 'autopilot とつながりません。書いたものはこの画面に残っています。' };
+      // 新しいページになったもの（409）は、送り直しても入らない
+      if (!(e && e.status === 409)) dsgPending[id] = dsgPending[id] ? mergeDesignPatch(patch, dsgPending[id]) : patch;
+    } });
+  tellDesign(issue, run, { type: 'monitor:saved', ok: r.ok && !r.late, message: r.message });
+  return r;
+}
+async function sendDesign(issue, run, seen) {
+  const id = dsgId(issue, run);
+  if (dsgSending.has(id)) return;
+  dsgSending.add(id);
+  const reply = (m) => tellDesign(issue, run, Object.assign({ type: 'monitor:sent' }, m));
+  try {
+    const saved = await flushDesign(issue, run);
+    if (!saved.ok || saved.late) { reply({ ok: false, over: Boolean(saved.late), message: '送りませんでした。' + saved.message }); return; }
+    if (!dsgKeys[id]) dsgKeys[id] = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    await runOp({ op: 'design/answer', issue, body: { issue, run, seen, key: dsgKeys[id] },
+      ok: () => '#' + issue + ' の答えが届きました。AI が続きを始めます', err: () => null,
+      onOk: () => reply({ ok: true }),
+      onErr: (e) => {
+        const b = (e && e.body) || {};
+        if (b.form) dsgRev[id] = b.form.rev;
+        reply({ ok: false, over: b.code === 'sent' || b.code === 'moved', message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には届きません。', form: b.form || undefined });
+      } });
+  } finally { dsgSending.delete(id); }
+  refresh();
+}
+// 枠からの知らせ。自分の枠の、決めた形のものだけを聞く
+function designMessage(ev) {
+  const f = designFrames().find((x) => x.contentWindow === ev.source);
+  const m = f ? cleanDesignMessage(ev.data) : null;
+  if (!m) return;
+  const issue = Number(f.dataset.designFrame);
+  const run = Number(f.dataset.run);
+  const id = dsgId(issue, run);
+  if (m.type === 'design:height') f.style.height = m.height + 'px';
+  else if (m.type === 'design:ready') {
+    dsgRev[id] = m.rev;
+    // 前に保存できなかった書きかけを、画面に戻す
+    if (dsgPending[id]) { tellDesign(issue, run, { type: 'monitor:pending', patch: dsgPending[id] }); flushDesign(issue, run); }
+  } else if (m.type === 'design:draft') {
+    dsgPending[id] = dsgPending[id] ? mergeDesignPatch(dsgPending[id], m.patch) : m.patch;
+    clearTimeout(dsgTimers[id]);
+    dsgTimers[id] = setTimeout(() => flushDesign(issue, run), 500);
+  } else sendDesign(issue, run, m.seen);
+}
+// 板を読み直したら、もう片方の画面で書いたものを出す。まだ送っていない書きかけがあるあいだは、上書きしない
+function syncDesignPages(d) {
+  for (const f of designFrames()) {
+    const issue = Number(f.dataset.designFrame);
+    const run = Number(f.dataset.run);
+    const id = dsgId(issue, run);
+    const v = ((d.items || []).find((x) => x && x.issue === issue) || {}).design;
+    if (!v || v.run !== run || !v.form || dsgPending[id] || dsgSending.has(id) || dsgRev[id] === undefined) continue;
+    if (v.form.rev > dsgRev[id]) showDesignForm(issue, run, v.form);
+  }
+}
+function flushAllDesigns() { for (const id of Object.keys(dsgPending)) { const [issue, run] = id.split(':').map(Number); flushDesign(issue, run); } }
+// 見本は、作業机の幅では狭い。枠を作り直さずに、画面いっぱいに広げる
+function toggleDesignWide(btn) {
+  const box = btn.closest('.dsg-frame');
+  const on = box.classList.toggle('wide');
+  btn.setAttribute('aria-pressed', String(on));
+  btn.textContent = on ? '元の大きさに戻す' : '見本を広げて見る';
+  btn.focus();
+}
+function closeDesignWide() { const b = document.querySelector('.dsg-frame.wide [data-act="design-wide"]'); if (b) toggleDesignWide(b); }
 `;
 
-module.exports = { DESIGN_CSS, DESIGN_SCRIPT };
+/** ページのイベントの断片（起動の所に差しこむ） */
+const DESIGN_EVENTS = String.raw`
+window.addEventListener('message', designMessage);
+window.addEventListener('pagehide', flushAllDesigns);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushAllDesigns(); });
+`;
+
+module.exports = { DESIGN_CSS, DESIGN_SCRIPT, DESIGN_EVENTS };

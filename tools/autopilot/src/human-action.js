@@ -120,7 +120,7 @@ function humanAction(it, ctx) {
     if (it.design && it.design.turn !== 'done') {
         if (it.design.turn === 'ai') return r('idle', null, null, it.design.note);
         return it.design.again ? r('check', 'もう一度頼む', 'コンテナの AI が、同じ段をもう一度始める', it.design.note, 'design-ask', null, [it.issue])
-            : r('answer', '案を読む', '下の「設計中」の枠を開く', it.design.note, 'design-open', null);
+            : r('answer', it.design.page ? '案を見て答える' : '様子を見る', '下の「設計中」の枠を開く', it.design.note, 'design-open', null);
     }
     const parent = it.parent && it.parent.number != null ? it.parent.number : null;
     const delegateOk = Boolean(it.delegate && it.delegate.ok);

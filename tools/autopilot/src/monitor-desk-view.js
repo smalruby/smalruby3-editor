@@ -233,6 +233,30 @@ function deskEmpty(m, items, note) {
   return '<div class="dk-empty" data-testid="desk-empty"><b>いま、人間がすることはありません</b><span class="small">'
     + (what ? 'AI が' + (ai.epics ? ' ' : '') + what + 'を進めています' : 'AI が進めているものもありません') + '</span></div>';
 }
+// 中身を入れかえるが、data-keep の付いた要素（開いている枠）と、それを入れている所は作り直さない。枠は、DOM から 1 度でも外すと
+// 読み直されて、書いている途中の欄と見本の動きが消えるため。next に同じ data-keep が無ければ、ふつうに消える
+function patchKeep(live, next) {
+  const keepOf = (n) => { if (n.nodeType !== 1) return null; if (n.dataset.keep) return n.dataset.keep; const k = n.querySelector('[data-keep]'); return k ? k.dataset.keep : null; };
+  let at = live.firstChild;
+  for (const n of Array.from(next.childNodes)) {
+    const key = keepOf(n);
+    let old = key ? at : null;
+    while (old && keepOf(old) !== key) old = old.nextSibling;
+    if (!old) { live.insertBefore(n, at); continue; }
+    while (at !== old) { const gone = at; at = at.nextSibling; gone.remove(); }
+    at = old.nextSibling;
+    if (n.dataset.keep) continue;
+    for (const a of Array.from(n.attributes)) old.setAttribute(a.name, a.value);
+    patchKeep(old, n);
+  }
+  while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
+}
+function setDeskHtml(el, html) {
+  if (!el.querySelector || !el.querySelector('[data-keep]')) { el.innerHTML = html; return; }
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  patchKeep(el, t.content);
+}
 function renderInbox(d) {
   const items = (d.items || []).map((it) => Object.assign({}, it, { later: effectiveLater(it, laterPending) }));
   const withLater = Object.assign({}, d, { items });
@@ -290,7 +314,7 @@ function renderInbox(d) {
     + deskFold('start', 'inbox-backlog-start', 'AI に始めてもらえる（Backlog）', m.start, 'いまは進めないと置いたもの。始めてよければ AI に渡す');
   if (html === lastQuestionsHtml) return;
   const focusTip = focusedTipKey();
-  el.innerHTML = html;
+  setDeskHtml(el, html);
   lastQuestionsHtml = html;
   restoreTipFocus(focusTip);
 }

@@ -239,3 +239,85 @@ test('書き手を確かめているあいだに閉じて頼み直しても、�
     await flush();
     assert.deepStrictEqual([s.calls.length, s.calls[0].shouldStop()], [1, false]);
 });
+
+// ---- 相談のページと答え（#6128・EPIC #6012 の G5・e3・D20・D35） ----
+const http = require('node:http');
+const { emptyForm } = require('../src/design-answer');
+const atPage = async (o) => { const s = setup(undefined, o); await io.askDesign(s.ctx, { issue: 5 }); await flush(); await s.finish(0, s.good(0)); return s; };
+const seen = (o = {}) => { const { rows, choices, free, next } = { ...emptyForm(1), ...o }; return { rows, choices, free, next }; };
+const wrong = { T1: { bad: true, words: 'ここだけの言葉' } };
+
+test('［答えを送る］の 1 回で、AI が続きを始める。書きかけと答えはファイルに残り、GitHub には書かない（G5・G6・D20）', async () => {
+    const s = await atPage();
+    assert.deepStrictEqual(io.saveDesignDraft(s.ctx, { issue: 5, run: 1, patch: { rows: wrong } }).body.form.rows, wrong);
+    assert.deepStrictEqual(io.loadDesigns({ env: s.env, now: 1 })[5].form.rows, wrong, '起動し直しても残る');
+    const r = io.answerDesign(s.ctx, { issue: 5, run: 1, seen: seen({ rows: wrong }), key: 'k' });
+    assert.deepStrictEqual([r.status, r.body.ok], [200, true]);
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.calls[1].env.AUTOPILOT_DESIGN_STAGE, s.calls[1].env.AUTOPILOT_DESIGN_RUN], [2, 'story', '2']);
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'design-cwd-'));
+    await s.calls[1].prepare(cwd);
+    const work = JSON.parse(fs.readFileSync(path.join(cwd, s.calls[1].env.AUTOPILOT_DESIGN_FILE), 'utf8'));
+    assert.deepStrictEqual(work.answers[0].wrong, [{ id: 'T1', words: 'ここだけの言葉' }]);
+    assert.match(work.about, /データ/);
+    assert.strictEqual(io.loadDesigns({ env: s.env, now: 1 })[5].answers.length, 1);
+    assert.ok(!s.logs.join().includes('ここだけの言葉'), '人間の言葉を記録に出さない');
+    io.closeDesigns(s.ctx, [5], '閉じた');
+    assert.ok(!fs.existsSync(path.join(s.env.AUTOPILOT_STATE_DIR, 'design', '5.json')), 'EPIC が閉じたら消す');
+});
+
+test('送れない理由・書きかえられていた・先に送られたは、409 と理由で断る。続けて押しても AI は 1 回だけ（D11・D20・D35）', async () => {
+    const s = await atPage();
+    const ans = (o) => io.answerDesign(s.ctx, { issue: 5, run: 1, seen: seen(), key: 'k', ...o });
+    io.saveDesignDraft(s.ctx, { issue: 5, run: 1, patch: { rows: { T1: { bad: true, words: '' } } } });
+    const changed = ans();
+    assert.deepStrictEqual([changed.status, changed.body.code, changed.body.notNow, changed.body.form.rows.T1.bad], [409, 'changed', true, true]);
+    assert.deepStrictEqual([ans({ seen: seen({ rows: { T1: { bad: true, words: '' } } }) }).body.code], ['lacks']);
+    io.saveDesignDraft(s.ctx, { issue: 5, run: 1, patch: { rows: { T1: { bad: false, words: '' } } } });
+    assert.deepStrictEqual([ans().status, ans().status, ans({ key: 'z' }).body.code], [200, 200, 'sent']);
+    await flush();
+    assert.strictEqual(s.calls.length, 2);
+    assert.strictEqual(s.calls[1].env.AUTOPILOT_DESIGN_STAGE, 'criteria');
+    const late = io.saveDesignDraft(s.ctx, { issue: 5, run: 1, patch: { free: 'あとの言葉' } });
+    assert.deepStrictEqual([late.status, late.body.late], [200, true]);
+    assert.match(late.body.message, /次のページ/);
+});
+
+test('形の壊れた答え・設計していない EPIC・ホストで続ける EPIC は受け取らない', async () => {
+    const s = await atPage();
+    for (const b of [null, {}, { issue: '5', run: 1 }, { issue: 5, run: 0 }, { issue: 5, run: 1, seen: seen() }, { issue: 5, run: 1, seen: { rows: 1 }, key: 'k' }, { issue: 5, run: 1, seen: seen(), key: 'x'.repeat(99) }]) assert.strictEqual(io.answerDesign(s.ctx, b).status, 400, JSON.stringify(b));
+    for (const b of [null, { issue: 5, run: 1 }, { issue: 5, run: 1, patch: { rows: { '<b>': {} } } }]) assert.strictEqual(io.saveDesignDraft(s.ctx, b).status, 400);
+    assert.strictEqual(io.answerDesign(s.ctx, { issue: 6, run: 1, seen: seen(), key: 'k' }).status, 409);
+    assert.strictEqual(io.saveDesignDraft(s.ctx, { issue: 6, run: 1, patch: {} }).status, 409);
+    s.state.board.items[0].labels = ['🖥 ホストで続ける'];
+    assert.match(io.answerDesign(s.ctx, { issue: 5, run: 1, seen: seen(), key: 'k' }).body.error, /ホスト/);
+});
+
+test('記録を書けないときは、保存した・届いたと言わない', async () => {
+    const s = await atPage();
+    fs.rmSync(path.join(s.env.AUTOPILOT_STATE_DIR, 'design'), { recursive: true });
+    fs.writeFileSync(path.join(s.env.AUTOPILOT_STATE_DIR, 'design'), '');
+    assert.strictEqual(io.saveDesignDraft(s.ctx, { issue: 5, run: 1, patch: { free: 'x' } }).status, 500);
+    assert.strictEqual(io.answerDesign(s.ctx, { issue: 5, run: 1, seen: seen(), key: 'k' }).status, 500);
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.state.designs[5].turn], [1, 'human']);
+});
+
+test('相談のページの口: 通信も親の画面もさわれない頭を付けて返す。人間の番でなければ、ページを出さない（e3）', async () => {
+    const s = await atPage();
+    const server = http.createServer((req, res) => { if (!io.handleDesignHttp(req, res, new URL(req.url, 'http://localhost'), s.ctx)) { res.writeHead(404); res.end(); } });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const get = async (p, o) => { const r = await fetch(`http://127.0.0.1:${server.address().port}${p}`, o); return { status: r.status, text: await r.text(), csp: r.headers.get('content-security-policy') || '' }; };
+    try {
+        const ok = await get('/design/page?issue=5&run=1');
+        assert.strictEqual(ok.status, 200);
+        assert.match(ok.text, /先生が便りを出せる/);
+        for (const part of ["default-src 'none'", "form-action 'none'", "base-uri 'none'", "frame-src 'none'", "frame-ancestors 'self'", 'sandbox allow-scripts']) assert.ok(ok.csp.includes(part), part);
+        for (const no of ['connect-src', 'allow-same-origin', 'allow-top-navigation', 'allow-forms', "img-src 'self'"]) assert.ok(!ok.csp.includes(no), no);
+        const bad = await Promise.all(['/design/page?issue=6&run=1', '/design/page?issue=5&run=2', '/design/page?issue=x'].map((p) => get(p)));
+        assert.deepStrictEqual(bad.map((r) => r.status), [404, 409, 400]);
+        assert.ok(bad.every((r) => r.csp.includes('sandbox')));
+        assert.strictEqual((await get('/design/page?issue=5&run=1', { method: 'POST' })).status, 405);
+        assert.strictEqual((await get('/design/answer')).status, 405);
+    } finally { server.close(); }
+});
