@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 const { MONITOR_HTML } = require('../src/monitor');
-const { scriptOf } = require('./helpers/page-script');
+const { scriptOf, textBetween } = require('./helpers/page-script');
 
 const script = scriptOf(MONITOR_HTML);
 function page(answer) {
@@ -30,7 +30,7 @@ function page(answer) {
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + `\nfor (const f of ['renderStatus', 'renderUsage', 'renderRate', 'renderVersion', 'renderCurrentStatus', 'renderAlerts', 'renderSchedule', 'renderBoard', 'renderHistory', 'renderFailures', 'renderTabs', 'renderFresh', 'syncReleaseView', 'applyBusy', 'settleJobs']) globalThis[f] = () => {};
-        this.api = { render: (d) => { lastBoard = d; renderInbox(d); }, back: deskReturn, refresh, shown: () => lastBoard };`, ctx);
+        this.api = { render: (d) => { lastBoard = d; renderInbox(d); }, back: deskReturn, refresh, shown: () => lastBoard, clock: (ms) => { const real = Date.now; Date.now = () => real() + ms; } };`, ctx);
     return { ...ctx.api, posts, html: () => el('inbox-wait').innerHTML, count: () => el('inboxcount').innerHTML, note: () => el('desknote').textContent, query: (q) => { el('q').value = q; } };
 }
 const item = (issue, state) => ({ issue, title: `題 ${issue}`, status: 'Review', kind: 'Issue', hitl: true, labels: [], prs: [{ number: issue * 10, state, base: 'develop' }] });
@@ -40,11 +40,19 @@ test('M1: 知らせは作業机の上に 1 行だけ。2 件以上もまとめ�
     const p = page(async () => ({}));
     p.render(board([item(1, 'MERGED'), item(2, 'MERGED'), item(3, 'OPEN')], { merged: [{ issue: 1 }, { issue: 2 }] }));
     assert.strictEqual(p.html().match(/data-testid="desk-merged"/g).length, 1);
-    assert.match(p.html().replace(/<[^>]+>/g, ''), /^#1・#2 のマージを受け取りました。することはありません/);
+    assert.strictEqual(textBetween(p.html(), 'data-testid="desk-merged">', '</div>'), '#1・#2 のマージを受け取りました。することはありません');
     assert.ok(p.html().indexOf('desk-merged') < p.html().indexOf('desk-next'));
     assert.match(p.count(), /いま動けるもの <b[^>]*>1</);
     p.render(board([item(3, 'OPEN')], { merged: [] }));
     assert.ok(!p.html().includes('desk-merged'));
+});
+test('M1（D73）: サーバーの本番への作業が失敗したものは、知らせの文を替える。ほかの知らせはそのまま', () => {
+    const p = page(async () => ({}));
+    p.render(board([item(3, 'OPEN')], { merged: [{ issue: 1 }, { issue: 2, stopped: true }] }));
+    assert.strictEqual(textBetween(p.html(), 'data-testid="desk-merged">', '</div>'), '#1 のマージを受け取りました。することはありません');
+    assert.strictEqual(textBetween(p.html(), 'data-testid="desk-merged-stopped">', '</div>'), '#2 は、本番へのデプロイが止まっているかもしれません');
+    p.render(board([item(3, 'OPEN')], { merged: [{ issue: 2, stopped: true }] }));
+    assert.ok(!p.html().includes('data-testid="desk-merged"'));
 });
 test('M4（D34・D76・D77）: 一度も読めていないあいだは、知らせも、質問の行も出さない', () => {
     const p = page(async () => ({}));
@@ -86,5 +94,14 @@ test('M5: 先に頼んだ板の返事があとから届いても、新しい板�
     await fresh;
     wait[0](board([item(1, 'OPEN')]));
     await old;
+    assert.deepStrictEqual(p.shown().items.map((x) => x.issue), [2]);
+});
+test('M5: パソコンの時計が戻っても、板の読み直しは止まらない', async () => {
+    let n = 1;
+    const p = page(async (url) => (url === '/board' ? board([item(n, 'OPEN')]) : null));
+    await p.refresh();
+    p.clock(-3_600_000);
+    n = 2;
+    await p.refresh();
     assert.deepStrictEqual(p.shown().items.map((x) => x.issue), [2]);
 });

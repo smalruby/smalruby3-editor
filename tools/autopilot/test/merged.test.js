@@ -73,6 +73,12 @@ test('M1: マージした EPIC は、流れのリリースの段で待ちにな�
     const card = view([ROWS['EPIC の認める'](pr(10, 'MERGED'))]).flow.stages[3].wait[0];
     assert.deepStrictEqual([card.issue, card.now], [1, 'マージを受け取りました']);
 });
+test('M1: 入れ子の EPIC をマージしたら、親の行も「人間の番」と言わない', () => {
+    const parent = item(5, { kind: 'EPIC', tracker: true, agreed: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', subIssues: { total: 3, completed: 1 } });
+    const now = (state) => view([parent, { ...ROWS['EPIC の認める'](pr(10, state)), parent: { number: 5 } }]).desk.idle.find((r) => r.issue === 5).now;
+    assert.match(now('OPEN'), /#1（入れ子の EPIC）/);
+    assert.doesNotMatch(now('MERGED'), /#1（入れ子の EPIC）/);
+});
 test('M1: 子が残った EPIC の［EPIC を閉じる］は、マージしても残す', () => {
     const r = view([{ ...ROWS['EPIC の認める'](pr(10, 'MERGED')), epicCloseOffer: { pr: 10 } }]).desk.next;
     assert.strictEqual(r.button, 'EPIC を閉じる');
@@ -193,6 +199,14 @@ test('M1（D24・D74）: 🧱 infra の小さなタスクの知らせは、Issue
 test('M1: Bot が topic にマージした子（🙋 なし）では知らせを出さない', () => {
     const s = reconcileMerged(emptyMerged(), { rows: [merged(1, { hitl: false })], items: [list(1, 'Review')], now: T });
     assert.deepStrictEqual(mergedNotices(s, [], T), []);
+});
+test('M1（D73）: サーバーの本番への作業が失敗したら、知らせに止まっている印を付ける。出たら外れる。エディタだけの失敗・別の PR では付けない', () => {
+    const s = reconcileMerged(emptyMerged(), { rows: [merged(1, { labels: ['🧱 infra'] })], items: [list(1, 'Close')], now: T });
+    const notice = (f) => mergedNotices(s, [], T + 60 * MIN, [{ issue: 1, pr: 10, doneAt: null, ...f }]);
+    assert.deepStrictEqual(notice({ failed: [{ where: 'infra', projects: ['a'], url: 'u' }] }), [{ issue: 1, stopped: true }]);
+    assert.deepStrictEqual(notice({ failed: [{ where: 'site', projects: [], url: 'u' }] }), [{ issue: 1 }]);
+    assert.deepStrictEqual(notice({ pr: 9, failed: [{ where: 'infra', projects: ['a'], url: 'u' }] }), [{ issue: 1 }]);
+    assert.deepStrictEqual(notice({}), [{ issue: 1 }]);
 });
 test('M1（D72）: 開き直した Issue は、前のマージでは知らせも行の消えも起こさない。次のマージは受け取る', () => {
     let s = reconcileMerged(emptyMerged(), { rows: [merged(1)], items: [list(1, 'Review')], now: T });

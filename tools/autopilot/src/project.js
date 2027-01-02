@@ -1209,59 +1209,33 @@ async function postIssueComment(repo, number, body, token) {
  * @param {number} issueNumber
  * @param {string} token
  * @param {{gh?:Function}} [deps] gh 実行を差し替え可能（テスト用）
- * @returns {Promise<boolean>} merge 済み PR が 1 つでもあれば true。マージのあとで人間が開き直していれば false（#6190）
+ * @returns {boolean} merge 済み PR が 1 つでもあれば true
  */
 async function hasMergedPullRequest(repo, issueNumber, token, deps = {}) {
-    const facts = await getMergeFacts(repo, issueNumber, token, deps);
-    return facts.merged && !facts.reopened;
-}
-
-/**
- * {@link hasMergedPullRequest} の材料と、Issue のいまの様子（#6190）。マージのあとで人間が開き直した Issue は `reopened` が
- * true（もう閉じない）。開き直したあとにマージしたものは、いつもどおり片づける。
- * @param {string} repo `owner/name`
- * @param {number} issueNumber
- * @param {string} token
- * @param {{gh?:Function}} [deps] gh 実行を差し替え可能（テスト用）
- * @returns {Promise<{state:(string|null), merged:boolean, reopened:boolean}>}
- */
-async function getMergeFacts(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const [owner, name] = repo.split('/');
     const query =
         'query($owner:String!,$name:String!,$num:Int!){' +
-<<<<<<< HEAD
         'repository(owner:$owner,name:$name){issue(number:$num){' +
         'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{number merged state}}}}}';
-=======
-        'repository(owner:$owner,name:$name){issue(number:$num){state ' +
-        'timelineItems(last:1,itemTypes:[REOPENED_EVENT]){nodes{... on ReopenedEvent{createdAt}}} ' +
-        'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{merged state mergedAt}}}}}';
->>>>>>> origin/topic/autopilot-epic-6055
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
         { token, caller: 'hasMergedPullRequest' },
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
-    const state = (issue && issue.state) || null;
-    const nodes = ((issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || []).filter(Boolean);
+    const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
     // open の PR が close リンクにある → それが今の PR。前のマージ済み PR があってもまだ（#2498）
-    if (nodes.some((n) => n.state === 'OPEN')) return { state, merged: false, reopened: false };
+    if (nodes.some((n) => n && n.state === 'OPEN')) return false;
     // head ブランチで非デフォルト base への merge を検知する（#831）。close リンクにマージ済みが
     // あっても、今の PR が close キーワード無しで同じブランチに開いていることがあるので、ここで
     // open も見る。全状態を 1 回で取る（#2498・read を増やさない）
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
-            '--json', 'number,state,mergedAt', '--limit', '20'],
+            '--json', 'number,state', '--limit', '20'],
         { token, caller: 'hasMergedPullRequest' },
     );
     const headPrs = JSON.parse(listOut);
-    const prs = [...nodes, ...(Array.isArray(headPrs) ? headPrs : [])];
-    const lastMerge = Math.max(0, ...prs.map((p) => Date.parse(p.mergedAt || '') || 0));
-    const reopenedAt = Date.parse(issue?.timelineItems?.nodes?.[0]?.createdAt || '') || 0;
-    return {
-        state, merged: hasMergedHeadPr(prs), reopened: state !== 'CLOSED' && lastMerge > 0 && reopenedAt > lastMerge,
-    };
+    return hasMergedHeadPr([...nodes, ...(Array.isArray(headPrs) ? headPrs : [])]);
 }
 
 /**
@@ -1919,7 +1893,7 @@ module.exports = {
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber, hideOutsideTitles, getHostThreads, getHostOthers,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
-    getGateContext, hasMergedPullRequest, getMergeFacts, REPO_ROOT,
+    getGateContext, hasMergedPullRequest, REPO_ROOT,
     getMergedPr, listPrFiles, listDeployRuns, listRunJobs, isCommitIn,
     getPrInfo, getIssueLabels, getIssueBody, editLabels, setPrDraft, upsertStickyComment, upsertMarkedComment,
     applyUpsertPlan, applyCommentPlans,

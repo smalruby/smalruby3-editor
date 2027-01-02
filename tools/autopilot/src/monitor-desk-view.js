@@ -289,9 +289,13 @@ function renderInbox(d) {
     ? '<div class="dk-ask" data-testid="desk-undated"><span>日を決めていない作業が ' + m.undated + ' 件あります。日を決めてください</span>'
       + '<button type="button" class="ibtn" data-act="desk-undated">見る</button></div>' : '';
   // 人間のマージを受け取った知らせ（M1・#6166）。行は消えているので、ここで 1 行だけ伝える。数には入れない
-  const got = (d.merged || []).map((x) => '#' + x.issue);
-  const merged = got.length && !m.filtered && !blind
-    ? '<div class="dk-ask" role="status" data-testid="desk-merged"><span>' + lr(got.join('・') + ' のマージを受け取りました。することはありません') + '</span></div>' : '';
+  // サーバーの本番への作業が失敗したものは、文を替える（D73）。見に行く先は「EPIC の流れ」と「小さなタスクのいま」に出る
+  const got = (stopped, id, words) => {
+    const list = m.filtered || blind ? [] : (d.merged || []).filter((x) => Boolean(x.stopped) === stopped).map((x) => '#' + x.issue);
+    return list.length ? '<div class="dk-ask" role="status" data-testid="' + id + '"><span>' + lr(list.join('・') + words) + '</span></div>' : '';
+  };
+  const merged = got(true, 'desk-merged-stopped', ' は、本番へのデプロイが止まっているかもしれません')
+    + got(false, 'desk-merged', ' のマージを受け取りました。することはありません');
   const html = merged + (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
     + (!m.next && !m.after.length && (m.filtered || !m.blocked) ? deskEmpty(m, items, note) : '')
     + undated

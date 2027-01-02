@@ -47,9 +47,6 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 | **D: daemon tick ステップ** | merge-progression / closed-reconcile / **stalled 復帰（worker 不在の in-flight 再開・#995）** / stuck 検知 / DoD 引き継ぎ / EPIC tracking / PR 投影 |
 | **H: 人間の操作** | Status 移動 / `🙋 HITL` ラベル解除 / **モニターの「答えて先へ進める」**（daemon が答えを記録して 🙋 を外す） / **モニターの「AI に任せる」**（daemon が 🙋 を外す。まだ分解していない EPIC は Sprint Backlog へ動かしてから） / **コメント・レビュー送信** / PR merge / Issue close |
 
-> **merge-progression と closed-reconcile は、一時停止中（人間・使用量）も、板の読み直しのあとに動く**（[`daemon.md` の「停止中の片づけ」](daemon.md#停止中の片づけ)）。
-> ほかの tick のステップは、停止中は動かない。
->
 > **merge-progression は PR 後の非終端 leaf を見る**（`MERGE_CHECK_STATUSES` = In Progress / Blocked /
 > Review / DoD・`selectMergeCandidates`）。merge は HITL と独立した前進シグナルなので、🙋 付きの
 > 人間ゲート（Review / DoD / Blocked）でも連携 PR が merge 済みなら Close に進める（Project 意図は

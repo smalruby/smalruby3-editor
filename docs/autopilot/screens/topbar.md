@@ -19,7 +19,7 @@ autopilot がいま動いているか、worker・Claude・GitHub API にどれ�
 | 探す欄 | Issues と作業机を絞りこむ | 欄 `monitor-find`・全体 `monitor-find-wrap` |
 | 実行履歴・タスク | 右から欄を開く | `badge-history`・`badge-tasks` |
 | 「失敗 N」 | 失敗した操作の一覧。失敗が 1 件以上あるときだけ | `failures-pill`（[操作と失敗](operations.md)） |
-| 一時停止 / 再開 | 新しい worker を始めるのを止める（動いている worker は続ける。マージしたものの片づけも進む）/ 再開する | — |
+| 一時停止 / 再開 | 新しい worker を始めるのを止める（動いている worker は続ける）/ 再開する | — |
 | ⋯ | メニュー: 担当の名前・更新・tick を 1 回走らせる・現在地を作る / 開く・API の使い方 | `global-menu`・担当 `menu-assignee`・API の使い方 `api-usage-open` |
 | API の使い方の窓 | GitHub の API を何に使ったかの集計 | 窓 `api-usage-modal`・中身 `api-usage-body`・残りの表 `api-usage-remaining` |
 | アラート: レート制限の起動待ち | GitHub API のレート制限で起動を待っているとき | `boot-rate-limit-alert` |

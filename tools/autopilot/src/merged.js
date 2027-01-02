@@ -75,17 +75,22 @@ function settledPr(store, row, now) {
 }
 
 /**
- * 作業机の上に出す知らせ。片づくまでと、読んでから 10 分のあいだ。
- * @returns {{issue:number}[]}
+ * 作業机の上に出す知らせ。片づくまでと、読んでから 10 分のあいだ。サーバーの本番への作業が失敗したら stopped を付け、文を替える（D73）。
+ * @param {object} store
+ * @param {object[]} rows 板の行
+ * @param {number} now
+ * @param {object[]} [finished] finished.js の publicFinished（failed は、まだ出ていない先の失敗だけ）
+ * @returns {{issue:number, stopped?:boolean}[]}
  */
-function mergedNotices(store, rows, now) {
+function mergedNotices(store, rows, now, finished = []) {
+    const stopped = (n, pr) => finished.some((f) => f.issue === Number(n) && f.pr === pr && (f.failed || []).some((x) => x.where === 'infra'));
     return Object.entries(store.items).filter(([n, rec]) => {
         const row = (rows || []).find((x) => x.issue === Number(n));
         if (row && row.epicCloseOffer) return false;
         // tick が片づけたばかりで、一覧をまだ読み直していない
         const cleaned = rec.cleanedAt || (row && ended(row) && !rec.infra);
         return !cleaned || now - rec.readAt < NOTICE_MS;
-    }).map(([n]) => ({ issue: Number(n) }));
+    }).map(([n, rec]) => ({ issue: Number(n), ...(stopped(n, rec.pr) ? { stopped: true } : {}) }));
 }
 
 /**

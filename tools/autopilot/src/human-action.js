@@ -479,7 +479,8 @@ function humanActionBase(it, ctx) {
                 : { kids: kidsOf[k.issue] || [], kidsOf, path, running, questions, repoUrl: repo }) }));
         const nestedWhat = (a, k) => (a.epicPhase === 'final-check' ? 'リリース確認'
             : a.kind === 'answer' ? '質問への答え' : a.kind === 'go' ? '始めてよいかの返事' : a.kind === 'decompose' ? (k.designBlock ? '設計' : '分解の判断') : '確認');
-        const nestedHuman = nested.filter((x) => x.a && x.a.kind !== 'idle').sort((a, b) => a.k.issue - b.k.issue)
+        // マージを受け取ったもの・まだ読めていないものは、人間の番ではない（#6166）
+        const nestedHuman = nested.filter((x) => x.a && ['idle', 'merged', 'unread'].indexOf(x.a.kind) < 0).sort((a, b) => a.k.issue - b.k.issue)
             .map((x) => '#' + x.k.issue + '（入れ子の EPIC）の' + nestedWhat(x.a, x.k));
         const nestedNote = nestedHuman.length ? nestedHuman.join('・') + 'が人間の番（その行で）。' : '';
         // 残りが人間の作業・人間の番の入れ子の EPIC だけなら、AI は進めていない（それぞれの行は人間の番の欄に出る）

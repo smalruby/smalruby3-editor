@@ -51,6 +51,13 @@ test('M1: 板より先に tick が片づけても、知らせは出る', async (
     w.now += 10 * 60_000;
     assert.deepStrictEqual(w.board().merged, []);
 });
+test('M1（D73）: 本番へのデプロイが止まったことが、板の知らせに載る', async () => {
+    const w = world();
+    w.enrich[1].prs = [pr(10, 'MERGED')];
+    await w.refresh();
+    w.state.finished = { items: { 1: { issue: 1, pr: 10, doneAt: null, targets: { site: false, infra: ['a'] }, deployed: {}, failed: { 'infra/a': { at: T, url: 'u' } } } } };
+    assert.deepStrictEqual(w.board().merged, [{ issue: 1, stopped: true }]);
+});
 test('M1: Refs #N の infra（板の問い合わせに PR が出ない）も、枝の PR から分かる', async () => {
     const w = world();
     w.enrich[1].prs = [];

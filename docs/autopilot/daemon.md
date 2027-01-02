@@ -147,7 +147,7 @@ merge を中断（`git merge --abort`）して元に戻す。そのあとは解�
 
 上の行の ⋯ の「tick を 1 回走らせる」は interval（既定 5 分）を待たず `POST /tick` を叩いて 1 サイクルだけ
 即実行する（レビュー直後など「今すぐ次を処理させたい」とき用）。実行中は再入防止で `409 busy`、
-pause 中は no-op（`paused:true` で返る。マージしたものの片づけは、板の読み直しの側で進む・「停止中の片づけ」の節）。
+pause 中は no-op（`paused:true` で返る）。
 
 ### 書き込みの守り（127.0.0.1・合言葉・Origin / Host）
 
@@ -195,7 +195,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | メソッド・パス | 用途 |
 |---|---|
 | `GET /` | Web モニタ（俯瞰ボード HTML） |
-| `GET /board` | 俯瞰ボードデータ（items（人間の作業を出す日 `lookDate`・おたがいを待つ輪の相手 `waitingLoop` を含む）。EPIC は合意の行の有無 `agreed`、設計がまだの EPIC とその子は `designBlock`（EPIC の番号）、だれの番かの印 `turn`（`{state, at, stale, pr, url, note}`）を持つ + 読めなかったときの `boardError` + 設計の順番 `designOrder`（`{view, url, numbers, error}`。設定 `designView` が無ければ null）+ running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides` + GitHub API の残り `rate`（少ないほう）/ `rateLimits`（トークン → `core` / `graphql` の `{remaining, limit, reset}`）/ `rateThresholds`（`{skip, warn}`）+ まだ残っている片づけ `mergeTidies`（`[{issue, kind, left, closeFails, stuck, at}]`。`stuck` は 3 回続けて閉じられなかった））を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
+| `GET /board` | 俯瞰ボードデータ（items（人間の作業を出す日 `lookDate`・おたがいを待つ輪の相手 `waitingLoop` を含む）。EPIC は合意の行の有無 `agreed`、設計がまだの EPIC とその子は `designBlock`（EPIC の番号）、だれの番かの印 `turn`（`{state, at, stale, pr, url, note}`）を持つ + 読めなかったときの `boardError` + 設計の順番 `designOrder`（`{view, url, numbers, error}`。設定 `designView` が無ければ null）+ running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides` + GitHub API の残り `rate`（少ないほう）/ `rateLimits`（トークン → `core` / `graphql` の `{remaining, limit, reset}`）/ `rateThresholds`（`{skip, warn}`））を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
 | `GET /status.json` | 現在地の材料（`buildStatusMaterial`）: `groups`（EPIC ごと）・`priorities`（優先している順）・`running`・`waitingHuman`・`nextInterview`・`pendingDecisionsTotal`・`blocked`・`recentHistory`・`currentStatus` |
 | `GET /api-usage` | GitHub API の呼び出しの記録の集計（`{generatedAt, windows:[{key:'1h'\|'24h', calls, cost, rateLimited, fallbacks, failures, byToken, byCaller}], remaining:[{tokenKinds, resource, remaining, used, autopilotCost, outside, resetAt}]}`）。記録のファイルを読むだけで GitHub に触らない（[`github-api.md` の「API の呼び出しの記録」](github-api.md#api-の呼び出しの記録2697)） |
 | `GET /status` | `{paused, pausedBy, pausedAt, authError, reauthHint, booting, bootWait, notice, assignee, concurrency, claudeUsage, usagePause, usageOverrides, version, autopilotUpdate, running:[{issue,phase}], monitorQuestions}`。`pausedBy` は `human` / `auth` / `usage`。`usagePause` は判定結果（`pause, window, percent, threshold, resetsAt, thresholds, forced[]`） |
@@ -221,7 +221,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /release-check/review` | 人間の答えを受ける口。モニターの画面は body `{issue, round, seen}`（`seen` は見えている答え）か `{issue, resume:true}`（続きを送る）か `{issue, round, notYet:{reason, version}}`（［まだ出さない］の理由・#6080）、ダイアログは `{issue, round, results:[{id:"R1", verdict:"ok"\|"ng", note?}], comment?}`。どちらも同じ判断を通し、GitHub を読み直してから結果のコメントを Bot で書き、🙋 を外す。断るときは 409 で `code`（`ai-turn`・`halted`（止まった EPIC）・`not-release-check`・`merged`・`closed`・`stale-round`・`already-answered`・`draft-changed`・`incomplete`・`unknown-picture`（印の付いた絵が置き場に無い）・`in-flight`・`no-answer`）と `message`。GitHub を読めなければ 502 で何も書かない。表は [`screens/release-page.md`](screens/release-page.md) の「だれの番か・答える所を開くか」 |
 | `POST /release-check/draft` | 確認の画面の書きかけを 1 つの置き場（`tmp/autopilot-state/release-drafts.json`）に残す。変えた観点だけを送る。GitHub は読まない・書かない |
 | `POST /tick` | interval を待たず 1 サイクル即実行。`{ran, paused, picked:[...], running:[...]}` を返す。実行中は `409 {busy:true}`、pause 中は `{ran:true, paused:true, picked:[]}` の no-op |
-| `POST /pause` | 新規ディスパッチを止める（実行中はそのまま。マージしたものの片づけは進む）。再起動をまたいで残す（`tmp/autopilot-state/human-pause-<port>.json`） |
+| `POST /pause` | 新規ディスパッチを止める（実行中はそのまま）。再起動をまたいで残す（`tmp/autopilot-state/human-pause-<port>.json`） |
 | `POST /resume` | ポーリング再開（usage の auto-pause 中は `409 {forceResumeRequired:true}`）。人間の pause のファイルを消す |
 | `POST /force-resume` | Claude 使用量の auto-pause を強制再開。超過中の枠はその枠の次のリセットまで auto-pause しない。`{paused, pausedBy, overrides}` |
 
@@ -301,23 +301,6 @@ crash → `autopilot-supervise` の再起動で、人間の知らないうちに
   外さない（`authRecoveryPatch` / `usagePauseAction` は `pausedBy` が `auth` / `usage` のときだけ外す）。
 - 判断は `phases.js` の `restoredHumanPause` / `humanPauseFileAction`、読み書きは daemon の
   `restoreHumanPause` / `persistHumanPause`。
-
-## 停止中の片づけ
-
-人間の一時停止（human）・使用量の停止（usage）のあいだも、**マージしたもの・GitHub で閉じたものの片づけ**は進む。
-残った言葉を新しい Issue にする → Status を Close にする → Issue を閉じる（🧱 infra は閉じない）→ 🙋 を外す → worktree を消す、の順。
-新しい作業（worker・タスク・topic の取りこみ・自動のマージ・CI の直し）は始めない。待ちが外れたものも、始まるのは再開のあと。
-
-- **いつ動くか**: 停止中の tick は何もしないので、板を読み直したあとに動く（`tidyWhilePaused`）。モニターを開いていれば 5 分ごと、
-  だれも見ていなければ 30 分ごと。［更新］でも動く。相手は、読み直した板の PR と Issue の様子から選ぶ。
-- **動かないとき**: 認証の失敗による停止・起動待ち・板を読めなかった回。人間の停止と認証の失敗が重なったときも動かない（`mayTidy`）。
-  GitHub API の残りが少ないあいだは、板を読み直さないので動かない。停止中の tick が残りだけを見て（0 点）、戻れば動く。
-- **途中で失敗したら**: 残りを `tmp/autopilot-state/merge-tidy.json` に覚え、次の回（動いているときは tick）に残りだけを続ける。再起動をまたいで残る。
-  - 閉じる呼び出しの返事が切れたら、閉じているかを読んでから決める。読めなければ、次の回に読む。
-  - 開いたままと分かった失敗だけを数え、3 回続いたら `GET /board` の `mergeTidies` の `stuck` が true になる。くり返しは続ける。
-  - 印（🙋・PR の面）は 5 回でやめる。worktree は 1 回だけ試す。
-- **開き直した Issue**: マージのあとで人間が開き直した Issue は、もう閉じない（`getMergeFacts` の `reopened`）。開き直したあとに別の PR をマージすれば、また片づける。
-- 覚えと進め方は `merge-tidy.js`、相手を選ぶのは daemon の `applyMergeProgression`・`applyClosedReconcile`・`tidyWhilePaused`。
 
 ## Claude 使用量の auto-pause と強制再開
 

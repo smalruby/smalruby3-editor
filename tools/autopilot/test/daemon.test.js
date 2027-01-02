@@ -219,7 +219,6 @@ test('applyMergeProgression: a failing gh close does not abort the loop (#843)',
         applyIntents: (ctx, itemId) => { applied.push(itemId); return []; },
         findItemId: () => 'x',
         closeIssue: (repo, issue) => { if (issue === 1) throw new Error('boom'); },
-        getIssueStates: () => ({ 1: 'OPEN' }),
         syncFaces: () => {},
     });
     assert.deepEqual(applied, ['i1', 'i2']);

@@ -14,6 +14,7 @@ const apiLedgerIo = require('./api-ledger-io');
 const { stateDir } = require('./current-status-job');
 const { PR_SYNC_STATUSES, isTrackerItem, isTaskItem, sanitizeForSurface } = require('./phases');
 const { latestPr } = require('./human-action');
+const { publicFinished } = require('./finished');
 const { emptyMerged, noteMerged, reconcileMerged, settledPr, mergedNotices, parentIsEpic, canReread } = require('./merged');
 
 const mergedPath = (env) => path.join(stateDir(env), 'merged.json');
@@ -114,7 +115,7 @@ function noteProgressed(issue, cfg, state, log, deps = {}) {
 
 /** `GET /board` に載せる知らせ */
 function mergedView(cfg, state) {
-    return state.merged ? mergedNotices(state.merged, state.board ? state.board.items : [], nowOf(cfg)) : [];
+    return state.merged ? mergedNotices(state.merged, state.board ? state.board.items : [], nowOf(cfg), publicFinished(state.finished)) : [];
 }
 
 /**
