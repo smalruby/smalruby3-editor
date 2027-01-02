@@ -3,11 +3,12 @@
 // The problems themselves (the text, the program, the note) are Japanese data (trace-table.js and the others):
 // they are about programs written in Japanese. The ja names are made from the data.
 import { ARRAY_INDEX } from './array-index';
+import { FULL_PRACTICE } from './full-practice';
 import { NESTED_LOOPS } from './nested-loops';
 import { TIME_MODEL } from './time-model';
 import { TRACE_TABLE } from './trace-table';
 
-const COURSES = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL];
+const COURSES = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL, FULL_PRACTICE];
 
 /**
  * 問題のコースから、コース・レッスン・チャレンジの文言のキーを作る。
@@ -33,8 +34,11 @@ const names = (nameOf, aboutOf, stepOf) => {
     return strings;
 };
 
-// 課題の 1 行を引く名前。「途中の値」も答える回数の問題は、ほかの回数の問題と分ける
-const taskKindOf = ({ kind, questions = [] }) => (questions.some(({ of }) => of === 'value') ? 'value' : kind);
+// 課題の 1 行を引く名前。「途中の値」も答える回数の問題と、問いもいっしょに出す表・空欄の問題は、ほかと分ける
+const taskKindOf = ({ kind, questions = [] }) => {
+    if (kind === 'count') return questions.some(({ of }) => of === 'value') ? 'value' : kind;
+    return questions.length > 0 ? `${kind}Asked` : kind;
+};
 
 const NAMES_HIRA = {
     'trace-table': 'ひょうでおう',
@@ -55,12 +59,17 @@ const NAMES_HIRA = {
     'time-model-l1': 'せんたくきのじゅんばんまち',
     'time-model-l2': 'レジが 2 だい',
     'time-model-l3': 'ロープウェイのれつ',
+    'full-practice': 'とおしれんしゅう',
+    'full-practice-l1': 'だい 1 かい エレベーターのかいすう',
+    'full-practice-l2': 'だい 2 かい じてんしゃのかしだし',
+    'full-practice-l3': 'だい 3 かい ほんをよみおえるひ',
 };
 const ABOUT_HIRA = {
     'trace-table': 'にほんごでかかれたプログラムを、うごかすまえに、へんすうのひょうをかいてよむ',
     'array-index': '「なんばんめか」をいれたへんすうをつかって、はいれつからあたいをとりだす',
     'nested-loops': 'くりかえしのなかのくりかえしをおい、かいすうをかぞえ、ぶんをおくばしょをきめる',
     'time-model': 'はじまり・おわり・まちじかんをじゅんにけいさんし、あたいをかえてくらべる',
+    'full-practice': '3 つのといをつづけてとき、これまでにおぼえたよみかたをまとめてつかう',
 };
 // 名前は、種類（kind）ではなく日本語の名前で引く。同じ種類でも名前がちがう（書きかえる・直す・書き足す）ので、
 // 先生が名前で言ったチャレンジを、どの表示でも見つけられるようにする。
@@ -74,6 +83,9 @@ const STEP_NAMES_HIRA = {
     書き足す: 'かきたす',
     広げる: 'ひろげる',
     '広げて、直す': 'ひろげて、なおす',
+    '問 1 手で調べる': 'とい 1 てでしらべる',
+    '問 2 空欄を埋める': 'とい 2 くうらんをうめる',
+    '問 3 広げる': 'とい 3 ひろげる',
 };
 const STEP_TASKS_HIRA = {
     table: 'うごかすまえに、へんすうのひょうをうめましょう',
@@ -81,6 +93,8 @@ const STEP_TASKS_HIRA = {
     blank: 'くうらんをえらんで、めざすひょうじにしましょう',
     edit: 'プログラムをかきかえて、めざすひょうじにしましょう',
     value: 'ひょうをみながら、かいすうととちゅうのあたいをこたえましょう',
+    tableAsked: 'ひょうをうめて、といにこたえましょう',
+    blankAsked: 'くうらんをえらんで、といにこたえましょう',
 };
 
 const NAMES_EN = {
@@ -102,12 +116,17 @@ const NAMES_EN = {
     'time-model-l1': 'Waiting for the washing machine',
     'time-model-l2': 'Two cash registers',
     'time-model-l3': 'The line for the ropeway',
+    'full-practice': 'Full practice',
+    'full-practice-l1': 'Round 1: The trips of an elevator',
+    'full-practice-l2': 'Round 2: Bicycles for rent',
+    'full-practice-l3': 'Round 3: The day the book is finished',
 };
 const ABOUT_EN = {
     'trace-table': 'Read a program written in Japanese by filling in a table of its variables before running it',
     'array-index': 'Take values out of an array with a variable that holds a position',
     'nested-loops': 'Follow a loop inside a loop, count the runs, and choose where a line goes',
     'time-model': 'Work out the start, the end and the waiting time in order, and compare with other values',
+    'full-practice': 'Solve three questions in a row, with all the ways of reading you have learned',
 };
 const STEP_NAMES_EN = {
     表を埋める: 'Fill in the table',
@@ -119,6 +138,9 @@ const STEP_NAMES_EN = {
     書き足す: 'Add to the program',
     広げる: 'Extend the program',
     '広げて、直す': 'Extend and fix the program',
+    '問 1 手で調べる': 'Question 1: Work it out by hand',
+    '問 2 空欄を埋める': 'Question 2: Fill in the blanks',
+    '問 3 広げる': 'Question 3: Extend the program',
 };
 const STEP_TASKS_EN = {
     table: 'Fill in the table of the variables before you run the program',
@@ -126,6 +148,8 @@ const STEP_TASKS_EN = {
     blank: 'Choose what goes into the blanks to print the goal',
     edit: 'Change the program so that it prints the goal',
     value: 'Look at the table and answer how many times a line runs and a value on the way',
+    tableAsked: 'Fill in the table and answer the question',
+    blankAsked: 'Choose what goes into the blanks and answer the questions',
 };
 
 export const ja = {
@@ -220,6 +244,18 @@ export const ja = {
     'gui.lessons.answer.blankSeparator': '・',
     'gui.lessons.answer.sentenceEnd': '。',
     'gui.lessons.answer.wrongBlanks': '{count} か所ちがいます',
+    'gui.lessons.answer.nothingToRun': 'この問には、動かすプログラムがありません',
+    'gui.lessons.answer.story': '問題のはじめの文',
+    'gui.lessons.answer.yourTable': '{title}（あなたの答え）',
+    'gui.lessons.answer.emptyLabels': '{names} が、まだ空いています',
+    'gui.lessons.answer.notNumberLabel': '{name} に、数を書いてください',
+    'gui.lessons.answer.wrongFirstLabel': '{name} で、初めてずれました',
+    'gui.lessons.answer.wrongLabels': '{names} がちがいます',
+    'gui.lessons.answer.readAgain': '左の文を読みなおして、この行をもう一度考えましょう。',
+    'gui.lessons.answer.tableRight': '表は合っています。問いを読みなおして、もう一度考えましょう。',
+    'gui.lessons.answer.blanksRight': '空欄は合っています。表示と「1 行ずつ見る」の値を見て、もう一度考えましょう。',
+    'gui.lessons.answer.wrongCarried': '前の問と同じ空欄（{names}）に、ちがうものがあります。',
+    'gui.lessons.answer.goalByChance': '表示はめざすものと同じですが、まちがいが重なって、たまたま合っただけです。',
     'gui.lessons.answer.stoppedAt': '{line} 行目で止まりました',
     'gui.lessons.answer.stopped': '途中で止まりました',
     'gui.lessons.answer.unreadableAt': '{line} 行目を読めませんでした',
@@ -356,6 +392,20 @@ export const jaHira = {
     'gui.lessons.answer.blankSeparator': '・',
     'gui.lessons.answer.sentenceEnd': '。',
     'gui.lessons.answer.wrongBlanks': '{count} かしょちがいます',
+    'gui.lessons.answer.nothingToRun': 'このといには、うごかすプログラムがありません',
+    'gui.lessons.answer.story': 'もんだいのはじめのぶん',
+    'gui.lessons.answer.yourTable': '{title}（あなたのこたえ）',
+    'gui.lessons.answer.emptyLabels': '{names} が、まだあいています',
+    'gui.lessons.answer.notNumberLabel': '{name} に、かずをかいてください',
+    'gui.lessons.answer.wrongFirstLabel': '{name} で、はじめてずれました',
+    'gui.lessons.answer.wrongLabels': '{names} がちがいます',
+    'gui.lessons.answer.readAgain': 'ひだりのぶんをよみなおして、このぎょうをもういちどかんがえましょう。',
+    'gui.lessons.answer.tableRight': 'ひょうはあっています。といをよみなおして、もういちどかんがえましょう。',
+    'gui.lessons.answer.blanksRight':
+        'くうらんはあっています。ひょうじと「1 ぎょうずつみる」のあたいをみて、もういちどかんがえましょう。',
+    'gui.lessons.answer.wrongCarried': 'まえのといとおなじくうらん（{names}）に、ちがうものがあります。',
+    'gui.lessons.answer.goalByChance':
+        'ひょうじはめざすものとおなじですが、まちがいがかさなって、たまたまあっただけです。',
     'gui.lessons.answer.stoppedAt': '{line} ぎょうめでとまりました',
     'gui.lessons.answer.stopped': 'とちゅうでとまりました',
     'gui.lessons.answer.unreadableAt': '{line} ぎょうめをよめませんでした',
@@ -492,6 +542,21 @@ export const en = {
     'gui.lessons.answer.blankSeparator': ', ',
     'gui.lessons.answer.sentenceEnd': '. ',
     'gui.lessons.answer.wrongBlanks': 'Not right yet: {count}',
+    'gui.lessons.answer.nothingToRun': 'This question has no program to run',
+    'gui.lessons.answer.story': 'The start of the problem',
+    'gui.lessons.answer.yourTable': '{title} (your answers)',
+    'gui.lessons.answer.emptyLabels': 'Still empty: {names}',
+    'gui.lessons.answer.notNumberLabel': 'Write a number for {name}',
+    'gui.lessons.answer.wrongFirstLabel': 'The first difference is at {name}',
+    'gui.lessons.answer.wrongLabels': 'Not right yet: {names}',
+    'gui.lessons.answer.readAgain': 'Read the text on the left again and think about this row once more.',
+    'gui.lessons.answer.tableRight': 'The table is right. Read the question again and think once more.',
+    'gui.lessons.answer.blanksRight':
+        'The blanks are right. Look at what is printed and at the values of “Follow line by line”, and think once more.',
+    'gui.lessons.answer.wrongCarried':
+        'Some of the blanks which were also in the question before ({names}) are not right.',
+    'gui.lessons.answer.goalByChance':
+        'It prints the goal, but only by chance, because the mistakes cancel each other.',
     'gui.lessons.answer.stoppedAt': 'It stopped at line {line}',
     'gui.lessons.answer.stopped': 'It stopped on the way',
     'gui.lessons.answer.unreadableAt': 'Line {line} could not be read',

@@ -2530,6 +2530,7 @@ const RubyTab = (props) => {
     const lessonNote = lesson && lessonWords(lesson.blanks ? 'blankOnly' : 'readOnly');
     const lessonToolbar = lesson && {
         canRun: lesson.canRun,
+        hasProgram: lesson.hasProgram,
         isEditable: lesson.isEditable,
         note: lessonNote,
         onReset: handleLessonReset,

@@ -33,6 +33,7 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'array-index',
         'nested-loops',
         'time-model',
+        'full-practice',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -108,6 +109,9 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'time-model-l1',
         'time-model-l2',
         'time-model-l3',
+        'full-practice-l1',
+        'full-practice-l2',
+        'full-practice-l3',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -326,6 +330,15 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'time-model-l3-table',
         'time-model-l3-count',
         'time-model-l3-edit',
+        'full-practice-l1-table',
+        'full-practice-l1-blank',
+        'full-practice-l1-extend',
+        'full-practice-l2-table',
+        'full-practice-l2-blank',
+        'full-practice-l2-extend',
+        'full-practice-l3-table',
+        'full-practice-l3-blank',
+        'full-practice-l3-extend',
     ]),
 });
 

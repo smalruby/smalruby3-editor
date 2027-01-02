@@ -537,6 +537,7 @@ describe('most of a course is done (course_mostly_done)', () => {
         ['array-index', 9, 7],
         ['nested-loops', 15, 11],
         ['time-model', 9, 7],
+        ['full-practice', 9, 7],
     ])('%s: of %i challenges, the %ith is the time', (courseId, total, goal) => {
         const ids = findCourse(courseId).lessons.flatMap((lesson) => lesson.challenges.map((c) => c.id));
         expect(ids).toHaveLength(total);

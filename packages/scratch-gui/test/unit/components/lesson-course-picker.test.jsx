@@ -161,7 +161,7 @@ describe('コースの一覧（#2794）', () => {
 // 高校の「情報Ⅰ」の、答えを書く問題のコースも、ほかのコースと同じに課題へ入れられる
 test('答えを書く問題のコースは、情報・高校 1 年生の行に並び、チャレンジの全部を選べる', () => {
     const { getByTestId } = renderField(null);
-    ['trace-table', 'array-index', 'nested-loops', 'time-model'].forEach((id) => {
+    ['trace-table', 'array-index', 'nested-loops', 'time-model', 'full-practice'].forEach((id) => {
         const row = getByTestId(`classroom-lesson-course-${id}`);
         expect(row).toHaveTextContent('情報');
         expect(row).toHaveTextContent('高校 1 年生');

@@ -17,10 +17,13 @@ import { saysTable, validateProblemCourse } from '../../src/lib/lessons/answer-p
 import { runProgram } from '../../src/lib/lessons/answer-problems/run-program';
 import './performance-marks';
 
-/** 空欄の選び方の総当たり。 */
-const allPicks = (blanks) =>
+/** 空欄の選び方の総当たり。引き継いだ空欄は、正しい答えのまま（もとの問題で総当たりする）。 */
+const allPicks = ({ blanks, carried, key }) =>
     Object.entries(blanks).reduce(
-        (picks, [name, options]) => picks.flatMap((pick) => options.map((option) => ({ ...pick, [name]: option }))),
+        (picks, [name, options]) => {
+            const tried = carried && carried.names.includes(name) ? [key[name]] : options;
+            return picks.flatMap((pick) => tried.map((option) => ({ ...pick, [name]: option })));
+        },
         [{}],
     );
 
@@ -53,6 +56,10 @@ export const problemsOf = (courses) =>
 export const describeProblems = (courses, expected, saysGoal = {}) => {
     const ALL = problemsOf(courses);
     const ofKind = (kind) => ALL.filter(([, , step]) => step.kind === kind);
+    // その種類の問題が無いコースでは、その検査を足さない（空の test.each は落ちる）
+    const eachOf = (rows) => (rows.length > 0 ? test.each(rows) : () => {});
+    // ほかの問のプログラムから取る表（probeOf）の問題には、動かすプログラムが無い
+    const isRun = ([, , { probeOf }]) => !probeOf;
 
     test.each(courses.map((course) => [course.id, course]))(
         '%s has the shape of the problems',
@@ -70,13 +77,13 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
     });
 
     describe('the record of the VM: the lines in order, what is shown, and where it stops (A14)', () => {
-        test.each([...ofKind('table'), ...ofKind('count')])('%s', async (id, course, step) => {
+        eachOf([...ofKind('table').filter(isRun), ...ofKind('count')])('%s', async (id, course, step) => {
             expect(briefOf(await runProgram(sourceOf(course, programOf(course, step))))).toEqual(
                 expected.programs[id],
             );
         });
 
-        test.each(ofKind('edit'))(
+        eachOf(ofKind('edit'))(
             '%s, before and after it is written, also with the other numbers',
             async (id, course, step) => {
                 const programs = {
@@ -94,11 +101,11 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
     });
 
     describe('the tables', () => {
-        test.each(ofKind('table'))('%s has its values (A12)', async (id, course, step) => {
+        eachOf(ofKind('table'))('%s has its values (A12)', async (id, course, step) => {
             expect((await tableOf(course, step)).rows).toEqual(expected.tables[id]);
         });
 
-        test.each(ofKind('table'))('%s asks for at least one value in each table', async (_id, course, step) => {
+        eachOf(ofKind('table'))('%s asks for at least one value in each table', async (_id, course, step) => {
             const { rows, given } = await tableOf(course, step);
             expect(given.map((row) => row.length)).toEqual(rows.map((row) => row.length));
             expect(given.flat()).toContain(0);
@@ -126,27 +133,29 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
             '%s has the same data as the table it shows',
             (_id, course, step) => {
                 const firstData = (program) => program.split('\n').find((row) => /= \[/.test(row));
-                expect(firstData(step.src)).toBe(firstData(programOf(course, findStep(course, step.showTable))));
+                const shown = findStep(course, step.showTable);
+                const owner = shown.probeOf ? findStep(course, shown.probeOf) : shown;
+                expect(firstData(step.src)).toBe(firstData(programOf(course, owner)));
             },
         );
     });
 
     describe('the answers of the counts', () => {
-        test.each(ofKind('count'))('%s has a table and whole numbers for its answers', async (_id, course, step) => {
+        eachOf(ofKind('count'))('%s has a table and whole numbers for its answers', async (_id, course, step) => {
             expect(await tableOf(course, step)).not.toBeNull();
             (await countAnswers(course, step)).forEach((n) => expect(n).toBeGreaterThan(0));
         });
     });
 
     describe('the choices of the blanks', () => {
-        test.each(ofKind('blank'))('%s has just one right set of choices (A7)', async (id, course, step) => {
+        eachOf(ofKind('blank'))('%s has just one right set of choices (A7)', async (id, course, step) => {
             Object.values(step.blanks).forEach((options) => expect(new Set(options).size).toBe(4));
             const shown = {};
             const right = [];
-            for (const pick of allPicks(step.blanks)) {
-                const { kind, record } = await judgeBlanks(course, step, pick);
+            for (const pick of allPicks(step)) {
+                const { isByChance, kind, record } = await judgeBlanks(course, step, pick);
                 shown[Object.values(pick).join(' | ')] = record.error ? record.error.line : record.out.join('\n');
-                if (kind === ANSWER_RESULTS.RIGHT) right.push(pick);
+                if (kind === ANSWER_RESULTS.RIGHT || isByChance) right.push(pick);
             }
             expect(right).toEqual([step.key]);
             // 選び方ごとの表示か、止まる行
@@ -157,7 +166,7 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
     describe('the programs to write', () => {
         const passes = async (course, step, program) => (await checkEdit(course, step, program)).ok;
 
-        test.each(ofKind('edit'))(
+        eachOf(ofKind('edit'))(
             '%s: the answer is right, the program before is not (A8)',
             async (_id, course, step) => {
                 expect(await checkEdit(course, step, step.answer)).toMatchObject({ ok: true, reason: null });
@@ -167,13 +176,13 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
             },
         );
 
-        test.each(ofKind('edit'))('%s: the text says every line of the goal', async (_id, course, step) => {
+        eachOf(ofKind('edit'))('%s: the text says every line of the goal', async (_id, course, step) => {
             (saysGoal[step.id] || (await goalOf(course, step))).forEach((line) =>
                 expect(step.text.join('')).toContain(line),
             );
         });
 
-        test.each(ofKind('edit'))('%s: the other numbers change the goal', async (_id, course, step) => {
+        eachOf(ofKind('edit'))('%s: the other numbers change the goal', async (_id, course, step) => {
             const goals = [];
             for (const { answer } of planEdit(course, step, step.answer).runs) {
                 goals.push((await runProgram(answer)).out.join('\n'));
@@ -183,7 +192,7 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
             others.forEach((other) => expect(other).not.toBe(goal));
         });
 
-        test.each(ofKind('edit').filter(([, , step]) => step.traps))(
+        eachOf(ofKind('edit').filter(([, , step]) => step.traps))(
             '%s: the traps are not right',
             async (_id, course, step) => {
                 for (const [from, to] of step.traps) {
@@ -199,7 +208,7 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
             },
         );
 
-        test.each(ofKind('edit'))('%s: the goal written as it is is not right', async (_id, course, step) => {
+        eachOf(ofKind('edit'))('%s: the goal written as it is is not right', async (_id, course, step) => {
             const shows = (await goalOf(course, step)).map((line) => `表示する("${line}")`);
             const keep = step.src.split('\n').filter((row) => step.alt.some(([from]) => row.includes(from)));
             const kept = keep.flatMap((row) => (row.endsWith(':') ? [row, '    x = 0'] : [row]));
@@ -235,7 +244,7 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
                     ),
             ],
         ];
-        test.each(
+        eachOf(
             ofKind('edit').flatMap(([id, ...rest]) =>
                 RESTYLES.map(([name, restyle]) => [id, name, restyle, ...rest]),
             ),

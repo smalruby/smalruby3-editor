@@ -63,6 +63,7 @@ jest.mock('../../../src/lib/ruby-generator', () => ({
 const lessonOf = (finalSource, changes = {}) => ({
     blanks: null,
     canRun: false,
+    hasProgram: true,
     finalSource,
     firstProgram: 'a = 1',
     follow: null,

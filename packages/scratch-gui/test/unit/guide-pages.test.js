@@ -279,9 +279,15 @@ describe('guide pages (guide/src/build.mjs)', () => {
             expect(main).not.toContain('中学生向け');
         });
 
+        // 「通し練習」は、ほかの 4 コースを終えた人のまとめ。時間を計る画面がそろってから紹介する
+        const NOT_SHOWN_YET = ['full-practice'];
+
         test('has a card for every high school course of informatics, with the names of the editor', () => {
             const courses = COURSES.filter(
-                (c) => PUBLISHED_LESSON_IDS.courses.includes(c.id) && c.audience.subject === 'informatics',
+                (c) =>
+                    PUBLISHED_LESSON_IDS.courses.includes(c.id) &&
+                    !NOT_SHOWN_YET.includes(c.id) &&
+                    c.audience.subject === 'informatics',
             );
             // コースを足したら guide/src/high-school-joho.json にも足す
             expect(data.courses.map((c) => c.course)).toEqual(courses.map((c) => c.id));

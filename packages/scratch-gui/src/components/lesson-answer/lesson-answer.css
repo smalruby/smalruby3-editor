@@ -252,13 +252,43 @@
     width: 3.2em;
 }
 
+/* 欄の記号（ア）。欄の左に付ける */
+.cell-label {
+    margin-right: $space-small;
+    font-weight: $font-weight-bold;
+}
+
+/* 選んで答える問い。長い選択肢でも、欄からはみ出さない */
+.choice {
+    max-width: 100%;
+    height: 1.75rem;
+    padding: 0 $space-small;
+    border: 1px solid $color-text-muted;
+    border-radius: $radius-small;
+    background-color: $color-japanese-paper;
+    color: $color-text;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* 題材の文。たたんでおく */
+.story {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+}
+
+.story summary {
+    cursor: pointer;
+}
+
 .input:focus {
     border-color: $color-primary;
     box-shadow: 0 0 0 0.1875rem $color-primary-transparent;
     outline: 2px solid transparent;
 }
 
-.input[aria-invalid='true'] {
+.input[aria-invalid='true'],
+.choice[aria-invalid='true'] {
     border: 2px solid $color-warning;
     background-color: $color-warning-background;
 }
@@ -452,7 +482,9 @@
 .follow-jump select:focus-visible,
 .message:focus-visible,
 .answer-program:focus-visible,
-.blank:focus-visible {
+.blank:focus-visible,
+.choice:focus-visible,
+.story summary:focus-visible {
     outline: 2px solid $color-primary;
     outline-offset: 2px;
 }
