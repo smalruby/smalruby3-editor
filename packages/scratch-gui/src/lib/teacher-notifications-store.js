@@ -11,7 +11,7 @@
  */
 import classroomAPI from './classroom-api.js';
 import { teacherIdFromToken } from './classroom-class-label.js';
-import { onTeacherLoginEnded } from './classroom-teacher-session.js';
+import { loadTeacherSession, onTeacherLoginEnded } from './classroom-teacher-session.js';
 import { TEACHER_NOTIFICATIONS_STORAGE_KEY as STORAGE_KEY } from './classroom-teacher-storage-keys.js';
 import { mergeNotifications, unreadCountOf } from './teacher-notifications.js';
 
@@ -36,6 +36,8 @@ const emptyState = (owner = null, teacherId = null) => ({
     settled: new Set(),
     // 端末に控えがあった・書けた。そのあと消えていたら、ほかのタブでログインが終わっている。
     kept: false,
+    // この先生の分を始めたとき、ブラウザにログインの記録があった。控えより先に消えていたときも、同じように見る。
+    recorded: false,
     request: null,
 });
 
@@ -122,7 +124,7 @@ const writeCache = () => {
     const { teacherId, at } = state;
     const cache = readCache(teacherId);
     // ほかのタブでログインが終わった（ほかの先生に替わった）: 消えた控えを作り直さない。
-    if (!cache && state.kept) return;
+    if (!cache && (state.kept || (state.recorded && !loadTeacherSession()))) return;
     takeOverMarks(cache);
     // 送れた印は marks から消える。重ねて控えないと、次に取り直すまで未読に戻って見える。
     const personal = withMarks(state.personal, false);
@@ -188,6 +190,7 @@ const adopt = (idToken) => {
     const { owner, teacherId } = ownerOf(idToken);
     if (state.owner === owner) return;
     state = emptyState(owner, teacherId);
+    state.recorded = !!loadTeacherSession();
     const cache = teacherId && readCache(teacherId);
     if (cache) {
         state.at = typeof cache.at === 'number' ? cache.at : null;

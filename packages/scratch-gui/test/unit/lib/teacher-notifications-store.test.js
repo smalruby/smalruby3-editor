@@ -3,7 +3,7 @@
  * お知らせの共有の置き場（#5981）: 先生メニューの「!」とベルが同じ取得を使う。1 分以内は前の結果。既読・閉じたの印は、
  * 保存できなければ端末に覚えて送り直す。控えは先生の ID が合うときだけ。
  */
-import { clearTeacherSession } from '../../../src/lib/classroom-teacher-session.js';
+import { clearTeacherSession, saveTeacherLogin } from '../../../src/lib/classroom-teacher-session.js';
 import {
     dismissNotification,
     flushNotificationMarks,
@@ -515,6 +515,19 @@ describe('2 つのタブ（同じブラウザ・#6287）', () => {
         await settled();
         expect(window.localStorage.getItem(KEY)).toBeNull();
         expect(b.item('p').readAt).toBeTruthy();
+    });
+
+    test('はじめの取得を待つあいだに別のタブでログアウトしても、控えを作らない', async () => {
+        saveTeacherLogin('google');
+        const slow = later();
+        mockList.mockReturnValueOnce(slow.promise);
+        const opening = openTab();
+        // 別のタブのログアウト: このタブのログインは続き、ブラウザに残したものだけが消える。
+        clearTeacherSession();
+        slow.resolve(answer([personal('p')], [broadcast('b')]));
+        const tab = await opening;
+        expect(tab.item('b')).toBeTruthy();
+        expect(window.localStorage.getItem(KEY)).toBeNull();
     });
 
     test('別の先生の控えの印は重ねず、その控えを書きかえない', async () => {
