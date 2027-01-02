@@ -44,6 +44,8 @@ function flowNow(items, issue, finished) {
     if (!it) return (finished || []).some((x) => x && x.issue === issue) ? 'over' : '';
     if (it.status === 'Done' || it.status === 'Close') return 'over';
     if (it.returned) return 'returned';
+    // マージずみで、［EPIC を閉じる］を待つもの。確かめはもう無いが、残った子が動いていることがあるので、どちらとも言わない
+    if (it.epicCloseOffer) return '';
     const epic = it.kind === 'EPIC' || Boolean(it.tracker) || (it.labels || []).indexOf('🧭 tracking') >= 0;
     const stage = epic ? flowStage(it) : 1;
     if (stage === 0) return 'design';

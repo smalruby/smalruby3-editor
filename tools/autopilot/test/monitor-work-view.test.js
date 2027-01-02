@@ -522,6 +522,7 @@ test('「確かめには進みません」は、確かめがこれからある�
         ['設計待ちの EPIC', { ...epic, status: 'Backlog', agreed: false }, false],
         ['設計に戻した EPIC', { ...epic, returned: 10 }, false],
         ['済んだ EPIC', { ...epic, status: 'Done' }, false],
+        ['マージずみで、閉じるのを待つ EPIC', { ...epic, epicCloseOffer: { pr: 9 } }, false],
         ['済んだ小さなタスク', { ...small, status: 'Done' }, false],
         ['済んで一覧から外れた小さなタスク', small, false, { off: true }],
     ]) {

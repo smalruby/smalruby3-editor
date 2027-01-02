@@ -155,6 +155,8 @@ test('flowNow: 作業のいまの様子。「続きます」と言えるのは�
         ['設計待ちの EPIC', { ...epic, status: 'Backlog', agreed: false }, 'design'],
         ['設計に戻した EPIC', { ...epic, returned: 1 }, 'returned'],
         ['済んだ EPIC', { ...epic, status: 'Done', returned: 1 }, 'over'],
+        ['マージずみで、閉じるのを待つ EPIC', { ...epic, epicCloseOffer: { pr: 9 } }, ''],
+        ['マージずみだが、設計に戻して止めている EPIC', { ...epic, epicCloseOffer: { pr: 9 }, returned: 1 }, 'returned'],
         ['作っている小さなタスク', small, 'going'],
         ['確かめる番の小さなタスク', { ...small, status: 'Review', labels: ['🙋 HITL'] }, 'going'],
         ['人間が止めた小さなタスク', { ...small, labels: ['🙋 HITL'] }, 'stopped'],
