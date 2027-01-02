@@ -645,7 +645,15 @@ const setTaskPartsDone = (challengeId, done) => ({ type: SET_TASK_PARTS_DONE, ch
  */
 const offerNotYet = (challengeId) => ({ type: OFFER_NOT_YET, challengeId });
 
-const closeLesson = () => ({ type: CLOSE_LESSON });
+/**
+ * レッスンモードを抜ける。
+ * @param {object} [options] - オプション。
+ * @param {boolean} [options.quitsPractice] - 通し練習の、計っている途中のものも消すか（やめると確かめたとき）。省くと残り、
+ *   次に開くと続きからになる（reducers/lesson-practice.js）。
+ * @returns {object} action。
+ */
+const closeLesson = ({ quitsPractice = false } = {}) =>
+    quitsPractice ? { type: CLOSE_LESSON, quitsPractice } : { type: CLOSE_LESSON };
 
 /**
  * 画面の部分をクリックして答えるクイズで、`index` 番め（0 から）の問いに正しく答えた（#2134）。いまの問いで

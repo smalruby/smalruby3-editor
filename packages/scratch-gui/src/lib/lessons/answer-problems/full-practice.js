@@ -337,6 +337,8 @@ export const FULL_PRACTICE = {
         {
             id: 'full-practice-l3',
             title: '第 3 回 本を読み終える日',
+            // 結果で、初めて計って解いた点を並べる（同じ解き方の形の回）
+            compareWith: 'full-practice-l1',
             steps: [
                 {
                     id: 'full-practice-l3-table',

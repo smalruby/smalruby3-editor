@@ -354,6 +354,26 @@ describe('a course with the practice (通し練習)', () => {
         ]);
     });
 
+    test('a round is compared only with an earlier round of the course', async () => {
+        const course = (first, second) =>
+            validateProblemCourse({
+                id: 'w',
+                title: 't',
+                about: 'a',
+                limits,
+                settings: { indexBase: 1 },
+                practice,
+                lessons: [
+                    { id: 'w-l1', title: 't', steps: [scored], ...first },
+                    { id: 'w-l2', title: 't', steps: [{ ...scored, id: 'w-blank2' }], ...second },
+                ],
+            });
+        expect(await course({}, { compareWith: 'w-l1' })).toEqual([]);
+        expect(await course({ compareWith: 'w-l2' }, {})).toEqual([
+            'w-l1: compareWith は、同じコースの前のレッスンにします',
+        ]);
+    });
+
     test('needs the minutes and a word about it', async () => {
         expect(await check(scored, { minutes: 0, about: 'a' })).toEqual([
             'w: practice に、めやすの分（minutes）と、ひとこと（about）が要ります',

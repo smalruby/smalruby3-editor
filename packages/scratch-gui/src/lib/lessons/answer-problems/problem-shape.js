@@ -211,6 +211,11 @@ const checkPractice = (course, tell) => {
     if (!Number.isInteger(minutes) || minutes <= 0 || !isText(about)) {
         tell(course.id, 'practice に、めやすの分（minutes）と、ひとこと（about）が要ります');
     }
+    course.lessons.forEach(({ compareWith = null, id }, index) => {
+        if (compareWith !== null && !course.lessons.slice(0, index).some((lesson) => lesson.id === compareWith)) {
+            tell(id, 'compareWith は、同じコースの前のレッスンにします');
+        }
+    });
     course.lessons
         .flatMap(({ steps }) => steps)
         .forEach(({ hints = [], id, kind, points = null, similar }) => {

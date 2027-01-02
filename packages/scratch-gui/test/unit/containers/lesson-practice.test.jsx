@@ -11,6 +11,7 @@ import LessonAnswer from '../../../src/containers/lesson-answer.jsx';
 import analytics from '../../../src/lib/analytics';
 import { FULL_PRACTICE } from '../../../src/lib/lessons/answer-problems/full-practice';
 import { getLessonProgram } from '../../../src/lib/lessons/answer-problems/lesson-program';
+import { clearPracticeRecords, finishAttempt } from '../../../src/lib/lessons/answer-problems/practice-store';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
 import alerts from '../../../src/reducers/alerts';
 import answerProblem from '../../../src/reducers/answer-problem';
@@ -92,6 +93,7 @@ const finish = async () => {
 
 beforeEach(() => {
     window.localStorage.clear();
+    clearPracticeRecords('');
     analytics.event.mockClear();
 });
 
@@ -197,17 +199,17 @@ describe('solving with the time', () => {
     });
 });
 
-describe('finishing', () => {
-    let now;
-    beforeEach(() => {
-        now = jest.spyOn(Date, 'now');
-    });
-    afterEach(() => now.mockRestore());
-    const wait = (ms) => {
-        const next = Date.now() + ms;
-        now.mockImplementation(() => next);
-    };
+let now;
+const wait = (ms) => {
+    const next = Date.now() + ms;
+    now.mockImplementation(() => next);
+};
+beforeEach(() => {
+    now = jest.spyOn(Date, 'now');
+});
+afterEach(() => now.mockRestore());
 
+describe('finishing', () => {
     test('tells the fields without an answer once, and a second press within a second does nothing', async () => {
         const opened = await startTimed();
         fillTable({ ...CELLS, キ: '' });
@@ -297,5 +299,168 @@ describe('finishing', () => {
         expect(at('start')).toBeInTheDocument();
         press('timed');
         expect(await screen.findByTestId('lesson-answer-field-1-3')).toHaveValue('');
+    });
+});
+
+// 空の所があっても終える（2 回めの［解き終わる］）
+const finishWithEmpty = async () => {
+    wait(0);
+    await finish();
+    wait(1100);
+    await finish();
+    wait(1100);
+};
+
+describe('looking at a question again', () => {
+    const answered = async () => {
+        const opened = await startTimed();
+        fillTable({ ...CELLS, '1-3': '7', '2-2': '' });
+        await goTo(opened, 2, 'blank-ク');
+        fillBlanks({ ...BLANK.key, ク: 'notta > teiin' });
+        await goTo(opened, 3, 'blank-サ');
+        await finishWithEmpty();
+        return opened;
+    };
+    const review = async (opened, number, field) => {
+        press(`review-${number}`);
+        if (number !== 3) opened.openPending();
+        await screen.findByTestId(`lesson-answer-${field}`);
+    };
+    const back = (opened) => {
+        fireEvent.click(id('next'));
+        if (opened.state().lessonMode.pendingChallengeId) opened.openPending();
+    };
+
+    test('the first question: checked and shown as usual; the points stay, and it starts from the answers of the time', async () => {
+        const opened = await answered();
+        const before = at('result').textContent;
+        await review(opened, 1, 'field-キ');
+        expect(id('field-1-3')).toHaveValue('7');
+        expect(id('field-2-2')).toHaveValue('');
+        expect(id('next')).toHaveTextContent('結果に戻る');
+        fireEvent.click(id('check'));
+        expect(id('message')).toHaveTextContent('まだ空いています');
+        fireEvent.click(id('reveal'));
+        await act(async () => {});
+        expect(id('field-1-3')).toHaveValue('8');
+        back(opened);
+        expect(at('result').textContent).toBe(before);
+        expect(opened.state().lessonMode.challengeId).toBe(EXTEND.id);
+        wait(1100);
+        await review(opened, 1, 'field-キ');
+        expect(id('field-1-3')).toHaveValue('7');
+        expect(analytics.event).not.toHaveBeenCalled();
+    });
+
+    test('the second question: the table and the blanks are the own ones, and it can be run line by line', async () => {
+        const opened = await answered();
+        await review(opened, 2, 'check');
+        expect(id('blank-ク')).toHaveValue('notta > teiin');
+        expect(id('blank-ク')).toBeEnabled();
+        expect(id('panel')).toHaveTextContent('（あなたの答え）');
+        expect(id('table')).not.toHaveTextContent('（あなたの答え）8');
+        fireEvent.click(id('check'));
+        expect(await screen.findByTestId('lesson-answer-follow')).toBeInTheDocument();
+        expect(getLessonProgram()).toMatchObject({ canRun: true });
+    });
+
+    test('the third question: the carried blank is the own one, and can be chosen again', async () => {
+        const opened = await answered();
+        await review(opened, 3, 'check');
+        expect(opened.state().lessonMode.pendingChallengeId).toBeNull();
+        expect(id('blank-ク')).toHaveValue('notta > teiin');
+        change(id('blank-ク'), BLANK.key.ク);
+        expect(id('blank-ク')).toHaveValue(BLANK.key.ク);
+        back(opened);
+        expect(at('part-2')).toHaveTextContent('notta > teiin');
+    });
+
+    test('only for a question with something wrong', async () => {
+        const opened = await startTimed();
+        fillTable();
+        await goTo(opened, 2, 'blank-ク');
+        fillBlanks(BLANK.key);
+        await goTo(opened, 3, 'blank-サ');
+        await finishWithEmpty();
+        expect(at('review-1')).toBeNull();
+        expect(at('review-2')).toBeNull();
+        expect(at('review-3')).toHaveTextContent('問 3 を見直す');
+    });
+});
+
+describe('the points which were kept', () => {
+    const [first, , third] = FULL_PRACTICE.lessons;
+    const LAST = third.steps[2];
+    const keep = (lessonId, total) =>
+        finishAttempt({
+            lessonId,
+            mode: 'result',
+            at: findLesson(lessonId).steps[2].id,
+            answers: {},
+            ms: 0,
+            startedAt: '2026-12-01T01:00:00.000Z',
+            finishedAt: '2026-12-01T01:10:00.000Z',
+            result: { total, max: 25, parts: [] },
+        });
+    const findLesson = (lessonId) => FULL_PRACTICE.lessons.find((lesson) => lesson.id === lessonId);
+    // 第 3 回を、全部空で終える（0 点）
+    const finishThird = async () => {
+        const opened = await setup(third.steps[0].id);
+        press('timed');
+        await screen.findByTestId('lesson-answer-field-1-3');
+        press('question-3');
+        opened.openPending();
+        await screen.findByTestId('lesson-practice-finish');
+        await finishWithEmpty();
+        return opened;
+    };
+
+    test('the first round is set beside the third, with the days; nothing is said when it went down', async () => {
+        keep(first.id, 21);
+        await finishThird();
+        expect(at('compare')).toHaveTextContent('第 1 回とくらべる');
+        expect(at('compare-1')).toHaveTextContent('21 点');
+        expect(at('compare-1')).toHaveTextContent('2026/12/1');
+        expect(at('compare-3')).toHaveTextContent('0 点');
+        expect(at('compare')).not.toHaveTextContent('伸びました');
+        expect(at('compare')).not.toHaveTextContent('下が');
+        expect(at('not-kept')).toBeNull();
+    });
+
+    test('the second time: the points of the first time are compared, and it says so', async () => {
+        keep(first.id, 21);
+        keep(third.id, 24);
+        await finishThird();
+        expect(at('score')).toHaveTextContent('0 / 25 点');
+        expect(at('compare-3')).toHaveTextContent('24 点');
+        expect(at('compare')).toHaveTextContent('3 点伸びました。');
+        expect(at('compare')).toHaveTextContent('くらべるのは、初めて解いたときの点です。');
+    });
+
+    test('there is nothing beside it without the first round', async () => {
+        await finishThird();
+        expect(at('compare')).toBeNull();
+    });
+
+    test('a browser which keeps nothing tells it at the start and at the end, and can be used to the end', async () => {
+        const set = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('QuotaExceededError');
+        });
+        try {
+            keep(first.id, 21);
+            await setup(LAST.id);
+            expect(at('cannot-keep')).toHaveTextContent('ページを開き直すと、途中の答えと点が消えます');
+            document.body.innerHTML = '';
+            await finishThird();
+            expect(at('not-kept')).toHaveTextContent('点を残せませんでした');
+            expect(at('compare-1')).toHaveTextContent('21 点');
+        } finally {
+            set.mockRestore();
+        }
+    });
+
+    test('a usual browser does not say it', async () => {
+        await setup();
+        expect(at('cannot-keep')).toBeNull();
     });
 });

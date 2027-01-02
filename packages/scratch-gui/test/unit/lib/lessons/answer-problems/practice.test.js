@@ -1,6 +1,7 @@
 // 通し練習（時間を計って解く）の計算: 時間・答えていない所・点。画面を使わずに確かめる。
 import { FULL_PRACTICE } from '../../../../../src/lib/lessons/answer-problems/full-practice';
 import {
+    compareScores,
     emptyParts,
     gradePractice,
     isOverTime,
@@ -115,5 +116,33 @@ describe('the points', () => {
             similar: 'array-index-l1',
             wrong: [{ label: 'ク', own: 'notta > teiin', expected: BLANK.key.ク }],
         });
+    });
+});
+
+describe('compareScores (第 1 回とくらべる)', () => {
+    const [first, second, third] = FULL_PRACTICE.lessons;
+    const score = (total) => ({ total, max: 25, finishedAt: '2027-01-02T10:00:00.000Z' });
+    const compare = (lesson, scores) => compareScores(FULL_PRACTICE, lesson, scores);
+
+    test.each([
+        [21, 24, 3],
+        [0, 1, 1],
+        [24, 24, 0],
+        [24, 22, 0],
+    ])('from %i to %i points: %i more', (from, to, gained) => {
+        expect(compare(third, { [first.id]: score(from), [third.id]: score(to) })).toEqual({
+            gained,
+            rounds: [
+                { number: 1, ...score(from) },
+                { number: 3, ...score(to) },
+            ],
+        });
+    });
+
+    test('only the third round is compared, and only when the first one was done with the time', () => {
+        const all = { [first.id]: score(1), [second.id]: score(2), [third.id]: score(3) };
+        expect(compare(first, all)).toBeNull();
+        expect(compare(second, all)).toBeNull();
+        expect(compare(third, { [third.id]: score(3) })).toBeNull();
     });
 });
