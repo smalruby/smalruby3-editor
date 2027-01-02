@@ -103,13 +103,13 @@ test('epic-verify run: 合えば結果を本文に入れ、合わなければ入
 });
 
 /** にせの bin/bot-gh で epic-topic を動かす */
-function topicRun(body, children) {
+function topicRun(body, children, labels = []) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'epic-verify-topic-'));
     fs.mkdirSync(path.join(dir, 'bin'));
     fs.mkdirSync(path.join(dir, 'tools/autopilot/bin'), { recursive: true });
     fs.cpSync(path.join(ROOT, 'tools/autopilot/src'), path.join(dir, 'tools/autopilot/src'), { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'tools/autopilot/bin/epic-topic'), path.join(dir, 'tools/autopilot/bin/epic-topic'));
-    fs.writeFileSync(path.join(dir, 'epic.json'), JSON.stringify({ number: 10, title: 'feat(x): y', body }));
+    fs.writeFileSync(path.join(dir, 'epic.json'), JSON.stringify({ number: 10, title: 'feat(x): y', body, labels }));
     fs.writeFileSync(path.join(dir, 'children.json'), JSON.stringify([children]));
     const exe = (name, src) => fs.writeFileSync(path.join(dir, 'bin', name), `#!/usr/bin/env node\n${src}`, { mode: 0o755 });
     exe('bot-gh', `process.stdout.write(require('fs').readFileSync(${JSON.stringify(dir)}+(process.argv.join(' ').includes('/sub_issues')?'/children.json':'/epic.json')));`);
@@ -121,14 +121,18 @@ function topicRun(body, children) {
     return r;
 }
 
-test('epic-topic ensure: 検証していない EPIC は終了コード 4 で止まり、検証ずみ・もう子がある EPIC は通る', () => {
+test('epic-topic ensure: 検証していない EPIC は終了コード 4 で止まり、検証ずみ・分解済み（🧭）の EPIC は通る', () => {
     const no = topicRun(AGREED, []);
     assert.strictEqual(no.status, 4, no.stderr);
     assert.strictEqual(no.stdout, '');
     assert.match(no.stderr, /verify\.md/);
     assert.strictEqual(topicRun(withResult(good()), []).status, 0);
-    const child = topicRun(AGREED, [{ number: 11, body: '', labels: [], state: 'open' }]);
-    assert.strictEqual(child.status, 0, child.stderr);
+    const kids = [{ number: 11, body: '', labels: [], state: 'open' }];
+    const split = topicRun(AGREED, kids, [{ name: '🧭 tracking' }]);
+    assert.strictEqual(split.status, 0, split.stderr);
+    // 分解の前に子が付いていただけでは、検証を飛ばさない（#5553）
+    assert.strictEqual(topicRun(AGREED, kids).status, 4);
+    assert.strictEqual(topicRun(withResult(good()), kids).status, 0);
 });
 
 test('手順書が検証の検査を持つ', () => {

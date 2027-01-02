@@ -61,7 +61,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 |---|---|---|---|
 | `🤖 autopilot` | `AUTOPILOT_LABEL` | autopilot 管理対象。**広い GitHub 問い合わせの限定キー**を兼ねる | daemon が非終端 item に毎 tick 担保（label healing）。外さない |
 | `🙋 HITL` | `HITL_LABEL` | 人間の番（**HITL の唯一の真実**・#813。Project に HITL フィールドは無い） | set = daemon が Issue/PR 両面へ一括付与。release = 人間（どちらか片面の除去で OR 解除）。steady-state 同期では**人間が外したラベルを再付与しない**（`hitlLabelAction` の force 分岐） |
-| `🧭 tracking` | `TRACKING_LABEL` | 分解済み親のトラッカー（作業 item ではない） | daemon が**分解済み**（`subIssues.total > 0`）の Kind=EPIC に付与（`labelActions`）。**未分解 EPIC には付けない**（付けると `phaseForItem` が decompose 前に締め出して分解が走らないデッドロックになる・#680/#681/#1130）。**自動では外さない**（人間の手動トラッカー指定を潰さない） |
+| `🧭 tracking` | `TRACKING_LABEL` | 分解済み親のトラッカー（作業 item ではない） | daemon が**分解済み**（子があり、`epicUnsplit` でない）の Kind=EPIC に付与（`labelActions`）。子の数だけで決めない（#5553）。**未分解 EPIC には付けない**（付けると `phaseForItem` が decompose 前に締め出して分解が走らないデッドロックになる・#680/#681/#1130）。**自動では外さない**（人間の手動トラッカー指定を潰さない） |
 | `⏳ waiting` | `WAITING_LABEL` | `autopilot-after` の先行 Issue 待ち | daemon が**毎 tick 状態から動的に導出**して付け外し（`waitingLabelAction`）。静的に一度付ける実装にしない |
 | `🔬 spike` | `SPIKE_LABEL` | 要件の相談・調査中（Discussing / triage・understand の質問 🙋 待ち） | daemon が**毎 tick 状態から導出**して付け外し（`isSpikeItem` → `labelActions`）。Issue 面だけ（PR は `skipSpike`）。終端に残ったものは healing が外す。人間の手動付与は扱わない（導出が正） |
 | `🐞 既存の不具合`・`📐 仕様の変更` | `EXISTING_BUG_LABEL`・`SPEC_CHANGE_LABEL` | 後続の EPIC へ出したものの種類（`docs/autopilot/decision-promises.md`） | daemon が後続の Issue を作るときにどちらか 1 つを付ける（`deferral.js`。`bugBasis` があれば前者）。release-check の worker とセッションが作る後続の Issue も同じ。状態からは導出しない（人間・セッションが付け替えてよい） |

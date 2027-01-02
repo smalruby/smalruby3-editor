@@ -1195,7 +1195,8 @@ async function epicRestartSteps(item, cfg, state, log, deps = {}) {
         const token = await (deps.readToken || project.readToken)();
         now = (await (deps.getBoardEnrichment || project.getBoardEnrichment)(cfg.repo, [item.issue], token, { bodyOf: [item.issue] }))[item.issue] || now;
     } catch (e) { log(`#${item.issue}: 止まったときの手順のための読み直しに失敗（板の値を使う）: ${sanitizeForSurface(e.message || '', 200)}`); }
-    const x = { ...item, hitl: true, subIssues: now.subIssues, agreed: now.agreed == null ? null : now.agreed };
+    // 止めたあと（Blocked）の形で見る
+    const x = { ...item, status: 'Blocked', hitl: true, subIssues: now.subIssues, agreed: now.agreed == null ? null : now.agreed };
     return epicSplit(x) ? restartSteps(x) : null;
 }
 

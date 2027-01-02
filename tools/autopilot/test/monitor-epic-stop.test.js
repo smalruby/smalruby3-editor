@@ -348,3 +348,10 @@ test('案を考え中・答えを読んでいるの言葉が、流れ・表・�
         assert.match(late.row(1).now, /止まっているかもしれません/);
     }
 });
+
+test('設計がまだの EPIC に先に付いた子が済んでいても、「topic の確認」の札にしない（#5553）', () => {
+    const early = fresh(1, { status: 'Backlog', agreed: false, subIssues: { total: 1, completed: 1 } });
+    const label = (it) => inboxModel(show([it]).board, null).waits.find((w) => w.issue === 1).tag.label;
+    assert.strictEqual(label(early), label({ ...early, subIssues: { total: 0, completed: 0 } }));
+    assert.strictEqual(label({ ...early, labels: [TRACK, '🙋 HITL'] }), 'topic の確認');
+});
