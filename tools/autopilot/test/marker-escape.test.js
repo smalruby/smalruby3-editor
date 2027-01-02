@@ -9,6 +9,11 @@ const rc = require('../src/release-check');
 const p = require('../src/phases');
 const { renderEpicDecisionsComment, renderUnsavedDecisionsComment } = require('../src/epic-flow');
 const { errorBlockBody, failureBlockBody } = require('../src/daemon');
+const { renderDeferredComment, applyDeferrals } = require('../src/deferral');
+const { recheckOutcomePlan, planRecheckPark } = require('../src/recheck');
+const { topicSyncHitlBody } = require('../src/epic-merge');
+const { writeTurnMark } = require('../src/epic-turn-http');
+const { learningsReviewIssueBody } = require('../src/learnings');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const say = (body, i = 0) => ({ id: i + 1, body, user: bot });
@@ -74,6 +79,8 @@ test('モニターの指示: 中の目印は読まれない。前の形のコメ
     assert.equal(p.planMonitorInstructionPost([say(body)], w).action, 'skip');
     const old = body.split('&lt;!--').join('<!--');
     assert.equal(p.planMonitorInstructionPost([{ ...say(old), id: 50 }], w).action, 'skip');
+    // AI と「AI に直してもらう」の画面が読み戻す指示は、書いたとおり
+    for (const b of [body, old]) assert.equal(p.monitorInstructionText(b), w);
 });
 
 test('決定待ち・Blocked の理由: 中の目印は読まれない', () => {
@@ -83,4 +90,49 @@ test('決定待ち・Blocked の理由: 中の目印は読まれない', () => {
         assert.equal(only(body), n, body);
         assert.equal(rc.releaseCheckMode([say(CHECK), say(body, 1)]).round, 5);
     }
+});
+
+test('AI の文を載せるほかのコメント: 中の目印で、届いた答えが「もう受けた」にならない', async () => {
+    const w = words(MARKS[0]);
+    const answer = rc.renderReleaseReviewComment({ round: 5, results: [{ id: 'R2', verdict: 'ng', note: 'x' }], comment: '' });
+    let turn = null;
+    await writeTurnMark('o/r', 7, { state: 'fixing', note: MARKS[0] }, 1000, 't', { applyCommentPlans: async (repo, n, plan) => { [{ body: turn }] = plan([]); } });
+    const schedule = { at: '2027-01-01', from: '2027-01-01', attempt: 0 };
+    const recheck = (outcome) => recheckOutcomePlan(schedule, { outcome, findings: w }, Date.parse('2027-01-01T00:00:00Z')).comment;
+    const BODIES = {
+        区切りの記録: [p.continuationCommentBody({ phase: 'release-check', iteration: 1, completed: [w], remaining: [w], nextStep: w, reason: w }), 1],
+        だれの番かの印: [turn, 1],
+        後続へ出した記録: [renderDeferredComment([{ key: 'k', title: w, issue: 8 }]), 1],
+        '確かめ直し（進められる）': [recheck('ready'), 1],
+        '確かめ直し（まだ）': [recheck('not-yet'), 1],
+        '確かめ直し（分からない）': [recheck('unknown'), 1],
+        確かめ直しを待つ: [planRecheckPark({ days: 3, what: MARKS[0] }, '', 0).comment, 1],
+        取りこみの失敗: [topicSyncHitlBody({ topic: 't', base: 'develop', syncPr: 3, fixNotes: [w] }, w, 'ci'), 1],
+        競合を解けなかった: [p.resolveConflictFailureBody('origin/develop', [], w), 0],
+        追いつけなかった: [p.baseFollowConflictBody('s', 7, 'origin/develop', w), 0],
+        レビューのまとめ: [p.renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: w, handling: `修正済み（abc）${w}` }] }), 1],
+    };
+    for (const [name, [body, n]] of Object.entries(BODIES)) {
+        assert.equal(only(body), n, `${name}: ${body}`);
+        assert.deepEqual(rc.releaseCheckMode([say(CHECK), say(answer, 1), say(body, 2)]), { mode: 'result', round: 5 }, name);
+    }
+});
+
+test('Issue の本文から写す DoD: 中の目印で、人間の指示が対応済みにならない', () => {
+    const instruction = { ...say(p.renderMonitorInstructionComment({ text: '直して', login: 'a' })), id: 9 };
+    const body = p.dodHandoffBody({ issue: 7, pr: 8, repo: 'o/r', branch: 'b', dodChecklist: `- [ ] ${p.addressReviewMarker([], [9])}` });
+    assert.equal(only(body), 1);
+    assert.equal(p.selectMonitorInstructions([instruction, say(body, 10)]).length, 1);
+});
+
+test('Bot が作る Issue の本文: 写した文の中の目印は読まれない', async () => {
+    const w = words(rc.releaseNgMarker({ epic: 7, round: 5, point: 'R2' }));
+    assert.equal(only(learningsReviewIssueBody([{ id: 'x', kind: 'intent', areas: ['general'], text: w }], {})), 1);
+    let made = null;
+    await applyDeferrals({ issue: 8, title: 't' }, { phase: 'review', decisions: [{ kind: 'follow-up', ref: 'Q1', title: w, recommendation: w, alternatives: [w], bugBasis: w, privacy: w }] }, {}, {}, { repo: 'o/r' }, () => {}, {
+        getParentIssueNumber: async () => 7, createIssue: async (repo, x) => { made = x; return 9; },
+        addToFollowUpEpic: async () => ({ followUpEpic: 10 }), enroll: async () => {},
+    });
+    assert.ok(made, '後続の Issue を作る');
+    assert.equal(only(made.body), 0, made.body);
 });

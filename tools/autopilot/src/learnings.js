@@ -650,7 +650,7 @@ function learningsReviewIssueBody(entries, opts) {
         const refs = learningIssueRefs(e);
         const where = refs.length ? `（もとの場面: ${refs.map(link).join('・')}）` : '';
         lines.push(`- **L${i + 1}**（${kindLabel[e.kind] || kindLabel.intent}・${normalizeAreas(e.areas).join(', ')}）${where}`);
-        lines.push(`  ${String(e.text || '').replace(/\s*\n\s*/g, ' ').slice(0, 400)}`);
+        lines.push(`  ${escapeMarkers(String(e.text || '').replace(/\s*\n\s*/g, ' ').slice(0, 400))}`);
     });
     lines.push('', '🤖 autopilot', '');
     return lines.join('\n');
