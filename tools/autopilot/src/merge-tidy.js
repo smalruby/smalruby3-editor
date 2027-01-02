@@ -15,6 +15,8 @@ const { stateDir } = require('./current-status-job');
 const STUCK_CLOSE_FAILS = 3;
 /** 印（🙋・PR の面）を合わせ直す回数。閉じることと違い、残っても先へ進めるので、いつまでもは続けない */
 const LABEL_TRIES = 5;
+/** 一覧を取った時刻の見込みのずれ。読み始めが書く前で、読み終えが書いたあとの一覧もあるので、少し長めに見る */
+const LIST_SLACK_MS = 2 * 60_000;
 
 const CLOSE_INTENTS = [
     { field: 'Status', value: 'Close' },
@@ -74,10 +76,10 @@ function pausedTargets(items, boardItems) {
     };
 }
 
-/** この一覧を取ったあとに、もう片づけたか（前に取った一覧のまま、もう 1 回片づけないため） */
+/** この一覧を取ったあとに、もう片づけたか（前に取った一覧のまま、もう 1 回片づけないため）。本当に次のマージなら、次の回に片づく */
 function tidiedSince(state, issue, itemsAt) {
     const at = state.tidied instanceof Map ? state.tidied.get(issue) : undefined;
-    return at !== undefined && itemsAt != null && at >= itemsAt;
+    return at !== undefined && itemsAt != null && at + LIST_SLACK_MS >= itemsAt;
 }
 
 /** 1 つの Issue を、同時に 2 か所で片づけない。ほかが片づけていれば何もしない */
@@ -124,7 +126,7 @@ async function closeOnce(entry, issue, io) {
  * 残りを順に進める。Status を書けなければ、そこで止める（閉じる前に行を消す）。閉じられなくても、印と worktree は進める。
  * @param {object} state
  * @param {object} item Project の item（続きからのときは覚えから作ったもの）
- * @param {object} io { log, now, writeStatus, closeIssue, getIssueStates, syncFaces, cleanup }
+ * @param {object} io { log, now（いまの時刻を返す関数）, writeStatus, closeIssue, getIssueStates, syncFaces, cleanup }
  * @returns {Promise<boolean>} 認証が切れていたら false（この回はやめる）
  */
 async function runSteps(state, item, io) {
@@ -135,7 +137,7 @@ async function runSteps(state, item, io) {
         if (entry.left.includes('status')) {
             await io.writeStatus(item, CLOSE_INTENTS, entry.kind);
             item.status = 'Close';
-            (state.tidied || (state.tidied = new Map())).set(issue, io.now);
+            (state.tidied || (state.tidied = new Map())).set(issue, io.now()); // 始めた時刻でなく、書けた時刻
             done('status');
         }
         if (entry.left.includes('close')) {

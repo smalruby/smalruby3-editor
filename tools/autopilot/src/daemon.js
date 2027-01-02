@@ -2739,7 +2739,7 @@ async function tidyIo(cfg, state, log, deps) {
     const findItemId = deps.findItemId || project.findItemId;
     const cleanup = deps.cleanupWorktree || ((item) => cleanupIssueWorktree(item, cfg, state, log));
     return {
-        log, readToken, now: nowOf(cfg),
+        log, readToken, now: () => nowOf(cfg),
         keepWords: deps.keepWords || keepWordsOf(cfg, state, log),
         writeStatus: async (item, intents, kind) => {
             const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
@@ -2772,7 +2772,7 @@ async function tidyOne(item, state, io, deps, check) {
         if (!plan) return true;
         // 小さな PR の直しの途中でマージされたら、残った言葉を Issue にしてから閉じる（#6119）
         if (await io.keepWords(item)) return true;
-        mergeTidy.begin(state, item, plan.kind, { close: plan.close, now: io.now, log: io.log });
+        mergeTidy.begin(state, item, plan.kind, { close: plan.close, now: io.now(), log: io.log });
         return mergeTidy.runSteps(state, item, io);
     });
     return ok !== false;
@@ -3401,18 +3401,22 @@ async function syncFacesAfterIntents(item, intents, cfg, log) {
  *   - paused: pause 中で早期 return した（no-op）か
  *   - picked: このサイクルで dispatch を起動した issue 番号（並行上限内の actionable）
  */
-async function tick(cfg, state, log) {
+async function tick(cfg, state, log, deps = {}) {
     // tick の中の gh の記録は、呼び出し元が `tick:<関数>` になる（#2697）
-    return apiLedgerIo.withApiScope('tick', () => tickInScope(cfg, state, log));
+    return apiLedgerIo.withApiScope('tick', () => tickInScope(cfg, state, log, deps));
 }
 
-async function tickInScope(cfg, state, log) {
+async function tickInScope(cfg, state, log, deps) {
     // Claude 使用率はローカルの小さな JSON（API 予算を消費しない）。毎 tick 読み直して
     // モニタが worker 完了を待たずライブ追従できるようにする（#1027）。pause 中も更新する
     // （稼働中 worker があれば statusline が書き続けるため）。rate 状態には依存させない。
     updateClaudeUsage(state, cfg, log);
     // 停止中に人間がマージしたものの片づけは、板の読み直しの側が行う（tidyWhilePaused）
-    if (state.paused) return { paused: true, picked: [] };
+    if (state.paused) {
+        // 残りが少ないまま停止すると、板の読み直しも片づけも、再開まで止まったままになる。戻ったかだけを見る（rate_limit は 0 点）
+        if (state.ratePlan && state.ratePlan.skipLowPriority) await refreshRateLimits(cfg, state, log, deps.rate);
+        return { paused: true, picked: [] };
+    }
     // レート残量の監視（rate_limit はレート消費なし）。残量僅少なら低優先処理をスキップする
     await refreshRateLimits(cfg, state, log);
     let items;

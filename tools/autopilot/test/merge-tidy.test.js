@@ -101,6 +101,18 @@ test('M6・D9: 停止中の tick は何も始めない（一覧も読まず、�
     assert.equal(state.itemsCache, undefined);
 });
 
+test('M6: API の残りが少ないまま停止しても、残りが戻れば、停止中の tick が気づいて片づけが進む', async () => {
+    const gh = github({ 1: { state: 'OPEN', merged: true } });
+    const state = newState({ paused: true, pausedBy: 'human', ratePlan: { skipLowPriority: true, minRemaining: 0 } });
+    const full = { remaining: 5000, limit: 5000 };
+    const run = () => refresh(cfgOf(), state, [item(1)], { 1: enrich('OPEN', merged()) }, gh);
+    await run();
+    assert.deepEqual(gh.calls, []);
+    await daemon.tick(cfgOf(), state, noop, { rate: { token: 't', readToken: 't', readExhaustion: null, getRateLimit: async () => ({ core: full, graphql: full }) } });
+    await run();
+    assert.deepEqual(gh.calls, ALL(1));
+});
+
 test('M6: 停止していないときは、板の読み直しでは片づけない（tick が片づける）', async () => {
     const gh = github({ 1: { state: 'OPEN', merged: true } });
     await refresh(cfgOf(), newState({ paused: false }), [item(1)], { 1: enrich('OPEN', merged()) }, gh);
@@ -154,6 +166,21 @@ test('M6・M7: 停止中に片づけたあと、前に取った一覧のまま�
     assert.deepEqual(gh.calls, ALL(1));
 });
 
+test('M6・M7: 停止中の片づけが長引くあいだに再開し、書く前の一覧を持った tick が来ても、二重に行わない', async () => {
+    const gh = github({ 1: { state: 'OPEN', merged: true } });
+    let clock = 1000;
+    // 前の Issue の片づけが長引いて、Status を書けたのは、tick が一覧を取った（5000）よりあと
+    gh.deps.keepWords = async () => { clock = 9000; return null; };
+    const state = newState({ paused: true, pausedBy: 'human' });
+    await refresh(cfgOf(() => clock), state, [item(1)], { 1: enrich('OPEN', merged()) }, gh);
+    Object.assign(state, { paused: false, pausedBy: null });
+    await daemon.applyMergeProgression([item(1)], cfgOf(() => clock), state, noop, { ...gh.deps, itemsAt: 5000 });
+    assert.equal(count(gh.calls, 'close 1'), 1);
+    // 一覧を読み始めたのが書く前で、読み終えたのが書いたあとのときも
+    await daemon.applyMergeProgression([item(1)], cfgOf(() => clock), state, noop, { ...gh.deps, itemsAt: 9000 + 30_000 });
+    assert.equal(count(gh.calls, 'close 1'), 1);
+});
+
 test('M7: 2 つの片づけが重なっても、1 つの Issue は 1 回だけ片づける', async () => {
     const gh = github({ 1: { state: 'OPEN', merged: true } });
     const state = newState();
@@ -165,6 +192,8 @@ test('M7: 2 つの片づけが重なっても、1 つの Issue は 1 回だけ�
 test('M6: 起動した直後の板の読み直しでも、topic にマージした子を片づける（板はもう読めている）', async () => {
     const state = { boardBooting: true, board: { items: [{ issue: 1, prs: [{ number: 5, state: 'MERGED', base: 'topic/x' }] }] } };
     assert.equal(await keepWords({ cfg: cfgOf(), state, log: noop }, item(1)), null);
+    // 板の PR の様子を読めていなければ、残った言葉があるか分からないので、まだ閉じない
+    assert.ok(await keepWords({ cfg: cfgOf(), state: { boardBooting: true, board: { items: [{ issue: 1, prs: [] }] }, boardError: { kind: 'partial' } }, log: noop }, item(1)));
 });
 
 /** 1 回ぶんの片づけ（tick の形）。items は GitHub の Project をまねて、書けた Status を次の回に持ちこす */
