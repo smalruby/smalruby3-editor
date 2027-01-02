@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import { keepReflectionImages, reflectionOf, withNewSubmission } from '../lib/classroom-reflection.js';
 import { standardTimeNumbers } from '../lib/classroom-standard-assignments.js';
+import { leadsToHighSchoolJoho } from '../lib/high-school-joho.js';
 import { isSessionDeadError } from './classroom-error-utils.js';
 import { useStandardIndex } from './use-standard-source.js';
 
@@ -166,12 +167,16 @@ const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead
         [read, keepShown],
     );
 
+    const shownAssignment = current && live.data.assignments.find((a) => a.classroomId === current.classroomId);
     const reflection = live && {
         slides,
         currentId: current ? current.classroomId : null,
         startId: first ? first.startId : null,
         isLoading: live.isLoading,
         failed: live.failed,
+        // 回の単元で決める。まだ 1 度も読めていなければ出さない
+        showsHighSchoolJoho:
+            !!shownAssignment && leadsToHighSchoolJoho(shownAssignment.standardSource, standardIndex),
     };
     return { reflection, open, close, retry, select, refresh: read, noteSubmitted };
 };

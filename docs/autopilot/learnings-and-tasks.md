@@ -29,6 +29,7 @@ PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR �
 | `monitor-answer` | モニターの質問で、おすすめ（`recommended`）と違う選択肢・メモだけの答えを選んだとき | daemon の `POST /answer`（答えを書けたあと・`answerHttpContext` の `onAnswered`） | `intent` |
 | `judgment-check` | もうためない（AI の迷った判断を人間に確かめるやりとりは 2026-12-29 にやめた・#4576）。前にためた学びの出どころとして残る | — | `review` |
 | `address-review` | address-review が人間の Request changes・行コメントを扱ったとき | worker の結果の `learningDrafts`（daemon が結果を反映したあと・`recordResultDrafts`） | `review` |
+| `screen-switch` | 人間が「PR を見る」の行を画面の確認に替えたとき（もとの分け方と理由を添える。1 つの PR で 1 回） | daemon の `POST /screen-check/switch`（`recordScreenSwitchDraft`） | `review` |
 | `manual` | 人の手でためたもの（出どころの無い古い学びも） | `autopilot-learn`・`POST /learnings` | 指定どおり |
 
 - **同じ答えを 2 度ためない**: 出どころと ref（例 `#<EPIC>/r<round>/R2`・`#<Issue>/r<round>/<質問 ID>`・`#<Issue>/review:<id>`）の鍵を

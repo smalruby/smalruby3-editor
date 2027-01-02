@@ -155,7 +155,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 #### ライブラリ
 
 - `packages/scratch-gui/src/lib/koshien-mock-config.js` — 練習ゲーム設定（localStorage）と `runtime.getKoshienMockConfig` の配線
-- `packages/scratch-gui/src/lib/lessons/goal.js` / `goal-monitor.js` — レッスンの「できた！」の判定で、練習ゲームの状態（`KOSHIEN_MOCK_STATE`）を見る条件 `koshien`。チャレンジの `setup.koshien` は練習設定を入れる（`lib/lessons/apply-setup.js`。`docs/lessons/README.md`）
+- `packages/scratch-gui/src/lib/lessons/goal.js` / `goal-monitor.js` — レッスンの「できた！」の判定で、練習ゲームの状態（`KOSHIEN_MOCK_STATE`）を見る条件 `koshien`。チャレンジの `setup.koshien` は練習設定を入れる（`lib/lessons/apply-setup.js`。`docs/lessons/lesson-mode.md`）
 - `packages/scratch-gui/src/lib/libraries/extensions/koshien/` — 拡張機能登録（アイコン、descriptions）
 - `packages/scratch-gui/src/lib/ruby-generator/koshien.js` — Koshien ブロック → Ruby 変換
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/koshien*` — Ruby → Koshien ブロック変換

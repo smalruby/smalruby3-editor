@@ -541,6 +541,7 @@ export default {
     'gui.classroom.error.fileTooLarge': 'プロジェクトがおおきすぎます（{size}MB）。じょうげんは10MBです。',
     'gui.classroom.studentStatus.returned': 'へんきゃくずみ',
     'gui.externalLink.newTab': '（あたらしいタブでひらきます）',
+    'gui.highSchoolJoho.notice': 'こうこうの「じょうほう」も、スモウルビーで まなべます',
     'gui.classroom.statusIcon.seated': 'ちゃくせきちゅう',
     'gui.classroom.statusIcon.notSeated': 'みちゃくせき',
     'gui.classroom.statusIcon.notJoined': 'くうせき',

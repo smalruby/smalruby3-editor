@@ -7,7 +7,7 @@
 
 - 新しい category・新しい項目・項目の名前の変更・category の削除をしたら、**`docs/analytics/README.md` の「category の一覧」「項目の一覧」を同じ PR で更新**し、**PR 本文の「人間の作業」に GTM・GA4 の作業を書く**（docs の「GTM・GA4」のチェックリストから要るものを貼る）。
   - コードだけ足して GTM を直さないと、イベントは **GA4 に届かない**（トリガーの正規表現に category が無いと発火しない）。実際に `lessons` / `classroom_student` / `welcome` で起き、GA4 に届いていなかった。
-- イベントの意味（いつ送るか・値）は、その機能の docs に表で書く（`docs/lessons/README.md` の「GA の計測」が手本）。
+- イベントの意味（いつ送るか・値）は、その機能の docs に表で書く（`docs/lessons/analytics.md` の「GA の計測」が手本）。
 
 ## コードの決まり
 

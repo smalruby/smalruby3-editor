@@ -349,6 +349,11 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
   人間のコメントが無いなら、新しい round を作らず **その round を `REVIEW_ROUND=<N>` で指定して編集**する
   （二重投稿しない）。
 
+### 6.5 画面をだれが確かめるかで分ける（develop 宛ての PR だけ）
+
+`AUTOPILOT_EPIC_FLOW` が `1` でなければ、この手順書と同じフォルダの `parts/screen-sort.md` を Read し、結果の `screenSort` を決める
+（人間が先に見る / AI が確かめる / 画面の確認なし。書かないと「人間が先に見る」になる）。EPIC の子では書かない。
+
 ### 7. 結果を返す（人間レビューへ）
 
 **先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
@@ -359,7 +364,7 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"review","signal":"done","summary":"敵対的レビュー完了(Must <a>件修正/Question <b>件/FYI <c>件)。人間レビューへ。",
 "nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>",
-"followUps":[]}
+"followUps":[],"screenSort":{<6.5 で決めたもの>}}
 EOF
 echo AUTOPILOT_DONE
 ```

@@ -9,6 +9,9 @@
  *   release-shots list    --issue N
  *   release-shots marks   --issue N --review <ファイル>   # 人間が絵に付けた印を、絵のファイルの場所と画素の位置にする（#6077）
  *
+ * 小さな PR の画面（#6118）は、どれにも --title '<見る点の題>' を付ける（画面が題で探す）。あとの画面は --round 1。前の画面は --round の代わりに
+ * --before を付け、--version に撮ったページの commit を書く。同じ点の前の画面は撮り直せない。もともと無い画面は missing に --none を付ける。
+ *
  * marks の <ファイル> は、parseReleaseReview の結果の JSON（`results[].marks` を読む）。絵が無い印は `path` が null。
  *
  * --version は、画面を撮ったプレビューの commit（topic → develop の PR の headRefOid）。頭の 7 桁にそろえる。
@@ -18,7 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { shotsRoot, addShot, addMissing, listShots, locateMark } = require('../src/release-shots-io');
+const { shotsRoot, addShot, addMissing, listShots, listBefore, locateMark } = require('../src/release-shots-io');
 const { cleanMarks } = require('../src/release-marks');
 
 function main(argv) {
@@ -27,7 +30,9 @@ function main(argv) {
     const files = [];
     for (let i = 0; i < rest.length; i++) {
         if (rest[i] === '--replace') o.replace = true;
-        else if (/^--(?:issue|round|version|point|caption|reason|review)$/.test(rest[i])) o[rest[i].slice(2)] = rest[++i];
+        else if (rest[i] === '--before') o.round = 'before';
+        else if (rest[i] === '--none') o.none = true;
+        else if (/^--(?:issue|round|version|point|caption|reason|review|title)$/.test(rest[i])) o[rest[i].slice(2)] = rest[++i];
         else if (rest[i].startsWith('--')) throw new Error(`知らない引数です: ${rest[i]}`);
         else files.push(rest[i]);
     }
@@ -42,7 +47,7 @@ function main(argv) {
         const review = JSON.parse(fs.readFileSync(o.review, 'utf8'));
         return ((review && review.results) || []).flatMap((r) => (cleanMarks(r.marks) || []).map((m) => ({ point: r.id, ...m, path: null, ...locateMark(p.root, o.issue, m) })));
     }
-    if (command === 'list') return listShots(p.root, o.issue);
+    if (command === 'list') return o.round === 'before' ? listBefore(p.root, o.issue) : listShots(p.root, o.issue);
     throw new Error('使い方: release-shots add|missing|list|marks --issue N …（くわしくは、このファイルの頭）');
 }
 

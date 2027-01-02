@@ -70,10 +70,28 @@ export const GUIDES = [
         // The page of a book: the cover and the buttons on top, and the chapters that continue the lessons (renderBook)
         book: 'kirakira-ruby.json',
     },
+    {
+        dir: 'high-school-joho',
+        source: 'docs/lessons/high-school-joho.ja.md',
+        // title is for search and for the list; the page itself shows heading and crumb
+        title: '高校の「情報」を、スモウルビーで学ぶ（無料）',
+        heading: '高校の「情報」を、スモウルビーで学ぼう',
+        crumb: '高校の「情報」',
+        description:
+            '高校の「情報」で学ぶプログラムの読み方を、スモウルビーのレッスンで練習できます。変数の値を表で追う・配列と番号・二重のくり返し・時間のモデルのコースを、無料・ログインなしで、パソコンかタブレットのブラウザですぐに始められます。',
+        band: '#3373CC',
+        summary: '高校の「情報」のプログラムの問題を練習できるコースの案内。無料で、ログインもいりません。',
+        // The page that starts a lesson: the button and the picture on top, and the cards of the courses (renderLanding)
+        landing: 'high-school-joho.json',
+    },
 ];
 
 // Where the table of the lessons and the chapters goes in the Markdown of a book
 const CHAPTERS_MARK = '<!-- book:lessons -->';
+// Where the button that starts a lesson and the cards of the courses go in the Markdown of a page that starts a lesson
+const START_MARK = '<!-- landing:start -->';
+const COURSES_MARK = '<!-- landing:courses -->';
+const MARKS = [CHAPTERS_MARK, START_MARK, COURSES_MARK];
 
 // The parts the other pages do not have: the parts of a Markdown page (code, quotes, lists, small headings)
 // The code in a table wraps: code that does not wrap takes the width, and the first column becomes one letter wide
@@ -99,6 +117,15 @@ const BOOK_STYLE = `
 .tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid #8A90A5;border-radius:4px;padding:0 6px;color:#4A5066}
 .chapters a{white-space:normal}.chapters td:nth-child(2){white-space:nowrap}
 @media (max-width:620px){.book{grid-template-columns:1fr;gap:16px}.book img{max-width:180px}}
+`;
+
+// The parts of a page that starts a lesson only (the agreed mockup of #5970: the button next to the picture of the
+// lesson, both seen without scrolling on a Chromebook, 1024x600). Not made for phones: the lessons cannot be solved there
+const LANDING_STYLE = `
+.landing{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:center}
+.landing img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem}
+.landing h1{font-size:26px}.landing p{margin:10px 0;font-size:13px}.landing h1+p{font-size:16px}
+.landing .btn{min-height:46px;padding:0 1.5rem;font-size:16px}
 `;
 
 const extAnchor = (href, html) => `<a href="${esc(href)}" target="_blank" rel="noopener">${html}${EXT}</a>`;
@@ -157,8 +184,8 @@ const renderer = (source, dir) => {
     r.image = (href, title, text) => renderImage(href, text, source, dir);
     r.table = (header, body) =>
         `<div class="scroll"><table>\n<thead>\n${header}</thead>\n${body ? `<tbody>${body}</tbody>` : ''}</table></div>\n`;
-    // The comments of the Markdown are notes for the people who write it: keep only the mark of a book
-    r.html = (html) => (html.startsWith('<!--') && !html.startsWith(CHAPTERS_MARK) ? '' : html);
+    // The comments of the Markdown are notes for the people who write it: keep only the marks
+    r.html = (html) => (html.startsWith('<!--') && !MARKS.some((mark) => html.startsWith(mark)) ? '' : html);
     r.blockquote = (quote) => `<blockquote class="aside">\n${quote}</blockquote>\n`;
     return r;
 };
@@ -178,13 +205,15 @@ export const renderMarkdown = (markdown, source, dir) =>
         headerIds: true,
     });
 
+const courseOf = (id) => {
+    const course = COURSES.find((c) => c.course === id);
+    if (!course) throw new Error(`The course ${id} is not in assignments/src/pages/site.json`);
+    return course;
+};
+
 // The chapter that continues the lessons of each row (the lessons first: the book continues them). guide-pages.test.js compares the chapters with the related materials of courses.js.
 const renderChapters = (book) => {
-    const link = (id) => {
-        const course = COURSES.find((c) => c.course === id);
-        if (!course) throw new Error(`The course ${id} is not in assignments/src/pages/site.json`);
-        return `<a href="../../?lesson=${encodeURIComponent(id)}">${esc(course.name)}</a>`;
-    };
+    const link = (id) => `<a href="../../?lesson=${encodeURIComponent(id)}">${esc(courseOf(id).name)}</a>`;
     const rows = book.chapters.map(
         (c) =>
             `<tr><td>${c.courses.map(link).join('<br>')}</td><td>第 ${c.chapter} 章</td><td>${esc(c.note)}</td></tr>`,
@@ -217,6 +246,52 @@ ${html.slice(0, sections)}<p>${esc(book.authors)}<br>${esc(book.publication)}</p
 ${html.slice(sections).replace(CHAPTERS_MARK, () => renderChapters(book))}`;
 };
 
+// The name of a grade counted through (site.json courses grades), for the students: 10 → 高校 1 年生
+const SCHOOLS = [
+    { name: '高校', after: 9 },
+    { name: '中学', after: 6 },
+    { name: '小学', after: 0 },
+];
+const gradeName = (grade) => {
+    const school = SCHOOLS.find((s) => grade > s.after);
+    return `${school.name} ${grade - school.after} 年生`;
+};
+const gradesName = ([from, to]) => (from === to ? gradeName(from) : `${gradeName(from)}〜${gradeName(to)}`);
+
+/**
+ * The body of a page that starts a lesson. The text before the first h2 of the Markdown goes next to the picture.
+ * The links stay in the same tab: the reader came here to start the lesson.
+ * @param {object} guide - The guide (GUIDES).
+ * @param {string} markdown - The Markdown.
+ * @returns {string} The HTML.
+ */
+const renderLanding = (guide, markdown) => {
+    const landing = readJson(path.join(HERE, guide.landing));
+    const html = renderMarkdown(markdown, guide.source, guide.dir);
+    const sections = html.indexOf('<h2');
+    if (sections < 0 || ![START_MARK, COURSES_MARK].every((mark) => html.includes(mark))) {
+        throw new Error(`${guide.source}: no h2, no ${START_MARK} or no ${COURSES_MARK}`);
+    }
+    const lessonUrl = (id) => `../../?lesson=${encodeURIComponent(id)}`;
+    const start = `<p><a class="btn primary" href="${lessonUrl(landing.start)}">「${esc(
+        courseOf(landing.start).name,
+    )}」を始める</a></p>`;
+    const cards = landing.courses.map(({ course, lessons, about }) => {
+        const { name, subject, grades } = courseOf(course);
+        return `<div class="card" data-course="${esc(course)}"><div class="band" style="background:${guide.band}"><b>${esc(
+            name,
+        )}</b><span>${esc(subject)}・${gradesName(grades)}・${lessons} レッスン</span></div><div class="card-body"><p>${esc(
+            about,
+        )}</p></div><div class="card-foot"><a class="btn text" href="${lessonUrl(course)}">コースを開く</a></div></div>`;
+    });
+    const { file, alt, width, height } = landing.picture;
+    return `<div class="landing"><div>
+<h1>${esc(guide.heading)}</h1>
+${html.slice(0, sections).replace(START_MARK, () => start)}</div>
+<img src="${esc(file)}" alt="${esc(alt)}" width="${width}" height="${height}"></div>
+${html.slice(sections).replace(COURSES_MARK, () => `<div class="cards">\n${cards.join('\n')}\n</div>`)}`;
+};
+
 const page = ({ depth, title, description, canonical, crumbs, body, footer, stamp, style = '' }) => {
     const up = '../'.repeat(depth);
     const crumbHtml = crumbs
@@ -247,6 +322,15 @@ ${body}
 `;
 };
 
+// The body and the styles of a guide, by the kind of its page
+const guideParts = (guide, markdown) => {
+    if (guide.book) return { body: renderBook(guide, markdown), style: BOOK_STYLE };
+    if (guide.landing) return { body: renderLanding(guide, markdown), style: LANDING_STYLE };
+    return {
+        body: `<div class="title"><h1>${esc(guide.title)}</h1></div>\n${renderMarkdown(markdown, guide.source, guide.dir)}`,
+    };
+};
+
 const renderGuide = (guide) => {
     const markdown = fs.readFileSync(path.join(REPO, guide.source), 'utf8');
     return page({
@@ -254,11 +338,8 @@ const renderGuide = (guide) => {
         title: guide.title,
         description: guide.description,
         canonical: `${BASE_URL}${guide.dir}/`,
-        crumbs: [{ text: '使い方', href: '../' }, { text: guide.title }],
-        body: guide.book
-            ? renderBook(guide, markdown)
-            : `<div class="title"><h1>${esc(guide.title)}</h1></div>\n${renderMarkdown(markdown, guide.source, guide.dir)}`,
-        style: guide.book ? BOOK_STYLE : '',
+        crumbs: [{ text: '使い方', href: '../' }, { text: guide.crumb || guide.title }],
+        ...guideParts(guide, markdown),
         // scripts/check-guide-sources.mjs compares it with the source, with node only (the commit hook)
         stamp: sourceStamp(guide.source, markdown),
         footer: `このページは、スモウルビーのいまの作りに合わせて更新します。原本は ${extAnchor(
@@ -292,7 +373,7 @@ ${cards}
         depth: 0,
         title: '使い方',
         description:
-            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方、最初の画面の変わったところ、本『きらきら Ruby プログラミング』の紹介を、先生と学習者向けにまとめています。',
+            'スモウルビーの使い方のページの一覧です。ブロックと Ruby の対応、アーテックロボ（Studuino）の使い方、最初の画面の変わったところ、本『きらきら Ruby プログラミング』の紹介、高校の「情報」を学べるコースの案内を、先生と学習者向けにまとめています。',
         canonical: BASE_URL,
         crumbs: [{ text: '使い方' }],
         body,

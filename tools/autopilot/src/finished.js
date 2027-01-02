@@ -170,7 +170,7 @@ function markSeen(store, issues, date, now) {
 function publicFinished(store) {
     return Object.values((store && store.items) || {}).map((e) => ({
         issue: e.issue, title: e.title, url: e.url || null, size: e.size, priority: e.priority || null, pr: e.pr, mergedAt: e.mergedAt, doneAt: e.doneAt,
-        toProd: !e.targets || e.targets.site || e.targets.infra.length > 0, seenOn: e.seenOn || null,
+        toProd: !e.targets || e.targets.site || e.targets.infra.length > 0, seenOn: e.seenOn || null, ...(e.unseen ? { unseen: true } : {}),
     }));
 }
 

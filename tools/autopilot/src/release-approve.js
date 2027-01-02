@@ -19,6 +19,9 @@ const REOPEN_RE = /^<!-- autopilot-release-reopen round=(\d{1,6}) from=([0-9a-f]
 const DATA_HEAD = '<!-- autopilot-release-data ';
 const TAIL = ' -->';
 
+/** 小さな PR では、AI が理由を読んで PR も直せる（#6192）。画面の欄の文とそろえる */
+const SMALL_THEN = 'AI が読んで、直すか、代わりの案を返します。';
+
 const quote = (s) => escapeMarkers(s).split('\n').map((l) => `> ${l}`);
 const encode = (x) => require('./release-check').encodeData(x);
 
@@ -26,10 +29,10 @@ function comment(kind, { round, head, n }, data, lines) {
     return [`<!-- autopilot-release-${kind} round=${round} head=${shortVersion(head)} n=${n} -->`, `${DATA_HEAD}${encode(data)}${TAIL}`, ...lines].join('\n');
 }
 
-/** ［まだ出さない］の理由のコメント */
+/** ［まだ出さない］の理由のコメント。small は、小さな PR の会話に書くとき */
 function askComment(p) {
     return comment('notyet', p, { text: p.reason }, [`### ✋ まだ出さない（round ${p.round}・確かめた版 ${shortVersion(p.head)}）`, '',
-        '人間がモニターで書いた理由です（autopilot が代わりに投稿しています）。AI が読んで、代わりの案を返します。', '', ...quote(p.reason)]);
+        '人間がモニターで書いた理由です（autopilot が代わりに投稿しています）。' + (p.small ? SMALL_THEN : 'AI が読んで、代わりの案を返します。'), '', ...quote(p.reason)]);
 }
 
 /** 代わりの案のコメント。issues は、理由に沿って作った直しの Issue（無ければ空）。seen は、案で答えた PR のレビュー・コメントの ref（次の確かめで待たせない） */
@@ -170,16 +173,17 @@ function planBack(comments, merge) {
 /**
  * 画面から届いた理由を確かめる。
  * @param {object} body `{issue, round, notYet: {reason, version?}}`
+ * @param {{small?:boolean}} [o] small は、小さな PR の画面から届いたもの（断りの文だけが違う）
  * @returns {{ok:true, issue:number, round:number, reason:string, version:(string|null)}|{ok:false, message:string}}
  */
-function cleanAsk(body) {
+function cleanAsk(body, { small = false } = {}) {
     const no = (message) => ({ ok: false, message });
     const { issue, round, notYet } = body || {};
     if (!Number.isInteger(issue) || issue <= 0 || !Number.isInteger(round) || round <= 0) return no('送る形が正しくないので、送りませんでした。');
     const reason = notYet && typeof notYet.reason === 'string' ? notYet.reason.trim() : '';
-    if (!reason) return no('理由を書いてください。AI が、代わりの案を返します。');
+    if (!reason) return no(`理由を書いてください。${small ? SMALL_THEN : 'AI が、代わりの案を返します。'}`);
     if (reason.length > REASON_MAX) return no(`理由が長すぎて送れません（${REASON_MAX} 字まで。いま ${reason.length} 字）。`);
     return { ok: true, issue, round, reason, version: shortVersion(notYet.version) };
 }
 
-module.exports = { REASON_MAX, askComment, planComment, reopenComment, approveTalk, pendingAsk, isPlan, isReopen, approveWords, approveOf, planBack, cleanAsk };
+module.exports = { REASON_MAX, parseAskComment: parseOne, askComment, planComment, reopenComment, approveTalk, pendingAsk, isPlan, isReopen, approveWords, approveOf, planBack, cleanAsk };

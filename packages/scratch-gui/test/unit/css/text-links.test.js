@@ -63,6 +63,7 @@ const LINKS = [
     ['connection-modal/smalrubot-s1-initial-step.css', '.teacherLink'],
     ['dncl-paste-report/dncl-paste-report.css', '.link'],
     ['genai-concierge/genai-concierge.css', '.link'],
+    ['high-school-joho-notice/high-school-joho-notice.css', '.link'],
     ['japanese-right-column/japanese-right-column.css', '.link'],
     ['problem-settings-modal/problem-settings-modal.css', '.request-link'],
     ['smalrubot-firmware-modal/smalrubot-firmware-modal.css', '.app-store-link'],
@@ -99,6 +100,7 @@ describe('text links of the Smalruby screens (#3121)', () => {
         ['classroom-modal/classroom-modal.css', '.error-box .error-action-link'],
         ['classroom-modal/classroom-modal.css', '.lesson-progress-selected .lesson-progress-seat-button'],
         ['classroom-modal/student-screen-parts.css', '.text-link-on-tint'],
+        ['high-school-joho-notice/high-school-joho-notice.css', '.link-on-tint'],
     ])('%s %s (the same link on a tint) is $color-action-dark', async (file, selector) => {
         expect(declsOf(await load(file), selector).color).toBe(actionDark);
     });

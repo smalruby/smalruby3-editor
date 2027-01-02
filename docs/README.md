@@ -14,6 +14,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 - [アーテックロボの使い方](extension-smalrubot-s1/guide.ja.md) — Studuino を準備して、ブロックや Ruby で動かす（公開: `https://smalruby.app/guide/artec-robo/`）
 - [最初の画面の変わったところ](design-system/first-screen.ja.md) — 先生向け。「クラス」・便利な機能の出し方と、表示の戻し方（公開: `https://smalruby.app/guide/first-screen/`）
 - [小学生から楽しむ きらきら Ruby プログラミング](lessons/kirakira-ruby.ja.md) — 本の紹介。いまの画面とちがうところと、レッスンのつづきを学べる本の章（公開: `https://smalruby.app/guide/kirakira-ruby/`）
+- [高校の「情報」を、スモウルビーで学ぶ（無料）](lessons/high-school-joho.ja.md) — 高校の「情報」を学べるコースの案内（公開: `https://smalruby.app/guide/high-school-joho/`）
 
 この 4 つは smalruby.app の「使い方」（`/guide/`）として公開している。作り方と決まりは [`docs-site/`](docs-site/README.md)。
 - [Smalruby 言語仕様](smalruby-language-spec.ja.md) / [拡張機能](smalruby-language-spec-extensions.ja.md) — 使える Ruby の書き方と、すべての命令の一覧
