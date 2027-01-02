@@ -36,7 +36,7 @@ function saveAside(state, next, log, deps = {}) {
     }
 }
 
-/** いまの板（GET /board と同じ値）と、用 */
+/** いまの板（GET /board と同じ値）と、用。away-io.js も同じ材料で番を数える（deskMaterial） */
 function current(cfg, state) {
     const questions = state.answerStore ? state.answerStore.list() : [];
     const items = state.board ? state.board.items : [];
@@ -105,4 +105,4 @@ function handleAsideHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { loadAside, asideView, asideOnce, reconcileAside, forgetAside, handleAsideHttp };
+module.exports = { deskMaterial: current, loadAside, asideView, asideOnce, reconcileAside, forgetAside, handleAsideHttp };

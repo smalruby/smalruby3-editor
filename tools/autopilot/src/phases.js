@@ -6477,6 +6477,7 @@ module.exports = {
     isHostOnlyItem,
     isBotKind,
     isAutopilotMarkerComment,
+    isBotUser,
     permissionOf,
     isTrustedAuthor,
     permissionLoginsFor,

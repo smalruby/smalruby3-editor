@@ -31,6 +31,9 @@ worker（子 claude）の起動構成は `tools/autopilot/src/settings.js` の
 - `designView` は、モニターの「設計の順番」に使う GitHub Projects のビューの番号（[`screens/epic-flow.md`](screens/epic-flow.md#設計の順番)）。
 - `turnStaleMinutes` は、確かめ・直し・設計の印が新しくならないとき、止まっているとみなすまでの分（既定 120。[`screens/epic-flow.md`](screens/epic-flow.md#印)）。
 - `hostStaleMinutes` は、ホストの AI が引き取ったあと動きが無いとき、止まっているかもしれないとみなすまでの分（既定 1440 = 24 時間。[`screens/host-guide.md`](screens/host-guide.md#だれの番か)）。
+- `away` は、席を離れているときの知らせ（[`screens/desk.md`](screens/desk.md#席を離れているときの知らせ)）。`idleMinutes`（さわっていないとみなすまで・既定 5）・
+  `gatherMinutes`（知らせの間隔・既定 10）・`lateAnswerHours`（あとから GitHub に書いた答えに返事をする時間・既定 24）・
+  `login`（知らせる相手の GitHub の名前。既定は daemon の担当）。`login` は開発者ごとの設定に書き、リポジトリの `settings.json` には書かない。
 - `workerContext` は起動時に読み込むもの。`{"rules":"phase","skills":false,"connectors":false}` が既定（フェーズに要る決まりだけ・スキルの一覧と
   claude.ai のコネクターは無し）。前の形に戻すなら `{"rules":"all","skills":true,"connectors":true}`。理由と一覧は [`prompts.md`](prompts.md)。
 - 人間のメモリは、設定によらずいつも読み書きさせない（[`compromise.md`](compromise.md) の「worker を人間のメモリに触れさせない」）。

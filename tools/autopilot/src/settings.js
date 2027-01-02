@@ -72,6 +72,13 @@ const DEFAULT_SETTINGS = {
     /** ホストの AI が引き取ったあと、何分動きが無ければ、止まっているかもしれないとして人間の番に出すか（既定 24 時間・#6032・D32） */
     hostStaleMinutes: 1440,
     /**
+     * 席を離れているときの知らせ（#6122・EPIC #6007 の J1〜J3・J10）。
+     * - idleMinutes: モニターを何分さわっていなければ、スマホに知らせるか / gatherMinutes: 続けて来た番を 1 つにまとめる分
+     * - lateAnswerHours: 先の答えのあとに GitHub に書いた答えへ、何時間のあいだ返事をするか
+     * - login: 知らせる相手（GitHub の名前）。null なら daemon の担当（--assignee）
+     */
+    away: { idleMinutes: 5, gatherMinutes: 10, lateAnswerHours: 24, login: null },
+    /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }
      */

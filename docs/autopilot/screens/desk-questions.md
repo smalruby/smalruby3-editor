@@ -92,6 +92,20 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 - 答えると、いまと同じく答えを記録して 🙋 を外す。Sprint Backlog の Issue は implement に進み、答えのファイル
   （`tmp/autopilot-answers-<issue>.md`）を受け取る。
 
+## モニターを開けないとき（GitHub で答える）
+
+（`github-answers.js`・`github-answers-io.js`）
+
+質問の Issue に**コメントで答えを書いてから 🙋 を外す**と、モニターで答えたのと同じに扱う。コメントだけでは動かさない。
+
+- 答えとして読むのは、いちばん新しい質問のコメントよりあとに、人間（書きこみの権限がある人）が書いたものだけ。前の質問への答えは当てない。
+- daemon は板を読み直したときと worker を起こす直前に確かめ、worker に `AUTOPILOT_ANSWERS_FILE` で渡す。Mac が寝ていたあいだの答えは、起きてから受け取る。
+- **先に届いた答えを使う**。
+  - GitHub が先なら、モニターで答えを送っても断り、先の答えで進めていると伝える。
+  - モニターが先なら、あとから GitHub に書いたコメントに「先の答えで進めています。」と 1 つの質問に 1 回だけ返す（24 時間まで）。
+    別の用で 🙋 が付いているあいだは、その用への返事かもしれないので返さない。
+- 先に届いた答えの覚えは `tmp/autopilot-state/settled-answers.json`。
+
 ## License
 
 This document is part of the Smalruby autopilot and is licensed under the **MIT License** (not the repository's AGPL-3.0). See `tools/autopilot/LICENSE`.

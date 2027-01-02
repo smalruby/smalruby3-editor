@@ -58,6 +58,7 @@ const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
+const { AWAY_CLIENT_FNS, AWAY_CSS, AWAY_HTML, AWAY_SCRIPT, AWAY_EVENTS } = require('./monitor-away');
 const { TURN_CLIENT_FNS } = require('./release-turn');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
 // 確かめが通ったマージの行の注意の印（#4529）
@@ -68,7 +69,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS, ...AWAY_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -748,7 +749,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${AWAY_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -796,7 +797,7 @@ ${DESK_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></
     <div class="panel-h"><button type="button" class="ibtn icon paneltoggle" id="inboxtoggle" aria-expanded="true" aria-controls="inbox-body"
             title="作業机を閉じる ([)" aria-label="作業机を閉じる" data-testid="inbox-toggle">${ICON_SIDEBAR}</button>
       <h2>${ICON_DESK}作業机</h2><span class="small dk-count" id="inboxcount"></span><span class="sp"></span>
-      <span class="fresh" id="deskfresh" data-testid="desk-fresh"></span><kbd>1</kbd></div>
+      <span class="fresh" id="deskfresh" data-testid="desk-fresh"></span>${AWAY_HTML}<kbd>1</kbd></div>
     <div id="desknote" class="dk-note" role="status" data-testid="desk-note" hidden></div>
     ${BLOCKED_PANEL_HTML}
     <div id="inbox-wait" data-testid="inbox-waits"></div>
@@ -1927,6 +1928,7 @@ async function assistAction(act, issue, t) {
   rerender();
 }
 ${DESK_SCRIPT}
+${AWAY_SCRIPT}
 ${HOST_SCRIPT}
 ${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
@@ -3147,6 +3149,7 @@ function findFromHash() {
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 ${HOST_EVENTS}
+${AWAY_EVENTS}
 ${RELEASE_VIEW_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);

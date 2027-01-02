@@ -37,6 +37,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |
 | `monitor-aside-empty.png` | 全部を「いまはやらない」に外したとき |
 | `monitor-aside-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
+| `monitor-away-light.png` / `monitor-away-dark.png` / `monitor-away-phone.png` | 作業机の見出しの［お知らせ］を開いたところ。Mac の通知と、スマホへの知らせの切りかえ |
+| `monitor-away-compare.png` | 合意した絵（左）と実装（右）を並べたもの。右の中段は、スマホに届く知らせのもとになる GitHub のコメント |
 | `monitor-merged-light.png` / `monitor-merged-dark.png` / `monitor-merged-phone.png` | マージから本番まで。流れのリリースの列の「済み」と「待ち」、作業机の「小さなタスクのいま」 |
 | `monitor-merged-past.png` | リリースの列の「前に済んだもの」を開いたところ |
 | `monitor-merged-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

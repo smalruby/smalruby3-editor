@@ -192,6 +192,13 @@ Backlog の Issue（#5 の Kind=EPIC・Task 以外）も、モニターの「AI 
 作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
 （`test/human-action.test.js` が Status × AI Status × Kind × 🙋 × 🧭 を並べて確かめる）。
 
+### GitHub に書いた答えも、🙋 を外したときに届く
+
+モニターを開けないときは、質問の Issue にコメントで答えて 🙋 を外す。ゲートを開くのは 🙋 だけで、コメントだけでは動かない（I3 のまま）。
+開いたあと、daemon が質問よりあとの人間のコメントを答えとして worker に渡す（`github-answers.js` の `githubAnswer`）。状態・遷移は増えていない。
+席を離れているときの知らせ（`<!-- autopilot-away-notice -->`）は Bot のコメントなので、答えにもゲートの解除にも数えない。
+モニターとどちらが先かの決まりは [`screens/desk-questions.md`](screens/desk-questions.md#モニターを開けないときgithub-で答える)。
+
 ### follow-up の Issue の入口（#3785）
 
 review・address-review などの worker が作った follow-up の Issue は、結果の `followUps` を受けて daemon が
