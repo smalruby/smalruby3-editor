@@ -142,6 +142,7 @@ jq --slurpfile s tmp/design-samples.json '.design.draft.samples = $s[0]' tmp/des
    - 挙げないもの: このリポジトリの docs やコードに、もう公開されているもの（製品の名前・このプロジェクトの Issue の番号・決めた日付）。EPIC の本文に前からある文。
      `answers` の `page.kind:"private"` で「この言葉は出してよい」と答えたもの。
    - `say`（言い換え）は、意味を変えずにその言葉だけを言い換えたもの。`word` に当たる所が全部 `say` に置きかわるので、前後とつながる形にする。
+   - 1 つの文に 2 つあれば、分けて挙げる。もう公開されているかは、リポジトリを `git grep` で探して確かめ、見つからなければ挙げる。
    - **当たった言葉を、結果の `summary`・`changes`・ほかの欄に書かない。** コメントやファイルにも残さない。
 2. **ほかの設計と食い違わないか**: `others` の EPIC を 1 つずつ読み（`bin/bot-gh issue view <番号> --repo "$AUTOPILOT_REPO" --json title,body`）、合意した内容（`agreed`）と、
    同じ画面・同じ言葉・同じデータに触る所を比べる。触る所があれば `compared`、無ければ `apart` に番号を入れる。**`others` の全部を、どちらかに入れる。**

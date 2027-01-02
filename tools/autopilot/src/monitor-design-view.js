@@ -31,7 +31,7 @@ const DESIGN_CSS = `
   .dsg-hist ul { margin: 0; padding-left: 20px; }
   .dsg-ans, .dsg-left .w { white-space: pre-wrap; }
   .dsg-left { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--ap-line); border-radius: 6px; font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
-  .dsg-head > .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .dsg-head > .ilink, .dsg-note .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .dq .dk-meta .vbtn.a-check { font-size: var(--ap-font-md); min-height: 36px; padding: 6px 16px; }
 `;
 
