@@ -7476,7 +7476,7 @@ $seat-tile-min: 36px;
 /* 「共有おすすめ」は文字が長いので、入りきらなければ「共…」まで縮めて 1 段に収める（#6058。全文は title と右の枠）。
    最小の幅から始め、空きは「保存期限 → 共有おすすめ → 数の札 → 名前」の順に使う（伸びる割合の差で順を決める）。
    数の札より先にするのは、入らない数の札（「…」）が空きを取り、どちらも読めなくなるのを防ぐため。ほかの印は縮めない。
-   「いま N 人」だけは短くて入るので、共有おすすめより先（.board-row-tag-now-first）。 */
+   「いま N 人」は縮めない（.board-row-tag-now-whole）。 */
 .board-row-in-list .board-row-main > .board-row-share-suggested {
     flex: 100000 1 0;
     min-width: 1.75rem;
@@ -7522,7 +7522,15 @@ $seat-tile-min: 36px;
     flex: 1 0 2.25rem;
 }
 
-.board-row-in-list .board-row-trailing-undecided .board-row-meta {
+/* 「いま N 人」と並ぶ未定の授業日（#6157）。札を縮めない代わりに、入らないときだけ「Un…」まで縮める（全文は title）。 */
+.board-row-in-list .board-row-trailing-undecided-now {
+    flex: 10000000 1 0;
+    min-width: 1.75rem;
+    max-width: max-content;
+}
+
+.board-row-in-list .board-row-trailing-undecided .board-row-meta,
+.board-row-in-list .board-row-trailing-undecided-now .board-row-meta {
     display: block;
     flex: 0 1 auto;
     min-width: 1.75rem;
@@ -7605,9 +7613,14 @@ $seat-tile-min: 36px;
     overflow: hidden;
 }
 
-/* 授業中に見る「いま N 人」は、「共有おすすめ」を縮めてでも見せる（#6058）。 */
-.board-row-in-list .board-row-tag-now-first {
-    flex-grow: 10000000;
+/* 授業中に見る「いま N 人」は、「…」にしない（#6157）。1 段に入らない行（今日の課題）では、次の段へ回って全文を見せる。 */
+.board-row-in-list .board-row-tag-now-whole {
+    flex: none;
+    flex-wrap: nowrap;
+}
+
+.board-row-in-list .board-row-tag-now-whole::before {
+    display: none;
 }
 
 .board-row-tag::before {

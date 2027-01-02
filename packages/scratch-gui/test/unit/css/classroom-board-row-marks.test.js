@@ -134,16 +134,31 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         const today =
             '.board-row-in-list .board-row-main > .board-row-standard-mark ~ .board-row-current-mark ~ .board-row-share-suggested';
         expect(declsOf(today)['flex-grow']).toBe(declsOf(crowded)['flex-grow']);
-        // 「いま N 人」は短く、共有おすすめが縮めば入るので、先に空きを使う。
-        expect(growOf('.board-row-in-list .board-row-tag-now-first')).toBeGreaterThan(grow);
-        expect(growOf('.board-row-in-list .board-row-tag-now-first')).toBeLessThan(
-            Number(declsOf(crowded)['flex-grow']),
-        );
         // ほかの印と、1023px 以下の行の印は縮めない。
         expect(declsOf('.board-row-share-suggested').flex).toBe('none');
         ['standard', 'current', 'lesson'].forEach((mark) => {
             expect(declsOf(`.board-row-in-list .board-row-main > .board-row-${mark}-mark`).flex).toBeUndefined();
         });
+    });
+
+    test('beside the chosen assignment,「いま N 人」is never cut to「…」(#6157)', () => {
+        // 縮まないので、入らなければ次の段へ回る。「…」も、札を隠す折り返しも持たない。
+        const now = declsOf('.board-row-in-list .board-row-tag-now-whole');
+        expect(now.flex).toBe('none');
+        expect(now['flex-wrap']).toBe('nowrap');
+        expect(declsOf('.board-row-in-list .board-row-tag-now-whole::before').display).toBe('none');
+        // 「返却していない N」は、これまでどおり「…」になる。
+        expect(declsOf('.board-row-tag')['flex-wrap']).toBe('wrap');
+        expect(declsOf('.board-row-tag::before').content).toBe("'…'");
+        // 英語の「Undecided」は、「いま N 人」と並びきらなければ縮む。空きは共有おすすめより先に使う。
+        const date = declsOf('.board-row-in-list .board-row-trailing-undecided-now');
+        const share = declsOf('.board-row-in-list .board-row-main > .board-row-share-suggested');
+        expect(Number(date.flex.split(' ')[0])).toBeGreaterThan(Number(share.flex.split(' ')[0]));
+        expect(date['min-width']).toBe('1.75rem');
+        expect(date['max-width']).toBe('max-content');
+        expect(declsOf('.board-row-in-list .board-row-trailing-undecided-now .board-row-meta')['text-overflow']).toBe(
+            'ellipsis',
+        );
     });
 
     test('the marks beside the title on the right go below it instead of squeezing it (#6058)', () => {
