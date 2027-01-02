@@ -377,7 +377,20 @@ const judge = async (page, locale, [width, height], state, long) => {
             record(m.progress.oneLine && m.progress.endSeen, `${name}: 処理中の帯が 1 行で、文の終わりまで見える`, m.progress.text);
         }
         if (/^confirmed/.test(state)) {
-            record(m.badge && m.badge.whole && m.badge.sameLine, `${name}: 札［確定］が切れずに見える`);
+            // 大事なお知らせの帯があると、採点の画面の中を送る形になる（#5982）。送った位置のままでは札が上に隠れるので、
+            // いちばん上へ送って読めるかを見て、元の位置へ戻す。
+            // scroll のイベントは次の描画で届き、そのとき開いている課題名の吹き出しを閉じる。届くまで待ってから次へ進む。
+            const scrollTo = (top) => page.evaluate(async (to) => {
+                const screen = document.querySelector('[class*="evaluation-screen"]');
+                const before = screen.scrollTop;
+                screen.scrollTop = to;
+                for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+                return before;
+            }, top);
+            const before = process.env.BAND ? await scrollTo(0) : null;
+            const { badge } = before ? await measure(page) : m;
+            if (before) await scrollTo(before);
+            record(badge && badge.whole && badge.sameLine, `${name}: 札［確定］が切れずに見える${before ? '（上へ送って）' : ''}`);
         }
     }
     record(!m.outside.length, `${name}: 下の行のボタンが全部画面の中にある`, m.outside.join(' '));
