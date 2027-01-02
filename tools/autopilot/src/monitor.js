@@ -1998,9 +1998,10 @@ function nowHtml(sem, n) {
 }
 // 人間の番の一言。作業机の「すること」の札があればその言葉（「分解案の確認」など）、無ければ流れのカードと同じ言葉。
 // 人間の番ではない札（「着手待ち」「見守り」）は、番と食い違うので使わない。
-// 定期のタスクの札はいつも「人間の作業」なので、作業机から写した言葉を使う（#6073）
+// 定期のタスクの札はいつも「人間の作業」なので、作業机から写した言葉を使う（#6073）。
+// 画面を見る前に止まった小さな PR も同じ。札の「レビュー」では、画面の確認がまだだと分からない（#6238）
 function humanTodo(issue, sem) {
-  if (sem.task) return sem.now;
+  if (sem.task || sem.beforeLook) return sem.now;
   const w = ((lastInbox && lastInbox.waits) || []).find((x) => x.issue === issue);
   return (w && w.tag && w.tag.key !== 'idle' && w.tag.label) || sem.now || '人間の番';
 }

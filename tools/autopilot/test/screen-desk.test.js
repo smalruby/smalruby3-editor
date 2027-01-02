@@ -7,7 +7,7 @@ const { smallModel } = require('../src/monitor-finished');
 const { attachSorts } = require('../src/screen-sort-io');
 const { boardNeeds } = require('../src/aside');
 const { MONITOR_HTML } = require('../src/monitor');
-const { inboxModel } = require('../src/monitor-inbox');
+const { inboxModel, boardNow } = require('../src/monitor-inbox');
 const { deskModel } = require('../src/monitor-desk');
 const { boardTurns } = require('../src/monitor-board');
 const { planShot, SHOOT } = require('../src/screen-sort');
@@ -54,11 +54,18 @@ test('窓: ［画面を見る］は版を確かめてから開き、⋯ の PR �
     for (const s of ["op: 'screen-check/open'", 'まだ画面を見ていません', "w.act === 'screen'"]) assert.ok(MONITOR_HTML.includes(s), s);
 });
 
-/** 作業机の次の 1 件と、表の「いま」 */
+/** 表の「いま」に出る文（出し方ごと）。モニターのスクリプトの humanTodo をそのまま動かす（boardTurns の値だけを見ると、札の言葉に負けているのに気づけない・#6238） */
+const HUMAN_TODO = MONITOR_HTML.match(/\nfunction humanTodo\([\s\S]*?\n\}\n/)[0];
+const cell = (lastInbox, turn, mode) => boardNow({ human: new Function('lastInbox', `${HUMAN_TODO}; return humanTodo;`)(lastInbox)(7, turn), status: 'Review' }, mode).text;
+const BEFORE_LOOK = '人間: 画面の確認の前で止まっている';
+
+/** 作業机の次の 1 件と、表の「いま」（turn は番、cells は出し方「自動」「人間待ち」で出る文） */
 const shown = (o = {}, more = [], board = {}) => {
     const d = { items: [item({ title: 't', status: 'Review', ...o }), ...more], running: [], monitorQuestions: [], ...board };
-    const desk = deskModel({ board: d, inbox: inboxModel(d, null), forYou: forYouModel(d, {}), blocked: [], tasks: null, today: '2027-01-01', query: '' });
-    return { row: desk.next, count: desk.count, turn: boardTurns({ board: d, desk, blocked: [], today: '2027-01-01' })[7] };
+    const inbox = inboxModel(d, null);
+    const desk = deskModel({ board: d, inbox, forYou: forYouModel(d, {}), blocked: [], tasks: null, today: '2027-01-01', query: '' });
+    const turn = boardTurns({ board: d, desk, blocked: [], today: '2027-01-01' })[7];
+    return { row: desk.next, count: desk.count, turn, cells: ['auto', 'wait'].map((m) => cell(inbox, turn, m)) };
 };
 const UNSEEN = { ...SORT, shot: null };
 
@@ -109,4 +116,22 @@ test('#6215: 答えたあと 🙋 が残った行と、全部［よい］のあ�
     assert.strictEqual(moved.turn.now, '画面の確認の前で止まっている');
     // 分けの無い PR の、答えたあとの行は変えない
     assert.strictEqual(shown({ ...answered, screenSort: null }).turn.now, 'Approve 待ち');
+});
+
+test('#6238: 画面を見る前に止まった行は、表に出る文も「人間: 画面の確認の前で止まっている」（出し方「自動」「人間待ち」）', () => {
+    const cases = {
+        '指摘が残った': { screenSort: UNSEEN },
+        '相談で止まった': { screenSort: { ...SORT, check: { state: 'open' } } },
+        '全部［よい］のあとで版が進んだ': { screenSort: { ...SORT, shot: 'aaaaaaa', check: { state: 'ok' } } },
+        '答えたあと 🙋 が残った': { screenSort: UNSEEN, hitlAnswered: { kind: 'comment', face: 'pr' } },
+    };
+    for (const [name, o] of Object.entries(cases)) assert.deepStrictEqual(shown(o).cells, [BEFORE_LOOK, BEFORE_LOOK], name);
+});
+
+test('#6238: ほかの行の表の言葉は、いままでどおり作業机の札の言葉', () => {
+    const epic = { issue: 6, title: 'e', kind: 'EPIC', status: 'In Progress', aiStatus: 'EPIC Decomposed', tracker: true, agreed: true, hitl: false, labels: ['🧭 tracking'], prs: [], subIssues: { total: 2, completed: 0 } };
+    const cases = [['人間: レビュー', { screenSort: null }], ['人間: レビュー', { screenSort: { ...UNSEEN, kind: 'ai' } }], ['人間: レビュー', { screenSort: { ...UNSEEN, kind: 'none' } }],
+        ['人間: レビュー', { screenSort: { ...SORT, check: { state: 'ok' } } }], ['人間: レビュー', { screenSort: null, parent: { number: 6 } }, [epic]],
+        ['人間: DoD の確認', { status: 'DoD' }]];
+    for (const [text, o, more] of cases) assert.deepStrictEqual(shown(o, more).cells, [text, text], JSON.stringify(o));
 });
