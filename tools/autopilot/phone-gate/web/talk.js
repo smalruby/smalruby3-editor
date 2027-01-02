@@ -186,7 +186,7 @@ function dropTalk(id) {
     putKept(id, { words: [...new Set(all.filter((x) => String(x || '').trim()))] });
 }
 const keptTalks = () => keepAll('talk').filter((k) => k.issue !== 'new' && (k.send || (k.words || []).length)).map((k) => ({
-    talk: k.issue, title: !k.send ? 'ほかで進みました' : k.ask ? '渡してよいですか' : 'まだ渡せていません', words: k.send ? k.send.text : k.words.join(' / '),
+    talk: k.issue, title: !k.send ? '話の様子が変わりました' : k.ask ? '渡してよいですか' : 'まだ渡せていません', words: k.send ? k.send.text : k.words.join(' / '),
 }));
 
 /** 1 件を読む。つながらなければ、いま見えているもののまま */
@@ -368,7 +368,7 @@ function field(tag, name, label, value, write) {
 function overCard(id) {
     const { words = [] } = talkKept(id);
     if (!words.length) return null;
-    const note = make('p', 'sub', '話がほかで進んだので、渡していません。');
+    const note = make('p', 'sub', '話の様子が変わったので、渡していません。');
     note.setAttribute('role', 'status');
     return card('渡していない言葉', note, ...words.map((w) => make('p', 'words', w)),
         acts(copyButton(words, note), button('', '消す', () => { putKept(id, { ...talkKept(id), words: [] }); drawTalk(); })));
@@ -550,11 +550,13 @@ function readCards(t) {
 const MADE_NEXT = { epic: '設計を待つ並びのいちばん下に入りました。まだ作り始めません。', small: 'autopilot がすぐ作り始めます。' };
 function endCards(t) {
     const r = t.result || {};
-    const left = [button('', '言葉を写して、書き直す', () => rewriteIdea(t))];
     const ok = (text) => { const p = make('p', 'note ok', text); p.setAttribute('role', 'status'); return p; };
     if (r.issue) return [ok(r.kind === 'added' ? `#${r.issue} に足しました。設計するときに、ストーリーに入れるかを決めます。まだ作り始めません。` : `#${r.issue}${r.kind === 'epic' ? '（EPIC）' : '（小さなタスク）'}を作りました。${MADE_NEXT[r.kind] || ''}${r.kind === 'small' ? pausedNote() : ''}`), issueLink(r.issue, 'btn wide')];
     if (r.kind === 'split') return [ok('分けました。それぞれを開いて、1 つずつ決めてください。'), ...(r.talks || []).map((id, i) => button('wide', `${i + 1} つめを開く`, () => openTalk(id)))];
-    return [card(talkState(t).label, make('p', 'sub', r.kind === 'host' ? 'ホストの Claude に渡しました。' : 'ここからは、もう作れません。同じことを話すときは、言葉を写してから渡してください。'), acts(...left))];
+    // 途中で止まったものをやめたとき、GitHub に何が残るか（Mac の tk-stop と同じ）
+    const at = t.made ? t.made.issue : t.adding;
+    const left = at ? [make('p', 'note warn', t.made ? `#${at} は GitHub に残っています。` : `#${at} に足した文か、選んだ画像が、GitHub に残っているかもしれません。`)] : [];
+    return [card(talkState(t).label, ...left, make('p', 'sub', r.kind === 'host' ? 'ホストの Claude に渡しました。' : 'ここからは、もう作れません。同じことを話すときは、言葉を写してから渡してください。'), acts(at ? issueLink(at) : null, button('', '言葉を写して、書き直す', () => rewriteIdea(t))))];
 }
 function talkCards(t) {
     if (isEnded(t)) return endCards(t);

@@ -34,6 +34,10 @@ function monitor(t, clock, rec = F.atStory()) {
         save: (patch, run = m.rec().run) => io.saveDesignDraft(ctx, { issue: 5, run, patch }),
         /** Mac で答える */
         answer(o) { const run = m.rec().run; m.save(form(o), run); const r = io.answerDesign(ctx, { issue: 5, run, seen: form(o), hosts: [], key: `mac-${run}` }); assert.equal(r.status, 200, JSON.stringify(r.body)); },
+        /** Mac で設計をやめる・続きから頼む */
+        step(ev) { const r = designStep(m.rec(), { at: clock.now, ...ev }); assert.ok(r.ok, r.why); state.designs = { 5: r.rec }; },
+        quit: () => m.step({ type: 'quit' }),
+        resume: () => m.step({ type: 'ask', epic: 5, title: '題', recs: [] }),
         /** AI が次のページを出す */
         page(draft = F.storyPage) {
             const s = designStep(m.rec(), { type: 'start', at: clock.now }).rec;
@@ -217,6 +221,9 @@ test('D20: 回が替わったら、切れて送った前の答えを当てない
     await p.sendIt({});
     assert.equal(mon.answers().length, 2);
     assert.deepEqual(p.kept(), ['autopilot:design:5'], '消すまで、残した言葉は消えない');
+    await p.press('番の一覧へ');
+    assert.match(p.text(), /ほかで答えずみです[\s\S]*ちがう/, '前のページの言葉は、次のページに答えても、書き足しにしない');
+    assert.doesNotMatch(p.text(), /書き足した/);
 });
 
 test('D17: 板が古いうちに、Mac で先に答えられていたら、「ほかで答えずみ」と出て、言葉が残る', async (t) => {
@@ -246,7 +253,91 @@ test('J7: 答えを送っているあいだに書いた言葉は、届いたあ�
     assert.deepEqual(mon.answers(), [['story', '言葉']]);
     assert.match(p.text(), /答えを受け取りました/);
     await p.press('番の一覧へ');
-    assert.match(p.text(), /ページが新しくなりました[\s\S]*言葉と、書き足し/);
+    assert.match(p.text(), /書き足した言葉は送っていません[\s\S]*言葉と、書き足し/);
+    assert.doesNotMatch(p.text(), /ページが新しくなりました|ほかで答えずみ/, '新しいページはまだ無く、答えたのは自分');
+    await p.press('見る');
+    assert.match(p.text(), /答えは届いています。あとから書き足した言葉は、送っていません。/);
+    assert.equal(p.find('ページを開く'), undefined);
+    mon.page();
+    await p.poll();
+    assert.match(p.text(), /ページが新しくなりました。書き足した言葉は送っていません。/);
+    assert.ok(p.find('新しいページを開く'));
+});
+
+const OVERS = { 答えた: ['ほかで答えずみです', (mon) => mon.answer({ free: 'Mac の言葉' })], やめた: ['もう答えを待っていません', (mon) => mon.quit()] };
+for (const [what, [words, run]] of Object.entries(OVERS)) {
+    for (const wrote of [true, false]) {
+        test(`R21: 開いているあいだに Mac で${what}ら、そう出す。新しいページが出るまで「新しくなった」と言わない（言葉${wrote ? 'あり' : 'なし'}）`, async (t) => {
+            const { mon, p } = await start(t);
+            await openPage(p);
+            if (wrote) {
+                mon.up = false;
+                await p.write({ free: 'iPhone の言葉' });
+                await p.later();
+            }
+            run(mon);
+            mon.up = true;
+            await p.poll();
+            assert.equal(p.shown(), false);
+            assert.match(p.text(), new RegExp(`^${words}。この答えは送っていません。`));
+            assert.equal(/iPhone の言葉/.test(p.text()), wrote);
+            assert.equal(/設計の相談の答え/.test(p.text()), wrote, '出すものが無い枠は出さない');
+            assert.equal(p.find('ページを開く'), undefined);
+            await p.poll();
+            assert.match(p.text(), new RegExp(`^${words}`), '読み直しても替わらない');
+            if (what !== '答えた') return;
+            mon.page();
+            await p.poll();
+            assert.match(p.text(), /^ページが新しくなりました。この答えは送っていません。/);
+            await p.press('新しいページを開く');
+            assert.equal(p.shown(), true);
+            assert.equal(mon.answers().length, 1, '前の答えを当てない');
+        });
+    }
+    test(`R21: 板が古いうちに、Mac で${what}あとで書いて送っても、一覧の言葉まで起きたことに合う`, async (t) => {
+        const { mon, p } = await start(t);
+        await openPage(p);
+        run(mon);
+        await p.write({ free: 'iPhone の言葉' });
+        await p.sendIt({ free: 'iPhone の言葉' });
+        assert.match(p.text(), new RegExp(`^${words}。この答えは送っていません。[\\s\\S]*iPhone の言葉`));
+        await p.press('番の一覧へ');
+        assert.match(p.text(), new RegExp(`送っていない答え 1 件[\\s\\S]*${words}[\\s\\S]*iPhone の言葉`));
+        assert.doesNotMatch(p.text(), /ページが新しくなりました/);
+        assert.equal(mon.answers().length, what === '答えた' ? 1 : 0);
+    });
+}
+
+test('R21: 届いたか分からないまま書き直した言葉は、自分の答えが届いていても「ほかで答えずみ」と言わない', async (t) => {
+    const { mon, p } = await start(t);
+    await openPage(p);
+    await p.write({ ...Q, free: '言葉' });
+    mon.loseReply = 'POST /design/answer';
+    await p.sendIt({ free: '言葉' });
+    await p.write({ free: '言葉と、書き足し' });
+    mon.up = true;
+    await p.poll();
+    assert.deepEqual(mon.answers(), [['story', '言葉']]);
+    assert.match(p.text(), /^もう答えを待っていません。この答えは送っていません。[\s\S]*言葉と、書き足し/);
+});
+
+test('R21: Mac でやめた設計を、続きから頼んで同じページが出たら、そこから開ける。切れたまま開き直しても、わけは残る', async (t) => {
+    const { clock, mon, p } = await start(t);
+    await openPage(p);
+    mon.up = false;
+    await p.write({ free: 'iPhone の言葉' });
+    mon.quit();
+    mon.up = true;
+    await p.poll();
+    const again = open(mon, clock, p.local);
+    await again.run('enterDesk()');
+    assert.match(again.text(), /もう答えを待っていません/);
+    mon.resume();
+    await again.poll();
+    assert.match(again.text(), /同じページが、また出ています[\s\S]*iPhone の言葉/);
+    await again.press('見る');
+    await again.press('ページを開く');
+    assert.equal(again.shown(), true);
 });
 
 test('D20: 板が古いうちに書いた言葉も、次のページに入れない。このスマホにだけ残す', async (t) => {

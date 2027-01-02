@@ -281,7 +281,7 @@ test('開いていない話が Mac で終わっていたら、残した答えは
     await p.press('番の一覧へ');
     mon.op('stop', { id: mon.only().id });
     await p.poll();
-    assert.match(p.text(), /ほかで進みました[\s\S]*書きかけ/);
+    assert.match(p.text(), /話の様子が変わりました[\s\S]*書きかけ/);
     await p.press('見る');
     assert.match(p.text(), /渡していない言葉[\s\S]*書きかけ/);
 });
@@ -446,6 +446,57 @@ test('Issue ができたあと途中で止まった話は、iPhone に書きか�
     assert.match(p.text(), /#70 はできましたが[\s\S]*渡していない言葉[\s\S]*切れて書いた/);
     await p.press('続きをする');
     assert.match(p.text(), /#70（小さなタスク）を作りました/);
+});
+
+/** Issue はできたが、並びに入れる所で止まった話 */
+async function halfMade(t, more = { made: { issue: 70, kind: 'small' } }) {
+    const s = await start(t);
+    await tell(s.p);
+    s.mon.reply(small({ ask: 'どの画面のことですか' }));
+    const { id } = s.mon.only();
+    s.mon.state.talkStore.put({ ...s.mon.state.talkStore.get(id), ...more });
+    await s.p.press('番の一覧へ');
+    return { ...s, id };
+}
+
+test('R19: Issue はできたのに途中で止まった話の行は、Mac と同じ意味の言葉。続きをすると、Issue は 1 つのまま並びに入る', async (t) => {
+    const { mon, p } = await halfMade(t);
+    assert.match(p.text(), /#70 はできましたが、途中で止まっています[\s\S]*開いて［続きをする］を押すと、並びに入ります/);
+    assert.doesNotMatch(p.text(), /決める番です|AI が聞いています/);
+    assert.deepEqual(Object.keys(mon.board().desk.talks[0].row).sort(), ['asks', 'host', 'late', 'made', 'ready', 'task', 'title']);
+    assert.equal(mon.board().desk.talks[0].row.made, 70, '番号だけ');
+    await p.press('開く');
+    await p.press('続きをする');
+    assert.match(p.text(), /#70（小さなタスク）を作りました/);
+    assert.deepEqual([mon.made.length, mon.only().result.issue], [0, 70]);
+});
+
+test('R21: 途中で止まった話をやめると、GitHub に残るものを伝える。何も書いていない話では言わない', async (t) => {
+    const one = await halfMade(t);
+    await one.p.press('開く');
+    await one.p.press('やめる');
+    assert.match(one.p.text(), /やめました[\s\S]*#70 は GitHub に残っています。[\s\S]*#70 を GitHub で見る/);
+    const two = await halfMade(t, { adding: 12 });
+    await two.p.press('答える');
+    await two.p.press('やめる');
+    assert.match(two.p.text(), /やめました[\s\S]*#12 に足した文か、選んだ画像が、GitHub に残っているかもしれません。[\s\S]*#12 を GitHub で見る/);
+    const three = await halfMade(t, {});
+    await three.p.press('答える');
+    await three.p.press('やめる');
+    assert.match(three.p.text(), /やめました/);
+    assert.doesNotMatch(three.p.text(), /GitHub に残って|GitHub で見る/);
+});
+
+test('iPhone で自分でやめた話に、書きかけが残っていても、「ほかで進んだ」と言わない', async (t) => {
+    const { p } = await halfMade(t, {});
+    await p.press('答える');
+    await p.write('answer', '渡す前の答え');
+    await p.press('やめる');
+    assert.match(p.text(), /渡していない言葉[\s\S]*渡す前の答え/);
+    assert.doesNotMatch(p.text(), /ほかで進/);
+    await p.press('番の一覧へ');
+    assert.match(p.text(), /話の様子が変わりました[\s\S]*渡す前の答え/);
+    assert.doesNotMatch(p.text(), /ほかで進/);
 });
 
 test('返事だけが届かなかったあと、［書き直す］から同じ言葉をもう一度渡しても、1 つだけ', async (t) => {

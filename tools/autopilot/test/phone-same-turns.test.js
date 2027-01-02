@@ -79,8 +79,9 @@ test('話だけ・設計だけ・定期タスクの最後だけ・小さな PR �
         ['話 t-ask', 'talk', 't-ask', '話したことについて、AI が聞いています', '答えると、AI がもう一度読みます'],
         ['話 t-host', 'mac', 't-host', 'ホストの Claude に渡す文があります', 'Mac のモニターで［貼る文を見る］を押します'],
         ['話 t-late', 'talk', 't-late', '話したことの返事が、AI から来ていません', 'もう一度頼むか、種類を自分で選べます'],
+        ['話 t-made', 'talk', 't-made', '#77 はできましたが、途中で止まっています', '開いて［続きをする］を押すと、並びに入ります'],
         ['話 t-read', 'talk', 't-read', '話したことを決める番です', '中を見て、作るかを決めます'],
-        ['話 t-task', 'mac', 't-task', '定期タスクの予定を決める番です', 'Mac のモニターで［中を見て答える］を押します'],
+        ['話 t-task', 'mac', 't-task', '定期タスクを作る番です', 'Mac のモニターで［中を見て答える］を押します'],
     ]);
     const designs = await only(K.designKinds());
     assert.deepEqual(designs.map((r) => [r.issue, r.go, r.title, r.sub]), [

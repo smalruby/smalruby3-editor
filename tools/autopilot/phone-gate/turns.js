@@ -72,7 +72,10 @@ function phoneRow(r, item) {
         const more = { name: r.title, talk: r.talk.id };
         const go = (title, sub, label) => row('talk', title, sub, Object.assign({ label }, more));
         const late = '話したことの返事が、AI から来ていません';
-        if (t.task && !t.asks) return mac(t.late ? late : '定期タスクの予定を決める番です', press(r.button), more);
+        // Issue はもうある。並びに入れる所だけが残っている（Mac の talkDeskRow と同じく、ほかの用より先に見る）
+        if (t.made && !t.late) return go('#' + t.made + ' はできましたが、途中で止まっています', '開いて［続きをする］を押すと、並びに入ります', '開く');
+        // 予定を決めるところと、GitHub で作るのを待つところの、どちらでもある
+        if (t.task && !t.asks) return mac(t.late ? late : '定期タスクを作る番です', press(r.button), more);
         if (t.late) return go(late, 'もう一度頼むか、種類を自分で選べます', '開く');
         if (t.host) return mac('ホストの Claude に渡す文があります', press(r.button), more);
         if (t.asks) return go('話したことについて、AI が聞いています', '答えると、AI がもう一度読みます', '答える');

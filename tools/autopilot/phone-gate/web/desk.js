@@ -691,12 +691,15 @@ async function runOp(o) {
 
 // ---- 確認の画面の書きかけと答えを、このスマホに残す（#6129）。窓（RELEASE_VIEW_CORE）が呼ぶ ----
 // 設計の相談（design.js）も同じ形で残す（as が 'design'）。
-// 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳, words: ほかで答えずみで送らなかった言葉, moved: 答えずみでなく、ページが新しくなった（設計だけ）}
+// 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳, words: ほかで答えずみで送らなかった言葉,
+//   設計だけ: over: 送らなかったわけ（DESIGN_OVERS）, from: その言葉を書いたページの回, mine: その回の答えは自分が届けた, tried: 届いたか分からない答えを書き直した,
+//   got・redone: いま書いている回の mine・tried}
 let autoLook = null; // 自動で送り直している Issue
 const lookWrote = new Map(); // 最後に選んだ・書いた時刻
 const lookRefused = new Map(); // 写すのを断られた書きかけ（同じものを送り続けない）
 const LOOK_TITLES = { confirm: '送ってよいですか', wait: 'まだ送れていません', elsewhere: 'ほかで答えずみです', failed: '送れませんでした', draft: '書きかけの確認があります' };
-const lookTitle = (k, as) => { const kind = lookKind(k); return as !== 'design' ? LOOK_TITLES[kind] : kind === 'draft' ? '書きかけの相談があります' : kind === 'elsewhere' && k.moved ? 'ページが新しくなりました' : LOOK_TITLES[kind]; };
+const DESIGN_OVERS = { moved: 'ページが新しくなりました', elsewhere: LOOK_TITLES.elsewhere, gone: KEPT_TITLES.gone, mine: '書き足した言葉は送っていません', again: '同じページが、また出ています' };
+const lookTitle = (k, as) => { const kind = lookKind(k); return as !== 'design' ? LOOK_TITLES[kind] : kind === 'draft' ? '書きかけの相談があります' : kind === 'elsewhere' ? DESIGN_OVERS[k.over || 'elsewhere'] : LOOK_TITLES[kind]; };
 const lookKind = (k) => (k.send ? (k.ask ? 'confirm' : 'wait') : k.words ? 'elsewhere' : k.why ? 'failed' : 'draft');
 const lookWords = (k) => {
     if (k.words && !k.send) return k.words;
@@ -784,7 +787,7 @@ async function settleLooks() {
 }
 let lookShown = null;
 let lookAs = 'look';
-let lookGone = null; // 言葉が無いので残していない、「ページが新しくなりました」（設計だけ）
+let lookGone = null; // 言葉が無いので残していない、送らなかったわけ（設計だけ）
 function openLook(issue, as = 'look') {
     const k = keepGet(as, issue);
     if (!k || !(k.send || k.words)) { (as === 'design' ? openDesign : openReleaseView)(issue); return; }
@@ -801,7 +804,8 @@ function drawLook(issue, as = 'look') {
     say(`#${issue}`, online);
     const kind = lookKind(k);
     const words = lookWords(k);
-    const over = `${k.moved ? 'ページが新しくなりました' : 'ほかで答えずみです'}。この答えは送っていません。${words.length ? '書いた言葉は、下に残しました。' : ''}`;
+    const how = k.over === 'mine' ? '答えは届いています。あとから書き足した言葉は、送っていません。' : `${isDesign ? lookTitle({ words, over: k.over }, as) : LOOK_TITLES.elsewhere}。${k.mine ? '書き足した言葉' : 'この答え'}は送っていません。`;
+    const over = `${how}${words.length ? '書いた言葉は、下に残しました。' : ''}`;
     const note = make('p', 'note warn', { confirm: `${clock(k.at)} に書いた答えが、まだ送れていません。送ってよいですか。`, wait: 'まだ送れていません。答えは、このスマホに残っています。', elsewhere: over, failed: k.why }[kind]);
     note.setAttribute('role', 'status');
     const open = () => (isDesign ? openDesign : openReleaseView)(issue);
@@ -811,12 +815,12 @@ function drawLook(issue, as = 'look') {
     else if (kind === 'elsewhere') {
         if (words.length) acts.append(copyButton(words, note), button('', '消す', () => { putLook(issue, { ...k, words: null, why: '' }, as); openList(); }));
         if (!isDesign) acts.append(button('', '画面を開く', open));
-        else if (designNow(issue)) acts.append(button('', '新しいページを開く', open));
+        else if (designNow(issue)) acts.append(button('', k.over === 'again' ? 'ページを開く' : '新しいページを開く', open));
     } else if (kind === 'wait') acts.append(resendButton('つなぎ直して送る', issue), ...onGitHub(as), button('', '書き直す', back));
     else acts.append(button('main', isDesign ? 'ページを開く' : '画面を開く', open));
     const card = make('section', 'pt');
     card.append(make('h2', '', isDesign ? '設計の相談の答え' : '画面の確かめの答え'), ...words.map((t) => make('p', 'sub words', t)), acts);
-    $('desk').replaceChildren(note, card, button('wide', '番の一覧へ', openList));
+    $('desk').replaceChildren(note, ...(words.length || acts.children.length ? [card] : []), button('wide', '番の一覧へ', openList));
 }
 // Approve とマージは、GitHub へのリンクだけを出す（J6）
 const askMergeCheck = async (issue) => phoneMergeLink(findItem(issue));

@@ -95,13 +95,13 @@ const talkView = (t, cfg, making, state) => ({ ...turnFacts(t, cfg, making), ima
 /**
  * 作業机に出る話の行だけ（#6296）。席を離れた知らせと iPhone の一覧が、モニターと同じ数にするのに使う。
  * 話の中身は入れない（言葉は行に出す題だけ。AI が聞いた文も、聞いているかどうかだけにする）。
- * @returns {Array<{id:string, at:number, row:{title:string, late:boolean, ready:boolean, host:boolean, asks:boolean, task:boolean}}>} task は、定期タスクの予定を決める番（iPhone では決められない・#6298）
+ * @returns {Array<{id:string, at:number, row:{title:string, late:boolean, ready:boolean, host:boolean, asks:boolean, task:boolean, made?:number}}>} task は、定期タスクの番（iPhone では決められない・#6298）。made は、できたのに並びに入れる所で止まった Issue の番号
  */
 function deskTalks(cfg, state) {
     return (state.talkStore ? state.talkStore.list() : []).flatMap((t) => {
         const x = turnFacts(t, cfg, state.talkMaking && state.talkMaking.has(t.id));
         const r = talkDeskRow(x);
-        return r ? [{ id: t.id, at: t.at, row: { title: r.title, late: r.late, ready: r.ready, host: Boolean(r.host), asks: Boolean(talkAsk(x)), task: (talkPlace(x) || {}).kind === 'task' } }] : [];
+        return r ? [{ id: t.id, at: t.at, row: { title: r.title, late: r.late, ready: r.ready, host: Boolean(r.host), asks: Boolean(talkAsk(x)), task: (talkPlace(x) || {}).kind === 'task', ...(x.made ? { made: x.made.issue } : {}) } }] : [];
     });
 }
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */

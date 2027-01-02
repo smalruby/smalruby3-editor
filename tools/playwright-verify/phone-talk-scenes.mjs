@@ -154,6 +154,33 @@ export async function talkScenes(h) {
     await see('やめました');
     ok('分ける・案から選ぶ・種類を替える。ホストに貼る文は「Mac でします」');
 
+    // ---- Issue はできたが、並びに入れる所で止まった ----
+    const stopHalf = async words => {
+        await toList();
+        await tell(words);
+        reply({kind: 'small', title: words, fields: {...STORY, joy: '分かる'}});
+        const t = store.list().find(x => x.text === words);
+        store.put({...t, made: {issue: 7050, kind: 'small'}});
+        await toList();
+        await look();
+        await see('#7050 はできましたが、途中で止まっています');
+        await see('開いて［続きをする］を押すと、並びに入ります');
+    };
+    const already = made.length;
+    await stopHalf('字を大きくしたい');
+    await sizes('talk-half');
+    await phone().getByTestId('phone-turn').filter({hasText: '#7050'}).getByRole('button', {name: '開く'}).tap();
+    await button('続きをする').tap();
+    await see('#7050（小さなタスク）を作りました');
+    await stopHalf('行の間を広げたい');
+    await phone().getByTestId('phone-turn').filter({hasText: '#7050'}).getByRole('button', {name: '開く'}).tap();
+    await button('やめる').tap();
+    await see('#7050 は GitHub に残っています。');
+    await phone().getByRole('link', {name: '#7050 を GitHub で見る'}).waitFor();
+    await sizes('talk-left');
+    assert.equal(made.length, already, '続きをしても、Issue は増えない');
+    ok('途中で止まった話: 行に「#N はできました」と出る。続きをすると並びに入り、やめると GitHub に残るものを伝える');
+
     // ---- 切れる・閉じる・返事だけが届かない・Mac と同時 ----
     await toList();
     for (const t of store.list()) if (!T.ENDS.includes(t.state)) store.put(T.endTalk(t, 'stopped', Date.now()));
