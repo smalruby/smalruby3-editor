@@ -76,19 +76,21 @@ function workOf(rec) {
 async function runOne(ctx, rec) {
     const { cfg, state, log, deps = {} } = ctx;
     const { epic, run, stage } = rec;
+    // いまもこの回か。閉じた・もう一度頼んだあとは、worker を止め、届いた結果も失敗も使わない（回の番号は、開き直すと 1 に戻るので、頼んだ時刻も見る）
+    const mine = () => { const r = (state.designs || {})[epic]; return Boolean(r) && r.run === run && r.askedAt === rec.askedAt; };
     const fail = (reason, final) => apply(ctx, epic, { type: 'fail', run, reason: sanitizeForSurface(String(reason || '理由は分かりません'), 300), final });
     try {
         const trust = deps.checkTrust ? await deps.checkTrust({ ...(itemOf(state, epic) || {}), issue: epic, phase: DESIGN_PHASE }) : 'ok';
         // 確かめられなかった回は数えない。次の巡回でもう一度
         if (trust === 'unavailable') return false;
+        if (!mine()) return true; // 確かめているあいだに閉じた・頼み直した
         if (trust !== 'ok') { fail('外の人が書いた文があるため、コンテナの AI では設計を始められません。理由は Issue のコメントにあります', true); return true; }
-        // 確かめているあいだに閉じた・合意した
         if (!apply(ctx, epic, { type: 'start' }).ok) return true;
         log(`design: #${epic} の ${stage} を始める（${run} 回め）`);
         const key = `design-${epic}`;
         const file = path.join('tmp', `autopilot-${key}.json`);
         const r = await (deps.runDetachedWorker || runDetachedWorker)({
-            key, phase: DESIGN_PHASE, skill: 'autopilot-design', cfg, log, state,
+            key, phase: DESIGN_PHASE, skill: 'autopilot-design', cfg, log, state, shouldStop: () => !mine(),
             env: { AUTOPILOT_DESIGN_EPIC: String(epic), AUTOPILOT_DESIGN_STAGE: stage, AUTOPILOT_DESIGN_RUN: String(run), AUTOPILOT_DESIGN_FILE: file },
             prepare: async (cwd) => {
                 await (deps.alignToDevelop || alignToDevelop)(cwd, `design #${epic}`, log, deps);
@@ -96,6 +98,7 @@ async function runOne(ctx, rec) {
                 fs.writeFileSync(path.join(cwd, file), JSON.stringify(workOf(rec), null, 2), { mode: 0o600 });
             },
         }, deps);
+        if (!mine()) { log(`design: #${epic} の ${run} 回めは、もう使わない（閉じたか、もう一度頼まれた）`); return true; }
         if (!r.ok) { fail(r.reason); return true; }
         const { signal, design, reason, error } = r.result;
         if (signal === 'hitl') fail(reason, true); // 秘密を出すよう頼む文を見つけた など。くり返しても同じ
@@ -103,11 +106,10 @@ async function runOne(ctx, rec) {
         else if (design.epic !== epic) fail('ほかの EPIC の案が返った');
         else apply(ctx, epic, { type: 'result', run: design.run, stage, draft: design.draft });
         // 回の番号が違う案は上で捨てられる。この回の案は来なかったので、失敗として次へ進める
-        const now = (state.designs || {})[epic];
-        if (now && now.run === run && now.turn === 'ai') fail('いまの回に合わない案が返った');
+        if (mine() && state.designs[epic].turn === 'ai') fail('いまの回に合わない案が返った');
     } catch (e) {
         log(`design: #${epic} の worker が失敗: ${sanitizeForSurface(e.message)}`);
-        fail(e.message);
+        if (mine()) fail(e.message);
     }
     return true;
 }
@@ -156,7 +158,7 @@ async function askDesign(ctx, body) {
     const rec = (state.designs || {})[issue] || null;
     const owner = rec ? null : designOwner(it);
     if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
-    const stale = Boolean(rec) && state.designBusy !== issue && viewOf(cfg, state, rec).stale;
+    const stale = Boolean(rec) && viewOf(cfg, state, rec).stale;
     const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale });
     if (!r.ok) return no(r.why);
     startNextDesign(ctx);
@@ -164,7 +166,7 @@ async function askDesign(ctx, body) {
 }
 
 function viewOf(cfg, state, rec) {
-    return designView(rec, { now: cfg.now(), staleMs: staleMsOf(cfg), paused: Boolean(state.paused) });
+    return designView(rec, { now: cfg.now(), staleMs: staleMsOf(cfg), paused: Boolean(state.paused), hostOnly: isHostOnlyItem(itemOf(state, rec.epic)) });
 }
 
 /** 板の item に、設計の見え方（`design`）を載せる。設計していない EPIC からは外す */
@@ -176,7 +178,7 @@ function attachDesigns(cfg, state) {
     }
 }
 
-/** 記録を消す。動いている worker の結果は、あとから届いても使われない（D28） */
+/** 記録を消す。動いている worker は次の見回りで止まり、あとから届いた結果も使われない（D28） */
 function closeDesigns(ctx, epics, why) {
     for (const n of epics) {
         if (!(ctx.state.designs || {})[n]) continue;

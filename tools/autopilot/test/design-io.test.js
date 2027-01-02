@@ -186,3 +186,56 @@ test('daemon: 設計中の EPIC は、どの入口から来ても dispatch が�
     assert.strictEqual(s.state.running.size, 0);
     assert.match(s.logs.join('\n'), /#5: 設計中なので triage を起こさない/);
 });
+
+test('長く動いていないと出たら、［もう一度頼む］で前の worker を止め、次の回を始める。前の回の結果は使わない（G11・D18）', async () => {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    assert.strictEqual(s.calls[0].shouldStop(), false);
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 409, '動いているあいだは断る');
+    const now = s.cfg.now;
+    s.cfg.now = () => now() + 121 * 60_000;
+    io.attachDesigns(s.cfg, s.state);
+    assert.strictEqual(s.state.board.items[0].design.again, true);
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 200, '出ているボタンが届く');
+    assert.strictEqual(s.calls[0].shouldStop(), true);
+    await s.finish(0, s.good(0));
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.state.designs[5].turn, s.state.designs[5].tries, s.calls[1].shouldStop()], [2, 'ai', 0, false]);
+});
+
+test('設計中の EPIC が閉じたら worker を止める。開き直して頼んだ新しい設計に、前の結果・失敗を混ぜない（D28）', async () => {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    io.closeDesigns(s.ctx, [5], '閉じた');
+    assert.strictEqual(s.calls[0].shouldStop(), true);
+    await io.askDesign(s.ctx, { issue: 5 });
+    await s.finish(0, { ok: false, reason: 'stopped' });
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.state.designs[5].run, s.state.designs[5].tries], [2, 1, 0]);
+});
+
+test('ホストで続ける EPIC には、押しても断られる［もう一度頼む］を出さない', async () => {
+    const s = setup(undefined, { trust: 'block' });
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    const again = () => { io.attachDesigns(s.cfg, s.state); return s.state.board.items[0].design.again; };
+    assert.strictEqual(again(), true);
+    s.state.board.items[0].labels = ['🖥 ホストで続ける'];
+    assert.strictEqual(again(), false);
+});
+
+test('書き手を確かめているあいだに閉じて頼み直しても、新しい設計が止まったままにならない', async () => {
+    const s = setup();
+    const gates = [];
+    s.deps.checkTrust = () => new Promise((r) => gates.push(r));
+    await io.askDesign(s.ctx, { issue: 5 });
+    io.closeDesigns(s.ctx, [5], '閉じた');
+    await io.askDesign(s.ctx, { issue: 5 });
+    gates[0]('ok');
+    await flush();
+    gates[1]('ok');
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.calls[0].shouldStop()], [1, false]);
+});

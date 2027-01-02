@@ -4344,10 +4344,10 @@ function designContext(cfg, state, log) {
         cfg, state, log,
         deps: {
             workerCommand, pickSlot: (cand) => planExtraSlots([cand], cfg, state).length > 0,
-            checkTrust: async (item) => {
+            checkTrust: (item) => apiLedgerIo.withApiScope('design', async () => {
                 const trust = await checkIssueTrust(item, cfg, state, log);
                 return trust === 'ok' ? checkOutsideText(item, undefined, cfg, state, log) : trust;
-            },
+            }),
         },
     };
 }

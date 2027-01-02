@@ -67,9 +67,9 @@ function hitlNeeds(it, ctx) {
 /** 1 件の用。worker が走っているあいだは、決められないので null */
 function itemNeeds(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
-    // モニターから頼んだ設計（#6126）。次の回の案は、別の用
-    if (it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status)) return it.design.turn === 'human' ? [`design-${it.design.again ? 'stopped' : it.design.stage}#${it.design.run}`] : [];
-    if (AWAY.includes(it.status)) return [];
+    // モニターから頼んだ設計（#6126）。Icebox のままでも作業机に出る
+    const design = it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status) ? it.design : null;
+    if (AWAY.includes(it.status) && !design) return [];
     const q = ctx.open.find((x) => x.issue === it.issue) || null;
     const host = hostRowOf(it, q && q.assist && q.assist.kind === 'host' ? q : null);
     if (host && host.state === 'working') return [];
@@ -80,6 +80,8 @@ function itemNeeds(it, ctx) {
         out.push(host.state === 'review' ? `host-review#${host.pr || ''}` : host.state === 'stopped' ? `host:${host.kind}#${host.at || ''}` : `host-${host.state}#${host.movedAt || ''}`);
     }
     if (q) out.push(`question#${q.round == null ? '' : q.round}:${q.askedAt ? Date.parse(q.askedAt) : ''}`);
+    // 設計中は、ほかの用の行が出ない。次の回の案は、別の用
+    if (design) return design.turn === 'human' ? [...out, `design-${design.again ? 'stopped' : design.stage}#${design.run}`] : out;
     // AI が確かめ中・直し中のあいだは、確かめる用は無い（済んで戻ってくるのは次の回）。開いている質問の行は、そのあいだも出ている
     if (turn && !turn.stale && !closing && ['checking', 'fixing'].includes(turn.state)) return out;
     if (turn && turn.state === 'asking') out.push(`asking#${turn.at || ''}`);

@@ -200,7 +200,7 @@ function designOwner(it) {
 /**
  * 画面に出す形。だれの番か・4 つの段・いまの様子の文を、ここで決める（画面ごとに決めない）。
  * @param {object} rec
- * @param {{now:number, staleMs:number, running?:boolean, paused?:boolean}} o
+ * @param {{now:number, staleMs:number, paused?:boolean, hostOnly?:boolean}} o hostOnly はホストで続ける EPIC（頼んでも断るので、ボタンを出さない）
  * @returns {object}
  */
 function designView(rec, o) {
@@ -216,7 +216,7 @@ function designView(rec, o) {
                     : rec.startedAt ? WORKING[rec.stage]
                         : o.paused ? '頼んであります。autopilot を一時停止しているので、再開すると自動で始まります。' : '頼んであります。AI の手が空くと、自動で始まります。';
     return {
-        epic: rec.epic, title: rec.title, stage: rec.stage, turn, who: WHO[turn], stale, stopped: Boolean(rec.stopped), again: stale || Boolean(rec.stopped), note,
+        epic: rec.epic, title: rec.title, stage: rec.stage, turn, who: WHO[turn], stale, stopped: Boolean(rec.stopped), again: !o.hostOnly && (stale || Boolean(rec.stopped)), note,
         stages: DESIGN_STAGES.map((s, i) => ({ key: s.key, label: s.label, state: rec.turn === 'done' || i < at ? 'done' : i === at ? 'now' : 'todo' })),
         draft: rec.turn === 'human' ? rec.draft : null, run: rec.run, aiAt: rec.aiAt,
     };

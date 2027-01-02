@@ -66,3 +66,14 @@ test('「EPIC なに待ち」の文字を、Project の一覧から読む（D29�
     assert.strictEqual(item({ html: '<p>a</p>', raw: '別のセッションが設計中' }).epicWait, '別のセッションが設計中');
     assert.strictEqual(item(null).epicWait, null);
 });
+
+test('設計中でも、あとから来た質問・ホストの動きは別の用。「いまはやらない」に隠れたままにしない', () => {
+    const q = { issue: 3, status: 'waiting', round: 1, askedAt: '2027-01-02T00:00:00Z', questions: [] };
+    const needs = (o, qs = []) => boardNeeds({ items: [epic(man, o)], running: [], monitorQuestions: qs, humanWait: [] }, { marksRead: true })[3];
+    assert.strictEqual(needs({}).length, 1);
+    assert.ok(needs({}, [q]).some((n) => n.startsWith('question#')));
+    const host = { kind: 'outside', state: 'stopped', at: 5, movedAt: 5 };
+    const labels = ['🖥 ホストで続ける'];
+    assert.ok(needs({ labels, host }).some((n) => n.startsWith('host:outside')));
+    assert.ok(needs({ labels, host: { ...host, state: 'done' } }).some((n) => n.startsWith('host-done')));
+});
