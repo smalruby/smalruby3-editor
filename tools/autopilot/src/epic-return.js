@@ -34,7 +34,7 @@ function returnedEpic(recs, items, issue, parentOf = () => null) {
 
 /** 人間が「設計に戻す」を選べるか。AI の見立て（合意が変わるか）では決めない（D19） */
 function canReturn(t, item, recs) {
-    return Boolean(t && !ENDS.includes(t.state) && !t.chose && isEpicLike(item) && item.agreed === true
+    return Boolean(t && !ENDS.includes(t.state) && !t.way && isEpicLike(item) && item.agreed === true
         && !['Done', 'Close'].includes(item.status) && !(recs && recs[item.issue]));
 }
 

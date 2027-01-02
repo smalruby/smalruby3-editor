@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { stateDir } = require('./current-status-job');
 const R = require('./epic-return');
+const { ENDS, endTalk } = require('./talk');
 
 const dirOf = (env) => path.join(stateDir(env), 'returns');
 const fileOf = (env, epic) => path.join(dirOf(env), `${epic}.json`);
@@ -77,13 +78,23 @@ function takeReturnStop(state, issue) {
     return true;
 }
 
+/** 戻したときの話を終わりにする。合意しなおした（returned）か、取り消した（undone）か */
+function endReturned({ state, cfg, log }, epic, kind) {
+    for (const t of state.talkStore ? state.talkStore.list() : []) {
+        if (t.issue !== epic || t.way !== 'design' || ENDS.includes(t.state)) continue;
+        const next = { ...endTalk(t, 'done', cfg.now()), result: { kind } };
+        try { state.talkStore.put(next); } catch (e) { log(`talk ${t.id}: not saved: ${e.code || e.name}`); state.talkStore.remember(next); }
+    }
+}
+
 /** 板を読み直したとき。合意しなおした EPIC の止めを外す。前からある子は、止めたときの段から続く */
 function settleReagreed(ctx, items, readAt) {
     for (const rec of Object.values(ctx.state.returns || {})) {
         if (!R.reagreed(rec, items.find((x) => x.issue === rec.epic), readAt)) continue;
         dropReturn(ctx, rec.epic);
+        endReturned(ctx, rec.epic, 'returned');
         ctx.log(`#${rec.epic}: 合意しなおしたので、止めを外した`);
     }
 }
 
-module.exports = { settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop };
+module.exports = { endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop };

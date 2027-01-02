@@ -35,7 +35,7 @@ test('人間が設計に戻せるのは、作っている途中・確かめる�
         ['合意の前', epic({ agreed: false }), talk(), {}, false],
         ['小さなタスク', epic({ kind: 'Issue' }), talk(), {}, false],
         ['板に無い', null, talk(), {}, false],
-        ['別の道を選んだあと', epic(), talk({ chose: 'later' }), {}, false],
+        ['別の道を選んだあと', epic(), talk({ way: 'later' }), {}, false],
         ['終わった話', epic(), talk({ state: 'done' }), {}, false],
         ['もう戻してある', epic(), talk(), { 10: {} }, false],
     ];

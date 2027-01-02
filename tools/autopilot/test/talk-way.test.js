@@ -1,0 +1,139 @@
+'use strict';
+// SPDX-License-Identifier: MIT
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const talkIo = require('../src/talk-io');
+const T = require('../src/talk');
+const F = require('../src/talk-fix');
+const { workHold } = require('../src/monitor-work');
+const ret = require('../src/epic-return-io');
+const { hasAgreementLine } = require('../src/epic-design-gate');
+const W = require('../src/talk-way');
+
+function setup(over = {}, epic = {}) {
+    const env = { AUTOPILOT_STATE_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'talk-way-')) };
+    const items = [{ issue: 10, itemId: 'I10', kind: 'EPIC', title: 'E', status: 'In Progress', agreed: true, hitl: false, labels: [], subIssues: { total: 1, completed: 0 }, ...epic },
+        { issue: 11, kind: 'Issue', title: 'c', status: 'In Progress', aiStatus: 'Implementing', parent: { number: 10 }, labels: [] }];
+    const state = { board: { items }, itemsCache: { items }, returns: {}, running: new Map([[11, { phase: 'implement', session: 's' }]]), talkStore: talkIo.createTalkStore({ dir: path.join(env.AUTOPILOT_STATE_DIR, 'talks') }) };
+    const base = T.newTalk({ id: 't-1', text: '人間の言葉', images: [], issue: 10, purpose: 'work', about: null }, { now: 1, waiting: 0, limits: T.DEFAULT_TALK_LIMITS });
+    const reply = { kind: 'request', request: '題名を消す', fits: false, changes: '受け入れ基準 3 を変える', saw: [], unsure: [], found: [], plan: [], outside: [] };
+    const t = { ...base, state: 'read', readAt: 2, reply };
+    state.talkStore.put({ ...t, fix: F.newFix(t, 2, T.DEFAULT_TALK_LIMITS), ...over });
+    const gh = { body: '合意: 1/2\n\n本文\n', made: null, down: false };
+    gh.revs = [{ body: gh.body }];
+    const calls = [];
+    const up = () => { if (gh.down) throw new Error('down'); };
+    const deps = {
+        wait: async () => {}, readToken: async () => 'r', botToken: async () => 'b',
+        getIssueMeta: async () => { up(); return { body: gh.body, state: 'OPEN', labels: [] }; },
+        getIssueAuthorship: async () => ({ author: { login: 'a' }, edits: [] }), resolvePermissions: async () => ({ a: 'admin' }),
+        updateIssueBody: async (r, n, b) => { up(); gh.body = b; gh.revs.unshift({ body: b }); }, getBodyRevisions: async () => gh.revs,
+        setField: async () => {}, editLabels: async () => {}, moveItemAfter: async () => {}, check: async () => gh.words || [],
+        findMade: async () => gh.made, createIssue: async (r, x) => { calls.push(['create', x]); gh.made = 50; return 50; },
+        addToFollowUpEpic: async (e, n) => { calls.push(['followup', e, n]); if (gh.noFollow) throw new Error('x'); return { followUpEpic: 60 }; },
+        enroll: async (x) => { calls.push(['enroll', x.followUps]); return { failed: [] }; },
+    };
+    const killed = [];
+    const ctx = { state, env, cfg: { repo: 'o/r', now: () => 500, settings: {}, projectId: 'P', fields: {} }, log: () => {}, killSession: (s) => killed.push(s) };
+    const get = () => state.talkStore.get('t-1');
+    const go = (fn, x = {}) => fn(ctx, { id: 't-1', rev: T.revOf(get()), text: W.wayTexts(get())[fn === W.laterTalk ? 'later' : 'design'], ...x }, deps);
+    return { ctx, state, gh, calls, killed, deps, get, go };
+}
+
+test('設計に戻すと、worker が止まり、合意が外れ、見せたまとめが本文に入る。人間の言葉は出さない（H11）', async () => {
+    const s = setup();
+    const shown = W.wayTexts(s.get()).design;
+    const r = await s.go(W.returnTalk);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(s.killed, ['s']);
+    assert.equal(hasAgreementLine(s.gh.body), false);
+    for (const line of shown.split('\n').filter((l) => l && !l.startsWith('<!--'))) assert.ok(s.gh.body.includes(line), line);
+    assert.match(s.gh.body, /受け入れ基準 3 を変える/);
+    assert.doesNotMatch(s.gh.body, /人間の言葉/);
+    assert.equal(T.talkPhase(s.get(), 600), 'returned');
+});
+
+test('AI が「変わらない」と見た頼み・まだ読んでいない頼みでも、戻せる（D19）', async () => {
+    for (const over of [{ reply: { kind: 'request', request: 'x', fits: true, saw: [], unsure: [] } }, { state: 'reading', reply: null, fix: undefined }]) {
+        const s = setup(over);
+        assert.equal((await s.go(W.returnTalk)).status, 200);
+        assert.equal(ret.isReturned(s.state, 11), true);
+    }
+});
+
+test('印が残っていても、GitHub が止まっていても、止めるのはすぐ効く（D61・D91）', async () => {
+    const marked = setup({ marks: [{ words: '基準', why: 'x', state: 'open' }] });
+    assert.equal((await marked.go(W.returnTalk)).status, 200);
+    assert.equal(ret.isReturned(marked.state, 11), true);
+    assert.doesNotMatch(marked.gh.body, /受け入れ基準 3/, '印を片づけるまで、まとめは書かない');
+    const down = setup();
+    down.gh.down = true;
+    const r = await down.go(W.returnTalk);
+    assert.equal(r.status, 200);
+    assert.match(r.body.warn, /止めました/);
+    assert.equal(ret.isReturned(down.state, 11), true);
+    down.gh.down = false;
+    down.gh.words = [{ words: '基準', why: 'x' }];
+    assert.equal((await down.go(W.addSummary, { text: W.summaryText(down.get()) })).status, 409, '見直しで印が付いた');
+    assert.doesNotMatch(down.gh.body, /受け入れ基準 3/);
+});
+
+test('2 つの画面で違うものを押したら、先の 1 つだけが効く（D55）', async () => {
+    const s = setup();
+    const body = { id: 't-1', rev: T.revOf(s.get()), ...{ text: W.wayTexts(s.get()).design } };
+    const [a, b] = await Promise.all([W.returnTalk(s.ctx, body, s.deps), W.laterTalk(s.ctx, { ...body, text: W.wayTexts(s.get()).later }, s.deps)]);
+    assert.deepEqual([a.status, b.status], [200, 409]);
+    assert.deepEqual(s.calls, []);
+    assert.notEqual((await s.go(W.laterTalk)).status, 200, 'あとから別の道も選べない');
+});
+
+test('見ていた文と違えば、何もしない', async () => {
+    const s = setup();
+    assert.equal((await s.go(W.returnTalk, { text: 'x' })).status, 409);
+    assert.equal(ret.isReturned(s.state, 11), false);
+});
+
+test('続きから動かすと、もとの頼みも終わりになる（D92）。設計が始まっていれば断る（D45）', async () => {
+    const s = setup();
+    await s.go(W.returnTalk);
+    s.state.designs = { 10: { epic: 10, turn: 'ai' } };
+    assert.equal((await W.goOn(s.ctx, { issue: 10 }, s.deps)).status, 409);
+    s.state.designs = {};
+    assert.equal((await W.goOn(s.ctx, { issue: 10 }, s.deps)).status, 200);
+    assert.match(s.gh.body, /^合意: 1\/2/);
+    assert.deepEqual([s.get().state, s.get().result.kind], ['done', 'undone']);
+    assert.equal(ret.isReturned(s.state, 11), false);
+});
+
+test('あとの EPIC に入れると、いまの作業は続き、確かめも待たせなくなる', async () => {
+    const s = setup();
+    assert.equal(workHold([s.get()], 10, []).length, 1);
+    const r = await s.go(W.laterTalk);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(s.calls.map((c) => c[0]), ['create', 'followup', 'enroll']);
+    assert.deepEqual(s.calls[1].slice(1), [10, [50]]);
+    assert.doesNotMatch(JSON.stringify(s.calls[0]), /人間の言葉/);
+    assert.deepEqual([s.killed, ret.isReturned(s.state, 11)], [[], false]);
+    assert.deepEqual(s.get().result, { kind: 'later', issue: 50, epic: 60 });
+    assert.equal(workHold([s.get()], 10, []).length, 0);
+});
+
+test('途中で失敗しても、押し直すと続きから進み、2 つ作らない', async () => {
+    const s = setup();
+    s.gh.noFollow = true;
+    assert.equal((await s.go(W.laterTalk)).status, 502);
+    assert.equal(s.get().state, 'read');
+    s.gh.noFollow = false;
+    assert.equal((await s.go(W.laterTalk)).status, 200);
+    assert.equal(s.calls.filter((c) => c[0] === 'create').length, 1);
+});
+
+test('済んだ EPIC では「あとの EPIC に入れる」だけが残る（D20）', async () => {
+    const s = setup({}, { status: 'Done' });
+    assert.deepEqual(W.waysOf(s.get(), s.state), { design: false, later: true });
+    assert.equal((await s.go(W.returnTalk)).status, 409);
+    assert.equal((await s.go(W.laterTalk)).status, 200);
+});

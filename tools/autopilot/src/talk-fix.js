@@ -23,8 +23,8 @@ const MIN_MS = 60_000;
 
 const isOver = (it) => it.status === 'Done' || it.status === 'Close';
 const isHitl = (it) => Boolean(it.hitl || it.hitlLabel || (it.labels || []).includes(HITL_LABEL));
-/** 直すか答えるのを待つ話か */
-const wantsFix = (t) => t.purpose === 'work' && !T.ENDS.includes(t.state) && !t.picked && Boolean(t.reply) && ['request', 'maker'].includes(t.reply.kind);
+/** 直すか答えるのを待つ話か。設計に戻す・あとの EPIC に入れると決めたもの（way・#6276）は、直さない */
+const wantsFix = (t) => t.purpose === 'work' && !T.ENDS.includes(t.state) && !t.picked && !t.way && Boolean(t.reply) && ['request', 'maker'].includes(t.reply.kind);
 
 /** 待ち始める。`etaAt` は直すめやす（答えのめやすとは別・talkLimits の fixMinutes） */
 const newFix = (t, now, limits) => ({ state: t.reply.fits === false ? 'changes' : 'waiting', add: false, try: 1, misses: 0, askedAt: now, etaAt: now + limits.fixMinutes * MIN_MS, error: null, to: null, child: null });
