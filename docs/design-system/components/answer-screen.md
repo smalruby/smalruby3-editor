@@ -1,7 +1,7 @@
 # 答えを書く欄（独自）
 
 答えを書く問題（表・回数・空欄・書きかえ）のあいだ、右の列に出す欄（`packages/scratch-gui/src/components/lesson-answer/`）。動きの正は
-[`docs/lessons/README.md`](../../lessons/README.md) の「答えを書く問題」。ここには見た目の決まりだけを書く。
+[`docs/lessons/answer-problems.md`](../../lessons/answer-problems.md) の「答えを書く問題」。ここには見た目の決まりだけを書く。
 見本: [`1201`](../../lessons/screenshots/1201-answer-table-1366x650.png)・[`1202`](../../lessons/screenshots/1202-answer-table-wrong-1366x650.png)・
 [`1207`](../../lessons/screenshots/1207-answer-blank-wrong-1366x650.png)・[`1208`](../../lessons/screenshots/1208-answer-edit-wrong-1366x650.png)。
 
