@@ -148,7 +148,7 @@ jobs:
       - name: Run ja-notation Unit Tests
         run: node scripts/ci-annotate-failure.mjs --title 'ja-notation unit tests' -- npm run test:unit --workspace=packages/ja-notation
 
-  unit-test-admin:
+  unit-test-packages:
     runs-on: ubuntu-26.04
     if: |
       !inputs.preview_only &&
@@ -165,9 +165,18 @@ jobs:
           node-version-file: '.nvmrc'
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
-      # 運営の管理の画面（全員の先生へのお知らせ・課題の復元など）。ほかのパッケージのビルドは要らない
+      # 小さいパッケージの単体テスト。どれもほかのパッケージのビルドは要らない。
+      # 1 つ落ちても残りを流す（落ちたものが 1 回で全部分かるように）
+      # admin: 運営の管理の画面（全員の先生へのお知らせ・課題の復元など）
       - name: Run admin Unit Tests
         run: node scripts/ci-annotate-failure.mjs --title 'admin unit tests' -- npm run test:unit --workspace=packages/admin
+      # upstream のまま使うもののうち、製品に入る 2 つ（docs/adr/0016-run-tests-of-only-the-upstream-packages-we-ship.ja.md）
+      - name: Run scratch-render Unit Tests
+        if: ${{ !cancelled() }}
+        run: node scripts/ci-annotate-failure.mjs --title 'scratch-render unit tests' -- npm run test:unit --workspace=packages/scratch-render
+      - name: Run scratch-svg-renderer Unit Tests
+        if: ${{ !cancelled() }}
+        run: node scripts/ci-annotate-failure.mjs --title 'scratch-svg-renderer unit tests' -- npm run test:unit --workspace=packages/scratch-svg-renderer
 
   unit-test-gui:
     runs-on: ubuntu-26.04
