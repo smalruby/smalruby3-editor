@@ -42,6 +42,8 @@ test('epicRestartSteps: 子の数と合意の行は、止まったときに読�
     // 分解の途中で子ができていれば、🧭 がまだ付いていなくても、次の見まわりで付いて動かなくなる
     assert.match(await steps(epic({ aiStatus: 'Decomposing', labels: [] }), read(3, 0)), /子がそろっているか.*AI Status を EPIC Decomposed に/);
     assert.strictEqual(await steps(epic({ aiStatus: 'Decomposing', labels: [] }), read(0, 0)), null);
+    // 分解を始める前に止まったものは、先に子が付いていても、🙋 を外すと再開する（分解済みにする手順を書かない・#5553）
+    for (const aiStatus of [null, 'Triaging']) assert.strictEqual(await steps(epic({ aiStatus, labels: [] }), read(1, 0)), null);
     const never = { readToken: async () => { throw new Error('読まないはず'); }, getBoardEnrichment: async () => { throw new Error('読まないはず'); } };
     assert.strictEqual(await steps(epic({ kind: 'Issue', labels: [] }), never), null);
     assert.strictEqual(await steps(epic({ kind: 'Task' }), never), null);

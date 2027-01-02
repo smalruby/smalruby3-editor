@@ -114,3 +114,8 @@ test('確認の画面で送った言葉に返事が残っているあいだは�
     assert.deepStrictEqual([card(['R1']).who, card(['R1']).now], ['ai', 'AI が答えを読んでいます']);
     assert.strictEqual(card([]).now, 'AI が作っています（1 / 4）');
 });
+
+test('分解の前に付いた子が済んでいても、受け入れ確認の段に出さない（#5553）', () => {
+    const early = E(2, { status: 'Sprint Backlog', aiStatus: null, hitl: false, labels: [], subIssues: { total: 1, completed: 1 } });
+    assert.strictEqual(at(flow([early]), 2).stage, 1);
+});
