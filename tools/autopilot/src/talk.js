@@ -88,7 +88,7 @@ function imageTypeOf(buf) {
 }
 
 /**
- * 話したこと 1 件。`picked`・`moves`・`fields`・`unknown` は人間が画面で決めたもの、`result` は GitHub に作る続きの子が書く。
+ * 話したこと 1 件。`picked`・`moves`・`fields`・`unknown`・`publish` は人間が画面で決めたもの、`result` は作ったあとに書く（talk-make.js）。
  * `rev` は、人間が押すか、返事が来ると進む。押した画面で見ていたものと違えば断るために使う（D64）。
  * @param {{id:string, text:string, images?:object[], issue?:(number|null), purpose?:string}} o
  * @param {{now:number, waiting:number, limits:object}} c
@@ -97,7 +97,7 @@ function newTalk({ id, text, images = [], issue = null, purpose = 'idea' }, { no
     return {
         id, purpose, issue, text, images, at: now, state: 'reading', try: 1, askedAt: now,
         etaAt: now + etaMinutes(waiting, limits) * MIN_MS, error: null, readAt: null, reply: null, marks: [],
-        picked: null, moves: [], fields: {}, unknown: [], result: null, endedAt: null, rev: 1,
+        picked: null, moves: [], fields: {}, unknown: [], publish: [], result: null, endedAt: null, rev: 1,
     };
 }
 
@@ -262,7 +262,7 @@ function checkReply(raw) {
         title: makes ? line(raw.title, 'title') : maybe('title'), fields, last, ask: maybe('ask'),
         // 書いてある言葉と、AI の見立ての食い違い（1 行）/ autopilot でできないという見立ての理由（D1・D50）
         mismatch: maybe('mismatch'), cannot: maybe('cannot'),
-        secret: rows(raw.secret, 'secret', (x, n) => ({ words: line(x.words, `${n}.words`), why: line(x.why, `${n}.why`) })),
+        secret: rows(raw.secret, 'secret', (x, n) => ({ words: line(x.words, `${n}.words`), why: line(x.why, `${n}.why`), ...(given(x.instead) ? { instead: line(x.instead, `${n}.instead`, 200) } : {}) })),
         similar: rows(raw.similar, 'similar', (x, n) => {
             const byIssue = Number.isInteger(x.issue) && x.issue > 0;
             if (byIssue === isLine(x.talk)) errors.push(`${n} は issue（番号）か talk（話したことの id）のどちらか 1 つ`);

@@ -13,7 +13,7 @@ GitHub には何も書かない。作る・直す・答えを届けるのは、�
 
 ## 手順
 
-1. `AUTOPILOT_TALK_FILE` のファイル（作業フォルダの `talk.json`）と、この手順書と同じフォルダの `parts/talk-sorting.md`（見分けの決まりと手本）を Read する。
+1. `AUTOPILOT_TALK_FILE` のファイル（作業フォルダの `talk.json`）と、この手順書と同じフォルダの `parts/talk-sorting.md`（見分けの決まりと手本）・`parts/talk-public.md`（公開しないほうがよい言葉）を Read する。
 
    | `talk.json` の欄 | 中身 |
    |---|---|
@@ -50,7 +50,7 @@ GitHub は `github_view`（1 件）と `github_list`（一覧）、コードと 
 | `ask` | 先に聞くこと 1 つ | `which` ではいつも。行き先は分かるが「ここ」が何か分からないときも |
 | `mismatch` | 書いてある言葉と見立ての食い違い 1 行 | あるとき |
 | `cannot` | autopilot ではできないと見た理由 1 行 | `host` でできないとき・「EPIC で」とあるができないと見たとき |
-| `secret` | `[{ "words": 言葉の中のそのままの部分, "why": わけ }]`。公開の GitHub に出さないほうがよい言葉（人・学校・会社の名前、お金、公開していない計画、連絡先、秘密の値） | あるとき |
+| `secret` | `[{ "words": 言葉の中のそのままの部分, "why": わけ, "instead": 代わりの言葉の案 }]`。公開の GitHub に出さないほうがよい言葉（何が当たるかは `parts/talk-public.md`） | あるとき |
 | `similar` | `[{ "issue": 番号 か "talk": before の id, "why": どこが同じか }]` | 似たものがあるとき |
 | `targets` | 返事の相手の作業の番号。候補が 2 つ以上なら全部。1 つも当たらなければ書かない | `send` |
 | `outside` | 外の人の文があって読まなかった番号 | あるとき |
