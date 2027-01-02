@@ -17,7 +17,7 @@ const os = require('os');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeBoardPr, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
     isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
@@ -1328,7 +1328,8 @@ async function closeIssue(repo, issueNumber, token, deps = {}) {
  * @param {string} repo `owner/name`
  * @param {number[]} issueNumbers
  * @param {string} token
- * @param {{gh?:Function, bodyOf?:number[]}} [deps] bodyOf は本文と、更新の新しいコメント 10 件も頼む番号（EPIC の合意の行・#6029 と、印・#6030 を見るため。問い合わせの回数は増えない）
+ * @param {{gh?:Function, bodyOf?:number[], topicPrs?:Object<number, number>}} [deps] bodyOf は本文と、更新の新しいコメント 10 件も頼む番号（EPIC の合意の行・#6029 と、印・#6030 を見るため。問い合わせの回数は増えない）。
+ *   topicPrs は EPIC の番号 → topic → develop の PR の番号。EPIC を閉じない PR で連携 PR に出ないので、同じ問い合わせに足して読み、結果の `topicPr` に入れる（#6142）
  * @returns {Promise<object>} issue 番号 → normalizeBoardEnrichment の結果
  */
 async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
@@ -1337,13 +1338,16 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const out = {};
     const nums = [...new Set(issueNumbers)].filter((n) => Number.isInteger(n));
     const bodyOf = new Set(deps.bodyOf || []);
+    const topicPrs = deps.topicPrs || {};
+    const prFields = 'number state isDraft mergeable headRefName headRefOid baseRefName';
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
                 ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
-            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName headRefOid baseRefName}} }',
+            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{' + prFields + '}} }' +
+            (Number.isInteger(topicPrs[n]) ? ` t${n}: pullRequest(number:${topicPrs[n]}){ ${prFields} }` : ''),
         ).join(' ');
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(
@@ -1353,7 +1357,8 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const repoData = (res.data && res.data.repository) || {};
         for (const n of chunk) {
             const node = repoData[`i${n}`];
-            if (node) out[n] = normalizeBoardEnrichment(node);
+            const topicPr = repoData[`t${n}`];
+            if (node) out[n] = { ...normalizeBoardEnrichment(node), ...(topicPr ? { topicPr: normalizeBoardPr(topicPr) } : {}) };
         }
     }
     return out;

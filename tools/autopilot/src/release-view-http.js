@@ -25,7 +25,8 @@ const { approveOf } = require('./release-approve');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
 const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
-const { reviewOf, topicPrOf } = require('./release-review-http');
+const { reviewOf } = require('./release-review-http');
+const { topicPrOf } = require('./release-version');
 const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
 const { screenView } = require('./screen-view-http');
 const { isSmall } = require('./screen-check-io');
@@ -77,7 +78,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     if (small) return render(small);
     if (first.key === 'shooting') return notice(409, first.note); // 再起動のあとで、見る点をまだ覚えていない
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };
-    const pr = topicPrOf(item);
+    const pr = (topicPrOf(item) || {}).number || null;
     let comments;
     let meta;
     let head;
