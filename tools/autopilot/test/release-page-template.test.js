@@ -1340,12 +1340,12 @@ test('「撮った版」は、絵があるときだけ出す。訳だけのと�
     assert.ok(!gone.card('R1').textContent.includes('撮った版'), '直す前の絵が無いときも同じ');
 });
 
-// ---- iPhone の枠の中で、押すものの高さ（#6201・J5）。本当の高さは tools/playwright-verify/verify-release-page-touch.mjs で測る ----
-test('テンプレート（モニターの中）: 700px 以下だけ、押すものの高さを 44px にする。広い幅と claude.ai のページは変えない', () => {
+// ---- iPhone の枠の中で、押すものの高さ（#6201・#6236・J5）。本当の高さは tools/playwright-verify/verify-release-page-touch.mjs で測る ----
+test('テンプレート（モニターの中）: 700px 以下と、指で押す画面だけ、押すものの高さを 44px にする。Mac の広い幅と claude.ai のページは変えない', () => {
     const css = TPL.slice(TPL.indexOf('<style>'), TPL.indexOf('</style>'));
     const at = css.indexOf('.hosted { --ap-row-comfy: 44px; }');
     assert.ok(at > 0, '狭い幅の高さがある');
-    assert.equal(css.slice(css.lastIndexOf('@media', at), at).trim(), '@media (max-width: 700px) {');
+    assert.equal(css.slice(css.lastIndexOf('@media', at), at).trim(), '@media (max-width: 700px), (pointer: coarse) {', '横にした iPhone は 700px より広い');
     const block = css.slice(at, css.indexOf('\n}', at));
     for (const s of ['.linkish', '.mini', '.bulk', 'select', 'summary', '.links a']) assert.ok(block.includes(s), s);
     for (const line of block.split('\n')) for (const s of line.split('{')[0].split(',')) if (s.trim()) assert.match(s.trim(), /^\.hosted\b/, 'モニターと iPhone の枠の中だけ');

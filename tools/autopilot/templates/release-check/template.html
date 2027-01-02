@@ -255,8 +255,8 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .leftover textarea { min-height: 96px; }
 @media (max-width: 520px) { .approve dl { grid-template-columns: minmax(0, 1fr); gap: var(--ap-space-2); } .approve dd { margin-bottom: var(--ap-space-3); } }
 @media (max-width: 700px) { .pair, .pair.three { grid-template-columns: minmax(0, 1fr); } .pair.three > div:first-child figure { max-width: 50%; } }
-/* iPhone の枠の中では、押すものの高さを 44px 以上にする（スマホの入口の画面の決まり・#6201）。文の中の番号のリンクは、行の高さのまま */
-@media (max-width: 700px) {
+/* iPhone の枠の中では、押すものの高さを 44px 以上にする（スマホの入口の画面の決まり・#6201）。横にした iPhone は 700px より広いので、指で押す画面かどうかでも見る（#6236）。文の中の番号のリンクは、行の高さのまま */
+@media (max-width: 700px), (pointer: coarse) {
   .hosted { --ap-row-comfy: 44px; }
   .hosted .linkish, .hosted .mini, .hosted .bulk, .hosted select { min-height: var(--ap-row-comfy); }
   .hosted .mini { min-width: var(--ap-row-comfy); }
