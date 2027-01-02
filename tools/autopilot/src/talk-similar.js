@@ -18,6 +18,8 @@ const ENDS = ['done', 'stopped', 'closed'];
 const MAKES = ['epic', 'small', 'task'];
 const ADD_MARKER = (id) => `${TALK_ADD_MARKER_PREFIX}${id} -->`;
 const isOver = (it) => it.status === 'Done' || it.status === 'Close';
+/** まだ始まっていない小さなタスク。Sprint Backlog は autopilot がすぐ始めるので入れない */
+const isIdle = (it) => !it.status || ['New Item', 'Backlog', 'Icebox'].includes(it.status);
 
 /** EPIC の様子と、足せるか */
 function epicState(it) {
@@ -31,7 +33,7 @@ function epicState(it) {
 }
 
 function smallState(it) {
-    const label = isOver(it) ? '済み' : it.status === 'Review' ? '確かめる番' : it.status === 'Backlog' || it.status === 'Icebox' ? 'まだ始めていません' : '作っている途中';
+    const label = isOver(it) ? '済み' : it.status === 'Review' ? '確かめる番' : isIdle(it) ? 'まだ始めていません' : '作っている途中';
     return { label, can: false, note: '' };
 }
 
@@ -94,6 +96,7 @@ function readSimilarCheck(out, github) {
  */
 function addRefusal(meta, item) {
     if (meta.state !== 'OPEN') return '閉じています';
+    if (item && isOver(item)) return 'もう済んでいます';
     if (!isEpicLike(item) && !isEpicLike({ labels: meta.labels })) return 'EPIC だと確かめられません';
     if (hasAgreementLine(meta.body)) return 'もう合意ずみで、作っている途中です';
     if (meta.subTotal > 0) return 'もう子ができていて、作っている途中です';
@@ -123,8 +126,9 @@ function afterWrite(revs, { base, own, marker }) {
     const prev = revs[at + 1];
     // 読んでから書くまでのあいだに、ほかの人が直していた（その文を、いまの上書きで消した）
     const lost = prev && !same(prev.body, base) && !own.some((b) => same(b, prev.body)) ? prev.body : null;
-    if (at === 0) return lost === null ? { state: 'ok' } : { state: 'redo', base: lost };
-    if (lost !== null) return { state: 'tangled' };
+    if (at === 0 && lost === null) return { state: 'ok' };
+    // 消した文に、足した文がもう入っているときは、そこに足し直すと 2 つ入る
+    if (lost !== null) return at === 0 && !String(lost).includes(marker) ? { state: 'redo', base: lost } : { state: 'tangled' };
     return String(revs[0].body).includes(marker) ? { state: 'ok' } : { state: 'redo', base: revs[0].body };
 }
 

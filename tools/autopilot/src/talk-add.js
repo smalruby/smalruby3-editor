@@ -23,14 +23,21 @@ const WRITE_TRIES = 3;
 const human = (message) => Object.assign(new Error('refused'), { human: message });
 const boardItem = (state, issue) => ((state.board && state.board.items) || []).find((x) => x.issue === issue) || null;
 
+/** 足した文は入ったが、ほかの人の直しを消していないかを見られなかったときに伝えること */
+const unseenWarn = (issue) => `同じときにほかの人が本文を直していなかったかは、確かめられませんでした。#${issue} を開いて確かめてください。`;
+const addedTo = (t, issue, now) => ({ ...T.endTalk(t, 'done', now), adding: null, result: { issue, kind: 'added' } });
+
 /**
  * 前の回に足し始めた EPIC の本文に、もう入っているか。読めなければ投げる（分からないまま、ほかの所にも出さない）。
+ * 入っていなければ、そのとき置いた画像も消す（このあと選びを外しても、公開されたまま残らないように）。
  * @returns {Promise<object>} 入っていれば済んだ話、いなければ印（adding）を外した話
  */
 async function settleAdding(t, cfg, io) {
     if (!t.adding) return t;
     const meta = await io.getIssueMeta(cfg.repo, t.adding, await io.readToken());
-    return meta.body.includes(S.ADD_MARKER(t.id)) ? { ...T.endTalk(t, 'done', cfg.now()), adding: null, result: { issue: t.adding, kind: 'added' } } : { ...t, adding: null };
+    if (meta.body.includes(S.ADD_MARKER(t.id))) return addedTo(t, t.adding, cfg.now());
+    await io.deleteBranch(cfg.repo, P.talkImageBranch(t.id), await io.botToken());
+    return { ...t, adding: null };
 }
 
 /** いまの GitHub の様子を読む。足せなければ投げ、画面のボタンも消えるよう、手元の板を直す */
@@ -69,12 +76,15 @@ async function readAfterWrite(issue, o, { cfg, io }) {
  */
 async function writeBlock(issue, block, marker, ctx, first) {
     const { cfg, io } = ctx;
+    const tangled = `同じときに、ほかの人も #${issue} の本文を直していました。どちらかの文が消えているかもしれないので、GitHub の「編集」の履歴で確かめてください。`;
     const own = [];
     let base = first;
     for (let i = 0; i < WRITE_TRIES; i++) {
         const body = S.appendBlock(base, block);
         own.push(body);
         try { await io.updateIssueBody(cfg.repo, issue, body, await io.botToken()); } catch (e) {
+            // 2 回めからは、もう足してあり、消したほかの人の文を戻せなかった
+            if (i > 0) return tangled;
             // 返事が届かなかっただけで、書けていることがある
             const now = await io.getIssueMeta(cfg.repo, issue, await io.readToken());
             if (!now.body.includes(marker)) throw e;
@@ -82,8 +92,8 @@ async function writeBlock(issue, block, marker, ctx, first) {
         let r;
         try { r = await readAfterWrite(issue, { base, own, marker }, ctx); } catch { r = { state: 'unseen' }; }
         if (r.state === 'ok') return '';
-        if (r.state === 'unseen') return `同じときにほかの人が本文を直していなかったかは、確かめられませんでした。#${issue} を開いて確かめてください。`;
-        if (r.state === 'tangled') return `同じときに、ほかの人も #${issue} の本文を直していました。どちらかの文が消えているかもしれないので、GitHub の「編集」の履歴で確かめてください。`;
+        if (r.state === 'unseen') return i > 0 ? tangled : unseenWarn(issue);
+        if (r.state === 'tangled') return tangled;
         base = r.base;
     }
     return `#${issue} の本文が、くり返し直されています。足した文とほかの人の文が残っているか、GitHub の「編集」の履歴で確かめてください。`;
@@ -129,7 +139,7 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
         if (t.adding) {
             const was = t.adding;
             keep(await settleAdding(t, cfg, io));
-            if (t.state === 'done') return end(was === issue ? answer(200, { ok: true }) : no(409, 'already added', `もう #${was} に足してありました。#${issue} には足していません。`, true));
+            if (t.state === 'done') return end(was === issue ? answer(200, { ok: true, warn: unseenWarn(issue) }) : no(409, 'already added', `もう #${was} に足してありました。#${issue} には足していません。`, true));
         }
         if (t.creating) {
             const made = await make.findMade(t, cfg, io, await io.botToken());
@@ -137,6 +147,10 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
             if (made) return end(no(409, 'already made', `前に押したときの #${made} ができていたので、足していません。作るほうのボタンを押すと、#${made} の続きから進みます。`, true));
         }
         const early = await readTarget(issue, ctx);
+        if (early.body.includes(marker)) {
+            keep(addedTo(t, issue, cfg.now()));
+            return end(answer(200, { ok: true, warn: unseenWarn(issue) }));
+        }
         const tooLong = (base) => { const all = S.appendBlock(base, doc.body); return all.length > BODY_MAX || Buffer.byteLength(all) > BODY_BYTES_MAX; };
         const long = () => end(no(400, 'too long', `#${issue} の本文が長くなりすぎるので、足せません。短くするか、新しく作ってください。`));
         if (tooLong(early.body)) return long();
@@ -145,15 +159,16 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
         t = checked.t;
         if (checked.refuse) return end(no(...checked.refuse));
         const images = make.publicImages(t, store);
+        // 画像より先に覚える。画像を置いてから止まっても、次に押したときに片づけられる
+        t = store.put({ ...t, creating: false, adding: issue });
         if (images.length) { placed = true; await io.putImagesOnBranch(cfg.repo, P.talkImageBranch(id), images, await io.botToken()); } else if (again) await io.deleteBranch(cfg.repo, P.talkImageBranch(id), await io.botToken());
         // 見直しと画像のあいだに、様子も本文も変わっていることがある。書く直前のものを使う
         await assertTrusted(issue, ctx);
-        t = store.put({ ...t, creating: false, adding: issue });
         const meta = await readTarget(issue, ctx);
         if (tooLong(meta.body)) throw human(`#${issue} の本文が長くなりすぎるので、足していません。短くするか、新しく作ってください。`);
         const warn = await writeBlock(issue, doc.body, marker, ctx, meta.body);
         wrote = true;
-        keep({ ...T.endTalk(t, 'done', cfg.now()), adding: null, result: { issue, kind: 'added' } });
+        keep(addedTo(t, issue, cfg.now()));
         log(`talk ${id}: added to #${issue}`);
         return end(answer(200, { ok: true, ...(warn ? { warn } : {}) }));
     } catch (e) {
@@ -165,8 +180,10 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
     async function undo(e) {
         let left = '';
         if (!wrote && t.adding && !e.human) {
-            try { keep(await settleAdding(t, cfg, io)); } catch { return no(502, 'talk not added', `#${issue} に足せたかを確かめられませんでした。もう一度押してください（2 回入ることはありません）。`); }
-            if (t.state === 'done') return answer(200, { ok: true });
+            const was = t.adding;
+            try { keep(await settleAdding(t, cfg, io)); } catch { return no(502, 'talk not added', `#${was} に足せたかを確かめられませんでした。もう一度押してください（2 回入ることはありません）。`); }
+            if (t.state === 'done') return answer(200, { ok: true, warn: unseenWarn(was) });
+            placed = false;
         } else if (t.adding) keep({ ...t, adding: null });
         if (placed) {
             try { await io.deleteBranch(cfg.repo, P.talkImageBranch(id), await io.botToken()); } catch (e2) {
@@ -178,4 +195,4 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
     }
 }
 
-module.exports = { addTalk, settleAdding };
+module.exports = { addTalk, settleAdding, unseenWarn };

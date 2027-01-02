@@ -65,7 +65,8 @@ async function findSimilar(t, { cfg, state, io }, deps = {}) {
     if (!github.ok) throw new Error('github not readable');
     const { plain } = publicOf(t, cfg);
     const found = await askRules(cfg, 'talk-similar.md', { text: plain, epics: github.epics, small: github.small }, (out) => S.readSimilarCheck(out, github), deps);
-    const talks = T.addUnshownSimilar({ similar: [] }, t, state.talkStore.list(), []).similar;
+    // AI が読んだ話なら、前に話したことは、そのときに比べてある
+    const talks = t.reply ? [] : T.addUnshownSimilar({ similar: [] }, t, state.talkStore.list(), []).similar;
     return { similar: [...found, ...talks], seen: S.seenFacts(found, github) };
 }
 
@@ -169,6 +170,7 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
     };
     making.add(id);
     let refused = null;
+    let warn = '';
     try {
         if (!t.made) {
             const place = talkPlace(t);
@@ -180,16 +182,19 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
             if (refused) return refused;
             if (t.adding) {
                 const was = t.adding;
-                t = store.put(await require('./talk-add').settleAdding(t, cfg, io));
-                if (t.state === 'done') return (refused = no(409, 'already added', `もう #${was} に足してありました。新しくは作っていません。`, true));
+                const { settleAdding, unseenWarn } = require('./talk-add');
+                t = store.put(await settleAdding(t, cfg, io));
+                if (t.state === 'done') return (refused = no(409, 'already added', `もう #${was} に足してありました。新しくは作っていません。${unseenWarn(was)}`, true));
             }
             // 前の回で作れているかもしれないものは探さない（自分が作ったものが「似たもの」に当たる）
             if (t.searched !== true && !t.creating) {
                 let hit = null;
                 try { hit = await io.findSimilar(t, { cfg, state, io }); } catch (e) { log(`talk ${id}: similar not searched: ${reasonOf(e)}`); }
-                // 探せなければ、そう見せたまま進める（D7）
-                if (hit) t = store.put({ ...t, searched: true, ...(hit.similar.length ? { similar: hit.similar, seen: hit.seen, rev: T.revOf(t) + 1 } : {}) });
-                const rows = hit ? talkView(t, cfg, true, state).near : [];
+                // 探せなければ、そう伝えて進める（D7）
+                if (!hit) warn = '似たものは、探せないまま作りました。';
+                t = store.put(hit ? { ...t, searched: true, ...(hit.similar.length ? { similar: hit.similar, seen: hit.seen, rev: T.revOf(t) + 1 } : {}) } : { ...t, searched: false });
+                // もう画面に出ていたものでは止めない
+                const rows = hit ? talkView(t, cfg, true, state).near.filter((x) => hit.similar.some((s) => (x.issue ? s.issue === x.issue : s.talk === x.talk))) : [];
                 if (rows.length) return (refused = no(409, 'similar found', `似たものが見つかったので、まだ作っていません（${rows.map((x) => (x.issue ? `#${x.issue}` : '前に話したこと')).join('・')}）。見てから、もう一度押すと作れます。`, true));
             }
             const checked = await reviewText(t, doc.plain, { cfg, store, io, log });
@@ -218,7 +223,7 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
         try { t = store.put(done); } catch (e) { log(`talk ${id}: not saved: ${e.code || e.name}`); store.remember(done); t = done; }
         if (t.made.kind === 'small' && onMade) onMade();
         making.delete(id);
-        return { status: 200, body: { ok: true, talk: talkView(t, cfg, false, state) } };
+        return { status: 200, body: { ok: true, ...(warn ? { warn } : {}), talk: talkView(t, cfg, false, state) } };
     } catch (e) {
         log(`talk ${id}: not made: ${reasonOf(e)}`);
         // Issue の無いまま、選んだ画像だけが公開されて残らないようにする（押し直すと、また置く）

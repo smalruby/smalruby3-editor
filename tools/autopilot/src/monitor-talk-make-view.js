@@ -85,8 +85,8 @@ function paintTalkMake(now) {
   }
   const mk = talkMake(now);
   const out = tkEl('tkout');
-  if (!mk || !out) return;
   const add = tkAddOf(now);
+  if (!(add || mk) || !out) return;
   const doc = add ? talkAddition(now) : talkPublic(now);
   tkOutDoc = { id: now.id, title: doc.title || '', body: doc.body, issue: add ? add.issue : null };
   const html = tkOutOf(now, doc);
@@ -120,7 +120,7 @@ async function makeTalkNow(id, issue) {
   const had = (t.marks || []).filter((m) => m.state === 'open').length;
   const r = issue
     ? await talkOp((o) => runOp({ op: 'talks/add', ...o }), id, { issue, text: doc.body }, { ok: (j) => '#' + j.talk.result.issue + ' に足しました' + (j.warn ? '。' + j.warn : '') })
-    : await talkOp((o) => runOp({ op: 'talks/make', ...o }), id, { title: doc.title, text: doc.body }, { ok: (j) => tkMadeWords(j.talk.result) + ' を作りました' });
+    : await talkOp((o) => runOp({ op: 'talks/make', ...o }), id, { title: doc.title, text: doc.body }, { ok: (j) => tkMadeWords(j.talk.result) + ' を作りました' + (j.warn ? '。' + j.warn : '') });
   const now = getTalk(id);
   if (r || !now) return;
   // 返事が無かったとき。まだ作っている最中なら、次の読み直しでそう見える

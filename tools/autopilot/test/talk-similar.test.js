@@ -37,7 +37,7 @@ test('D3・D67・D76: EPIC の様子ごとに、足せるのは設計待ち（�
 });
 
 test('D75: 小さなタスク・まだ出していないアイデアは、様子を知らせるだけで足せない', () => {
-    for (const [status, label] of [['Backlog', 'まだ始めていません'], ['Sprint Backlog', '作っている途中'], ['In Progress', '作っている途中'], ['Review', '確かめる番'], ['Done', '済み']]) {
+    for (const [status, label] of [['Backlog', 'まだ始めていません'], ['New Item', 'まだ始めていません'], [null, 'まだ始めていません'], ['Sprint Backlog', '作っている途中'], ['In Progress', '作っている途中'], ['Review', '確かめる番'], ['Done', '済み']]) {
         const r = one(mk('t-1'), { items: [{ issue: 5, title: '小', kind: 'Issue', status }] });
         assert.deepEqual([r.label, r.can], [label, false], status);
     }
@@ -76,6 +76,7 @@ test('足す直前の GitHub の様子で断る。断らないのは、開いて
     assert.equal(S.addRefusal(meta({ labels: ['🧭 tracking'] }), null), null);
     assert.match(S.addRefusal(meta({ state: 'CLOSED' }), epic()), /閉じ/);
     assert.match(S.addRefusal(meta(), null), /EPIC/);
+    assert.match(S.addRefusal(meta(), epic({ status: 'Done' })), /済んで/, '画面でボタンを出さないものは、受け口でも断る');
     assert.match(S.addRefusal(meta({ body: 'a\r\n合意: https://x' }), epic()), /合意/);
     assert.match(S.addRefusal(meta({ subTotal: 1 }), epic()), /子/);
     assert.match(S.addRefusal(meta({ body: 'a\n```\nb' }), epic()), /閉じていない/);
@@ -113,6 +114,7 @@ test('同じときに、ほかの人が本文を直していたら: どの順で
     assert.equal(go(rev(`${mine}追記`, mine, '人間が直した', base)).state, 'tangled');
     assert.equal(go(rev('ほか', mine, '人間が直した', base)).state, 'tangled');
     assert.equal(go(rev(base)).state, 'unseen');
+    assert.equal(go(rev(mine, `人間が直した\n${marker}`, base)).state, 'tangled', '足した文が入った本文に足し直すと、2 つ入る');
     // 入れ直したあと、1 つ前は自分の書いたもの
     const again = S.appendBlock('人間が直した', `## a\n${marker}`);
     assert.deepEqual(go(rev(again, mine, '人間が直した', base), [mine, again], '人間が直した'), { state: 'ok' });

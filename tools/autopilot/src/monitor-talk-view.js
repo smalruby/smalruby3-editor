@@ -264,7 +264,7 @@ function tkOneHtml(t) {
     + (place.kind === 'send' && (r.targets || []).length ? '<p class="tk-sub" data-testid="talk-targets">' + lr(r.targets.map((n) => '#' + n).join('・')) + ' への返事に見えます</p>' : '')
     + (makes && !mine && r.first ? '<p class="tk-sub" data-testid="talk-first">AI は、作る前に案を見せたほうがよいと見ました。案を見せる所はまだ無いので、このまま作るか、言い直してください。</p>' : '')
     + tkSimilarHtml(t)
-    + (makes ? tkFormHtml(t) + tkMarksHtml(t) + (talkMake(t) ? tkMakeHtml(t) : '') : ['host', 'answer', 'send'].indexOf(place.kind) >= 0 ? '<p class="tk-sub" data-testid="talk-host-later">貼る文を出す所は、まだできていません。話したことは、ここに残ります。</p>' : '')
+    + (makes ? tkFormHtml(t) + tkMarksHtml(t) + (talkMake(t) || tkAddOf(t) ? tkMakeHtml(t) : '') : ['host', 'answer', 'send'].indexOf(place.kind) >= 0 ? '<p class="tk-sub" data-testid="talk-host-later">貼る文を出す所は、まだできていません。話したことは、ここに残ります。</p>' : '')
     + '<div class="tk-acts">' + tkMakeButtons(t) + tkEnd(t) + '</div>' + (talkMake(t) ? TK_READY : ''));
 }
 const tkIntroHtml = () => '<p class="tk-sub">このあと、AI が種類を見分けて、足りないことだけを聞きます。質問や、困っていることも書けます。</p><ul class="tk-intro" data-testid="talk-intro">'
@@ -493,7 +493,7 @@ async function talkAction(act, b) {
     return;
   }
   if (act === 'tk-again') { await talkOp((o) => runOp({ op: 'talks/again', ...o }), id, {}, { ok: (j) => 'もう一度頼みました。めやすは ' + talkClock(j.talk.etaAt, Date.now()) + ' ごろです' }); return; }
-  if (act === 'tk-stop') { await talkOp((o) => runOp({ op: 'talks/stop', ...o }), id, {}, { ok: (j) => 'やめました。' + (j.talk.made ? '#' + j.talk.made.issue + ' は GitHub に残っています。' : (j.talk.adding ? '#' + j.talk.adding + ' に足した文が残っているかもしれません。' : 'GitHub には何も書いていません。')) + '前に話したことから探せます' }); return; }
+  if (act === 'tk-stop') { await talkOp((o) => runOp({ op: 'talks/stop', ...o }), id, {}, { ok: (j) => 'やめました。' + (j.talk.made ? '#' + j.talk.made.issue + ' は GitHub に残っています。' : (j.talk.adding ? '#' + j.talk.adding + ' に足した文か、選んだ画像が、GitHub に残っているかもしれません。' : 'GitHub には何も書いていません。')) + '前に話したことから探せます' }); return; }
   if (act === 'tk-redo') {
     const r = await talkOp((o) => runOp({ op: 'talks/close', ...o }), id, {}, { ok: () => '書いた言葉を戻しました。直して、もう一度渡してください' });
     if (r) talkToBox(r.talk);

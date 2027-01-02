@@ -275,6 +275,21 @@ test('D75・D11: 足す前に出る文の全部が見え、欄が空でも押せ
     assert.match(p.toasts.join(), /確かめてください/);
 });
 
+test('D75: 種類が定期タスクのときも、足す文が見えて、その文を送る', async () => {
+    const sent = [];
+    const task = talk({ near: [near()], reply: { kind: 'task', form: null, title: '題', fields: { what: '毎週の片づけ' }, similar: [] } });
+    const p = page({ fetch: posted(sent, () => ({ ok: true, talk: { ...task, state: 'done', phase: 'done', rev: 3, seq: 3, result: { issue: 5822, kind: 'added' } } })) });
+    p.set([task]);
+    p.open(ID);
+    await p.act('tk-addto', { dataset: { talk: ID, to: '5822' } });
+    assert.match(p.body(), /#5822<\/a> に足す文（公開されます）/);
+    assert.ok(p.el('tkout').innerHTML.includes('毎週の片づけ'));
+    assert.strictEqual(p.body().split('id="talkready"').length, 2, '同じ id を 2 つ出さない');
+    assert.strictEqual(p.el('tkadd').disabled, false);
+    await p.act('tk-add', { dataset: { talk: ID, to: '5822' } });
+    assert.strictEqual(sent.at(-1)[1].text, P.talkAddition(task).body);
+});
+
 test('H3: 印が残っているあいだは足せない。足す所から戻れる。足せなくなったら、ふつうの形に戻る', async () => {
     const p = page();
     p.set([small({ near: [near()], marks: [MARK] })]);

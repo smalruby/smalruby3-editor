@@ -279,6 +279,14 @@ test('D62・D7: 探せなかった話・AI を待たなかった話は、作る�
     const broken = setup({ talk: { searched: false }, deps: { findSimilar: async () => { throw new Error('HTTP 502'); } } });
     assert.equal((await broken.press()).status, 200, '探せなくても進める');
     assert.equal(broken.get().searched, false, '探せなかったことは残る');
+    const unread = setup({ talk: { searched: undefined, reply: null, picked: { kind: 'epic', form: 'story', at: 1 }, fields: FIELDS }, deps: { findSimilar: async () => { throw new Error('HTTP 502'); } } });
+    const done = await unread.press();
+    assert.deepEqual([done.status, unread.get().searched], [200, false]);
+    assert.match(done.body.warn, /探せ/, '「作る直前に探します」と言ったので、探せなかったことも言う');
+    // もう画面に出ていたものだけなら、止めない
+    const shown = setup({ talk: { searched: false }, reply: { similar: [{ issue: null, talk: 't-old', why: 'x' }] }, deps: { findSimilar: async () => ({ similar: [], seen: [] }) } });
+    shown.state.talkStore.put(T.newTalk({ id: 't-old', text: 'あ' }, { now: 0, waiting: 0, limits: T.talkLimits({}) }));
+    assert.equal((await shown.press()).status, 200);
     // 前の回で作れているかもしれないものは、自分が作ったものに当たるので探さない
     const again = setup({ talk: { searched: false, creating: true }, deps: { findSimilar: async () => { throw new Error('呼ばない'); } } });
     assert.equal((await again.press()).status, 200);
@@ -286,12 +294,15 @@ test('D62・D7: 探せなかった話・AI を待たなかった話は、作る�
 });
 
 test('D62・D83: 探しなおしは GitHub の題名だけを AI に見せ、前に話したことは言葉だけで比べる。GitHub を読めなければ投げる', async () => {
-    const s = setup({ talk: { text: 'レッスンの題名が隠れる' } });
+    const s = setup({ talk: { text: 'レッスンの題名が隠れる', reply: null, picked: { kind: 'epic', form: 'story', at: 1 }, fields: FIELDS } });
     s.state.talkStore.put({ ...T.newTalk({ id: 't-old', text: 'レッスンの題名が隠れるので直して' }, { now: 0, waiting: 0, limits: T.talkLimits({}) }) });
     let input;
     const ask = async (_a, x) => { input = x; return '{"similar":[{"issue":5,"why":"同じ"}]}'; };
     const r = await findSimilar(s.get(), { cfg: s.cfg, state: s.state, io: { readGithub: async () => GIT } }, { ask });
     assert.deepEqual([r.similar.map((x) => x.issue || x.talk), r.seen], [[5, 't-old'], [{ issue: 5, title: '一覧', epic: true, open: true }]]);
     assert.ok(input.includes('レッスンの題名が隠れる') && !input.includes('隠れるので直して'));
+    // AI が前の話を見て、似ていないとしたあとなら、足さない
+    s.state.talkStore.put({ ...s.get(), reply: { kind: 'epic', form: 'story', title: '題', fields: FIELDS, similar: [] } });
+    assert.deepEqual((await findSimilar(s.get(), { cfg: s.cfg, state: s.state, io: { readGithub: async () => GIT } }, { ask })).similar.map((x) => x.issue || x.talk), [5]);
     await assert.rejects(findSimilar(s.get(), { cfg: s.cfg, state: s.state, io: { readGithub: async () => ({ ok: false, epics: [], small: [] }) } }, { ask }));
 });

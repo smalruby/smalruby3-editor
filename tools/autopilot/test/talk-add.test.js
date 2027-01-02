@@ -188,3 +188,57 @@ test('長すぎて GitHub に入らないときは、書かずに伝える', asy
     assert.deepEqual([r.status, s.patches().length], [400, 0]);
     assert.match(r.body.message, /長/);
 });
+
+test('k12: 足す途中で止まったあとに画像の選びを外して作ると、前に置いた画像は残らない', async () => {
+    const full = { who: 'a', when: 'b', what: 'c', joy: 'd' };
+    const s = setup({ images: [{ n: 1, type: 'png' }], talk: { publish: [1], fields: full } });
+    // 書きこみも、そのあとの確かめも失敗した（GitHub につながらない）
+    let down = false;
+    const meta = s.deps.getIssueMeta;
+    s.deps.getIssueMeta = async () => { if (down) throw new Error('HTTP 502'); return meta(); };
+    s.deps.updateIssueBody = async () => { down = true; throw new Error('HTTP 502'); };
+    assert.equal((await s.press()).status, 502);
+    assert.equal(s.get().adding, 5, '入ったかを確かめるまで、印を残す');
+    down = false;
+    s.state.talkStore.put(P.chooseImage(s.get(), 1, false));
+    const d = io.publicOf(s.get(), s.cfg);
+    assert.equal((await makeTalk(s.ctx, { id: ID, rev: T.revOf(s.get()), title: d.title, text: d.body }, s.deps)).status, 200);
+    assert.ok(s.names().lastIndexOf('drop') > s.names().lastIndexOf('images'), '枝を消す');
+});
+
+test('画像を置く前に、どこへ足しに行くかを覚える（置いた直後に daemon が止まっても、あとで片づけられる）', async () => {
+    const s = setup({ images: [{ n: 1, type: 'png' }], talk: { publish: [1] } });
+    let adding;
+    s.deps.putImagesOnBranch = async () => { adding = s.get().adding; };
+    await s.press();
+    assert.equal(adding, 5);
+});
+
+test('ほかの人の直しを確かめられないまま済んだときも、そう伝える', async () => {
+    // 書けたのに返事が届かず、そのすぐあとの読み直しも失敗した
+    const s = setup();
+    let down = false;
+    const meta = s.deps.getIssueMeta;
+    s.deps.getIssueMeta = async () => { if (down) { down = false; throw new Error('HTTP 502'); } return meta(); };
+    s.deps.updateIssueBody = async (_r, _n, body) => { s.git.revs.unshift(body); down = true; throw new Error('timeout'); };
+    const r = await s.press();
+    assert.equal(r.status, 200);
+    assert.match(r.body.warn, /確かめられませんでした/);
+    // 起動し直したあとに押して、もう入っていたとき
+    const b = setup({ body: S.appendBlock(BASE, S.ADD_MARKER(ID)), talk: { adding: 5 } });
+    assert.match((await b.press()).body.warn, /確かめられませんでした/);
+});
+
+test('消してしまったほかの人の文を入れ直せなかったら、履歴で確かめるよう伝える', async () => {
+    let n = 0;
+    const s = setup({ before: (g) => { if (!n++) g.revs.unshift('人間が直した本文'); else throw new Error('HTTP 502'); } });
+    const r = await s.press();
+    assert.equal(r.status, 200);
+    assert.match(r.body.warn, /履歴/);
+});
+
+test('前の印が無くても、本文に同じ目印があれば足さない', async () => {
+    const s = setup({ body: S.appendBlock(BASE, S.ADD_MARKER(ID)) });
+    const r = await s.press();
+    assert.deepEqual([r.status, r.body.talk.state, s.patches().length], [200, 'done', 0]);
+});
