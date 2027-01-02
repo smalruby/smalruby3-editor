@@ -55,7 +55,7 @@ function flowCard(c) {
   return '<div class="fl-cd' + (c.who === 'human' ? ' hum' : '') + '" data-testid="flow-card" data-issue="' + c.issue + '" data-who="' + c.who + '">'
     + '<div class="fl-hd"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(c.issue, c.url) + workMark(c.issue) + '</div>'
     + tipTitle('div', 'b:flow-' + c.issue, { issue: c.issue, title: c.title, status: c.status, note: '' }, shortTitle(c.title))
-    + '<div class="fl-now">' + lr(c.now) + '</div>' + workBtn(c.issue) + '</div>';
+    + '<div class="fl-now">' + lr(c.now) + '</div>' + workHoldHtml(c.issue) + workBtn(c.issue) + '</div>';
 }
 function flowHtml(d) {
   const read = deskReadNote(d, deskOffline);

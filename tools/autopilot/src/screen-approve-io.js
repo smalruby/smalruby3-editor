@@ -16,6 +16,7 @@ const sc = require('./screen-check-io');
 const { startFix } = require('./screen-fix-io');
 const a = require('./release-approve');
 const s = require('./screen-approve');
+const { mergeCheckHeld } = require('./talk-fix-io');
 
 const boardAt = (state) => (state.board && state.board.updatedAt) || 0;
 const rowOf = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
@@ -81,6 +82,8 @@ async function screenMergeCheck(ctx, issue, deps = {}, { auto = false } = {}) {
     const no = (code, message, turn, more) => { ctx.log(`#${issue}: screen merge check refused (${code})`); return { status: 409, body: { error: `refused: ${code}`, code, issue, notNow: true, message, turn, ...more } }; };
     const turn = turnFor(state, issue);
     if (turn.key !== 'approve') return no('not-approve', turn.note || await sc.reopenedText(ctx, issue, null, deps) || NOT_ANSWERED, turn);
+    const held = mergeCheckHeld(state, issue);
+    if (held) return no('talk-waiting', held, turn);
     if (http.inFlight.has(issue)) return no('in-flight', 'いま、ほかの操作を送っています。終わるまで待ってください', turn);
     http.inFlight.add(issue);
     try {

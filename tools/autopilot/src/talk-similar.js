@@ -132,4 +132,4 @@ function afterWrite(revs, { base, own, marker }) {
     return String(revs[0].body).includes(marker) ? { state: 'ok' } : { state: 'redo', base: revs[0].body };
 }
 
-module.exports = { ADD_MARKER, similarRows, seenFacts, readSimilarCheck, addRefusal, appendBlock, afterWrite };
+module.exports = { ADD_MARKER, epicState, similarRows, seenFacts, readSimilarCheck, addRefusal, appendBlock, afterWrite };

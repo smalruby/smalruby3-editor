@@ -33,13 +33,13 @@ const LINE_MAX = 2000;
 const ROWS_MAX = 20;
 const MIN_MS = 60_000;
 
-/** めやすと同時に読む数の既定（settings.json の `talk` で変えられる・D15） */
-const DEFAULT_TALK_LIMITS = Object.freeze({ baseMinutes: 10, perWaitingMinutes: 5, maxMinutes: 60, maxWorkers: 2 });
+/** めやすと同時に読む数の既定（settings.json の `talk` で変えられる・D15）。fixMinutes は、頼んだことが直るまでのめやす（#6274） */
+const DEFAULT_TALK_LIMITS = Object.freeze({ baseMinutes: 10, perWaitingMinutes: 5, maxMinutes: 60, maxWorkers: 2, fixMinutes: 120 });
 
 /**
  * 設定からめやすの分と上限を決める。おかしな値は既定に戻す。
  * @param {object} settings マージ済みの設定
- * @returns {{baseMinutes:number, perWaitingMinutes:number, maxMinutes:number, maxWorkers:number}}
+ * @returns {{baseMinutes:number, perWaitingMinutes:number, maxMinutes:number, maxWorkers:number, fixMinutes:number}}
  */
 function talkLimits(settings) {
     const s = (settings && settings.talk) || {};
@@ -47,7 +47,7 @@ function talkLimits(settings) {
     const num = (k, min) => (typeof s[k] === 'number' && Number.isFinite(s[k]) && s[k] >= min ? s[k] : d[k]);
     return {
         baseMinutes: num('baseMinutes', 1), perWaitingMinutes: num('perWaitingMinutes', 0),
-        maxMinutes: num('maxMinutes', 1), maxWorkers: Math.floor(num('maxWorkers', 1)),
+        maxMinutes: num('maxMinutes', 1), maxWorkers: Math.floor(num('maxWorkers', 1)), fixMinutes: num('fixMinutes', 1),
     };
 }
 
@@ -111,6 +111,8 @@ const pressed = (t) => ({ rev: revOf(t) + 1 });
 
 /** 画面に出す様子。`late` は置かずに時刻から決める（daemon を起動し直しても、書き直さずに正しく出る） */
 function talkPhase(t, now) {
+    // 作業の所で頼んだこと（talk-fix.js）。足す文を見せる・合意を変える・直すのを待つ
+    if (t.state === 'read' && t.fix && !t.picked) return t.fix.add ? 'add' : t.fix.state === 'changes' ? 'changes' : t.fix.error || now > t.fix.etaAt ? 'late' : 'fixing';
     return t.state === 'reading' && (t.error || now > t.etaAt) ? 'late' : t.state;
 }
 

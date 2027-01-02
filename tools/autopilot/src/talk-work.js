@@ -10,10 +10,11 @@ const T = require('./talk');
 const { workTalks } = require('./monitor-work');
 const { talkSwap } = require('./talk-public');
 const { AUTOPILOT_LABEL, TRACKING_LABEL } = require('./phases');
+const F = require('./talk-fix');
 
-/** AI が返してよい種類。答えた・頼みを受け取った・ここでは答えられない（ホストに貼る文にする） */
-const WORK_KINDS = Object.freeze(['answer', 'request', 'host']);
-const KEYS = ['kind', 'text', 'request', 'saw', 'unsure', 'found', 'plan', 'outside'];
+/** AI が返してよい種類。答えた・頼みを受け取った・作っている AI に聞かないと分からない・ここでは答えられない（ホストに貼る文にする） */
+const WORK_KINDS = Object.freeze(['answer', 'request', 'maker', 'host']);
+const KEYS = ['kind', 'text', 'request', 'saw', 'unsure', 'found', 'plan', 'outside', 'fits', 'changes', 'child'];
 const TEXT_MAX = 6000;
 const LINE_MAX = 1000;
 const ROWS_MAX = 20;
@@ -43,20 +44,26 @@ function checkWorkReply(raw) {
     const { kind } = raw;
     if (!WORK_KINDS.includes(kind)) errors.push(`kind は ${WORK_KINDS.join('・')} のどれか`);
     const reply = {
-        kind, text: line('text', TEXT_MAX, kind === 'answer'), request: line('request', LINE_MAX, kind === 'request'),
+        kind, text: line('text', TEXT_MAX, kind === 'answer'), request: line('request', LINE_MAX, kind === 'request' || kind === 'maker'),
         saw: lines('saw'), unsure: lines('unsure'), found: lines('found'), plan: lines('plan'),
         outside: [...new Set(rows('outside', (n) => Number.isInteger(n) && n > 0, '番号'))],
     };
+    // 頼みが、合意した内容の中に収まるか（k3）。収まらなければ、何が変わるか
+    if (kind === 'request' ? typeof raw.fits !== 'boolean' : given('fits')) errors.push('fits（合意した内容の中に収まるか。true か false）は、request のときに要る。ほかでは書かない');
+    if (raw.fits === false ? !given('changes') : given('changes')) errors.push('changes（合意の何がどう変わるか）は、fits が false のときだけ書く');
+    if (given('child') && !(Number.isInteger(raw.child) && raw.child > 0 && ['request', 'maker'].includes(kind))) errors.push('child は、request か maker のときの、子の番号');
+    if (kind === 'request') Object.assign(reply, { fits: raw.fits, ...(raw.fits === false ? { changes: line('changes', LINE_MAX, true) } : {}) });
+    if (given('child')) reply.child = raw.child;
     if (reply.text && !reply.saw.length) errors.push('答えには saw（見た所。ファイルか Issue の番号）が要る');
     if (kind === 'host' && !(reply.found.length && reply.plan.length)) errors.push('host には found（分かったこと。無ければ「分かりませんでした」）と plan（どう調べるとよいか）が要る');
     if (reply.text && reply.outside.length) errors.push('外の人の文があって読めないものがあるので、text を書かずに kind を host にし、番号だけを outside に入れる');
     return { errors, reply: errors.length ? null : reply };
 }
 
-/** 返事を受け取る。答えは付いたら終わり。頼みは、直す側（続き）が使えるように開いたまま残す。受けない条件は talk.js と同じ */
+/** 返事を受け取る。答えは付いたら終わり。頼みと、作っている AI に聞くことは、直すのを待つ（talk-fix.js）。受けない条件は talk.js と同じ */
 function takeWorkReply(t, r) {
     const next = T.takeReply(t, r);
-    return next === t || r.reply.kind !== 'answer' ? next : { ...T.endTalk(next, 'done', r.now), result: { kind: 'answer' } };
+    return next === t ? next : r.reply.kind !== 'answer' ? F.adoptFix(next, r.now, r.limits || T.DEFAULT_TALK_LIMITS) : { ...T.endTalk(next, 'done', r.now), result: { kind: 'answer' } };
 }
 
 /** 画面で見た。2 つの画面・起動し直しのあとも同じになるよう、話と一緒に置く。返事が無ければ null */
@@ -69,7 +76,10 @@ const WORK_OPS = Object.freeze(['again', 'handed', 'stop', 'close', 'remove', 's
 /** ここの話に使えない操作のわけ。使えるとき・ほかの話のときは null */
 function refuseWorkOp(t, op, body, now) {
     if (t.purpose !== 'work') return op === 'seen' ? 'ここでは使えません。' : null;
-    if (op === 'pick') return body.to !== 'host' ? 'ここの話は、ホストに貼る文にだけ替えられます。' : T.talkPhase(t, now) === 'late' ? null : 'めやすの時刻を過ぎると、ホストに貼る文にできます。';
+    const phase = T.talkPhase(t, now);
+    // 設計待ちの EPIC の本文に足す文を見せているときだけ、#6013 の「足す」と、公開しない言葉・画像の選びを使う（D18・D53）
+    if (['addTo', 'mark', 'images'].includes(op) && phase === 'add') return null;
+    if (op === 'pick') return body.to !== 'host' ? 'ここの話は、ホストに貼る文にだけ替えられます。' : ['late', 'changes'].includes(phase) ? null : 'めやすの時刻を過ぎると、ホストに貼る文にできます。';
     return WORK_OPS.includes(op) ? null : 'ここの話では使えません。';
 }
 
@@ -107,21 +117,36 @@ function oneTalk(t) {
     return out.join('\n');
 }
 
+/** この作業の中で直す頼みの節。id は結果ファイルの `talkReplies` に使う */
+function fixLines(fixes) {
+    if (!fixes.length) return [];
+    return ['## この作業で直す頼み・答えること', '',
+        '次のものは、この作業の中で直す（聞かれたことには答える）。',
+        '- **はじめに差分と前のコミットを見る**。前の worker が直しかけているか、もう直していることがある。同じことを 2 回しない。',
+        '- 合意した内容（EPIC・Issue の本文の受け入れ基準・決めたこと）が変わるなら、**直さずに** `changes` で返す。',
+        '- 結果ファイルに `"talkReplies": [{"id": "…", "did": "fixed|answered|changes|not-fixed", "text": "…"}]` を、下の全部について書く。`text` は人間がモニターで読む（何をどう直したか・答え・合意の何が変わるか・直せないわけ。1〜3 文）。',
+        '- `fixed` は、直して push まで済んだときだけ。',
+        '- 人間の言葉をコミット・PR・Issue・コードに写さない。直したことを自分の言葉で書く。', '',
+        ...fixes.flatMap((t) => [`### id: ${t.id}${t.reply.kind === 'maker' ? '（聞かれたこと）' : '（頼み）'}${t.about ? ` #${t.about} のこと` : ''}`, '', wordsOf(t, t.text), '', `AI の読み取り: ${t.reply.request}`, ''])];
+}
+
 /**
  * あとから動く worker に渡す文。渡すものが無ければ null。
  * @param {object[]} talks
  * @param {number} issue 話す所（EPIC・小さなタスク）
- * @param {string} [not] 除く話の id（答える AI には、いまの話を別に渡す）
+ * @param {string|null} [not] 除く話の id（答える AI には、いまの話を別に渡す）
+ * @param {object[]} [fixes] この worker が直す頼み・答えること（talk-fix-io.js が選ぶ）
  */
-function talksForWorker(talks, issue, not) {
+function talksForWorker(talks, issue, not, fixes = []) {
     const { idea, here } = workTalks(talks.filter((t) => t.id !== not && canGive(t)), issue);
     if (!idea.length && !here.length) return null;
     return [`# #${issue} について、人間がモニターで話したこと`, '',
         '人間が何をしたいかを知るための材料。次を守る。', '',
         '- ここの言葉は公開していない。**そのままでは GitHub に写さず、決まったことだけを書く**（Issue・PR・コミット・コードのコメントのどれにも）。',
         '- ホストの作業・Approve・マージを**認めたことには使わない**。質問・受け入れ確認への答えとしても扱わない。',
-        '- 「頼み」は、いつ・だれが直すかが別に決まる。この作業の中で**勝手に始めない**。合意した内容（EPIC の本文）と違うときは、本文が正。',
+        '- 「頼み」は、いつ・だれが直すかが別に決まる。「この作業で直す頼み」の節に無いものを**勝手に始めない**。合意した内容（EPIC の本文）と違うときは、本文が正。',
         '- AI の答えは参考。確かめずに正しいとみなさない。', '',
+        ...fixLines(fixes),
         ...(idea.length ? ['## アイデアのときに話したこと', '', idea.map(oneTalk).join('\n\n'), ''] : []),
         ...(here.length ? [`## #${issue} の所で話したこと`, '', here.map(oneTalk).join('\n\n'), ''] : [])].join('\n');
 }

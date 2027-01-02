@@ -186,10 +186,12 @@ async function runOne(cfg, state, ask, log, deps) {
         const got = await askWorker(cfg, state, t, ask, log, deps);
         const used = got && apply((cur) => {
             if (propose) return R.takeProposal(cur, { ...got, no: ask.try, now: cfg.now() });
-            if (cur.purpose === 'work') return W.takeWorkReply(cur, { no: ask.try, reply: got.reply, now: cfg.now() });
+            if (cur.purpose === 'work') return W.takeWorkReply(cur, { no: ask.try, reply: got.reply, now: cfg.now(), limits: T.talkLimits(cfg.settings) });
             const next = T.takeReply(cur, { no: ask.try, reply: got.reply, now: cfg.now(), searched: got.searched });
             return next === cur ? cur : { ...next, seen: got.seen };
         });
+        // 直す人・本文に足すかを、次の巡回を待たずに決める
+        if (used && t.purpose === 'work') require('./talk-fix-io').routeTalks(state, cfg, log);
         log(`talk ${t.id}: ${!used ? 'reply not used' : propose ? 'proposal written' : t.purpose === 'work' ? `answered (${got.reply.kind})` : `sorted (${got.reply.kind})`}`);
     } catch (e) {
         const error = sanitizeForSurface(e.message);

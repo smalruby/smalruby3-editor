@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const talkIo = require('./talk-io');
 const W = require('./talk-work');
+const { giveFixes } = require('./talk-fix-io');
 
 /** 聞く・頼む。断るときは何も置かない（画面が、書いた言葉を残す） */
 async function askWork(ctx, body, deps = {}) {
@@ -39,11 +40,13 @@ const fileFor = (cwd, issue) => path.join(cwd, 'tmp', `autopilot-talks-${issue}.
 /**
  * その Issue（子なら親の EPIC）の所の話とアイデアの話を、worker の作業場所に置く。渡すものが無ければ、前のものを消して null。
  * 終わったら呼び出し側が消す（人間が消した話の写しを残さないため）。
+ * @param {{phase?:string, log?:Function}} [o] phase が直す段（talk-fix.js の FIX_PHASES）なら、直すのを待つ頼みも渡す（#6274）
  * @returns {string|null}
  */
-function deliverTalks(state, issue, cwd) {
+function deliverTalks(state, issue, cwd, { phase, log } = {}) {
     const file = fileFor(cwd, issue);
-    const text = state.talkStore ? W.talksForWorker(state.talkStore.list(), talkIo.placeOf(state, issue).issue) : null;
+    const fixes = giveFixes(state, issue, phase, log);
+    const text = state.talkStore ? W.talksForWorker(state.talkStore.list(), talkIo.placeOf(state, issue).issue, null, fixes) : null;
     if (!text) { fs.rmSync(file, { force: true }); return null; }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text, { mode: 0o600 });

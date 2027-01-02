@@ -20,6 +20,7 @@ const { splitTalks, familyOf } = require('./talk-split');
 const R = require('./talk-propose');
 const { hostPasteOf } = require('./talk-host');
 const W = require('./talk-work');
+const { askFixAgain } = require('./talk-fix');
 const { workPlace, workTalks, workUnseen } = require('./monitor-work');
 
 const IMAGE_BYTES_MAX = 5 * 1024 * 1024;
@@ -89,6 +90,8 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
 const nearOf = (t, state) => similarRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list() });
 /** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文、family・after… は、いっしょに分けたもの */
 const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
+    // 設計待ちの EPIC の本文に足す文。画面が見せ、押したときに同じ文かを確かめる（D18）
+    ...(T.talkPhase(t, cfg.now()) === 'add' ? { addText: additionOf(t, cfg).body } : {}),
     ...(t.proposal ? { proposal: { ...t.proposal, phase: T.talkPhase(t.proposal, cfg.now()) } } : {}) });
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
 const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });
@@ -241,7 +244,7 @@ function talkOnce({ cfg, state, log }, op, body, as = {}) {
         const next = P.chooseImage(t, body.n, body.on);
         return next ? save(next, [], '保存できませんでした。もう一度押してください。') : no(400, 'bad image', 'その画像は選べません。');
     }
-    const next = R.againProposal(t, others()) || T.askAgain(t, others());
+    const next = askFixAgain(t, now, limits) || R.againProposal(t, others()) || T.askAgain(t, others());
     return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : changed();
 
     /** 分けたものを全部置いてから、もとのものを閉じる。途中で書けなければ、置いた分を消して、分ける前に戻す */
