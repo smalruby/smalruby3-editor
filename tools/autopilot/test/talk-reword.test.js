@@ -111,6 +111,8 @@ test('見分ける AI・答える AI・案を書く AI に渡す材料も、言�
     const cases = [
         [talk({ purpose: 'idea', issue: 7 }), ['言葉', '聞いたの', '答え', '題']],
         [talk({ issue: 7 }), ['言葉', '聞いたの', '答え']],
+        // アイデアの所で聞かれたことに答える AI（talk-inquiry.js）
+        [talk({ purpose: 'idea', issue: 7, inquiry: { ...reading, since: 1 } }, T.checkReply({ kind: 'answer', title: S('題') }).reply), ['言葉', '聞いたの', '答え', '題']],
         [talk({ purpose: 'idea', issue: 7, proposed: 1, proposal: { ...reading, since: 1 } }, small), ['言葉', '聞いたの', '答え', '題', 'だれ']],
     ];
     for (const [t, whats] of cases) {
