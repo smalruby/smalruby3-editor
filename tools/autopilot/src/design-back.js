@@ -103,13 +103,23 @@ const isStale = (rec, now, staleMs) => rec.turn === 'ai' && Boolean(rec.startedA
 
 // ---- GitHub から EPIC を読めない（#6216） ----
 
-/** 読めなかった印か。since ははじめて読めなかった時刻（画面に出す）、from は 2 時間を数えはじめる時刻（［もう一度頼む］で数え直す）、last は最後に試して読めなかった時刻 */
+/** 読めなかった印か。since ははじめて読めなかった時刻（画面に出す）、from は 2 時間を数えはじめる時刻（［もう一度頼む］で数え直し、試していない時間の分は後ろへずらす）、last は最後に試して読めなかった時刻 */
 const isUnread = (u) => Boolean(u) && [u.since, u.from, u.last].every(Number.isFinite);
 
-/** AI を始める前に、本文か書き手を GitHub で読めなかった。待っている番・回・失敗の数は変えない（D9） */
+/** 続けて試していたとみなす、前の回からの間。巡回が長引いた回も数えるよう、巡回の間隔の 2 倍で、短くても 10 分 */
+const unreadGapMs = (intervalMs) => Math.max(10 * 60_000, 2 * (Number(intervalMs) || 0));
+
+/**
+ * AI を始める前に、本文か書き手を GitHub で読めなかった。待っている番・回・失敗の数は変えない（D9）。
+ * 前の回から ev.gapMs より長く空いていたら、試していない時間があったとみなし、越えた分だけ from を後ろへずらして数えない（#6228）。
+ */
 function unreadStep(rec, ev) {
     if (rec.rest || rec.turn !== 'ai' || rec.startedAt || ev.run !== rec.run) return { why: '始めるのを待っている回ではない' };
-    return { rec: { ...rec, unread: { since: ev.at, from: ev.at, ...rec.unread, last: ev.at } } };
+    const u = rec.unread;
+    if (!u) return { rec: { ...rec, unread: { since: ev.at, from: ev.at, last: ev.at } } };
+    // ［もう一度頼む］で数え直したあとは、頼んだ時刻からの間を見る
+    const idle = Math.max(0, ev.at - Math.max(u.from, u.last) - ev.gapMs);
+    return { rec: { ...rec, unread: { since: u.since, from: u.from + idle, last: ev.at } } };
 }
 
 /** 読めるようになったが、AI の枠が空いていないので始めない。待っているわけが変わるので、印だけを消す */
@@ -130,7 +140,7 @@ function dropUnread(rec) {
 
 /** いま読めずに待っているか。ホストで続ける EPIC は読みに行かないので、入れない */
 const unreadOf = (rec, o) => (!o.hostOnly && rec.turn === 'ai' && !rec.startedAt && rec.unread) || null;
-/** 読めないまま長くたったか。試して読めなかった時刻までを数える（一時停止中・ほかの設計が動いているあいだ・daemon が止まっていたあいだは、試していない） */
+/** 読めないまま長くたったか。試して読めなかった時刻までを数える。一時停止中・ほかの設計が動いているあいだ・daemon が止まっていたあいだは試していないので、last が進まず、次に試したときに unreadStep が from をずらす */
 const isUnreadLong = (rec, o) => { const u = unreadOf(rec, o); return Boolean(u) && !o.paused && u.last - u.from > o.staleMs; };
 /** 人間の番に出して［もう一度頼む］を押せるようにするか（動いていない・読めない） */
 const isStuck = (rec, o) => isStale(rec, o.now, o.staleMs) || isUnreadLong(rec, o);
@@ -173,4 +183,4 @@ function continueAsk(rec, stages) {
         detail: [`EPIC #${rec.epic}「${rec.title}」。いまの段は「${label}」。設計の進め方は .claude/skills/epic-design/SKILL.md。`, ...(said.length ? ['ここまでの人間の答え:', ...said] : [])].join('\n') };
 }
 
-module.exports = { HOST_AFTER_STALLS, CLOSED_KEEP_MS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, isUnread, unreadStep, readableStep, dropUnread, isStuck, unreadNote, stallStep, historyView, continueAsk };
+module.exports = { HOST_AFTER_STALLS, CLOSED_KEEP_MS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, isUnread, unreadGapMs, unreadStep, readableStep, dropUnread, isStuck, unreadNote, stallStep, historyView, continueAsk };
