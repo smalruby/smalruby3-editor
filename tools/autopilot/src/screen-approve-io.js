@@ -39,22 +39,24 @@ async function settle(ctx, issue, io, deps, readPr) {
     }
     const head = pull.headSha;
     const row = (item.prs || []).find((p) => p.number === pr) || {};
-    const span = `${shortVersion(row.head || sort.shot)} → ${shortVersion(head)}`;
+    // もとの版は、比べた相手から書く。行の版は、板が先に読み直すと、いまの版と同じになっている（#6193）
+    const changed = (from) => `版が変わりました（${shortVersion(from)} → ${shortVersion(head)}）。`;
     const ids = await sc.movedPoints(ctx, { pr, sort, from: sort.shot, head }, deps);
     if (ids.length || sc.needsLook(state, { pr, sort, head })) {
         // 直している途中の版。終わると、板の見張りが引き取る（いま番を移すと、終わった worker が AI Status を戻してしまう）
-        if (state.running && state.running.has(issue)) return { stop: { code: 'version-changed', turn: now, message: `版が変わりました（${span}）。AI が直しているところです。終わるまで待ってください。`, version: shortVersion(head) } };
+        if (state.running && state.running.has(issue)) return { stop: { code: 'version-changed', turn: now, message: `${changed(sort.shot)}AI が直しているところです。終わるまで待ってください。`, version: shortVersion(head) } };
         await sc.startShoot(ctx, item, { pr, sort, head, ids }, deps);
         return { stop: { code: 'version-changed', turn: turnFor(state, issue), version: shortVersion(head),
-            message: `版が変わりました（${span}）。${ids.length ? `${ids.join('・')} に関わるので、AI が画面を撮り直します。もう一度見てもらいます。` : '見る点には関わりませんが、AI が確かめます。済むと「認める」に戻ります。'}` } };
+            message: `${changed(sort.shot)}${ids.length ? `${ids.join('・')} に関わるので、AI が画面を撮り直します。もう一度見てもらいます。` : '見る点には関わりませんが、AI が確かめます。済むと「認める」に戻ります。'}` } };
     }
     const plan = await sc.planFor(cfg, comments, sort.points, head, deps);
     item.screenSort = { ...sort, check: checkView(plan, sort) };
     const turn = turnFor(state, issue);
     if (plan.state !== 'ok') return { stop: { code: 'not-approve', turn, message: turn.note || '見る点が新しくなっています。確認の画面を開いて、答えてください。' } };
     if (row.head && !sameVersion(row.head, head)) {
+        const message = `${changed(row.head)}行を新しくしました。もう一度押すと開きます。`;
         row.head = head;
-        return { stop: { code: 'version-changed', turn, message: `版が変わりました（${span}）。行を新しくしました。もう一度押すと開きます。`, version: shortVersion(head) } };
+        return { stop: { code: 'version-changed', turn, message, version: shortVersion(head) } };
     }
     return { pr, head, pull, comments, meta, item: rowOf(state, issue), plan, turn };
 }
