@@ -11,6 +11,7 @@ const {
 const { refreshBoardAndProjectTrackers } = require('../src/daemon');
 const rc = require('../src/release-check');
 const { TRACKING_LABEL } = require('../src/phases');
+const { withoutComments } = require('./helpers/page-script');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const cfg = { repo: 'o/r', projectId: 'P', fields: {}, assignee: 'takaokouji' };
@@ -278,7 +279,7 @@ test('postReleasePageAnswer: 確認ページに出ていた決定待ちの題を
     };
     assert.equal((await postReleasePageAnswer({ cfg }, { issue: 10, answer }, deps)).action, 'post');
     assert.deepEqual(rc.parseReleaseReview(posted[0]).shownDecisions, ['添字', '色'], '答えていない「色」も残す');
-    assert.doesNotMatch(posted[0].split(/<!--[\s\S]*?-->/).join('\n'), /色/, '人間向けの本文には出さない');
+    assert.doesNotMatch(withoutComments(posted[0]), /色/, '人間向けの本文には出さない');
 });
 
 test('postReleasePageAnswer: 下書き・ほかの round・形の悪い答えは書かない', async () => {
@@ -396,8 +397,8 @@ test('答えを AI に渡すと記録が残り、読み始める前なら取り�
     const state = { board: { items: [item] }, running: new Map() };
     const ctx = { cfg, state, log: () => {}, now: () => 1000 };
     const deps = {
-        botToken: async () => 't', readToken: async () => 'r', getIssueLabels: async () => ['🙋 HITL'], findPrForIssue: async () => null,
-        editLabels: async (_r, _n, _k, e) => { edits.push(e); }, postIssueComment: async (_r, _n, body) => { posted.push(body); },
+        botToken: async () => 't', readToken: async () => 'r', getIssueMeta: async () => ({ state: 'OPEN', labels: ['🙋 HITL'] }), findPrForIssue: async () => null,
+        listIssueComments: async () => [], editLabels: async (_r, _n, _k, e) => { edits.push(e); }, postIssueComment: async (_r, _n, body) => { posted.push(body); },
     };
     assert.equal((await delegateOnce(ctx, { issue: 10 }, deps)).status, 200);
     assert.match(posted[0], /^<!-- autopilot-release-handover state=sent -->/);

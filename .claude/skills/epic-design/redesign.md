@@ -52,7 +52,7 @@
 
 ## 6. 古いものを片づける
 
-人間が「autopilot に渡してよい」と答え、新しい EPIC が `epic-verify check` を通ってから行う。
+新しい EPIC が `epic-verify check` を通り、autopilot に渡したあとに行う。
 
 | もの | すること |
 |---|---|

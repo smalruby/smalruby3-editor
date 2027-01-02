@@ -11,6 +11,7 @@ const {
 } = require('../src/current-status');
 const job = require('../src/current-status-job');
 const { buildStatusMaterial } = require('../src/epic-summary');
+const { scriptOf } = require('./helpers/page-script');
 
 const URL1 = 'https://claude.ai/artifact/AbC123';
 const URL2 = 'https://claude.ai/code/artifact/0f1e-22';
@@ -91,7 +92,7 @@ test('テンプレート: 印を 1 つ持ち、artifact の決まり（タイト
     assert.match(t, /body \{[^}]*background: var\(--bg\)/);
     // 描画したページのスクリプトが文法として正しい
     const html = renderCurrentStatusHtml(t, draftDataFromMaterial(MATERIAL));
-    const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+    const script = scriptOf(html);
     // eslint-disable-next-line no-new-func
     assert.doesNotThrow(() => new Function(script.replace('render(DATA);', '')));
 });

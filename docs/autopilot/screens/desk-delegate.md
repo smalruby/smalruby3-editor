@@ -42,6 +42,27 @@
 🙋 の外れたまだ分解していない EPIC（Backlog・Kind=EPIC・Discussing でない）も入る（人間の番のため）。
 🙋 の無い Backlog の Issue は人間の番ではないので `humanWait` に入れない（作業机は items から拾う。次の節）。
 
+## 設計がまだの EPIC は始めない
+
+EPIC の本文に `合意:` の行が無いあいだは、その EPIC と子を、モニターから始められない。設計を飛ばして分解・実装が始まるのを防ぐ。
+
+- **見分け方**: daemon が板の 1 件ごとに `designBlock`（設計がまだの EPIC の番号）を載せる。子は、いちばん近い親の EPIC で決める。
+  本文を読めていない EPIC も、始めさせない側に倒す（`epic-design-gate.js` の `designBlocks`）。
+- **画面**: 作業机・EPIC の流れ・Issues の表・⋯ のメニューのどこにも、始めるボタンを出さない。
+- **口**: 押したときに GitHub の本文を読み直して決める（板が古くても、いまの本文に従う）。
+
+  | 口 | 設計がまだのとき |
+  |---|---|
+  | `POST /delegate` | 409 `undesigned`。何も書かない |
+  | `POST /answer`（先へ進める） | 答えは Issue に書く。🙋 は外さず、始めない（応答の `held`） |
+  | `POST /inject` | 始める段（triage・discuss・understand・decompose・implement）は 409 `undesigned`。本文を読めなければ 502 |
+
+- 相談中（Discussing）の EPIC も始めない。承認されると、そのまま分解・実装が始まるため。
+- もう始まっている子の続き（レビューの直しなど）は止めない。
+- **閉じた EPIC の残りの子**は止めない（閉じた EPIC は、設計を待っていない）。その上に設計がまだの EPIC があれば、そちらで止める。
+- **合意ずみで、もう進んでいる EPIC** に `POST /delegate` で頼んだときは、何も変えずに 200（`unchanged: true`）で知らせる。
+- 人間が GitHub で Status や 🙋 を動かして始める道は変えていない。
+
 ## AI に始めてもらう（Backlog の Issue を Sprint Backlog へ）
 
 triage が「いまは進めない（Scope: Backlog）」と判断した Issue は、🙋 の無い Backlog に置かれる。人間が「始めてよい」と
@@ -55,7 +76,7 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
   （`forYouModel` の `start`）。
 - **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🧭 でない・作業中でない）には
   「**✨ AI に始めてもらう（Sprint Backlog へ）**」を出す。🙋 の有無は問わない。
-- **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、これまでどおり「人間の作業」の欄に
+- **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、作業机に札「人間の作業」の行で
   「Issue を開く」で出す。⋯ の「AI に始めてもらう」を押すと、すぐには送らず、作業机のその行に「これを行います: 人間が行う作業
   #N を AI に渡す…」と出して確かめ、「AI に渡す」を押したときだけ `confirmHumanWork: true` を付けて送る
   （`data-testid="inbox-handover-confirm"`。ブラウザの confirm は使わない）。確かめの無い送信は daemon が 409 `human-work` で断る。
@@ -63,6 +84,8 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
 断ったときは、daemon のログに `#N: delegate refused (<code>): <理由>` を 1 行残し、応答の `message` に
 何をすればよいかを日本語で返す（`phases.js` の `delegateRefusalMessage`）。モニターのトーストはこの文を出す
 （例:「🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください」）。
+押したときは、先に GitHub のその 1 件を読み直す。人間が GitHub でもう閉じた・🙋 を外したものなら、頼まずに、そう伝えて行を直す
+（`delegateStaleCode`。失敗の一覧には載せない）。
 
 ## 「AI に直してもらう」で指摘を見て指示を書く（Review / DoD）
 

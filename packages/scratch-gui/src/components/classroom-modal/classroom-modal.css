@@ -5171,6 +5171,8 @@ $seat-tile-min: 36px;
     position: sticky;
     bottom: 0;
     z-index: 1;
+    /* No room above it, so that the form still fits 1300x600 with the conditions of an AI open (EPIC #5707) */
+    margin-top: 0;
     padding: 0.5rem 0;
     background: white;
     box-shadow: 0 -0.5rem 0.5rem -0.5rem hsla(0, 0%, 0%, 0.15);
@@ -5962,6 +5964,7 @@ $seat-tile-min: 36px;
     cursor: pointer;
 }
 
+.topic-chip-remove:disabled,
 .topic-add-button:disabled {
     opacity: 0.5;
     cursor: default;
@@ -6302,6 +6305,12 @@ $seat-tile-min: 36px;
     border: 1px solid hsla(0, 0%, 0%, 0.15);
     border-radius: 0.25rem;
     font-size: 0.9rem;
+}
+
+/* 共同管理者には変えられない欄（一覧を変えられるのは持ち主だけ） */
+.class-settings-co-teachers input:disabled {
+    background-color: $color-disabled;
+    color: $color-disabled-text;
 }
 
 .class-settings-row {

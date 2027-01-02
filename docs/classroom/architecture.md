@@ -284,7 +284,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/{id}/play-share/{shareId}/complete` | 同上 | 確定。`uploadUrl` に PUT したあとに呼ぶ → `{shareId, code, projectName, expiresAt}`。`shareId` が QR に入れる値、`code` が合言葉。ファイルが無ければ 409、出し直した・やめたあとは 404。2 回呼んでも期限は延びない |
 | `DELETE` | `/classrooms/{id}/play-share` | 同上 | 自分が見せているものをやめる（無くても 204）。移った先の課題からでもやめられる |
 | `POST` | `/play/open`・`/play/code/open` | 不要 | `{id}` か `{code}` で開く → `{projectName, expiresAt}` |
-| `POST` | `/play/start`・`/play/code/start` | 不要 | ［はじめる］。同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
+| `POST` | `/play/start`・`/play/code/start` | 不要 | 同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
 
 ### Google Classroom 連携 (ID Token + Access Token)
 
@@ -633,7 +633,7 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 - **1 人が同時に見せられるのは 1 つ**。本体の鍵が人ごとに 1 つなので、出し直すと上書きされる。開くときに、引く行と本体の `shareId` が同じかを見るので、古い QR と合言葉は、行が残っていても開けない。
 - QR の値は 128 ビットの乱数。合言葉は参加コードと同じ 32 種の文字で 8 文字（大文字・全角・空白・ハイフンが入っても読む）。
 - 作品は、提出のバケットの `play/<shareId>/project.sb3`。署名つきの PUT に大きさを入れるので、申告とちがう大きさは S3 が断る。確定で大きさと ETag を記録し、開くたびに ETag が同じかを確かめる。
-- 期限は確定から `PLAY_SHARE_MINUTES` 分（無ければ 60。上限は 1 日）。変え方は [infra のデプロイ経路](../infra-deploy/README.md) の「作品をスマホで開ける時間を変える」。確かめのために、prod のほかでは、出すときの `expiresInSeconds` で短くできる（長くはできない）。
+- 期限は確定から `PLAY_SHARE_MINUTES` 分（無ければ 60。上限は 1 日）。変え方は [運用手順書](operations.md#作品をスマホで見せる時間を変える)、値が Lambda に届くしくみは [infra のデプロイ経路](../infra-deploy/README.md) の「作品をスマホで開ける時間を変える」。確かめのために、prod のほかでは、出すときの `expiresInSeconds` で短くできる（長くはできない）。
 
 **開けなくなるとき**: 開くたびに次を全部読んで確かめる（`isPlayShareOpenable`）。DynamoDB の TTL と S3 の lifecycle は遅れて消えるので、当てにしない。
 

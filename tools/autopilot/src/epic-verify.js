@@ -6,6 +6,7 @@
 // コードの点検で代えて飛ばし、そのまま autopilot に渡した（#5903）。結果の印が無いと分解に進めない形にする。
 // 手順の正は .claude/skills/epic-design/verify.md。I/O は `bin/epic-verify` と `bin/epic-topic` が行う。
 
+const { hasAgreementLine } = require('./epic-design-gate');
 const crypto = require('crypto');
 const { checkEpicStory } = require('./epic-story');
 
@@ -47,7 +48,7 @@ function criteriaDigest(criteria) {
 
 /** 検証の対象か。人間と合意した（分解の承認を聞き直さない）EPIC だけ */
 function needsVerification(body) {
-    return /^合意\s*[:：]/m.test(normalize(body)) && parseCriteria(body).length > 0;
+    return hasAgreementLine(body) && parseCriteria(body).length > 0;
 }
 
 /**

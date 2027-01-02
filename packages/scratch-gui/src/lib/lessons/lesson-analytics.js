@@ -25,6 +25,8 @@ const LESSON_EVENTS = {
     ANSWER_VIEW: 'answer_view',
     OTHER_CHALLENGE: 'other_challenge',
     LESSON_END: 'lesson_end',
+    // 課題バーの［どこがまだ？］を開いた（#5858）。page は「まだ」の印を付けた言葉の番号（taskParts の順・1 から）
+    NOT_YET_VIEW: 'not_yet_view',
     // レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した
     // （lesson-progress.js の lessonSkipOffer）。label・challenge_id は押したときのチャレンジ（「どこでしょう？」）
     LESSON_SKIP: 'lesson_skip',
@@ -248,19 +250,20 @@ const lessonEventToSend = (event) =>
  * @param {?{course: object, lesson: object, challenge: object}} current - いまのチャレンジ（無ければ送らない）。
  * @param {object} [options] - オプション。
  * @param {boolean} [options.fromAssignment] - クラスの課題から開いたか。
+ * @param {number} [options.page] - 番号（1 から。`page` の項目を使うイベントだけ）。
  * @param {boolean} [options.teacherLoggedIn] - 先生がログイン中か（そのときは送らない）。
  * @param {Function} [send] - 送る関数（テスト用。既定は analytics.event）。
  */
 const sendLessonEvent = (
     action,
     current,
-    { fromAssignment = false, teacherLoggedIn = false } = {},
+    { fromAssignment = false, page, teacherLoggedIn = false } = {},
     send = analytics.event,
 ) => {
     const ids = lessonEventIds(current, fromAssignment);
     if (!ids || teacherLoggedIn) return;
     try {
-        send(buildLessonEvent(action, ids));
+        send(buildLessonEvent(action, ids, { page }));
     } catch (_e) {
         // 計測に失敗してもレッスンは止めない
     }

@@ -1,12 +1,12 @@
 # 先生: クラスの設定・このクラスで使う AI
 
 - **前の画面**: [クラス一覧](teacher-class-list.md)のカードの［⚙ 設定］・クラスの中の、ヘッダーの右の［⚙ クラスの設定］（1023px 以下はタブの行）
-- **部品**: `teacher-class-list.jsx`・`class-ai-settings.jsx`・`class-ai-student-preview.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
+- **部品**: `teacher-class-list.jsx`・`class-ai-settings.jsx`・`class-ai-student-preview.jsx`・`class-play-share-setting.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-class-ai-settings-viewport.mjs` と、アーカイブの確認は `verify-classroom-undoable-actions.mjs`
 
 ## クラスの設定
 
-クラスのプロパティは GC 準拠: **クラス名（必須）/ セクション / 年度（必須・現在年度デフォルト）/ 人数（出席番号の数）**。どの入力欄も上に**常に見えるラベル**を出し、プレースホルダーは入力例だけ（「例: 技術」「例: 1組、A コース（なくてもよい）」「例: 40」）。カードの「設定」で編集（名前・年度・セクション・人数・**クラス単位の共同管理者**・**生成AI・ルビティー**・アーカイブ）。設定画面の名前・セクション・年度・人数にも作成と同じラベルが付く。共同管理者の欄の下には「Microsoftのアカウントの先生は、アカウントにメールアドレスが登録されていないと、共同管理者として入れません。」と出す。確認済みのメールが無い Microsoft のアカウントでログインした先生には、クラス一覧の見出しの下でも、共同管理者として入れないことを伝える（`lib/microsoft-verified-email.js`）。表示形式は「%クラス名% %年度%年度 / %セクション%」。**ログアウトはヘッダー右端のアバターメニューの中**。
+クラスのプロパティは GC 準拠: **クラス名（必須）/ セクション / 年度（必須・現在年度デフォルト）/ 人数（出席番号の数）**。どの入力欄も上に**常に見えるラベル**を出し、プレースホルダーは入力例だけ（「例: 技術」「例: 1組、A コース（なくてもよい）」「例: 40」）。カードの「設定」で編集（名前・年度・セクション・人数・**クラス単位の共同管理者**・**生成AI・ルビティー**・**作品をスマホで見せる**・アーカイブ）。設定画面の名前・セクション・年度・人数にも作成と同じラベルが付く。共同管理者の欄の下には「Microsoftのアカウントの先生は、アカウントにメールアドレスが登録されていないと、共同管理者として入れません。」と出す。**共同管理者の一覧を変えられるのは、クラスの持ち主だけ**。共同管理者がひらくと、一覧のメールは見えるが、入力欄・［追加］・外す × は押せない。ほかの設定は保存できる（保存のとき、共同管理者の一覧は送らない）。確認済みのメールが無い Microsoft のアカウントでログインした先生には、クラス一覧の見出しの下でも、共同管理者として入れないことを伝える（`lib/microsoft-verified-email.js`）。表示形式は「%クラス名% %年度%年度 / %セクション%」。**ログアウトはヘッダー右端のアバターメニューの中**。
 
 ![クラス設定のアーカイブ確認](../screenshots/0215-class-archive-confirm.png)
 
@@ -122,3 +122,17 @@
 | `classroom-class-ai-preview-rubytee` | span | 見本の顔のパネルの［ルビティーにまかせる］（生成AI を使うときだけ。`data-on="true/false"`。オフは薄く表示） |
 | `classroom-class-ai-preview-rubytee-off` | p | 生成AI を使い、ルビティーがオフのときの説明 |
 | `classroom-class-ai-preview-rubytee-no-genai` | p | 生成AI を使わず、ルビティーがオンのときの説明（ルビティーは顔のパネルから使う） |
+
+## 作品をスマホで見せる
+
+「このクラスで使う AI」の枠の下に、スイッチ［作品をスマホで見せる］の枠がある。はじめは切（この設定より前に作ったクラスも切）。
+入にすると、生徒と、生徒の作品を開いた先生の「ファイル」メニューに［作品をスマホで見せる…］が出る。保存は、ほかの項目と同じ［保存］で行い、変えたときだけ API に `playShare: {enabled}` を送る。
+切にして保存すると、出ている QR コードと合言葉は、すぐに開けなくなる。もう一度入にしても、前のものは開けない。
+生徒の画面にいつ届くか・出したあとの動きは [`docs/play/README.md`](../../play/README.md) の「見せる」。
+
+![「作品をスマホで見せる」を入にしたところ（未保存）](../../play/screenshots/0305-class-settings-1300x600.png)
+
+| data-testid | 要素 | 説明 |
+|---|---|---|
+| `classroom-class-play-share` | button (`role="switch"`) | ［作品をスマホで見せる］の入・切 |
+| `classroom-class-play-share-unsaved` | span | 「未保存」の印（保存済みの値から変わったときだけ） |

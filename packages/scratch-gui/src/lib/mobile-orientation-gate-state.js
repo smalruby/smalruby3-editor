@@ -87,4 +87,4 @@ const useOrientationGate = () => {
     return { shown: isPortrait && !dismissed, dismiss };
 };
 
-export { DISMISS_STORAGE_KEY, useOrientationGate };
+export { DISMISS_STORAGE_KEY, useOrientationGate, usePortraitOrientation };

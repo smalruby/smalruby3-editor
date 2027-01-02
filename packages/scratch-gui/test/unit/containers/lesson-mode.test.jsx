@@ -1443,3 +1443,38 @@ describe('LessonMode container: a review outside the assignment (#2300)', () => 
         expect(queryByTestId('lesson-task-bar-hint')).toBeNull();
     });
 });
+
+describe('［どこがまだ？］（#5858）', () => {
+    const props = (extra = {}) => ({
+        ...baseProps(),
+        current: findChallenge('blocks-l1-click-say'),
+        hint: { visible: true, index: 2, stepIndex: 2, count: 9, step: {} },
+        notYetOffered: true,
+        taskPartsDone: [true, true, false, false],
+        ...extra,
+    });
+
+    test('is on the bar only after the student ran it in vain', () => {
+        const { queryByTestId, rerender } = renderLessonMode(props({ notYetOffered: false }));
+        expect(queryByTestId('lesson-task-bar-not-yet')).not.toBeInTheDocument();
+        rerender(props());
+        expect(queryByTestId('lesson-task-bar-not-yet')).toBeInTheDocument();
+    });
+
+    test('makes the hint small, and sends which phrase was marked', () => {
+        const { event } = analytics;
+        event.mockClear();
+        const all = props();
+        const { getByTestId } = renderLessonMode(all);
+        fireEvent.click(getByTestId('lesson-task-bar-not-yet'));
+        expect(all.onHideHint).toHaveBeenCalledTimes(1);
+        expect(event).toHaveBeenCalledTimes(1);
+        expect(event).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: 'not_yet_view',
+                challenge_id: 'blocks-l1-click-say',
+                page: 3,
+            }),
+        );
+    });
+});
