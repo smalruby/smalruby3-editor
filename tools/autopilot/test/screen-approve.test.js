@@ -2,6 +2,7 @@
 // 小さな PR の「認める」: 全部［よい］のあと、GitHub を開くまで・［まだ出さない］・見ないままのマージ（#6120・EPIC #6034 の C3）。
 const { test } = require('node:test');
 const assert = require('node:assert');
+const { Readable } = require('node:stream');
 const { world, own, ok, ng, CI, A, B, V, BOT } = require('./helpers/screen-world');
 const { humanAction } = require('../src/human-action');
 const { deskWords } = require('../src/monitor-desk');
@@ -13,6 +14,7 @@ const { phaseForItem } = require('../src/phases');
 const { finishedView, smallModel } = require('../src/monitor-finished');
 const { publicFinished, applyDeploys } = require('../src/finished');
 const { trackFinished } = require('../src/finished-io');
+const { handleReleaseCheckHttp } = require('../src/release-check-http');
 const { runCiFix } = require('../src/screen-fix-io');
 const { fixScreenPr, dispatchResolveConflict, delegateHttpContext } = require('../src/daemon');
 const { run: releasePlan } = require('../bin/release-plan');
@@ -156,6 +158,99 @@ test('行の版だけが古いときの文は、行の版から書く。もう�
     const r = await w.check();
     assert.strictEqual(r.body.message, '版が変わりました（ccccccc → ddddddd）。行を新しくしました。もう一度押すと開きます。');
     assert.strictEqual((await w.check()).status, 200);
+});
+
+/** 行の版だけが古い「認める」。いまの版 d は、もう AI が確かめてある */
+const oldRow = async () => {
+    const w = world();
+    await w.approve();
+    w.head = V('d');
+    w.diff['b>d'] = own('docs/a.md');
+    w.row.prs[0].head = V('c');
+    w.state.screenShoots = new Map([[9, sha('d')]]);
+    return w;
+};
+
+test('行の版だけが古いときに［まだ出さない］を送ると、もう一度押すと届くと書く。開くとは書かない（#6214）', async () => {
+    const w = await oldRow();
+    const r = await w.notYet('まだ');
+    assert.strictEqual(r.body.code, 'version-changed');
+    assert.strictEqual(r.body.message, '送りませんでした。版が変わりました（ccccccc → ddddddd）。行を新しくしました。もう一度押すと、AI に届きます。書いた理由は残っています。');
+    assert.strictEqual((await w.notYet('まだ')).status, 200);
+});
+
+test('自動の確かめは、行の版だけが古いなら、行を新しくして続ける。画面を開いて待つだけで押せる（#6214）', async () => {
+    const w = await oldRow();
+    const r = await w.auto();
+    assert.deepStrictEqual([r.status, r.body.version], [200, sha('d')], JSON.stringify(r.body));
+    assert.strictEqual(w.row.prs[0].head, V('d'));
+
+    // 見る点に関わる版では、自動でも開けるようにしない
+    const x = world();
+    await x.approve();
+    x.head = V('c');
+    x.diff['b>c'] = own(B);
+    assert.deepStrictEqual([(await x.auto()).body.code, key(x)], ['version-changed', 'shooting']);
+});
+
+test('自動の印は、daemon の口（merge-check の auto=1）から届く（#6214）', async () => {
+    const ask = async (query) => {
+        const w = await oldRow();
+        const req = Readable.from([Buffer.from('{}')]);
+        req.method = 'POST';
+        return new Promise((done) => {
+            let code;
+            handleReleaseCheckHttp(req, { writeHead: (c) => { code = c; }, end: () => done(code) }, new URL(`http://x/release-check/merge-check?issue=7${query}`), { ...w.ctx, deps: w.deps });
+        });
+    };
+    assert.deepStrictEqual([await ask('&auto=1'), await ask('')], [200, 409]);
+});
+
+test('自動の確かめが、作業机の行で押した確かめと重なっても、「もう一度押すと」で止まらない（#6214）', async () => {
+    const w = await oldRow();
+    const [pressed, auto] = await Promise.all([w.check(), w.auto()]);
+    assert.match(pressed.body.message, /もう一度押すと開きます/);
+    assert.strictEqual(auto.status, 200, JSON.stringify(auto.body));
+});
+
+test('一時停止中に、板が見る点に関わる版を読んだあと: 答え直しになる訳を書く。答えていなければ、いまの文のまま（#6214）', async () => {
+    const why = '版が変わりました（bbbbbbb → ccccccc）。R2 に関わるので、もう一度見てもらいます。';
+    const w = world();
+    await w.approve();
+    w.state.paused = true;
+    w.head = V('c');
+    w.diff['b>c'] = own(B);
+    await w.board();
+    assert.strictEqual(key(w), 'screen');
+    assert.strictEqual((await w.check()).body.message, why);
+    assert.strictEqual((await w.notYet('まだ')).body.message, `送りませんでした。${why}書いた理由は残っています。`);
+    assert.strictEqual(w.labels.length, 1, '何も始めない');
+
+    // 確かめているあいだに、板が新しい版を読んだ
+    const x = world();
+    await x.approve();
+    x.head = V('c');
+    x.diff['b>c'] = own(B);
+    const meta = x.deps.getIssueMeta;
+    x.deps.getIssueMeta = async (...a) => { await x.board(); return meta(...a); };
+    assert.strictEqual((await x.check()).body.message, why);
+
+    const none = 'まだ、画面の確認に答えていません。';
+    const y = world();
+    await y.board();
+    assert.strictEqual((await y.check()).body.message, none);
+    y.head = V('c');
+    y.diff['b>c'] = own(B);
+    await y.board();
+    assert.strictEqual((await y.check()).body.message, none, '答える前に版が変わった');
+    // ［気になる］を直したあとの、もう一度見る番。その回には、まだ答えていない
+    const z = world();
+    await z.board();
+    await z.send({ R1: ok, R2: ng('あ') });
+    z.diff['b>c'] = own(B);
+    z.reply(1, { id: 'R2', kind: 'fix', pr: 9, text: '直した' });
+    await z.back({ to: 'c', byte: 2 });
+    assert.strictEqual((await z.check()).body.message, none);
 });
 
 test('待っているあいだに版が変わった: 関わる点があれば確認に戻り、関わらなくても AI が 1 回だけ確かめる', async () => {

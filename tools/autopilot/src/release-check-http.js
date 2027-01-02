@@ -357,18 +357,20 @@ function epicCloseOfferOf(state, it) {
  * @param {object} ctx { cfg, state, log, now }
  * @param {number|string} issueRaw
  * @param {object} [deps] I/O の差し替え
+ * @param {{auto?:boolean}} [o] auto は、画面を開いているあいだの自動の確かめ。小さな PR だけが見る（screen-approve-io.js の settle・#6214）
  * @returns {Promise<{status:number, body:object}>}
  */
-function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
+function releaseMergeCheckOnce(ctx, issueRaw, deps = {}, { auto = false } = {}) {
     const issue = Number(issueRaw);
     const running = checking.get(issue);
-    if (running) return running; // ほかの窓と重なったら、同じ結果を返す
-    const p = mergeCheck(ctx, issueRaw, deps).finally(() => checking.delete(issue));
+    // ほかの窓と重なったら、同じ結果を返す。自動の確かめは「もう一度押すと」で止まっても押す人がいないので、続きを確かめる
+    if (running) return auto ? running.then((r) => (r.body.again ? releaseMergeCheckOnce(ctx, issueRaw, deps, { auto }) : r)) : running;
+    const p = mergeCheck(ctx, issueRaw, deps, auto).finally(() => checking.delete(issue));
     checking.set(issue, p);
     return p;
 }
 
-async function mergeCheck(ctx, issueRaw, deps) {
+async function mergeCheck(ctx, issueRaw, deps, auto) {
     const issue = /^\d+$/.test(String(issueRaw || '')) ? Number(issueRaw) : null;
     if (!issue) return { status: 400, body: { error: 'issue (positive integer) required' } };
     const { cfg, state, log } = ctx;
@@ -376,7 +378,7 @@ async function mergeCheck(ctx, issueRaw, deps) {
     const item = boardItem(state, issue);
     if (!item) return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue } };
     // EPIC を作らない小さな PR は、会話が PR にある（#6120）
-    if (require('./screen-check-io').isSmall(state, issue)) return require('./screen-approve-io').screenMergeCheck(ctx, issue, deps);
+    if (require('./screen-check-io').isSmall(state, issue)) return require('./screen-approve-io').screenMergeCheck(ctx, issue, deps, { auto });
     const turnNow = () => require('./release-draft-io').turnFor(state, issue);
     const no = (code, error, message, more) => ({ status: 409, body: { error, code, issue, notNow: true, message: message || error, turn: turnNow(), ...more } }); // 自動でも確かめるので、断りを失敗の一覧にためない
     if (item.aiStatus !== 'Release Check' || !item.hitl) return no('not-release-check', 'not waiting for a release check', turnNow().note);
@@ -1036,7 +1038,7 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
         if (err) return send(400, { error: `bad body: ${err.message}`, message: '書いた言葉が長すぎて、受け取れませんでした。短くしてください。書いたものは、この画面に残っています。' });
         if (url.pathname === '/release-check/draft') { const r = require('./release-draft-io').draftOnce(ctx, body); return send(r.status, r.body); }
         const issue = url.searchParams.get('issue');
-        const run = url.pathname === '/release-check/merge-check' ? releaseMergeCheckOnce(ctx, issue, ctx.deps)
+        const run = url.pathname === '/release-check/merge-check' ? releaseMergeCheckOnce(ctx, issue, ctx.deps, { auto: url.searchParams.get('auto') === '1' })
             : url.pathname === '/release-check/close' ? releaseCloseOnce(ctx, issue, ctx.deps)
                 : url.pathname === '/release-check/ai-redo' ? releaseAiRedoOnce(ctx, issue, ctx.deps)
                     : url.pathname === '/release-check/undo' ? releaseUndoOnce(ctx, issue, ctx.deps)

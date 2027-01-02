@@ -70,6 +70,29 @@ async function movedPoints({ cfg, state }, { pr, sort, from, head }, deps) {
     return touchedPoints(points, await (deps.changeBetween || changeBetween)(cfg.repoRoot, from, head)).ids;
 }
 
+/**
+ * 「認める」だったのに、見る点に関わる版になって、答え直しになった訳の文（#6214）。一時停止中は撮り直しが始まらないので、板だけが新しい版を読んで番が変わる。
+ * 撮った版で「認める」になっていなかったもの（一度も答えていない・［気になる］の直しをもう一度見る番）は null。GitHub は読まない（覚えている会話と手元の git で見る）。
+ * @param {object} ctx { cfg, state, log }
+ * @param {number} issue
+ * @param {string|null} head いまの版。null なら板の行の版
+ * @param {object} deps I/O の差し替え
+ * @returns {Promise<string|null>}
+ */
+async function reopenedText(ctx, issue, head, deps) {
+    const { cfg, state } = ctx;
+    const row = rowOf(state, issue);
+    const sort = row && row.screenSort;
+    const talk = sort && talksOf(state).get(sort.pr);
+    const now = head || ((row && row.prs) || []).filter((p) => sort && p.number === sort.pr).map((p) => p.head)[0];
+    if (!talk || !now || !sort.shot || shortVersion(now) === shortVersion(sort.shot)) return null;
+    try {
+        if ((await planFor(cfg, talk.comments, sort.points, sort.shot, deps)).state !== 'ok') return null;
+        const ids = (await planFor(cfg, talk.comments, sort.points, now, deps)).points.filter((p) => !p.carriedFrom).map((p) => p.id);
+        return ids.length ? `版が変わりました（${shortVersion(sort.shot)} → ${shortVersion(now)}）。${ids.join('・')} に関わるので、もう一度見てもらいます。` : null;
+    } catch (e) { log(ctx, issue, `画面の確認の版を比べられない: ${e.message || ''}`); return null; }
+}
+
 /** 見る点に関わらない版でも、全部［よい］のあとと「AI が確かめる」PR なら、AI がその版を 1 回確かめる（D16・D34・D38）。同じ版では、くり返さない */
 function needsLook(state, { pr, sort, head }) {
     return Boolean((sort.kind === 'ai' || (sort.check && sort.check.state === 'ok')) && shortVersion(head) && shortVersion(sort.shot) !== shortVersion(head) && mapOf(state, 'screenShoots').get(pr) !== shortVersion(head));
@@ -188,10 +211,12 @@ async function screenReviewOnce(ctx, body, deps = {}) {
             if (!body.seen || plan.round !== round || plan.state !== 'open') return refuse('stale-round', '見る点が新しくなっています。送りませんでした。開き直して、いまの点に答えてください。書いたものは残っています。');
             // 前の版を見て送ったもの（D23）。撮った版からも変わっていれば、撮り直す
             let moved; let stale;
+            const to = shortVersion(head);
+            const seen = shortVersion(body.seen.version);
             try {
                 moved = await movedPoints(ctx, { pr, sort, from: sort.shot, head }, deps);
                 // AI がコンフリクトを解消している途中の版。いま撮る段へ移すと、終わった worker が AI Status を戻してしまう（終わると watchScreens が引き取る）
-                if (moved.length && state.running && state.running.has(issue)) return refuse('version-changed', '送りませんでした。版が変わりました。AI がコンフリクトを解消しているところです。終わるまで待ってください。書いたものは残っています。');
+                if (moved.length && state.running && state.running.has(issue)) return refuse('version-changed', `送りませんでした。版が変わりました（${seen && seen !== to ? seen : shortVersion(sort.shot)} → ${to}）。AI がコンフリクトを解消しているところです。終わるまで待ってください。書いたものは残っています。`);
                 stale = await movedPoints(ctx, { pr, sort, from: shortVersion(body.seen.version) || sort.shot, head }, deps);
                 if (moved.length) await startShoot(ctx, item, { pr, sort, head, ids: moved }, deps);
             } catch (e) { return broken(e, '版が変わっていますが、画面を撮り直す段へ進められませんでした。書いたものは残っています。少し待ってから、もう一度押してください。'); }
@@ -348,4 +373,4 @@ async function newIssueOnce(ctx, body, deps = {}) {
     } finally { http.inFlight.delete(issue); }
 }
 
-module.exports = { talksOf, rememberTalk, planFor, refreshTalk, movedPoints, needsLook, startShoot, watchScreens, prOf, isSmall, overTurn, screenReviewOnce, keepWords, keepWordsNow, newIssueOnce };
+module.exports = { talksOf, rememberTalk, planFor, refreshTalk, movedPoints, reopenedText, needsLook, startShoot, watchScreens, prOf, isSmall, overTurn, screenReviewOnce, keepWords, keepWordsNow, newIssueOnce };

@@ -139,9 +139,10 @@ function showReleaseTurn(turn) {
 }
 // ---- 認める（#6080） ----
 // 確かめ（POST /release-check/merge-check。読むだけ）。結果は画面と作業机の行で同じものを使う。通らない理由も、中身として返す
-async function askMergeCheck(issue, btn) {
+// auto は、画面を開いているあいだの自動の確かめ（#6214）
+async function askMergeCheck(issue, btn, auto) {
   let r = null;
-  await runOp({ op: 'release-check/merge-check', issue, btn, query: { issue }, body: {}, ok: () => null, err: () => null,
+  await runOp({ op: 'release-check/merge-check', issue, btn, query: auto ? { issue, auto: 1 } : { issue }, body: {}, ok: () => null, err: () => null,
     onOk: (j) => { r = j; },
     onErr: (e) => { r = Object.assign({}, e && e.body, { ok: false, message: (e && e.body && e.body.message) || (e && e.status ? e.message : 'autopilot とつながりません。つながると、もう一度確かめます。') }); } });
   return r || { ok: false, message: 'いま確かめています。終わるまで待ってください。' };
@@ -161,7 +162,7 @@ async function checkReleaseApprove(issue) {
   if (relViewIssue !== issue || seenOnGithub()) return;
   // 見ていないあいだは、GitHub を読まない
   if (!document.hidden) {
-    const r = await askMergeCheck(issue);
+    const r = await askMergeCheck(issue, null, true);
     // 押せない理由を、小さな PR の行にも出す（#6120・D17）。前に開いたときの「開きました」も、これで消える
     if (!r.ok && r.code && (findItem(issue) || {}).screenSort) { noteMergeCheck(issue, r); rerender(); }
     tellApprove(issue, r);
