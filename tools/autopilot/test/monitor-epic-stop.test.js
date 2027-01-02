@@ -86,6 +86,23 @@ test('🧭 が付いたまま子の無い EPIC が止まったら、説明のと
     assert.strictEqual(phaseForItem({ ...it, status: 'Sprint Backlog', hitl: false, hitlLabel: false, labels: [] }), 'decompose');
 });
 
+test('分解の途中で止まった EPIC（🧭 なし）は、子があっても、説明のとおり 🙋 を外すと分解をやり直す（#6308）', () => {
+    for (const aiStatus of ['Decomposing', 'Awaiting Continuation']) for (const subIssues of [LEFT, DONE, { total: 0, completed: 0 }]) {
+        const it = fresh(1, { status: 'Blocked', aiStatus, subIssues });
+        const m = show([it]);
+        const row = m.row(1);
+        assert.deepStrictEqual([row.now, row.button, row.w.act, m.card(1).who, m.turns[1].key], [STOP, 'Issue を見る', 'open', 'human', 'stop'], aiStatus);
+        assert.strictEqual(row.w.happens, `Issue を開く。${restartSteps(it)}`);
+        assert.match(row.w.happens, /🙋 を外す。AI が分解をやり直す/);
+        assert.doesNotMatch(row.w.happens, /Status を|リリース確認/);
+        const off = { ...it, hitl: false, hitlLabel: false, labels: [] };
+        assert.strictEqual(phaseForItem(off), 'decompose');
+        // 🙋 を外したら AI の番
+        assert.strictEqual(show([off]).row(1), undefined);
+        assert.strictEqual(show([off]).card(1).who, 'ai');
+    }
+});
+
 test('止まっていても、AI が動いている印か worker があれば AI の番', () => {
     for (const [, it] of STOPPED) {
         for (const state of ['checking', 'fixing', 'designing', 'reading']) {

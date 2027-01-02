@@ -142,7 +142,7 @@ const {
     delegateRefusalMessage,
 } = require('./phases');
 const { isHostOnlyItem } = require('./phases');
-const { epicSplit, restartSteps } = require('./human-action');
+const { epicCut, epicSplit, restartSteps } = require('./human-action');
 const { HOST_ONLY_LABEL, outsideSummary, outsideBlockBody, hasOutsideComment } = require('./outside-text');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, hasSession, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -1179,7 +1179,7 @@ async function markBlocked(item, body, cfg, log, deps = {}, state = null) {
 }
 
 /**
- * 止めるのが分解済みの EPIC なら、止まったときのコメントに書く、動き出す手順（#6071）。ほかは null（いままでの文を書く）。
+ * 止めるのが分解済みの EPIC か、分解の途中の EPIC（#6308）なら、止まったときのコメントに書く、動き出す手順（#6071）。ほかは null（いままでの文を書く）。
  * 子の数と合意の行は、分解の途中で変わっていることがあるので、その 1 件だけ読み直す。読めなければ板の値を使う。
  * @param {object} item { issue, kind, labels, aiStatus: 止めたときに GitHub に残る AI Status }
  * @param {object} cfg
@@ -1197,7 +1197,7 @@ async function epicRestartSteps(item, cfg, state, log, deps = {}) {
     } catch (e) { log(`#${item.issue}: 止まったときの手順のための読み直しに失敗（板の値を使う）: ${sanitizeForSurface(e.message || '', 200)}`); }
     // 止めたあと（Blocked）の形で見る
     const x = { ...item, status: 'Blocked', hitl: true, subIssues: now.subIssues, agreed: now.agreed == null ? null : now.agreed };
-    return epicSplit(x) ? restartSteps(x) : null;
+    return epicSplit(x) || epicCut(x) ? restartSteps(x) : null;
 }
 
 /** run 失敗時の Blocked コメント本文（#816）。reason は呼び出し側でサニタイズ済みであること。steps は {@link epicRestartSteps} */
@@ -1738,7 +1738,7 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
             log(`#${item.issue}: continuation comment failed: ${e.message}`);
         }
     } else {
-        log(`#${item.issue}: continuation file が見つからないため、既定のフェーズ（トラッカーは release-check・ほかは implement）で再開します`);
+        log(`#${item.issue}: continuation file が見つからないため、既定のフェーズ（トラッカーは release-check・分解の途中の EPIC は decompose・ほかは implement）で再開します`);
     }
 
     const iteration = (parsedContinuation && parsedContinuation.iteration) || 1;
@@ -1766,7 +1766,7 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
  * Awaiting Continuation 状態の item について、continuation ファイル（worktree 内）から
  * 元フェーズ・反復回数を読み、`phaseForItem` が正しいフェーズへ再開できるよう ctx.continuation
  * として返す（#912）。GitHub API は使わず worktree のローカルファイルシステムのみを読む。
- * worktree/ファイルが無い item は結果に含まれない（phaseForItem は implement にフォールバック）。
+ * worktree/ファイルが無い item は結果に含まれない（phaseForItem は implement、EPIC なら decompose にフォールバック）。
  * @param {object[]} items
  * @param {Set<number>} running 実行中の issue（触らない）
  * @param {function} log

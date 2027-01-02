@@ -7,9 +7,11 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { createdAssignmentRow } from '../lib/classroom-assignment-utils.js';
 import {
     createdStandardRow,
     createStandardClassroom,
+    filledStandardRow,
     fillStandardClassroom,
 } from '../lib/classroom-standard-create.js';
 import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
@@ -334,7 +336,7 @@ const useTeacherGroups = ({
                     { meshGroupLimit: options.meshGroupLimit },
                 );
                 markClassroomCreated(created && created.classroomId);
-                setClassrooms((prev) => [...prev, { ...created, role: 'owner', coTeacherEmails: [] }]);
+                setClassrooms((prev) => [...prev, createdAssignmentRow(created)]);
                 // The caller can open it right away (［＋ 作成 ▾］→「レッスン」・#1780).
                 return created;
             } catch (err) {
@@ -367,8 +369,9 @@ const useTeacherGroups = ({
      * @param {object} [options] - options
      * @param {Array<string>} [options.again] - the sessions the teacher asked to make again
      * @param {?object} [options.index] - index.json
-     * @returns {Promise<{made: number, found: number, busy: (boolean|undefined)}>} `made`: how many assignments
-     *   were made or filled in. `found`: how many were there already, so not made (0 when it stopped at an error).
+     * @returns {Promise<{made: number, found: number, firstId: (string|undefined), busy: (boolean|undefined)}>}
+     *   `made`: how many assignments were made or filled in. `firstId`: the first of them, in the order of the
+     *   unit. `found`: how many were there already, so not made (0 when it stopped at an error).
      *   `busy`: nothing was done, because another tab is making them (not an error; the screen tells it)
      */
     const handleCreateFromStandard = useCallback(
@@ -378,6 +381,7 @@ const useTeacherGroups = ({
             setIsLoading(true);
             let made = 0;
             let found = 0;
+            let firstId;
             const createRow = async (creation) => {
                 const created = await createStandardClassroom(idToken, group, creation);
                 if (!isCurrentLogin(login)) return null;
@@ -414,15 +418,12 @@ const useTeacherGroups = ({
                         if (!classroomId) return;
                         await fillStandardClassroom(idToken, classroomId, creation, () =>
                             setAssignedClassrooms((prev) =>
-                                prev.map((c) =>
-                                    c.classroomId === classroomId
-                                        ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
-                                        : c,
-                                ),
+                                prev.map((c) => (c.classroomId === classroomId ? filledStandardRow(c, creation) : c)),
                             ),
                         );
                         if (!isCurrentLogin(login)) return;
                         made++;
+                        firstId = firstId || classroomId;
                     }
                     found = planned.found;
                     if (planned.finished.length > 0) {
@@ -433,14 +434,14 @@ const useTeacherGroups = ({
             } catch (err) {
                 if (err.status === 401) {
                     handleTeacher401();
-                    return { made, found };
+                    return { made, found, firstId };
                 }
-                if (isBusyInAnotherTab(err)) return { made, found, busy: true };
+                if (isBusyInAnotherTab(err)) return { made, found, firstId, busy: true };
                 showError(translateError(intl, err));
             } finally {
                 setIsLoading(false);
             }
-            return { made, found };
+            return { made, found, firstId };
         },
         [
             idToken,
@@ -480,7 +481,7 @@ const useTeacherGroups = ({
                     className: targetGroup.name,
                     assignmentName,
                 });
-                setClassrooms((prev) => [...prev, { ...created, role: 'owner', coTeacherEmails: [] }]);
+                setClassrooms((prev) => [...prev, createdAssignmentRow(created)]);
                 // The server may have added a new topic to the target class
                 // (ensureGroupTopic). Mirror it locally so the topic chip /
                 // dropdown reflects it without a reload.
@@ -532,7 +533,7 @@ const useTeacherGroups = ({
                         group.groupId,
                     );
                     markClassroomCreated(created && created.classroomId);
-                    setClassrooms((prev) => [...prev, { ...created, role: 'owner', coTeacherEmails: [] }]);
+                    setClassrooms((prev) => [...prev, createdAssignmentRow(created)]);
                 }
                 const loaded = await loadGroups();
                 if (!isCurrentLogin(login)) return;
