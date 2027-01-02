@@ -59,6 +59,7 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `paste` | ホストの Claude に貼る文。無ければ、返すときに作る（前からあるもの） | job・`/talks/pick`・`/talks/handed` | 画面 | 返事が来たとき・行き先を替えたとき。そのあとは作り直さない |
 | `opening` | 定期タスクを作る画面を開いた記録 `{at, url, hasBody, title, body}`。`hasBody` は、本文まで URL に入ったか | `/talks/task` | 画面（いまの文と違えば、開き直すよう出す） | 開くたび |
 | `result` | 作った・足した・渡した結果。作ったときは `{issue, kind}`、足したときは `{issue, kind: 'added'}`、定期タスクは `{issue, kind: 'task'}`、ホストに渡したときは `{kind: 'host'}`、分けたときは `{kind: 'split', talks}` | `/talks/make`・`/talks/add`・`/talks/handed`・daemon（人間が作ったタスクの Issue を読んだとき）・`/talks/split`・#6098・#6099 | 画面 | 済んだとき |
+| `endedAt` | 話が終わった時刻（終わっていなければ null） | `talk.js` の `endTalk`（済み・やめた・閉じたのどれでも、`state` といっしょに） | まだ無い（記録として残す） | 終わったときに 1 回だけ |
 
 `phase`・`making`・`near`（似たものの題・様子・足せるか）・`family`（いっしょに分けたもの）・`afterIssue`（先に済ませる番号）は置かず、返すたびに作る。`near` は手元の板から決め、GitHub を読まない。
 欄を足すときは、この表に足す。
