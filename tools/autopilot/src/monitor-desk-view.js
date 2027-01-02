@@ -136,7 +136,9 @@ function deskParts(r, isNext) {
   const refused = Boolean(mc && !mc.ok);
   // ページを開くだけのボタンは、確かめを挟まずに開く（D26）。🙋 や Status を動かすものは、行の中で確かめてから行う
   const opens = w.act === 'open' || w.act === 'review' || w.act === 'release' || w.act === 'answer' || w.act === 'merge-epic';
-  const btn = r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
+  const btn = w.act === 'design-ask' ? designAskBtn(w.issue, true, r.button)
+    : w.act === 'design-open' ? '<button type="button" class="vbtn a-answer" data-act="design-open" data-issue="' + w.issue + '" data-testid="inbox-action" title="' + esc('押すと: ' + w.happens) + '">' + esc(r.button) + '</button>'
+    : r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
     + ' title="' + esc('押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
   // 2 つ目のボタン: 「答えた」（設計の相談・#6030）と「渡すのを取り消す」。押すとすぐ送る。案が返った行の「GitHub で Approve してマージする」は、確かめてから PR を開く（#6101）
   const secOp = w.secondary ? { 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act] : null;
@@ -263,7 +265,8 @@ function renderInbox(d) {
   const undated = m.undated && !m.filtered && !note && undatedNotice()
     ? '<div class="dk-ask" data-testid="desk-undated"><span>日を決めていない作業が ' + m.undated + ' 件あります。日を決めてください</span>'
       + '<button type="button" class="ibtn" data-act="desk-undated">見る</button></div>' : '';
-  const queue = designQueueHtml(d);
+  const designing = designCardsHtml(d);
+  const queue = designing + designQueueHtml(d);
   const html = (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
     + (!m.next && !m.after.length && (m.filtered ? !queue : !m.blocked) ? deskEmpty(m, items, note) : '')
     + undated
@@ -275,7 +278,7 @@ function renderInbox(d) {
     + (m.handed.length ? '<div class="dk-h">AI に渡した · ' + m.handed.length + '</div>' + m.handed.map((r) => deskRow(r, false, true)).join('') : '')
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
-    // 次に設計する EPIC（#6124）。数に入れない。［同期］と並べかえの入口があるので、たたまない
+    // 設計中の EPIC（#6126）と、次に設計する EPIC（#6124）。数に入れない。［同期］と並べかえの入口があるので、たたまない
     + queue
     // 人間が外したもの（#6033）。数に入れない
     + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')

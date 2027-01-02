@@ -18,10 +18,11 @@ const DESIGN_QUEUE_CSS = `
 
 const DESIGN_QUEUE_SCRIPT = String.raw`
 const DESIGN_QUEUE_TOP = 3; // はじめから見せる数。残りは「このあと」にたたむ
-function designQueueRow(r) {
+function designQueueRow(r, top) {
   return '<div class="dk-row" data-testid="design-queue-row" data-issue="' + r.issue + '"><div class="dk-title">'
     + tipTitle('span', 'q:' + r.issue, { issue: r.issue, title: r.title, status: r.status, note: '' }, shortTitle(r.title)) + '</div>'
-    + '<div class="dk-meta">' + ilink(r.issue, r.url) + (r.place ? '<span class="dk-now">' + esc(r.place) + '</span>' : '') + '</div></div>';
+    + '<div class="dk-meta">' + ilink(r.issue, r.url) + (r.place ? '<span class="dk-now">' + esc(r.place) + '</span>' : '')
+    + '<span class="acts-r">' + designAskBtn(r.issue, top) + '</span></div>' + designAskConfirm(r.issue) + '</div>';
 }
 // 並びは右の「EPIC の流れ」と同じ flowModel から取る。板をまだ読めていないあいだは出さない（「ありません」と言わない）
 function designQueueHtml(d) {
@@ -41,9 +42,9 @@ function designQueueHtml(d) {
     + (note.read ? '<span data-testid="design-queue-read">' + esc(note.read) + '</span>' : '') + '</div>'
     + (note.problem ? '<div class="dk-note" role="status" data-testid="design-queue-problem">' + esc(note.problem) + '</div>' : '')
     + (note.empty ? '<div class="dq-empty" data-testid="design-queue-empty">' + esc(note.empty) + '</div>' : '')
-    + top.map(designQueueRow).join('')
+    + top.map((r) => designQueueRow(r, r === all[0])).join('') // いちばん上だけ目立つ形（D27）
     + (rest.length ? '<details class="fy-fold" data-fold="designRest" data-testid="design-queue-rest"' + (deskFolds.designRest ? ' open' : '') + '><summary>このあと · ' + rest.length + '</summary>'
-      + rest.map(designQueueRow).join('') + '</details>' : '') + '</section>';
+      + rest.map((r) => designQueueRow(r, false)).join('') + '</details>' : '') + '</section>';
 }
 async function syncDesignQueue(btn) {
   await runOp({ op: 'design-order/sync', btn, body: {}, ok: (j) => (j.recent ? 'いま読んだばかりの順番です。並べかえたあとなら、少し待ってからもう一度押してください' : 'GitHub のビューの順番を読み直しました'),

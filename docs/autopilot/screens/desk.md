@@ -2,7 +2,7 @@
 
 人間がすることを 1 列に集めた左の欄。いちばん上に「次の 1 件」を 1 つだけ大きく出し、残りを「そのあと」に並べる。
 
-- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`monitor-design-queue.js`・`monitor-design-queue-view.js`・`design-order-io.js`（次に設計する EPIC）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
+- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-design-view.js`（設計中の枠）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`monitor-design-queue.js`・`monitor-design-queue-view.js`・`design-order-io.js`（次に設計する EPIC）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は次の 1 件とそのあとの 1 列にする」
 - **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[ホストですること](host-guide.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
@@ -24,6 +24,7 @@
 | 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
 | することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数。全部を外したときは「いま出しているものはありません」と、外した件数 | `desk-empty` |
 | 「ホストで進めています」 | ホストの AI が引き取ったもの。数に入れない。［手順を見る］で案内を開ける | `desk-hosting`・`host-open` |
+| 「設計中」の枠 | モニターから設計を頼んだ EPIC があるとき。「次に設計する EPIC」のすぐ上。数には、人間の番のものだけが「次の 1 件」として入る（下の「[設計中の EPIC](#設計中の-epic)」） | `design-card` |
 | 「次に設計する EPIC」 | 板を読めたあと、いつも出す（たたまない）。数に入れない（下の「[次に設計する EPIC](#次に設計する-epic)」） | `design-queue` |
 | 「いまはやらない」 | 外したもの。たたんである。数に入れない。［戻す］で作業机に戻る | `desk-aside`・`desk-aside-back` |
 | 「小さなタスクのいま」 | AI の番・待ち・済みの小さなタスクがあるとき。はじめから開いてある（下の「[小さなタスクのいま](#小さなタスクのいま)」） | `desk-small`・行 `desk-small-row` |
@@ -109,6 +110,8 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 | 読めていないこと | 「23:52 に、GitHub のビューを読めませんでした。前に読めた順番で出しています」・「ビューの順番は、まだ 1 度も読めていません。番号の順に出しています」・設定 `designView` が無いこと | `design-queue-problem` |
 | 空なこと | 「ビューの並びに、設計前の EPIC はありません。番号の順に出しています」・「いま、設計を待っている EPIC はありません」 | `design-queue-empty` |
 | 行 | 題名・`#番号`・「ビューのいちばん上」「上から 2 番め」「ビューに無い」 | `design-queue-row`（`data-issue`） |
+| ［設計を頼む］ | どの行にも出す。いちばん上だけ目立つ形。押すとコンテナの AI がストーリーの案を作り始め（`POST /design/ask`）、行は並びから外れて「[設計中](#設計中の-epic)」に移る | `design-ask`（`data-issue`） |
+| ほかで設計が進んでいる知らせ | 会話の設計の[印](epic-flow.md#印)（設計中・答え待ち・答えを読んでいる）か、Project の「EPIC なに待ち」に文があるとき。だれが進めているかを行の中に出し、［それでも頼む］か［やめる］を選ぶ | `design-ask-confirm` |
 | 「このあと · N」 | 4 件めからをたたむ | `design-queue-rest` |
 
 - **並びと番号は、右の[設計の順番](epic-flow.md#設計の順番)と同じ**（`flowModel` の `design`）。何番めかは、設計を待つものの中で数える。
@@ -120,7 +123,32 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 ![次に設計する EPIC（ライト）](../screenshots/monitor-design-queue-light.png)
 ![同じ画面（ダーク）](../screenshots/monitor-design-queue-dark.png)
 ![同じ画面（スマホの幅）](../screenshots/monitor-design-queue-phone.png)
+![ほかで設計が進んでいるとき](../screenshots/monitor-design-queue-owner.png)
 ![読めなかったとき](../screenshots/monitor-design-queue-error.png)
+
+## 設計中の EPIC
+
+（段と番の判断は `design.js`、記録と worker は `design-io.js`、見た目は `monitor-design-view.js`）
+
+［設計を頼む］を押した EPIC の、いまの段とだれの番かを、いつも見せる枠。段の移り方は [state-machine.md](../state-machine.md#設計の段と番モニターから頼む設計6126) が正。
+
+| 出るもの | 条件 | data-testid |
+|---|---|---|
+| 番の札 | 「AI の番」「人間の番」「渡した」 | `design-who`（枠の `data-turn`） |
+| 4 つの段 | ストーリー → 見本と基準 → 検証 → autopilot に渡す。済んだ段に「✓」、いまの段は紫の枠と `aria-current="step"` | `data-stage`・`data-state`（`done` / `now` / `todo`） |
+| いまの様子 | 「AI が、前の決めを探して、ストーリーの案を作っています。」・始まるのを待っている・一時停止中・案ができた・作れなかった理由 | `design-note` |
+| 案 | 人間の番のとき。項目・質問（選択肢とおすすめ）と、1 つずつの前の決め。**読めるだけ**で、答えを送る口はまだ無い（そう書いてある） | `design-draft`・`design-item`（`data-id`） |
+| ［もう一度頼む］ | 3 回続けて案を作れなかった・AI が `turnStaleMinutes`（120 分）動いていないとき。押すと前の worker を止めて、次の回を始める。🖥 ホストで続ける EPIC には出さない（ホストの行から進める） | `design-ask` |
+
+- 番は daemon が決めて `GET /board` の item の `design` に載せ、「次の 1 件」・右の EPIC の流れ・表・数が同じ値を使う。
+- 人間の番になると「次の 1 件」に［案を読む］が出て、押すとこの枠へ移る。「いまはやらない」で外せ、次の案が来ると出し直す。
+- AI は 1 つずつ。2 つめを頼むと「AI の手が空くと、自動で始まります。」と出て、順に始まる。
+- EPIC が閉じるか、会話の設計で本文に `合意:` の行が書かれると、枠と記録は消え、動いている worker も止まる。
+
+![案ができたところ（ライト）](../screenshots/monitor-design-story-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-story-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-story-phone.png)
+![AI が案を作っているところ](../screenshots/monitor-design-story-ai.png)
 
 ## 小さなタスクのいま
 

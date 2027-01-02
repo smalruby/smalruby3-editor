@@ -102,7 +102,7 @@ function humanAction(it, ctx) {
     const c = ctx || {};
     const repo = c.repoUrl || 'https://github.com/smalruby/smalruby3-editor';
     const s = it.status || 'New Item';
-    if (s === 'Close' || s === 'Done' || s === 'Icebox') return null;
+    if (s === 'Close' || s === 'Done' || (s === 'Icebox' && !it.design)) return null;
     const ai = it.aiStatus || null;
     const labels = Array.isArray(it.labels) ? it.labels : [];
     const running = c.running || [];
@@ -116,6 +116,12 @@ function humanAction(it, ctx) {
         kind, button: button || null, happens: happens || null, state: state || '', act: act || null,
         url: url || null, targets: targets || [],
     });
+    // モニターから頼んだ設計（design.js の designView・#6126）。番はここで決め直さない。会話の設計の印（turn）より先に見る
+    if (it.design && it.design.turn !== 'done') {
+        if (it.design.turn === 'ai') return r('idle', null, null, it.design.note);
+        return it.design.again ? r('check', 'もう一度頼む', 'コンテナの AI が、同じ段をもう一度始める', it.design.note, 'design-ask', null, [it.issue])
+            : r('answer', '案を読む', '下の「設計中」の枠を開く', it.design.note, 'design-open', null);
+    }
     const parent = it.parent && it.parent.number != null ? it.parent.number : null;
     const delegateOk = Boolean(it.delegate && it.delegate.ok);
     // 設計がまだの EPIC の番号（自分か、いちばん近い親・#6029）。始めるボタンを出さない
@@ -552,7 +558,7 @@ function forYouModel(board, opts) {
     }
     // 🙋 の無い EPIC でも、設計の相談の答え待ち・止まっているかもしれない印（#6030）と、AI が動けないもの（#6071）は人間の番
     for (const it of items) {
-        const waiting = (it.turn && (it.turn.state === 'asking' || it.turn.stale)) || (!it.hitl && it.releaseReply && it.releaseReply.stale);
+        const waiting = (it.design && it.design.turn === 'human') || (it.turn && (it.turn.state === 'asking' || it.turn.stale)) || (!it.hitl && it.releaseReply && it.releaseReply.stale);
         if (!(waiting || epicHalted(it)) || asked.indexOf(it.issue) >= 0 || rows.some((w) => w.issue === it.issue)) continue;
         const a = humanAction(it, { kids: kidsOf[it.issue] || [], kidsOf, running, questions: asked, repoUrl: o.repoUrl, now: o.now });
         if (a && (a.kind === 'check' || a.kind === 'answer')) rows.push(toRow(it, a));

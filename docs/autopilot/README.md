@@ -303,6 +303,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/templates/current-status/` | 現在地のテンプレート（`template.html`）と改善メモの置き場（`IMPROVEMENTS.md`） |
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
 | `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
+| `tools/autopilot/src/design.js`・`design-io.js` / `prompts/autopilot-design.md` | モニターから頼む EPIC の設計の段と番・記録・worker（#6126） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |

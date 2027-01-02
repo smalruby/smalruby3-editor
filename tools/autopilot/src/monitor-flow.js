@@ -99,7 +99,7 @@ function flowModel(o) {
         const replying = !it.hitl && ['Backlog', 'Icebox'].indexOf(it.status) < 0 && it.releaseReply && it.releaseReply.left.length;
         // だれも EPIC 自身を進めていないか。子が人間の番なだけなら、設計を待つ並びから消さない（D30）。設計中・作業中は並びに出さない（D27）。
         // 止まった印（stale）は、作業机に行が出ていれば own で外れる。行の出ないもの（Icebox など）は並びに残す
-        const idle = !own && !(it.turn && !it.turn.stale) && !handed && !replying && stopped.indexOf(n) < 0 && hosting.indexOf(n) < 0 && running.indexOf(n) < 0;
+        const idle = !own && !it.design && !(it.turn && !it.turn.stale) && !handed && !replying && stopped.indexOf(n) < 0 && hosting.indexOf(n) < 0 && running.indexOf(n) < 0;
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
             priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && (who === 'wait' || idle),
@@ -107,6 +107,8 @@ function flowModel(o) {
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
         if (own) { say('human', flowWords(own, false)); continue; }
+        // モニターから頼んだ設計（#6126）。人間の番は、上の作業机の行から出る
+        if (it.design && it.design.turn === 'ai') { say('ai', it.design.note); continue; }
         if (kidStop != null) { say('human', '子の #' + kidStop + ' が 返事待ちで止まっています' + count); continue; }
         if (kidRow) { say('human', '子の #' + kidRow.issue + ' が ' + flowWords(kidRow, true) + count); continue; }
         if (hosting.indexOf(n) >= 0) { say('ai', 'ホストで進めています'); continue; }

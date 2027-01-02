@@ -70,7 +70,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | key | 型 | 説明 |
 |---|---|---|
 | `issue` | number | 対象 Issue 番号 |
-| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`。タスク（Kind=Task の Issue。worker の `AUTOPILOT_ISSUE` は 0）は `task`、確かめ直しは `recheck`、Issue に結びつかない worker は `learnings` など） |
+| `phase` | string | 実行したプロンプト（`triage`/`discuss`/`decompose`/`implement`/`review`/`address-review`/`verify`/`understand`。タスク（Kind=Task の Issue。worker の `AUTOPILOT_ISSUE` は 0）は `task`、確かめ直しは `recheck`、モニターから頼まれた設計は `design`（§2.7）、Issue に結びつかない worker は `learnings` など） |
 | `signal` | string | `done` / `hitl` / `error`（pane トークンと一致させる） |
 | `summary` | string | 人間向け 1 行要約 |
 
@@ -409,6 +409,24 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 2 案に分かれたときは、おすすめを Issue のブランチ（topic 宛ての PR）に、もう 1 案を
 `topic/<epic のブランチ>-alt-<番号>`（`epic-flow.js` の `altBranchName`）の draft PR にする。
 3 案以上のときは実装せず `signal=hitl` + `hitlKind:"diverge"` + `decisions:[{kind:"diverge"}]` で終える。
+
+### 2.7 設計の job の結果（`phase:"design"`・#6126）
+
+モニターの［設計を頼む］で動く `autopilot-design`（`AUTOPILOT_ISSUE=0`）は、`signal:"done"` のとき `design` を必ず書く
+（`contract.js` が `design.js` の `designResultErrors` で形を、daemon が `designDraftProblems` で中身を見る）。GitHub には何も書かない。
+
+| key | 型 | 説明 |
+|---|---|---|
+| `design.epic` | number | 設計する EPIC（`AUTOPILOT_DESIGN_EPIC`） |
+| `design.run` | number | 頼まれた回（`AUTOPILOT_DESIGN_RUN`）。いまの回と違えば捨てる |
+| `design.draft.stage` | `"story"` | いまの段（`AUTOPILOT_DESIGN_STAGE`）。違う段・ほかの段の欄が混ざった案は差し戻す |
+| `design.draft.summary` | string | 何がどう変わるか（1000 字まで） |
+| `design.draft.items` | object[]（1〜30） | `{id, text, earlier}`。`id` は `T1` の形で重ねない |
+| `design.draft.questions` | object[]（30 まで） | `{id, text, earlier, options（2〜6）, recommend（0 から）}` |
+
+`earlier`（前の決め）は**項目と質問の全部**に要る。「中身（日付・番号）」か「無かった（探した言葉: …）」。欠けた案は人間に見せず、
+理由を `AUTOPILOT_DESIGN_FILE` の `problems` に入れて、もう一度 worker を起こす（3 回続いたら人間の番に出す）。
+`signal:"hitl"` は、秘密を出すよう頼む文を見つけたときだけ（くり返さずに止まる）。
 
 ---
 

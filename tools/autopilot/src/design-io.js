@@ -1,0 +1,214 @@
+'use strict';
+/**
+ * design-io.js — モニターから頼む設計（design.js）の記録・worker・口（#6126・EPIC #6012）。
+ *
+ * 記録は EPIC ごとに `<状態の置き場>/design/<EPIC>.json`。git に入らず、daemon を起動し直しても残り、EPIC が閉じたら消す。
+ * GitHub には何も書かない（渡すまで EPIC の本文を書かない・D8。会話の設計の印 `epic-turn` にも触らない）。
+ * worker は Issue のフェーズではないので、Project の AI Status の選択肢は要らない。段の移り方は design.js の `designStep` だけが決める。
+ */
+const fs = require('fs');
+const path = require('path');
+const { stateDir } = require('./current-status-job');
+const { readBody, runDetachedWorker, alignToDevelop } = require('./learn-tasks');
+const { sanitizeForSurface, isHostOnlyItem } = require('./phases');
+const { isEpicLike, isDesignStart, hasAgreementLine } = require('./epic-design-gate');
+const { staleMsOf } = require('./epic-turn-http');
+const { designStep, designView, designOwner, designNext, designHolds, normalizeDesignRecord } = require('./design');
+const project = require('./project');
+
+const DESIGN_PHASE = 'design';
+const designDir = (env) => path.join(stateDir(env), 'design');
+const fileOf = (env, epic) => path.join(designDir(env), `${epic}.json`);
+const records = (state) => Object.values(state.designs || {});
+const itemOf = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
+
+/** 1 件を書く・消す。書けなくても、いまの daemon の中では進める */
+function save(state, epic, rec, log, env) {
+    if (rec) state.designs = { ...state.designs, [epic]: rec };
+    else { const { [epic]: gone, ...rest } = state.designs || {}; state.designs = rest; void gone; }
+    try {
+        const file = fileOf(env, epic);
+        if (!rec) { fs.rmSync(file, { force: true }); return; }
+        fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+        fs.writeFileSync(`${file}.tmp`, JSON.stringify(rec, null, 2), { mode: 0o600 });
+        fs.renameSync(`${file}.tmp`, file);
+    } catch (e) { log(`design: #${epic} の記録を書けない: ${e.message}`); }
+}
+
+/** 起きたことを状態の機械に通し、変わったら書く */
+function apply(ctx, epic, ev) {
+    const { cfg, state, log, deps = {} } = ctx;
+    const r = designStep((state.designs || {})[epic] || null, { at: cfg.now(), ...ev });
+    if (r.ok) save(state, epic, r.rec, log, deps.env);
+    else log(`design: #${epic} ${ev.type} を受け取らない: ${r.why}`);
+    return r;
+}
+
+/**
+ * 起動のときに記録を読む。動いていた worker は daemon と一緒に止まっているので、同じ段を始め直せる形にする（D19）。
+ * @param {{env?:object, now:number, log?:Function}} o
+ * @returns {Object<number, object>}
+ */
+function loadDesigns(o) {
+    const out = {};
+    let names = [];
+    try { names = fs.readdirSync(designDir(o.env)); } catch { return out; }
+    for (const name of names.filter((n) => /^\d+\.json$/.test(n))) {
+        let rec = null;
+        try { rec = normalizeDesignRecord(JSON.parse(fs.readFileSync(path.join(designDir(o.env), name), 'utf8'))); } catch { /* 下で知らせる */ }
+        if (!rec || `${rec.epic}.json` !== name) { if (o.log) o.log(`design: ${name} を読めないので使わない`); continue; }
+        out[rec.epic] = designStep(rec, { type: 'restart', at: o.now }).rec;
+    }
+    return out;
+}
+
+/** 並列の計画に数える、いま動いている設計の worker */
+function designWorkers(state) {
+    return state.designBusy ? [{ issue: `design-${state.designBusy}`, weight: 'light' }] : [];
+}
+
+/** worker に渡す材料（いまの段・回と、差し戻しの理由・前の案・答え）。人間と前の AI の言葉なので、データとして渡す */
+function workOf(rec) {
+    return { epic: rec.epic, stage: rec.stage, run: rec.run, problems: rec.problems, answers: rec.answers };
+}
+
+/** 1 回分を走らせ、結果を状態の機械に通す */
+async function runOne(ctx, rec) {
+    const { cfg, state, log, deps = {} } = ctx;
+    const { epic, run, stage } = rec;
+    // いまもこの回か。閉じた・もう一度頼んだあとは、worker を止め、届いた結果も失敗も使わない（回の番号は、開き直すと 1 に戻るので、頼んだ時刻も見る）
+    const mine = () => { const r = (state.designs || {})[epic]; return Boolean(r) && r.run === run && r.askedAt === rec.askedAt; };
+    const fail = (reason, final) => apply(ctx, epic, { type: 'fail', run, reason: sanitizeForSurface(String(reason || '理由は分かりません'), 300), final });
+    try {
+        const trust = deps.checkTrust ? await deps.checkTrust({ ...(itemOf(state, epic) || {}), issue: epic, phase: DESIGN_PHASE }) : 'ok';
+        // 確かめられなかった回は数えない。次の巡回でもう一度
+        if (trust === 'unavailable') return false;
+        if (!mine()) return true; // 確かめているあいだに閉じた・頼み直した
+        if (trust !== 'ok') { fail('外の人が書いた文があるため、コンテナの AI では設計を始められません。理由は Issue のコメントにあります', true); return true; }
+        if (!apply(ctx, epic, { type: 'start' }).ok) return true;
+        log(`design: #${epic} の ${stage} を始める（${run} 回め）`);
+        const key = `design-${epic}`;
+        const file = path.join('tmp', `autopilot-${key}.json`);
+        const r = await (deps.runDetachedWorker || runDetachedWorker)({
+            key, phase: DESIGN_PHASE, skill: 'autopilot-design', cfg, log, state, shouldStop: () => !mine(),
+            env: { AUTOPILOT_DESIGN_EPIC: String(epic), AUTOPILOT_DESIGN_STAGE: stage, AUTOPILOT_DESIGN_RUN: String(run), AUTOPILOT_DESIGN_FILE: file },
+            prepare: async (cwd) => {
+                await (deps.alignToDevelop || alignToDevelop)(cwd, `design #${epic}`, log, deps);
+                fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
+                fs.writeFileSync(path.join(cwd, file), JSON.stringify(workOf(rec), null, 2), { mode: 0o600 });
+            },
+        }, deps);
+        if (!mine()) { log(`design: #${epic} の ${run} 回めは、もう使わない（閉じたか、もう一度頼まれた）`); return true; }
+        if (!r.ok) { fail(r.reason); return true; }
+        const { signal, design, reason, error } = r.result;
+        if (signal === 'hitl') fail(reason, true); // 秘密を出すよう頼む文を見つけた など。くり返しても同じ
+        else if (signal !== 'done' || !design) fail(error || 'worker が案を返さなかった');
+        else if (design.epic !== epic) fail('ほかの EPIC の案が返った');
+        else apply(ctx, epic, { type: 'result', run: design.run, stage, draft: design.draft });
+        // 回の番号が違う案は上で捨てられる。この回の案は来なかったので、失敗として次へ進める
+        if (mine() && state.designs[epic].turn === 'ai') fail('いまの回に合わない案が返った');
+    } catch (e) {
+        log(`design: #${epic} の worker が失敗: ${sanitizeForSurface(e.message)}`);
+        if (mine()) fail(e.message);
+    }
+    return true;
+}
+
+/**
+ * 次の設計を 1 つ始める（頼まれたとき・巡回ごと・1 つ終わったとき）。待たずに返す。一時停止中・枠が無いときは、次の巡回で始まる。
+ * @param {object} ctx { cfg, state, log, deps:{ checkTrust(item), pickSlot(cand), workerCommand, … } }
+ * @returns {boolean} 始めたか
+ */
+function startNextDesign(ctx) {
+    const { state, log, deps = {} } = ctx;
+    if (state.paused || state.designBusy) return false;
+    const rec = designNext(records(state).filter((r) => !isHostOnlyItem(itemOf(state, r.epic))));
+    if (!rec) return false;
+    if (deps.pickSlot && !deps.pickSlot({ issue: `design-${rec.epic}`, weight: 'light' })) return false;
+    state.designBusy = rec.epic;
+    if (!state.designJobs) state.designJobs = new Set();
+    const job = runOne(ctx, rec).catch((e) => { log(`design: ${e.message}`); return false; }).then((went) => {
+        state.designBusy = null;
+        state.designJobs.delete(job);
+        if (went) startNextDesign(ctx);
+    });
+    state.designJobs.add(job);
+    return true;
+}
+
+/**
+ * `POST /design/ask`: 設計を頼む。板は数分古いことがあるので、本文と開閉を GitHub で読み直してから受ける。
+ * @param {object} ctx { cfg, state, log, deps }
+ * @param {object} body { issue, seen: 「ほかのセッションが設計中」の知らせを見て頼むときの、その文 }
+ * @returns {Promise<{status:number, body:object}>}
+ */
+async function askDesign(ctx, body) {
+    const { cfg, state, deps = {} } = ctx;
+    const issue = body && body.issue;
+    if (!Number.isInteger(issue) || issue <= 0) return { status: 400, body: { error: 'issue (number) required' } };
+    const no = (error, extra) => ({ status: 409, body: { error, notNow: true, ...extra } });
+    const it = itemOf(state, issue);
+    if (!it) return no('この EPIC は、いまの一覧にありません。同期してから、もう一度押してください');
+    if (!isEpicLike(it)) return no('EPIC ではないので、設計を頼めません');
+    if (isHostOnlyItem(it)) return no('ホストで続ける EPIC なので、コンテナの AI には頼めません');
+    if (state.running && state.running.has(issue)) return no('AI がこの EPIC で作業中です。済んでから頼んでください');
+    const meta = await (deps.getIssueMeta || project.getIssueMeta)(cfg.repo, issue, await (deps.readToken || project.readToken)());
+    if (String(meta.state).toUpperCase() === 'CLOSED') return no('この EPIC は閉じています');
+    if (hasAgreementLine(meta.body)) return no('この EPIC は、もう合意ずみです（本文に「合意:」の行があります）');
+    const rec = (state.designs || {})[issue] || null;
+    const owner = rec ? null : designOwner(it);
+    if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
+    const stale = Boolean(rec) && viewOf(cfg, state, rec).stale;
+    const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale });
+    if (!r.ok) return no(r.why);
+    startNextDesign(ctx);
+    return { status: 200, body: { ok: true, issue, waiting: state.designBusy !== issue } };
+}
+
+function viewOf(cfg, state, rec) {
+    return designView(rec, { now: cfg.now(), staleMs: staleMsOf(cfg), paused: Boolean(state.paused), hostOnly: isHostOnlyItem(itemOf(state, rec.epic)) });
+}
+
+/** 板の item に、設計の見え方（`design`）を載せる。設計していない EPIC からは外す */
+function attachDesigns(cfg, state) {
+    for (const it of (state.board && state.board.items) || []) {
+        const rec = (state.designs || {})[it.issue];
+        if (rec) it.design = viewOf(cfg, state, rec);
+        else delete it.design;
+    }
+}
+
+/** 記録を消す。動いている worker は次の見回りで止まり、あとから届いた結果も使われない（D28） */
+function closeDesigns(ctx, epics, why) {
+    for (const n of epics) {
+        if (!(ctx.state.designs || {})[n]) continue;
+        ctx.log(`design: #${n} の記録を消す（${why}）`);
+        apply(ctx, n, { type: 'close' });
+    }
+}
+
+/** 板を読み直したあとに呼ぶ。終わった EPIC と、会話の設計で合意の行が書かれた EPIC の記録を消し、見え方を載せる */
+function reconcileDesigns(ctx) {
+    const { cfg, state } = ctx;
+    const over = records(state).filter((r) => r.turn !== 'done').map((r) => itemOf(state, r.epic)).filter((it) => it && (it.agreed === true || ['Close', 'Done'].includes(it.status)));
+    closeDesigns(ctx, over.map((it) => it.issue), '閉じたか、合意の行が書かれた');
+    attachDesigns(cfg, state);
+}
+
+/** 設計中の EPIC と、まだ始まっていない子を、triage・discuss・decompose などで動かさないための判断 */
+function isDesignHeld(state, item, phase) {
+    if (!item || !records(state).length || !isDesignStart(item, phase)) return false;
+    return Boolean(designHolds([...((state.board && state.board.items) || []).filter((x) => x.issue !== item.issue), { ...(itemOf(state, item.issue) || {}), ...item }], records(state))[item.issue]);
+}
+
+/** daemon の HTTP に `POST /design/ask` を足す。扱ったら true */
+function handleDesignHttp(req, res, url, ctx) {
+    if (url.pathname !== '/design/ask') return false;
+    const send = (r) => { res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(JSON.stringify(r.body)); };
+    if (req.method !== 'POST') { req.resume(); send({ status: 405, body: { error: 'method not allowed' } }); return true; }
+    readBody(req, (body) => askDesign(ctx, body).then(send)
+        .catch((e) => send({ status: 502, body: { error: `GitHub で EPIC を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}` } })));
+    return true;
+}
+
+module.exports = { loadDesigns, designWorkers, startNextDesign, askDesign, attachDesigns, closeDesigns, reconcileDesigns, isDesignHeld, handleDesignHttp };

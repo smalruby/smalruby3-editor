@@ -240,7 +240,7 @@ async function runDetachedWorker(p, deps) {
         session: `autopilot-${key}`, cwd, command, promptDir, skill, issue: 0, resultFile,
         env: { AUTOPILOT_ISSUE: '0', AUTOPILOT_PHASE: phase, AUTOPILOT_RESULT_FILE: resultFile,
             AUTOPILOT_REPO: cfg.repo, ...env },
-        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog,
+        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog, shouldStop: p.shouldStop,
         // blocked で人間を待つ口（モニターの「止まっている worker」・#2387）
         blocked: p.state && p.state.blockedHub ? p.state.blockedHub.channel(0, phase, `autopilot-${key}`) : undefined,
     });
