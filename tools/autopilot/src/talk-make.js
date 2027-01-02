@@ -21,6 +21,11 @@ const T = require('./talk');
 const { talkView, publicOf } = require('./talk-io');
 
 const CHECK_TIMEOUT_MS = 90_000;
+/** GitHub の本文は 65,536 字まで */
+const BODY_MAX = 65_000;
+
+/** ログに書く失敗のわけ。gh の失敗の文には、引数の全部（題と本文）が入るので、gh が返した文だけにする */
+const reasonOf = (e) => sanitizeForSurface(/^Command failed/.test(e.message) ? String(e.stderr || '').trim() || `exit ${e.code}` : e.message);
 
 /** 道具を 1 つも持たない `claude -p` に 1 回だけ聞く。文は引数でなく標準入力で渡す（プロセスの一覧に出さない） */
 function askClaude(args, input, command) {
@@ -104,7 +109,8 @@ async function enroll(made, cfg, io, token, keep) {
 async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
     const project = require('./project');
     const io = { check: checkPublicText, botToken: project.botToken, createIssue: project.createIssue, listOpenIssuesByLabel: project.listOpenIssuesByLabel, putImagesOnBranch: project.putImagesOnBranch,
-        addIssue: project.addIssue, applyIntents: project.applyIntents, addAssignees: project.addAssignees, editLabels: project.editLabels, ...deps };
+        addIssue: project.addIssue, applyIntents: project.applyIntents, addAssignees: project.addAssignees, editLabels: project.editLabels,
+        deleteBranch: project.deleteBranch, updateIssueText: project.updateIssueText, ...deps };
     const store = state.talkStore;
     const making = state.talkMaking || (state.talkMaking = new Set());
     const id = body && typeof body.id === 'string' ? body.id : '';
@@ -129,14 +135,15 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
             if (!place || !['epic', 'small'].includes(place.kind)) refused = no(400, 'not makeable', 'この種類では作れません。');
             else if (!talkReady(t).ok) refused = no(400, 'not ready', '空いている欄か、どうするか選んでいない言葉があるので、まだ作れません。');
             else if (body.title !== doc.title || body.text !== doc.body) refused = no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。', true);
+            else if (doc.body.length > BODY_MAX) refused = no(400, 'too long', '文が長すぎて、GitHub に出せません。欄を短くするか、言い直して短くしてください。');
             if (refused) return refused;
             if (t.checked !== doc.plain) {
                 let found;
                 try { found = await io.check(cfg, doc.plain, (t.marks || []).filter((m) => m.state === 'ok').map((m) => m.words)); } catch (e) {
-                    log(`talk ${id}: public check failed: ${sanitizeForSurface(e.message)}`);
+                    log(`talk ${id}: public check failed: ${reasonOf(e)}`);
                     return (refused = no(503, 'public check failed', '公開してよい文かを AI が確かめられなかったので、作っていません。もう一度押してください。'));
                 }
-                const marked = P.addMarks(t, found);
+                const marked = P.addMarks(t, found, doc.plain);
                 if (marked !== t) {
                     t = store.put(marked);
                     return (refused = no(409, 'words to settle', `公開しないほうがよい言葉があるので、作っていません: 「${found.map((f) => f.words).join('」「')}」`, true));
@@ -146,12 +153,17 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
             const images = publicImages(t, store);
             const token = await io.botToken();
             const before = t.creating ? await findMade(t, cfg, io, token) : null;
-            if (!before) {
-                // 本文の絵が切れて見える時間を作らないよう、画像を先に置く
-                if (images.length) await io.putImagesOnBranch(cfg.repo, P.talkImageBranch(id), images, token);
-                t = store.put({ ...t, creating: true });
-            }
+            const again = t.creating;
+            t = store.put({ ...t, creating: true });
+            // 本文の絵が切れて見える時間を作らないよう、画像を先に置く。前の回に置いて、そのあと選びを外したものは残さない
+            if (images.length) await io.putImagesOnBranch(cfg.repo, P.talkImageBranch(id), images, token);
+            else if (again) await io.deleteBranch(cfg.repo, P.talkImageBranch(id), token);
             const hold = place.kind === 'epic' || !cfg.assignee;
+            if (before) {
+                // 前の回のあとで、文や種類を替えているかもしれない
+                await io.updateIssueText(cfg.repo, before, { title: doc.title, body: doc.body }, token);
+                await io.editLabels(cfg.repo, before, 'issue', { [hold ? 'add' : 'remove']: [HITL_LABEL] }, token);
+            }
             const issue = before || await io.createIssue(cfg.repo, { title: doc.title, body: doc.body, labels: [AUTOPILOT_LABEL, ...(hold ? [HITL_LABEL] : [])] }, token);
             keep({ issue, kind: place.kind });
             log(`talk ${id}: made #${issue} (${place.kind})`);
@@ -163,8 +175,16 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
         making.delete(id);
         return { status: 200, body: { ok: true, talk: talkView(t, cfg, false) } };
     } catch (e) {
-        log(`talk ${id}: not made: ${sanitizeForSurface(e.message)}`);
-        refused = no(502, 'talk not made', e.human || (t.made ? `#${t.made.issue} はできましたが、並びに入れる所で止まりました。もう一度押すと、続きから進みます。` : 'GitHub に作れませんでした。もう一度押してください（2 つできることはありません）。'));
+        log(`talk ${id}: not made: ${reasonOf(e)}`);
+        // Issue の無いまま、選んだ画像だけが公開されて残らないようにする（押し直すと、また置く）
+        let left = '';
+        if (t.creating && !t.made && (t.publish || []).length) {
+            try { await io.deleteBranch(cfg.repo, P.talkImageBranch(id), await io.botToken()); } catch (e2) {
+                log(`talk ${id}: images not removed: ${reasonOf(e2)}`);
+                left = `選んだ画像は、GitHub の枝 ${P.talkImageBranch(id)} に残っているかもしれません。`;
+            }
+        }
+        refused = no(502, 'talk not made', left + (e.human || (t.made ? `#${t.made.issue} はできましたが、並びに入れる所で止まりました。もう一度押すと、続きから進みます。` : 'GitHub に作れませんでした。もう一度押してください（2 つできることはありません）。')));
         return refused;
     } finally {
         making.delete(id);

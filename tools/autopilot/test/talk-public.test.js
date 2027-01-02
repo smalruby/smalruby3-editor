@@ -65,6 +65,11 @@ test('題でも、改行と、後続の EPIC と読みちがえる形を残さ�
     assert.equal(followUpEpicOf({ title: P.talkPublic(talk({ reply: { title: '直し（#5985）のフォローアップ' } })).title, body: '' }), null);
 });
 
+test('題は、GitHub が受け取る長さ（256 字）に収める。文字の途中で切らない', () => {
+    const d = P.talkPublic(talk({ reply: { title: '😀'.repeat(400) } }));
+    assert.ok([...d.title].length <= 256 && d.title.endsWith('😀'));
+});
+
 test('@名前 で知らせが行かない。見た目の言葉は変わらない', () => {
     const text = '@someone と a@b.example と `@ruby/prism` と @日本 と \\`@other\\`';
     const d = P.talkPublic(talk({ text }));
@@ -122,20 +127,22 @@ test('D5・D53: 印は「言い換える」か「出してよい」で片づき�
 
 test('D5: 見直して新しく当たったものだけを足す。組み合わせの表', () => {
     const found = [{ words: '山田', why: '人の名前', instead: 'ある人' }];
-    for (const [name, marks, want] of [
+    for (const [name, marks, want, text = '山田さんが来た'] of [
         ['印が無い', [], ['open']],
         ['出してよいと答えた', [mark('山田', { state: 'ok' })], null],
         ['出してよいと答えた言葉の一部', [mark('山田さん', { state: 'ok' })], null],
         ['言い換えたのに、まだ残っている', [mark('山田', { state: 'reworded', to: 'ある人' })], ['open']],
         ['ほかの言葉を、出してよいと答えた', [mark('鈴木', { state: 'ok' })], ['ok', 'open']],
         ['まだ選んでいない', [mark('山田')], null],
+        ['出してよいと答えた言葉の外にも、同じ言葉がある', [mark('山田電機', { state: 'ok' })], ['ok', 'open'], '山田が、山田電機に頼んだ'],
+        ['出してよいと答えた言葉を、中に含む', [mark('山', { state: 'ok' })], ['ok', 'open']],
     ]) {
         const t = talk({ marks });
-        const next = P.addMarks(t, found);
+        const next = P.addMarks(t, found, text);
         if (!want) assert.equal(next, t, name);
         else assert.deepEqual(next.marks.map((m) => m.state), want, name);
     }
-    assert.equal(P.addMarks(talk(), found).marks[0].instead, 'ある人');
+    assert.equal(P.addMarks(talk(), found, '山田').marks[0].instead, 'ある人');
 });
 
 test('見直しの返事の形。文に無い言葉・読めない返事は、「無かった」にしない', () => {

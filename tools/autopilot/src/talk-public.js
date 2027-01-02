@@ -58,7 +58,8 @@ function talkPublic(t) {
     const words = swap(talkText(t));
     // 題の案が無いのは、AI を待たずに種類を選んだとき
     let name = swap((t.reply && t.reply.title) || '') || words.trim().split(/[\r\n\u2028\u2029]/)[0].slice(0, 60);
-    name = name.replace(/\s+/g, ' ').trim();
+    // GitHub の題は 256 字まで
+    name = Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
     // 後続の EPIC は題でも見分けるので、その形で終わらせない（epic-followup.js）
     if (name.endsWith('のフォローアップ')) name += 'をする';
     const title = /^[a-z]+(\([^()]*\))?: /.test(name) ? name : (epic ? 'epic: ' : bug ? 'fix: ' : 'feat: ') + name;
@@ -135,13 +136,18 @@ function settleMark(t, { words, to }) {
 }
 
 /**
- * 見直しで当たった言葉を印に足す。「出してよい」と答えた言葉（とその一部）は、もう聞かない。足すものが無ければ同じものを返す。
+ * 見直しで当たった言葉を印に足す。「出してよい」と答えた言葉は、もう聞かない。足すものが無ければ同じものを返す。
+ * 答えた言葉の一部（「山田電機」の「山田」）も聞かないが、その外にも同じ言葉が残っていれば、別のもの（人の名前など）なので聞く。
  * @param {object} t
  * @param {{words:string, why:string, instead?:string}[]} found
+ * @param {string} text 見直した文
  */
-function addMarks(t, found) {
+function addMarks(t, found, text) {
     const marks = t.marks || [];
-    const fresh = found.filter((f) => !marks.some((m) => (m.state === 'ok' && m.words.includes(f.words)) || (m.state === 'open' && m.words === f.words)));
+    const okWords = marks.filter((m) => m.state === 'ok').map((m) => m.words).sort((a, b) => b.length - a.length);
+    const rest = okWords.reduce((s, w) => s.split(w).join('\n'), text);
+    const settled = (f) => okWords.some((w) => w.includes(f.words)) && !rest.includes(f.words);
+    const fresh = found.filter((f) => !settled(f) && !marks.some((m) => m.state === 'open' && m.words === f.words));
     if (!fresh.length) return t;
     const again = new Set(fresh.map((f) => f.words));
     return { ...t, rev: (t.rev || 0) + 1, marks: [...marks.filter((m) => !again.has(m.words)), ...fresh.map((f) => ({ ...f, state: 'open' }))] };

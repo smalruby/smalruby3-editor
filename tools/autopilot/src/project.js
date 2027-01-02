@@ -1703,6 +1703,14 @@ async function putImagesOnBranch(repo, branch, files, token, deps = {}) {
     }
 }
 
+/** 枝を消す（REST・Bot 名義・#6134）。もう無ければ、そのままでよい */
+async function deleteBranch(repo, branch, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try { await ghFn(['api', '--method', 'DELETE', `repos/${repo}/git/refs/heads/${branch}`], { token, caller: 'deleteBranch' }); } catch (e) {
+        if (!/Reference does not exist|HTTP 404/i.test(`${(e && e.message) || ''} ${(e && e.stderr) || ''} ${(e && e.stdout) || ''}`)) throw e;
+    }
+}
+
 /**
  * ブランチがあるか（REST 1 回・follow-up の base を決める・#3785）。404 なら false、
  * ほかの失敗は分からない（null）として返す（呼び出し側は「ある」側に倒す）。
@@ -1736,6 +1744,12 @@ async function addAssignees(repo, issueNumber, logins, token, deps = {}) {
 async function updateIssueBody(repo, issueNumber, body, token, deps = {}) {
     const ghFn = deps.gh || gh;
     await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `body=${body}`], { token, caller: 'updateIssueBody' });
+}
+
+/** Issue の題と本文を書きかえる（REST・Bot 名義・話したことから作った Issue・#6134） */
+async function updateIssueText(repo, issueNumber, { title, body }, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `title=${title}`, '-f', `body=${body}`], { token, caller: 'updateIssueText' });
 }
 
 /** PR の本文を書きかえる（REST・Bot 名義） */
@@ -1923,5 +1937,5 @@ module.exports = {
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
-    getEpicPrFacts, createDraftPr, createBranchFrom, putImagesOnBranch, updatePrBody, listRecentMergedPrs,
+    getEpicPrFacts, createDraftPr, createBranchFrom, putImagesOnBranch, deleteBranch, updateIssueText, updatePrBody, listRecentMergedPrs,
 };

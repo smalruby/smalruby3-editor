@@ -141,6 +141,22 @@ test('作るボタンは、見えていた題と文と番号を送り、でき�
     assert.match(p.body(), /すぐ作り始めます/);
 });
 
+test('D11: 書きかけを送った応答に、ほかの画面の変更が混ざっていても、見えていた文のほうを送る', async () => {
+    const sent = [];
+    const p = page({ fetch: async (url, init) => {
+        const body = JSON.parse(init.body);
+        sent.push([String(url), body]);
+        return String(url).endsWith('/talks/draft') ? res({ ok: true, talk: small({ seq: 3, fields: { ...body.fields, who: 'ほかの画面で書いた言葉' } }) }) : res({ status: 409, notNow: true, message: '文が変わりました', talk: small({ seq: 3 }) });
+    } });
+    p.set([small()]);
+    p.open(ID);
+    p.input({ dataset: { talk: ID, field: 'what' }, value: '大きな文字を読む' });
+    await p.act('tk-make', { dataset: { talk: ID } });
+    const made = sent.find((x) => x[0].endsWith('/talks/make'))[1];
+    assert.ok(made.text.includes('大きな文字を読む'));
+    assert.ok(!made.text.includes('ほかの画面'), '見ていない文を、見えていた文として送らない');
+});
+
 test('見直しで印が付いたら、作らずに印を見せる', async () => {
     const p = page({ fetch: async () => res({ status: 409, notNow: true, message: '公開しないほうがよい言葉があるので、作っていません', talk: small({ rev: 3, seq: 3, text: '青空台中学校', marks: [MARK], making: false }) }) });
     p.set([small()]);

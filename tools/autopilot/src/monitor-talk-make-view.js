@@ -25,6 +25,7 @@ const TALK_MAKE_CSS = `
 const TALK_MAKE_SCRIPT = String.raw`
 let tkWords = {};          // 言い換えの書きかけ: 話の id → { もとの言葉: 代わりの言葉 }
 let tkOutHtml = '';        // 前に描いた「GitHub に出る文」
+let tkOutDoc = null;       // そのときの題と本文 { id, title, body }
 const tkImgSrc = (t, n) => '="/talks/image?id=' + encodeURIComponent(t.id) + '&n=' + Number(n) + '"'; // 自分の daemon の画像（外は読まない）
 const tkWordOf = (t, m) => { const typed = (tkWords[t.id] || {})[m.words]; return typed === undefined ? m.to || m.instead || '' : typed; };
 
@@ -52,8 +53,7 @@ function tkPubImagesHtml(t) {
 const tkMakeHtml = (t) => tkPubImagesHtml(t) + '<div class="tk-form" data-testid="talk-out"><h4>GitHub に出る文（公開されます）</h4><div id="tkout"></div></div>';
 const tkMakeButton = (t) => (talkMake(t) ? tkBtn('tk-make', talkMake(t).label, { id: t.id, op: true, cls: 'vbtn a-check tk-main', attr: ' id="tkmake" data-testid="talk-make"' }) : '');
 /** now は、書きかけの欄を重ねた話 */
-function tkOutOf(now) {
-  const doc = talkPublic(now);
+function tkOutOf(now, doc) {
   const publish = now.publish || [];
   const shown = (now.images || []).filter((im) => publish.indexOf(im.n) >= 0);
   let at = 0;
@@ -74,7 +74,9 @@ function paintTalkMake(now) {
   const mk = talkMake(now);
   const out = tkEl('tkout');
   if (!mk || !out) return;
-  const html = tkOutOf(now);
+  const doc = talkPublic(now);
+  tkOutDoc = { id: now.id, title: doc.title, body: doc.body };
+  const html = tkOutOf(now, doc);
   if (html !== tkOutHtml || !out.innerHTML) { out.innerHTML = html; tkOutHtml = html; }
   const b = tkEl('tkmake');
   // 通信中の印（op-busy）が付いているあいだは、押せるかを触らない
@@ -93,11 +95,11 @@ const tkDoneHtml = (made) => '<p class="tk-note ai" data-testid="talk-done">' + 
   : 'autopilot がすぐ作り始めます。' + (lastBoard && lastBoard.paused ? 'いまは一時停止中なので、再開してから始めます。' : '')) + '</p>';
 
 async function makeTalkNow(id) {
+  // 押したときに見えていた文を送る。daemon は、いまの文と違えば書かない（D11）。書きかけを送った応答には、ほかの画面の変更が混ざるので、送る前のものを使う
+  const doc = tkOutDoc && tkOutDoc.id === id ? tkOutDoc : { title: '', body: '' };
   await flushTalkFields();
   const t = getTalk(id);
   if (!t) return;
-  // 見えている文を送る。daemon は、いまの文と違えば書かない（D11）
-  const doc = talkPublic(Object.assign({}, t, { fields: Object.assign({}, t.fields, tkDirty[id]) }));
   putTalk(Object.assign({}, t, { making: true }));
   renderTalk();
   const had = (t.marks || []).filter((m) => m.state === 'open').length;

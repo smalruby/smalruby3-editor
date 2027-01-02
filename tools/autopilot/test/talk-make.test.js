@@ -39,6 +39,9 @@ function setup(o = {}) {
         },
         listOpenIssuesByLabel: async () => { step('list'); return issues; },
         putImagesOnBranch: async (repo, branch, files) => { step('images', branch, files); },
+        deleteBranch: async (repo, branch) => { step('drop', branch); },
+        updateIssueText: async (repo, n, text) => { step('update', n, text); },
+        editLabels: async (repo, n, type, diff) => { item.hitlLabel = Boolean((diff.add || []).length); step('labels', diff); },
         addIssue: async () => { step('addIssue'); return 'item'; },
         applyIntents: async (ctx, id, intents) => {
             for (const { field, value } of intents) { item[{ Status: 'status', Kind: 'kind', Size: 'size', 段階: 'stage' }[field]] = value; step(`field ${field}`, value); }
@@ -49,13 +52,14 @@ function setup(o = {}) {
     const made = [];
     const state = { talkStore: io.createTalkStore({ dir }) };
     const cfg = { repo: 'o/r', owner: 'o', project: 4, assignee: o.assignee === undefined ? 'me' : o.assignee, now: () => 5000, settings: {} };
-    const ctx = { cfg, state, log: () => {}, onMade: () => made.push(1) };
+    const logs = [];
+    const ctx = { cfg, state, log: (m) => logs.push(m), onMade: () => made.push(1) };
     const base = T.newTalk({ id: 't-a-1', text: '見たい', images: o.images || [], issue: null }, { now: 1, waiting: 0, limits: T.talkLimits({}) });
     state.talkStore.put({ ...base, state: 'read', reply: { kind: 'epic', form: 'story', title: '題', fields: FIELDS, similar: [], ...o.reply }, ...o.talk }, (o.images || []).map(() => PNG));
     const get = () => state.talkStore.get('t-a-1');
     /** いま見えている文のまま押す */
     const press = (over = {}) => { const d = io.publicOf(get(), cfg); return makeTalk(ctx, { id: 't-a-1', rev: T.revOf(get()), title: d.title, text: d.body, ...over }, deps); };
-    return { dir, calls, item, phases, state, cfg, ctx, deps, get, press, made, issues, names: () => calls.map((c) => c[0]) };
+    return { dir, logs, calls, item, phases, state, cfg, ctx, deps, get, press, made, issues, names: () => calls.map((c) => c[0]) };
 }
 
 test('H4: EPIC は 🙋 つきの Backlog で設計の並びに入り、途中のどこでも、始めてよい形にならない', async () => {
@@ -203,6 +207,48 @@ test('k12・e5: 選んだ画像だけを、位置などの情報を落として�
     const r = await broken.press();
     assert.match(r.body.message, /画像 1/);
     assert.ok(!broken.names().includes('createIssue'));
+});
+
+test('失敗の文に入るコマンド（題と本文の全部）を、ログにも画面にも出さない', async () => {
+    const s = setup({ deps: { createIssue: async () => { throw Object.assign(new Error('Command failed: gh api -f title=題 -f body=見たい\ngh: Validation Failed (HTTP 422)'), { stderr: 'gh: Validation Failed (HTTP 422)\n' }); } } });
+    const r = await s.press();
+    assert.equal(r.status, 502);
+    assert.ok(!r.body.message.includes('見たい'));
+    assert.match(s.logs.join('\n'), /HTTP 422/);
+    assert.ok(!/見たい|title=/.test(s.logs.join('\n')));
+});
+
+test('k12: Issue を作れなかったら、先に置いた画像を残さない。取り下げられなければ、そう伝える', async () => {
+    const images = [{ n: 1, type: 'png' }];
+    const s = setup({ images, talk: { publish: [1] }, deps: { createIssue: async () => { throw new Error('x'); } } });
+    await s.press();
+    assert.deepEqual(s.calls.at(-1), ['drop', 'pr-assets/t-a-1']);
+    const b = setup({ images, talk: { publish: [1] }, fail: ['drop'], deps: { createIssue: async () => { throw new Error('x'); } } });
+    assert.match((await b.press()).body.message, /pr-assets\/t-a-1/);
+    // 起動し直したあとに選びを外して押したとき。前の回の画像が残っているかもしれない
+    const c = setup({ images, talk: { publish: [], creating: true } });
+    assert.equal((await c.press()).status, 200);
+    assert.ok(c.names().indexOf('drop') < c.names().indexOf('createIssue') && c.names().includes('drop'));
+});
+
+test('D11・H4: 前の回に Issue だけできていて、そのあと種類や文を替えたら、いま見えている文と印に直してから並びに入れる', async () => {
+    const issues = [{ number: 70, firstLine: '<!-- autopilot-talk id=t-a-1 -->', user: BOT }];
+    const s = setup({ issues, images: [{ n: 1, type: 'png' }], talk: { creating: true, publish: [1] } });
+    assert.equal((await s.press()).status, 200);
+    assert.ok(!s.names().includes('createIssue') && s.names().includes('images'));
+    const [, n, text] = s.calls.find((c) => c[0] === 'update');
+    assert.deepEqual([n, text.title], [70, 'epic: 題']);
+    assert.ok(s.names().indexOf('labels') < s.names().indexOf('addIssue'));
+    assert.deepEqual(s.calls.find((c) => c[0] === 'labels')[1], { add: [HITL_LABEL] });
+    assert.deepEqual(s.phases.filter((p) => p[1]), []);
+});
+
+test('GitHub が受け取れない長さの文は、書きに行かずに、短くするよう伝える', async () => {
+    const s = setup({ talk: { text: 'あ'.repeat(20000), fields: { who: 'い'.repeat(20000), when: 'う'.repeat(20000), what: 'え'.repeat(20000) } } });
+    const r = await s.press();
+    assert.equal(r.status, 400);
+    assert.match(r.body.message, /長すぎ/);
+    assert.deepEqual(s.calls, []);
 });
 
 test('言葉の見直し: 読めない返事は 1 回だけ頼み直し、それでもだめなら投げる。言葉は引数に出さない', async () => {
