@@ -18,7 +18,7 @@ function page(reply = () => ({ ok: true })) {
     const toasts = [];
     const copied = [];
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: { setProperty() {} }, contains: () => false,
-        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
+        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {}, scrollIntoView() {}, focus() {} });
     const ctx = vm.createContext({
         console, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {}, getComputedStyle: () => ({ getPropertyValue: () => '2s' }),
         document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null, visibilityState: 'visible', documentElement: el('html'), body: el('body') },
@@ -135,6 +135,16 @@ test('設計中に閉じられた EPIC は、板に無くても知らせ、［�
     assert.ok(!note.includes('<b>題'));
     await p.seen(5);
     assert.deepStrictEqual(p.posts(), [['/design/seen', { issue: 5 }]]);
+});
+
+test('閉じられた設計の続きを、ほかの相談中で頼めないときは、ボタンと同じ言葉と理由を文で出す（D43）', () => {
+    const p = page();
+    const ask = { label: 'ストーリーの案まで頼む', why: '見本と基準まで進んだ設計なので、いまの相談（#3）のあとで頼めます', code: 'later' };
+    const kept = { ...designKeptView(designStep(fx.atCriteria(), { type: 'closed', at: 9 }).rec), ask };
+    p.render(board([epic(2)], { designClosed: [kept] }));
+    const note = part(p.html(), 'design-closed');
+    assert.match(note, /［ストーリーの案まで頼む］を押してください。見本と基準まで進んだ設計なので、いまの相談（#3）のあとで頼めます。/);
+    assert.ok(!note.includes('続きから頼む'));
 });
 
 test('続きから頼んだときは、ページが出たか・AI が始めたかを言い分ける', async () => {

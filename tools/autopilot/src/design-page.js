@@ -151,10 +151,10 @@ function textHtml(s, repo) {
 
 /**
  * 相談のページを作る。
- * @param {{page:object, form:object, theme?:string, repo:string}} o page は検査を通った案（design.js の designDraftProblems）、form はいまの書きかけ
+ * @param {{page:object, form:object, theme?:string, repo:string, epic?:{issue:number, title:string}}} o epic は、ページが 2 つ出ているときに、どちらに答えているかを見せるため（D33）。page は検査を通った案（design.js の designDraftProblems）、form はいまの書きかけ
  * @returns {string} HTML
  */
-function renderDesignPage({ page, form, theme, repo }) {
+function renderDesignPage({ page, form, theme, repo, epic }) {
     const t = (s) => textHtml(s, repo);
     const title = (x) => `<strong id="t-${x.id}"><span class="id">${x.id}</span>${t(x.text)}</strong>`;
     const earlier = (x) => `<p class="small">前の決め: ${t(x.earlier)}</p>`;
@@ -179,7 +179,7 @@ function renderDesignPage({ page, form, theme, repo }) {
         + q.options.map((o, i) => option(q, i, `${t(o)}${i === q.recommend ? ' <span class="rec">おすすめ</span>' : ''}`)).join('')
         + option(q, 'other', 'どれでもない（言葉で書く）')
         + `<textarea data-other="${q.id}" aria-label="${q.id} は、どうしたいか" placeholder="どうしたいか" hidden></textarea></fieldset>`;
-    const body = `<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' ? '' : `<p class="small">${page.kind === 'private' ? '言葉ごとに選んでください。' : '違うものだけ押し、言葉で足してください。'}</p>`}<p class="sum">${t(page.summary)}</p>`
+    const body = `${epic ? `<p class="small" data-testid="design-page-epic">#${epic.issue} ${escapeHtml(epic.title || '')}</p>` : ''}<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' ? '' : `<p class="small">${page.kind === 'private' ? '言葉ごとに選んでください。' : '違うものだけ押し、言葉で足してください。'}</p>`}<p class="sum">${t(page.summary)}</p>`
         + (page.failed ? `<ul class="fails">${page.failed.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : '')
         + (page.noSample && !(page.samples || []).length ? `<p class="small sum">見本は無し: ${t(page.noSample)}</p>` : '')
         + (page.samples || []).map(sample).join('') + page.items.map((x) => row(x, detail(x))).join('') + (page.decided || []).map((x) => row(x, `<p class="small">AI が決めたこと</p>${earlier(x)}`)).join('')
@@ -189,7 +189,7 @@ function renderDesignPage({ page, form, theme, repo }) {
         + '<label class="opt"><input type="radio" name="next" value="again"><span>この段でもう一度見る</span></label>'
         + '<label class="opt"><input type="radio" name="next" value="agree"><span>合意して、次で考えてもらう</span></label></fieldset>'
         + '<p class="why" id="why" role="status" data-testid="design-why"></p>'
-        + '<div class="act"><button type="button" class="btn main" id="send" aria-describedby="why" data-testid="design-send" disabled>答えを送る</button><span class="small">1 回押すと、AI が続きを始めます</span></div>'
+        + '<div class="act"><button type="button" class="btn main" id="send" aria-describedby="why" data-testid="design-send" disabled>答えを送る</button><span class="small">1 回押すと、AI が' + (epic ? ` #${epic.issue} の` : '') + '続きを始めます</span></div>'
         + '<p class="small" id="say" role="status" data-testid="design-say"></p>';
     // 判断に要るものだけを渡す（文と見本は、上の HTML にある）
     const ids = (list) => (list || []).map((x) => ({ id: x.id }));

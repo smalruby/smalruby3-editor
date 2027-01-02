@@ -119,3 +119,55 @@ test('設定 designView が無ければ、［同期］とリンクを出さず�
     assert.ok(!p.queue().includes('design-sync') && !p.queue().includes('GitHub で並べかえる'));
     assert.match(p.queue(), /designView/);
 });
+
+// ---- 相談中は、ストーリーの案まで（#6141） ----
+const TALK = { label: 'ストーリーの案まで頼む', why: '', code: '' };
+const aheadOf = (o = {}) => ({ state: 'ready', human: false, again: false, note: 'ストーリーの案ができています', ask: { label: '設計を頼む', why: 'いまの相談（#5）のあとで開けます', code: 'talk' }, ...o });
+
+test('相談中は、ほかの行のボタンが［ストーリーの案まで頼む］になる（G3）', () => {
+    const p = page();
+    p.render(board([epic(2, { designAsk: TALK }), epic(3, { designAsk: TALK })]));
+    assert.strictEqual(p.queue().split('>ストーリーの案まで頼む</button>').length - 1, 2);
+    assert.ok(!p.queue().includes('>設計を頼む</button>'));
+});
+
+test('案を 1 つ頼んであるあいだは、ほかの行は押せない形で、理由を 1 回だけ文で出す（D42）', () => {
+    const p = page();
+    const slot = { ...TALK, why: '案を頼めるのは 1 つずつです。#3 の案ができています', code: 'slot' };
+    p.render(board([epic(1, { designAsk: slot }), epic(2, { designAsk: slot }), epic(3, { designAhead: aheadOf() })]));
+    assert.strictEqual(p.queue().split('>案を頼めるのは 1 つずつです。').length - 1, 1);
+    assert.match(p.queue(), /data-issue="2"[^>]* disabled title="案を頼めるのは/);
+});
+
+test('案だけを頼んだ EPIC は並びに残り、できていること・待っていることが出る。人間の番には数えない（D15・D42）', () => {
+    const p = page();
+    p.render(board([epic(2, { designAsk: TALK }), epic(3, { designAhead: aheadOf() })]));
+    assert.deepStrictEqual(issues(p.queue()), [3, 2]);
+    assert.match(p.queue(), /ストーリーの案ができています/);
+    assert.match(p.queue(), /いまの相談（#5）のあとで開けます/);
+    assert.ok(!p.el('inbox-wait').innerHTML.includes('data-testid="inbox-action"'));
+    p.render(board([epic(3, { designAhead: aheadOf({ state: 'making', note: 'AI が、ストーリーの案を作っています', ask: null }) })]));
+    assert.match(p.queue(), /ストーリーの案を作っています/);
+    assert.ok(!p.queue().includes('data-act="design-ask"'));
+    assert.match(p.queue(), /data-act="design-quit"/);
+});
+
+test('相談が終わると、案ができた EPIC は並びから人間の番の行に移り、［設計を頼む］で開ける（D42）', () => {
+    const p = page();
+    p.render(board([epic(2), epic(3, { designAhead: aheadOf({ human: true, ask: { label: '設計を頼む', why: '', code: '' } }) })]));
+    assert.deepStrictEqual(issues(p.queue()), [2]);
+    const desk = p.el('inbox-wait').innerHTML.split('data-testid="design-queue"')[0];
+    assert.match(desk, /ストーリーの案ができています/);
+    assert.match(desk, /data-act="design-ask" data-issue="3"/);
+});
+
+test('右の流れのカードも、並びと同じことを言う。作っているあいだは AI の番（D15）', () => {
+    const { flowModel } = require('../src/monitor-flow');
+    const desk = { next: null, after: [], aside: [], hosting: [] };
+    const card = (ahead) => { const m = flowModel({ board: board([epic(3, { designAhead: ahead })]), desk, blocked: [], today: '2027-01-02' }); return { design: m.design.length, c: [...m.stages[0].on, ...m.stages[0].wait][0] }; };
+    const making = card(aheadOf({ state: 'making', note: 'AI が、ストーリーの案を作っています', ask: null }));
+    assert.deepStrictEqual([making.design, making.c.who], [1, 'ai']);
+    const done = card(aheadOf());
+    assert.deepStrictEqual([done.design, done.c.who], [1, 'wait']);
+    assert.match(done.c.now, /設計の順番 1 番め。ストーリーの案ができています/);
+});

@@ -81,7 +81,9 @@ function deskNeedsOf(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
     // モニターから頼んだ設計（#6126）。Icebox のままでも作業机に出る
     const design = it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status) ? it.design : null;
-    if (AWAY.includes(it.status) && !design) return [];
+    if (AWAY.includes(it.status) && !design && !(it.designAhead && it.designAhead.human)) return [];
+    // 案だけを頼んだ設計（#6141）。できた案
+    const ahead = it.designAhead && it.designAhead.human && !['Close', 'Done'].includes(it.status) ? it.designAhead : null;
     const q = ctx.open.find((x) => x.issue === it.issue) || null;
     const host = hostRowOf(it, q && q.assist && q.assist.kind === 'host' ? q : null);
     if (host && host.state === 'working') return [];
@@ -94,6 +96,7 @@ function deskNeedsOf(it, ctx) {
     if (q) out.push(`question#${q.round == null ? '' : q.round}:${q.askedAt ? Date.parse(q.askedAt) : ''}`);
     // 設計中は、ほかの用の行が出ない。次の回の案は、別の用
     if (design) return design.turn === 'human' ? [...out, `design-${design.again ? 'stopped' : design.stage}#${design.run}`] : out;
+    if (ahead) return [...out, `design-ahead-ready#${ahead.run}`];
     // AI が確かめ中・直し中のあいだは、確かめる用は無い（済んで戻ってくるのは次の回）。開いている質問の行は、そのあいだも出ている
     if (turn && !turn.stale && !closing && ['checking', 'fixing'].includes(turn.state)) return out;
     if (turn && turn.state === 'asking') out.push(`asking#${turn.at || ''}`);

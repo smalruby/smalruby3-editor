@@ -308,6 +308,7 @@ function deskAiCount(items) {
         const labels = it.labels || [];
         // モニターから頼んだ設計（#6126）
         if (it.design && it.design.turn !== 'done' && it.status !== 'Close' && it.status !== 'Done') { if (it.design.turn === 'ai') r.epics++; continue; }
+        if (it.designAhead && it.designAhead.state === 'making') { r.epics++; continue; }
         // 🙋 や Backlog のままでも、AI が確かめ中・直し中・設計中の EPIC は AI が進めている（#6030）
         if (it.turn && it.turn.state !== 'asking' && !it.turn.stale && it.status !== 'Close' && it.status !== 'Done') { r.epics++; continue; }
         if (['Close', 'Done', 'Backlog', 'Icebox'].indexOf(it.status) >= 0 || it.hitl || it.waiting || it.kind === 'Task' || epicHalted(it)) continue;
