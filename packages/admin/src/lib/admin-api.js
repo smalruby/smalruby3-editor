@@ -283,3 +283,31 @@ export {
     fetchClassroomGroup,
     setClassroomGroupStatus
 };
+
+// --- 全員へのお知らせ (EPIC #3859) ---
+//
+// 項目の決まりは docs/admin/README.md の「先生へのお知らせの API」。
+
+/**
+ * 全員へのお知らせの一覧（新しい順。終わった・取り消したものも返る）。
+ * @returns {Promise<object>} {broadcasts}
+ */
+const fetchBroadcasts = () => request('GET', '/admin/notifications/broadcasts');
+
+/**
+ * 全員の先生へ送る。API は同じ中身でも呼ばれた回数だけ作るので、
+ * 呼ぶ側が 1 回だけ呼ぶ。
+ * @param {object} payload - `buildBroadcast` が作った中身
+ * @returns {Promise<object>} 作ったお知らせ
+ */
+const sendBroadcast = payload => request('POST', '/admin/notifications/broadcasts', payload);
+
+/**
+ * 取り消す（行は残り、先生には出なくなる）。
+ * @param {string} notificationId - お知らせの id
+ * @returns {Promise<object>} 取り消したお知らせ
+ */
+const cancelBroadcast = notificationId =>
+    request('POST', '/admin/notifications/broadcasts/cancel', {notificationId});
+
+export {fetchBroadcasts, sendBroadcast, cancelBroadcast};
