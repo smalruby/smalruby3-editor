@@ -12,7 +12,7 @@ const res = (body) => ({ ok: !body.status, status: body.status || 200, headers: 
 const talk = (o = {}) => ({ id: ID, purpose: 'idea', at: NOW, text: EVIL, images: [], state: 'read', phase: 'read', etaAt: NOW, readAt: NOW, rev: 2, seq: 2, near: [], marks: [], fields: {}, reply: { kind: 'answer', similar: [] }, ...o });
 const q = (o = {}) => ({ state: 'read', phase: 'read', try: 1, since: 1, etaAt: NOW + 60000, readAt: NOW, error: null, reply: { kind: 'answer', text: `24 ${EVIL} #12`, saw: [`docs/x.md ${EVIL}`], unsure: ['数'], found: [], plan: [], outside: [] }, ...o });
 const sendTo = { first: [{ issue: 10, to: 11, title: `題 ${EVIL}`, label: '作っている途中', spokeAt: NOW }, { issue: 20, to: 20, title: 'x', label: '設計待ち', spokeAt: null }], others: [{ issue: 30, to: 30, title: `他 ${EVIL}`, label: '作っている途中', spokeAt: null }] };
-const STOP = /送っても作業は止まりません。止めたいときは、これまでどおり GitHub で止めます（Status と 🙋）。/;
+const STOP = /送っても作業は止まりません。止めたいときは、送ったあとで、その作業の所の［設計に戻す］（小さなタスクでは［EPIC にする］）を選びます。これまでどおり GitHub で止めることもできます（Status と 🙋）。/;
 const capture = (reply) => { const sent = []; return { sent, fetch: async (u, o) => { sent.push([String(u), o && o.body && JSON.parse(o.body)]); return res(reply || { ok: true, talk: talk({ rev: 3, seq: 9 }) }); } }; };
 
 test('待っているあいだはめやすが出て、過ぎると［もう一度頼む］と［ホストに貼る文にする］の両方が出る', () => {

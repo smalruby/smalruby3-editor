@@ -108,7 +108,7 @@ function flowModel(o) {
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
             priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && shelved.indexOf(n) < 0 && (who === 'wait' || idle),
-            returned: it.returned === n, kept: it.designKept || null, ahead: it.designAhead || null, ask: it.designAsk || null,
+            returned: it.returned === n, small: Boolean(it.returnedSmall), kept: it.designKept || null, ahead: it.designAhead || null, ask: it.designAsk || null,
         });
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
@@ -166,7 +166,7 @@ function flowModel(o) {
                 const r = design[rankOf[c.issue]];
                 if (!r) continue;
                 c.now = !numbers ? '設計の順番待ち' : r.rank ? '設計の順番 ' + r.rank + ' 番め' : '設計の順番待ち（ビューに無い）';
-                if (c.returned) c.now = '作業を止めて、設計に戻しました（「聞く・頼む」から、続きから動かせます）。' + c.now;
+                if (c.returned) c.now = (c.small ? '小さなタスクの作業を止めて、EPIC にしました' : '作業を止めて、設計に戻しました') + '（「聞く・頼む」から、続きから動かせます）。' + c.now;
                 if (c.ahead) c.now += '。' + c.ahead.note;
             }
         }

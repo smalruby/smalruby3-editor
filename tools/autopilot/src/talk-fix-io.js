@@ -10,7 +10,7 @@ const talkIo = require('./talk-io');
 const T = require('./talk');
 const F = require('./talk-fix');
 const { workHold, workHoldText } = require('./monitor-work');
-const { isReturned } = require('./epic-return-io');
+const { isReturned, returnedWords } = require('./epic-return-io');
 const { epicTopicBranch } = require('./release-merge');
 const { isEpicLike } = require('./epic-design-gate');
 const { AUTOPILOT_LABEL, HITL_LABEL } = require('./phases');
@@ -184,7 +184,7 @@ function isHeld(state, item, phase) {
 }
 /** マージの前の確かめを断るわけ。待つものが無ければ空 */
 const mergeCheckHeld = (state, issue) => {
-    if (isReturned(state, issue)) return `#${issue} は設計に戻したので、もう一度合意するまでマージに進めません。「聞く・頼む」の窓の［続きから動かす］で取り消せます。`;
+    if (isReturned(state, issue)) return `#${issue} は、${returnedWords(state, issue)}ので、もう一度合意するまでマージに進めません。「聞く・頼む」の窓の［続きから動かす］で取り消せます。`;
     const text = workHoldText(holdOf(state, issue));
     return text && `${text}「聞く・頼む」の窓で様子を見られます。`;
 };

@@ -232,11 +232,11 @@ function tkSimilarHtml(t) {
     + '<span class="tk-why">' + lr(s.why) + (s.note ? '（' + esc(s.note) + '新しく作ることはできます）' : '') + '</span>' + tkNearSendHtml(t, s) + '</li>');
   const list = rows.length ? '<ul class="tk-near tk-sub" data-testid="talk-similar">' + rows.join('') + '</ul>' : '';
   const note = t.searched === false ? '<p class="tk-sub" data-testid="talk-not-searched">GitHub を読めなかったので、似たものを探せませんでした。作る直前に、もう一度探します</p>'
-    : t.picked && !t.reply && !t.searched ? '<p class="tk-sub" data-testid="talk-not-searched">AI を待たずに種類を選んだので、似たものはまだ探していません。作る直前に探します</p>' : '';
+    : t.picked && !t.reply && !t.searched ? '<p class="tk-sub" data-testid="talk-not-searched">' + (t.from ? '' : 'AI を待たずに種類を選んだので、') + '似たものはまだ探していません。作る直前に探します</p>' : '';
   return list || note ? '<div class="tk-similar"><h4>似ているもの</h4>' + list + note + '</div>' : '';
 }
 function tkOneHtml(t) {
-  const words = '<p class="tk-words" data-testid="talk-words"><b>人間</b>' + esc(talkText(t)) + '</p>' + tkMoreWordsHtml(t) + tkImgs(t);
+  const words = '<p class="tk-words" data-testid="talk-words"><b>' + (t.from ? 'AI のまとめ' : '人間') + '</b>' + esc(talkText(t)) + '</p>' + (t.from ? '<p class="tk-sub" data-testid="talk-from">' + lr('#' + t.from.issue) + ' の所で頼んだことから開きました。</p>' : '') + tkMoreWordsHtml(t) + tkImgs(t);
   const head = (label) => '<h4 id="talkhead" tabindex="-1" data-testid="talk-place">' + esc(label) + '</h4>';
   const clock = (ms) => esc(talkClock(ms, Date.now()));
   const wrap = (body) => '<div class="tk-one" data-testid="talk-one" data-phase="' + esc(t.phase || t.state) + '">' + words + body + tkFamilyHtml(t)

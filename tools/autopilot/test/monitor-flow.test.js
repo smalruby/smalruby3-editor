@@ -115,6 +115,15 @@ test('確認の画面で送った言葉に返事が残っているあいだは�
     assert.strictEqual(card([]).now, 'AI が作っています（1 / 4）');
 });
 
+test('小さなタスクから替えた EPIC は、EPIC にしたと書いて、設計の順番を待つ（#6277）', () => {
+    const items = [E(10, { status: 'Backlog', agreed: false, returned: 10, returnedSmall: true, designBlock: 10 })];
+    const board = { items, running: [], designOrder: { numbers: [10] }, humanWait: humanWaitRows(items) };
+    const desk = deskModel({ inbox: inboxModel(board), forYou: forYouModel(board), board, today: '2027-01-02' });
+    const [card] = flowModel({ board, desk, blocked: [], today: '2027-01-02' }).stages[0].wait;
+    assert.match(card.now, /小さなタスクの作業を止めて、EPIC にしました.*設計の順番 1 番め/);
+    assert.doesNotMatch(card.now, /設計に戻/);
+});
+
 test('設計に戻した EPIC は設計の段で順番を待ち、子の人間の番・作っている番は出さない（#6276）', () => {
     for (const agreed of [true, false]) {
         const back = E(10, { status: agreed ? 'In Progress' : 'Backlog', agreed, returned: 10, aiStatus: agreed ? 'Release Check' : null, designBlock: agreed ? null : 10 });

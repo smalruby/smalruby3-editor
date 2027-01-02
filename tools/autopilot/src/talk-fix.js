@@ -59,6 +59,7 @@ function fixRoute(t, { items, finished = [], talks = [] }) {
     const place = find(t.issue);
     if (!place) return gone(t.issue) ? none(`#${t.issue} はもう済んでいます`) : hold(`#${t.issue} は、いまの一覧にありません`);
     const over = () => none(`#${t.issue} はもう済んでいます`);
+    if (place.returned === place.issue && place.returnedSmall) return hold(`#${t.issue} を EPIC にしたので、合意するまで待ちます`);
     if (!isEpicLike(place)) return isOver(place) ? over() : workerRoute(place, t, false);
     if (isOver(place)) return over();
     if (place.returned) return hold(`#${t.issue} は設計に戻したので、合意しなおすまで待ちます`);

@@ -100,6 +100,7 @@ const talkView = (t, cfg, making, state, sendTo = sendOf(t, state)) => ({ ...t, 
     ...(T.talkPhase(t, cfg.now()) === 'add' ? { addText: additionOf(t, cfg).body } : {}),
     ...(t.proposal ? { proposal: { ...t.proposal, phase: T.talkPhase(t.proposal, cfg.now()) } } : {}), ...(t.inquiry ? { inquiry: { ...t.inquiry, phase: T.talkPhase(t.inquiry, cfg.now()) } } : {}),
     ...(t.purpose === 'work' && !T.ENDS.includes(t.state) ? { ways: require('./talk-way').wayView(t, state) } : {}),
+    ...(t.purpose === 'work' && require('./talk-way').smallOf(t, state) ? { small: true } : {}),
     ...(sendTo ? { sendTo } : {}) });
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
 const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });

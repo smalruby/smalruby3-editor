@@ -90,7 +90,7 @@ function talkAddition(t) {
 
 /**
  * GitHub に出る文の全部。AI が調べたこと・方針・見立ては入れない（D77）。
- * @param {object} t 話したこと。`imageBase` は画像の置き場の URL、`afterIssue` は先に済ませる Issue の番号（どちらも受け口が足す）
+ * @param {object} t 話したこと。`from` は、作業の所の頼みから開いたもの（small-epic.js）で、`text` は AI のまとめ。`imageBase` は画像の置き場の URL、`afterIssue` は先に済ませる Issue の番号（どちらも受け口が足す）
  * @returns {{title:string, body:string, plain:string}} plain は、人間と AI の言葉だけをつないだもの（公開してよいかの見直しに使う）
  */
 function talkPublic(t) {
@@ -103,7 +103,7 @@ function talkPublic(t) {
     // 後続の EPIC は題でも見分けるので、その形で終わらせない（epic-followup.js）
     if (name.endsWith('のフォローアップ')) name += 'をする';
     const title = /^[a-z]+(\([^()]*\))?: /.test(name) ? name : (epic ? 'epic: ' : bug ? 'fix: ' : 'feat: ') + name;
-    const out = ['<' + '!-- autopilot-talk id=' + t.id + ' -->', talkQuote(words), '', '上は、人間がモニターで話した言葉です。'];
+    const out = ['<' + '!-- autopilot-talk id=' + t.id + ' -->', talkQuote(words), '', t.from ? '上は、#' + t.from.issue + ' について人間がモニターで頼んだことを、AI がまとめたものです。' : '上は、人間がモニターで話した言葉です。'];
     const plain = [title, words];
     out.push(...talkImageLines(t));
     if (t.afterIssue) out.push('', 'autopilot-after: #' + t.afterIssue);

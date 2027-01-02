@@ -29,10 +29,23 @@ function loadReturns({ env, log = () => {} } = {}) {
     }));
 }
 
+/** 小さなタスクを EPIC にして止めたものか（#6277） */
+const isFromSmall = (state, epic) => ((state.returns || {})[epic] || {}).from === 'small';
+
+/** 止めているわけの言葉。止まっていなければ空 */
+function returnedWords(state, issue) {
+    const epic = R.returnedEpic(state.returns, (state.board && state.board.items) || [], issue, (n) => state.parents && state.parents.get(n));
+    return !epic ? '' : isFromSmall(state, epic) ? 'EPIC にした' : '設計に戻した';
+}
+
 /** 止まっていることを、板の項目に載せる（`returned` は止めている EPIC の番号）。作業机・EPIC の流れが、どれも同じ 1 つの値で出す */
 function markReturned(state) {
     const items = (state.board && state.board.items) || [];
-    for (const it of items) it.returned = R.returnedEpic(state.returns, items, it.issue, (n) => state.parents && state.parents.get(n));
+    for (const it of items) {
+        it.returned = R.returnedEpic(state.returns, items, it.issue, (n) => state.parents && state.parents.get(n));
+        // 小さなタスクを EPIC にしたもの（#6277）。画面の言葉だけが変わる
+        it.returnedSmall = Boolean(it.returned) && isFromSmall(state, it.returned);
+    }
 }
 
 /** 書いてから覚える。書けなければ投げ、前のものが残る */
@@ -69,18 +82,19 @@ const stageOf = (state, epic) => { const it = ((state.itemsCache && state.itemsC
 /**
  * 記録を残し、動いている worker を止める。GitHub には触らないので、書けないあいだも効く（D61）。
  * @param {object} ctx { state, cfg, log, env, killSession }
+ * @param {object} [extra] 小さなタスクを EPIC にするときに、記録に足すもの
  * @returns {object} 記録
  */
-function stopEpic(ctx, t, item) {
+function stopEpic(ctx, t, item, extra) {
     const { state, cfg, log, killSession } = ctx;
-    const rec = saveReturn(ctx, R.startReturn(t, { ...stageOf(state, item.issue), ...item }, cfg.now()));
+    const rec = saveReturn(ctx, R.startReturn(t, { ...stageOf(state, item.issue), ...item }, cfg.now(), extra));
     for (const [issue, r] of state.running || []) {
         if (!isReturned(state, issue)) continue;
         // 解消の worker は、印を読む所が違う（daemon の POST /stop と同じ）
         addTo(state, r.phase === 'resolve-conflict' ? 'conflictStops' : 'stopRequests', issue);
         addTo(state, 'returnStops', issue);
         killSession(r.session);
-        log(`#${issue}: #${item.issue} を設計に戻したので止めた`);
+        log(`#${issue}: #${item.issue} を${extra ? ' EPIC にした' : '設計に戻した'}ので止めた`);
     }
     return rec;
 }
@@ -142,4 +156,4 @@ function settleReagreed(ctx, items, readAt) {
     markReturned(ctx.state);
 }
 
-module.exports = { activeItems, markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop, forgetReturnStop };
+module.exports = { stageOf, isFromSmall, returnedWords, activeItems, markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop, forgetReturnStop };
