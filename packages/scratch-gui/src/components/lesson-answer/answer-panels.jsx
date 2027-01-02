@@ -9,6 +9,7 @@
 //     onGoToField   欄の key を渡すと、そこへ移る
 import PropTypes from 'prop-types';
 import React from 'react';
+import TimeBands from './time-bands.jsx';
 
 /** 置く所。 */
 export const PANEL_PLACES = Object.freeze({
@@ -18,7 +19,9 @@ export const PANEL_PLACES = Object.freeze({
     FIELDS: 'fields',
 });
 
-const ANSWER_PANELS = {};
+const ANSWER_PANELS = {
+    timeBands: { place: PANEL_PLACES.FIELDS, Panel: TimeBands },
+};
 
 /**
  * 決まった所に置く部品を、データに書いた順に並べる。
