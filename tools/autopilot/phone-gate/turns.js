@@ -73,8 +73,9 @@ function phoneRow(r, item) {
     if (r.type === 'last') return mac(r.tag.label === '人間の作業' ? '人間の作業があります' : 'ホストに渡すものがあります', press(r.button) + '。' + r.now, { clip: true });
     if (w.act === 'design-open') return mac('設計の番が来ています', press(r.button));
     if (w.act === 'design-ask') return mac(item.design ? '設計が止まっています' : '設計の案ができています', press(r.button));
-    // 小さな PR の画面の確認は、Mac の画面で前と後を見る。確かめる前のマージへ誘わないように、GitHub へのリンクも出さない
-    if (w.act === 'screen' || w.act === 'screen-pr' || w.small || w.beforeLook) return mac(r.button, r.now);
+    // 小さな PR の画面の確認は、Mac の画面で前と後を見る。確かめる前のマージへ誘わないように、GitHub へのリンクも出さない。
+    // 答えたあとに 🙋 が残った番（reminder）は、GitHub で 🙋 を外すだけなので、下の行にまかせる
+    if (w.act === 'screen' || w.act === 'screen-pr' || w.small || (w.beforeLook && !w.reminder)) return mac(r.button, r.now);
     if (r.type === 'learn') return mac(r.title, 'Mac のモニターで進めます');
     if (r.type === 'host') return mac('ホストの作業があります', 'Mac の前で進めます。' + r.now, { clip: true });
     if (w.act === 'review' || w.act === 'release') return row('look', w.planBack ? '代わりの案を読む' : '画面を確かめる', r.now, { label: '見る' });

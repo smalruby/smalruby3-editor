@@ -108,6 +108,26 @@ test('小さな PR は Mac と同じ言葉で「Mac でします」。確かめ�
     assert.equal(at(36).title, 'マージを待っています', '画面が変わらない PR は、いままでどおり GitHub で');
 });
 
+test('画面の確認がまだの小さな PR でも、答えたあとに残った 🙋 は、いままでどおり iPhone から GitHub で外せる', async (t) => {
+    const [, before] = K.smallItems();
+    const { phone } = await look(t, { items: [{ ...before, hitlAnswered: { kind: 'comment', face: 'issue', url: `${before.url}#c` } }] });
+    assert.deepEqual(phone.rows.map((r) => [r.go, r.url, r.title]), [['link', before.url, '返事を待っています']]);
+    assert.match(phone.rows[0].sub, /GitHub で 🙋 を外す/);
+});
+
+test('小さな PR の様子のどれでも、iPhone に渡る板から作る行は、Mac の行と同じ用・同じボタン・同じ文', async (t) => {
+    const [seen] = K.smallItems();
+    const items = [];
+    for (const status of ['DoD', 'Review']) for (const kind of ['human', 'ai']) for (const shot of ['bbbbbbb', 'ccccccc', null]) for (const check of [null, { state: 'ok' }, { state: 'sent' }, { state: 'x', again: ['点 1'] }]) for (const fix of [null, 'running', 'failed']) {
+        const issue = 100 + items.length;
+        items.push({ ...seen, issue, status, prs: [{ ...seen.prs[0], number: 1000 + issue, mergeable: fix ? 'CONFLICTING' : 'MERGEABLE' }], screenSort: { ...seen.screenSort, pr: 1000 + issue, kind, shot, check, fix, fixKind: fix && 'conflict' } });
+    }
+    const { model, mac, shaped } = await look(t, { items });
+    const words = (m) => macRows(m).map((r) => [r.issue, r.w.act, r.button, r.now]);
+    assert.equal(words(mac).length, items.length);
+    assert.deepEqual(words(model(shaped)), words(mac));
+});
+
 test('話の中身・設計の案の中身・用意できたものの要約・手元の場所は、iPhone に渡さない', async (t) => {
     const [all, ahead] = [await look(t, K.allKinds(NOW)), await look(t, K.aheadKinds())];
     const text = JSON.stringify([all.shaped, ahead.shaped]);
