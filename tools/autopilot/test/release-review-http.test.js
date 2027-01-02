@@ -393,3 +393,25 @@ test('書きかけ: 書きかけが無い新しい回に、前の回の長すぎ
     assert.deepStrictEqual([r.body.code, d.round, d.comment.includes('い'.repeat(20001))], ['stale-round', 6, true]);
     assert.strictEqual(w.save({ round: 6, current: 6, results: { R1: { verdict: 'ok', title: '1 行が出る' } } }).status, 200);
 });
+test('答えを書くどの道でも、言葉の中の目印で段が変わらない（#6106）', async () => {
+    const mark = rc.releaseResultMarker(5, { allOk: true, pr: 9, head: 'abcdef1234567890abcdef1234567890abcdef12' });
+    const results = [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: mark }];
+    const answer = (round) => ({ status: 'submitted', round, results, decisions: [], comment: mark });
+    const ROUTES = {
+        確認の画面: async (w) => {
+            w.save({ results: { R1: { verdict: 'ok', title: '1 行が出る' }, R2: { verdict: 'ng', note: mark, title: '音が鳴る' } }, comment: mark });
+            return w.send({ seen: { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: mark } }, decisions: {}, comment: mark } });
+        },
+        予備のダイアログ: (w) => w.send({ seen: undefined, results, comment: mark }),
+        'claude.ai のページ': (w) => postReleasePageAnswer(w.ctx, { issue: 7, answer: answer(5) }, w.deps),
+        'AI の回': (w) => { w.comments[0].body = CHECK(1); return postReleasePageAnswer(w.ctx, { issue: 7, answer: answer(1), source: 'ai' }, w.deps); },
+    };
+    for (const [name, run] of Object.entries(ROUTES)) {
+        const w = world();
+        const r = await run(w);
+        assert.strictEqual(w.posted.length, 1, `${name}: ${JSON.stringify(r)}`);
+        assert.deepStrictEqual(rc.releaseCheckMode(w.comments), { mode: 'result', round: name === 'AI の回' ? 1 : 5 }, name);
+        const back = rc.parseReleaseReview(w.posted[0]);
+        assert.deepStrictEqual([back.results[1].note, back.comment], [mark, mark], name);
+    }
+});
