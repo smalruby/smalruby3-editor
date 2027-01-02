@@ -59,9 +59,9 @@ async function settle(ctx, issue, io, deps, readPr, again) {
     const turn = turnFor(state, issue);
     if (plan.state !== 'ok') return { stop: { code: 'not-approve', turn, message: turn.note || await sc.reopenedText(ctx, issue, head, deps) || '見る点が新しくなっています。確認の画面を開いて、答えてください。' } };
     if (row.head && !sameVersion(row.head, head)) {
-        const message = `${changed(row.head)}行を新しくしました。${again}`;
+        const from = row.head;
         row.head = head;
-        if (again) return { stop: { code: 'version-changed', turn, message, version: shortVersion(head), again: true } };
+        if (again) return { stop: { code: 'version-changed', turn, message: `${changed(from)}行を新しくしました。${again}`, version: shortVersion(head), again: true } };
     }
     return { pr, head, pull, comments, meta, item: rowOf(state, issue), plan, turn };
 }
