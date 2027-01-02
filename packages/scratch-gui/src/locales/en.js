@@ -464,6 +464,20 @@ export default {
     'gui.classroom.submitConfirm.resubmitMessage':
         'The project you submitted before will be replaced with your current project.',
     'gui.classroom.submitConfirm.resubmit': 'Submit again',
+    'gui.classroom.submitConfirm.replaceTitle': 'This replaces the project you submitted before',
+    'gui.classroom.submitConfirm.before': 'Submitted before',
+    'gui.classroom.submitConfirm.now': 'Your project now',
+    'gui.classroom.submitToday.title': "Today's assignment is “{name}”",
+    'gui.classroom.submitToday.open': 'The assignment open now is “{name}”, from an earlier lesson.',
+    'gui.classroom.submitToday.keeps':
+        "This project will be submitted to today's assignment. The project you submitted in the earlier lesson stays as it is.",
+    'gui.classroom.submitToday.submit': "Submit to today's assignment",
+    'gui.classroom.submitToday.toOpen': 'Submit to the earlier assignment',
+    'gui.classroom.submitEmpty.title': 'You have not made anything yet',
+    'gui.classroom.submitEmpty.text': 'A project with nothing made cannot be submitted.',
+    'gui.classroom.submitEmpty.openText': 'Open the project you submitted before to go on from there.',
+    'gui.classroom.submitEmpty.open': 'Open the project submitted before',
+    'gui.classroom.submitEmpty.make': 'Make something',
     'gui.classroom.submitConfirm.workName': 'Project name',
     'gui.classroom.submitConfirm.workNameHint':
         'A name that says who and what it is for tells your teacher about your project.',

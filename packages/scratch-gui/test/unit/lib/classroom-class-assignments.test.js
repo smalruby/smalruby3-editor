@@ -9,6 +9,7 @@ import {
     isClassAssignmentsAvailable,
     isClassStreamPhase,
     isJoinedOn,
+    laterTodayOf,
     lessonDateLabel,
     parseClassSeatIds,
     recallClassSeatIdFrom,
@@ -1024,5 +1025,58 @@ describe('isClassStreamPhase / classAssignmentsBackPhaseOf (#3846)', () => {
     test('other screens do not', () => {
         expect(isClassStreamPhase('student-submit-confirm', false)).toBe(false);
         expect(classAssignmentsBackPhaseOf('student-class-assignments', false)).toBe('student-status');
+    });
+});
+
+describe('laterTodayOf (#6019)', () => {
+    const now = Date.UTC(2026, 9, 27, 3, 0);
+    const options = { now, timeZone: 'Asia/Tokyo' };
+    const todayIdOf = (currentClassroomId, data = list, over = {}) =>
+        laterTodayOf(data, { ...options, ...over, currentClassroomId })?.classroomId ?? null;
+
+    test('the assignment of today, when the open one is from an earlier lesson', () => {
+        expect(todayIdOf('a1')).toBe('a2');
+        expect(todayIdOf('a0')).toBe('a2');
+    });
+
+    test('none when today is the open one, is not known, or comes before the open one', () => {
+        expect(todayIdOf('a2')).toBeNull();
+        expect(todayIdOf('a1', null)).toBeNull();
+        expect(todayIdOf('a1', { ...list, groupId: null })).toBeNull();
+        expect(todayIdOf('a3')).toBeNull();
+        expect(todayIdOf('a2', { ...list, todayAssignmentId: 'a1' })).toBeNull();
+    });
+
+    test('a day without a lesson: the next lesson is not today, unless the teacher chose it', () => {
+        const over = { now: Date.UTC(2026, 9, 31, 3, 0) };
+        expect(todayIdOf('a2', list, over)).toBeNull();
+        expect(todayIdOf('a2', { ...list, todayAssignmentId: 'a3' }, over)).toBe('a3');
+        expect(todayIdOf('a1', list, { now: Date.UTC(2026, 9, 28, 3, 0) })).toBe('a2');
+    });
+
+    test('the same day: by the lesson number', () => {
+        const data = {
+            ...list,
+            assignments: [
+                { classroomId: 'x', name: 'x', sortDate: '2026-10-27' },
+                { classroomId: 'y', name: 'y', sortDate: '2026-10-27' },
+            ],
+        };
+        const numberOf = { x: 2, y: 1 };
+        expect(todayIdOf('x', data, { numberOf })).toBeNull();
+        expect(todayIdOf('y', { ...data, todayAssignmentId: 'x' }, { numberOf })).toBe('x');
+    });
+
+    test('the date of the open one is not decided, or it is not in the list: the teacher still chose today', () => {
+        const data = {
+            ...list,
+            todayAssignmentId: 'a2',
+            assignments: [
+                ...list.assignments,
+                { classroomId: 'u', sortDate: '2026-12-01', lessonDateUndecided: true },
+            ],
+        };
+        expect(todayIdOf('u', data)).toBe('a2');
+        expect(todayIdOf('gone', data)).toBe('a2');
     });
 });

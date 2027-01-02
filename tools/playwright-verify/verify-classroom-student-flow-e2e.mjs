@@ -21,6 +21,7 @@ import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeWork } from './student-work.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
@@ -247,6 +248,7 @@ const leaveClass = async (page) => {
 
 // 提出: メニューバーの「提出する」→ 確認 → 提出できました
 const submitFromMenu = async (page, label, { resubmit = false } = {}) => {
+    await makeWork(page); // 何も作っていない作品は提出できない
     await clickTid(page, 'classroom-menu-submit');
     await waitTid(page, 'classroom-submit-confirm', 30000);
     await sleep(600);
@@ -461,6 +463,7 @@ try {
         ms = await menuSubmit(p);
         record(`${loc}: メニューバーの提出ボタン`, ms?.kind === 'submit', JSON.stringify(ms));
         await shot(p, `${loc}-menu-bar`);
+        await makeWork(p);
         await clickTid(p, 'classroom-menu-submit');
         await waitTid(p, 'classroom-submit-confirm', 30000);
         await sleep(500);
@@ -489,6 +492,7 @@ try {
         await pickSeat(p, 5);
         await clickTid(p, 'classroom-start-main');
         await sleep(600);
+        await makeWork(p);
         await clickTid(p, 'mobile-side-rail-menu');
         await p.waitForSelector('[data-testid="mobile-drawer"][data-state="open"]', { timeout: 10000 });
         await sleep(400);

@@ -26,6 +26,40 @@
     object-fit: contain;
 }
 
+/* 前に出した作品 → いまの作品（#6019） */
+.figure {
+    flex: none;
+}
+
+.arrow {
+    flex: none;
+    align-self: center;
+    color: $color-text;
+    font-size: 1.75rem;
+}
+
+.no-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: $color-text;
+    font-size: 0.85rem;
+}
+
+/* 出す前に止める画面の文（#6019） */
+.notice {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: $color-text;
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.notice p {
+    margin: 0 0 0.6rem;
+}
+
 .name-field {
     flex: 1 1 auto;
     min-width: 0;
@@ -67,6 +101,13 @@
     color: $color-text;
     font-size: 0.85rem;
     line-height: 1.6;
+}
+
+/* 狭い画面: 名前の欄の幅を残すため、矢印を出さない */
+@media (max-width: 1023px) {
+    .arrow {
+        display: none;
+    }
 }
 
 /* 低い画面（スマホの横長）: 画像を小さくして、欄と［提出する］を近づける */

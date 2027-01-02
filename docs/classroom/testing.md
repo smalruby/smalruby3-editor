@@ -73,6 +73,9 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e
 
 生徒の[ふりかえり](screens/student-reflection.md)は `verify-classroom-reflection.mjs` で確かめる（API はスタブ。`PART=flow`・`join`・`catchup`・`tabs`・`fits`・`phone`・`joho`・`joho-opens` のように分けて流せる）。先生と生徒の本物の通しは、下の「振り返りと返却の通し」。
 
+前の時間の提出が、気づかないまま置きかわらないこと（[止まって確かめるとき](screens/student-submit.md#止まって確かめるとき)）は、`verify-classroom-submit-guard-e2e.mjs` が
+授業 PC とスマホの横で確かめる（stg の API。`ONLY=week`・`phone`・`device`・`seat` に分けて流せる）。
+
 別の Chromebook で始める流れ（席を待つ・先生が席を用意する）だけなら、`verify-classroom-seat-takeover.mjs` が受け入れ基準の番号つきで 2 分ほどで確かめます。
 
 #### 授業の開始の通し（stg・人間のログインは要らない）

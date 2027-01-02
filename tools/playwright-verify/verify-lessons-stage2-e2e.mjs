@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeWork } from './student-work.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
@@ -522,6 +523,7 @@ try {
     await sleep(600);
     record('studentC: 課題クリア！に［課題を提出する］', /課題クリア/.test((await text(sc, 'lesson-completed-toast-title')) || '') && (await exists(sc, 'lesson-completed-toast-submit')));
     await shot(sc, 'studentC-cleared-toast');
+    await makeWork(sc); // 何も作っていない作品は提出できない
     await clickTid(sc, 'lesson-completed-toast-submit');
     await sc.waitForSelector(tid('classroom-submit-confirm'), { timeout: 30000 });
     m = await scrollInfo(sc);

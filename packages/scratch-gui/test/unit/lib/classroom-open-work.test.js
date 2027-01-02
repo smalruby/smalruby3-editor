@@ -10,6 +10,7 @@ import {
     madeForOf,
     openWorkOf,
     reflectionActionOf,
+    submitViewOf,
     workMarkOf,
 } from '../../../src/lib/classroom-open-work.js';
 import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target.js';
@@ -237,5 +238,43 @@ describe('reflectionActionOf', () => {
     test('H14: a lesson submitted once can be submitted again whatever is left', () => {
         const slide = { ...done, hasLesson: true };
         expect(action(slide, { work: 'changed', lesson, lessonStatus: left }).kind).toBe('resubmit');
+    });
+});
+
+describe('submitViewOf: what the submit confirmation shows (#6019)', () => {
+    const viewOf = (over = {}) => submitViewOf({ vm, classroomId: 'l5', submission, hasOtherToday: false, ...over });
+
+    test('A3 D1: the blank project cannot be submitted, whatever was submitted', () => {
+        vm.runtime.targets = blank();
+        edit();
+        expect(viewOf()).toBe('empty');
+        expect(viewOf({ submission: null })).toBe('empty');
+        expect(viewOf({ hasOtherToday: true })).toBe('empty');
+        expect(viewOf({ origin: originOf() })).toBe('empty');
+        expect(viewOf({ submission: null, rubyModified: true })).toBe('submit');
+    });
+
+    test('A4: the first submission, also of a starter only loaded or a work that came along', () => {
+        expect(viewOf({ submission: null, hasOtherToday: true })).toBe('submit');
+        expect(viewOf({ submission: null, base: marked() })).toBe('submit');
+    });
+
+    test('A4: the submitted work, as it is or changed', () => {
+        const origin = originOf();
+        expect(viewOf({ origin, hasOtherToday: true })).toBe('resubmit');
+        edit();
+        expect(viewOf({ origin, hasOtherToday: true })).toBe('resubmit');
+    });
+
+    test('A1 A2: another work than the submitted one', () => {
+        expect(viewOf({ hasOtherToday: true })).toBe('today');
+        expect(viewOf()).toBe('replace');
+        const origin = originOf();
+        load(made());
+        expect(viewOf({ origin })).toBe('replace');
+    });
+
+    test('A2: a work only loaded, or brought from another assignment, replaces the submission too', () => {
+        expect(viewOf({ base: marked({ madeFor: 'l4' }) })).toBe('replace');
     });
 });
