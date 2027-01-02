@@ -177,6 +177,7 @@ const currentStatusJob = require('./current-status-job');
 const releaseAnswerJob = require('./release-answer-job');
 const talkSortJob = require('./talk-sort-job');
 const talkIo = require('./talk-io');
+const { deliverTalks } = require('./talk-work-io');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
@@ -2102,6 +2103,8 @@ async function dispatchInScope(item, cfg, state, log) {
         const answersFile = monitorAnswers.deliverMonitorAnswers(item.issue, cwd, state);
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
         if (answersFile) log(`#${item.issue}: monitor answers -> ${answersFile}`);
+        // 人間がその作業の所で話したこと（#6273）。子には親の EPIC の話を渡す
+        const talksFile = deliverTalks(state, item.issue, cwd);
         // address-review には、落ちた CI のまとめ（check-run の output・注釈・落ちた段）を渡す（#4258）。
         // worker はログの本文を取れないので、daemon が読める情報を先に集めて置く。失敗しても worker は起こす
         let ciFailuresFile = null;
@@ -2117,7 +2120,7 @@ async function dispatchInScope(item, cfg, state, log) {
         const { command, promptDir } = workerCommand(cfg, phase, cwd);
         log(`#${item.issue}: run ${phase} (${meta.skill})`);
         const res = await runPhase({
-            session, cwd, env, command, promptDir, skill: meta.skill, issue: item.issue, resultFile, log, answersFile,
+            session, cwd, env, command, promptDir, skill: meta.skill, issue: item.issue, resultFile, log, answersFile, talksFile,
             watchdog: cfg.watchdog,
             // 重いときは指示の受理を長めに待つ（scheduler と同じ負荷の値・#2504）
             readLoad: () => readResources(),
@@ -2125,7 +2128,7 @@ async function dispatchInScope(item, cfg, state, log) {
             blocked: state.blockedHub ? state.blockedHub.channel(item.issue, phase, session) : undefined,
             // 人間が POST /stop で止めたら、restart せずに終える（#3500）
             shouldStop: () => state.stopRequests instanceof Set && state.stopRequests.has(item.issue),
-        });
+        }).finally(() => { if (talksFile) fs.rmSync(talksFile, { force: true }); });
         // 止めが効かずに終わった run（結果を書き終えていた・失敗）の印は捨てる。残すと、次の実作業系フェーズを
         // 待つ形になった item を stalled の復帰が拾わない（#3500）
         if (state.stopRequests instanceof Set) state.stopRequests = stopRequestsAfterRun(state.stopRequests, item.issue, res.action);

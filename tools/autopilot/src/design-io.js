@@ -24,6 +24,7 @@ const { unreadGapMs } = require('./design-back');
 const { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, keepVerifyFiles, restoreVerifyFiles } = require('./design-verify-io');
 const { readForCheck, writeHandoff } = require('./design-handoff-io');
 const asideIo = require('./aside-io');
+const { deliverTalks } = require('./talk-work-io');
 const project = require('./project');
 
 const DESIGN_PHASE = 'design';
@@ -119,6 +120,8 @@ async function runWorker(ctx, rec, mine, handoff) {
     let beatAt = cfg.now();
     // ホストへの頼みの様子。場面を書く worker には渡さない（e4）
     const hostsFile = !scenes && (rec.hosts || []).length ? path.join('tmp', `autopilot-${key}-hosts.json`) : null;
+    // 人間がその EPIC の所で話したこと（#6273）。場面を書く worker には渡さない（e4）。無ければファイルを置かない
+    const talksFile = scenes ? null : path.join('tmp', `autopilot-talks-${epic}.md`);
     let giveHosts = null;
     const onAlive = () => {
         if (giveHosts && mine()) { try { giveHosts(state.designs[epic]); } catch (e) { log(`design: #${epic} の AI にホストの結果を渡せない: ${e.message}`); } }
@@ -128,7 +131,7 @@ async function runWorker(ctx, rec, mine, handoff) {
     };
     const env = { AUTOPILOT_DESIGN_RUN: String(run), AUTOPILOT_DESIGN_FILE: file, ...(step ? { AUTOPILOT_DESIGN_STEP: step } : {}),
         ...(hostsFile ? { AUTOPILOT_DESIGN_HOSTS_FILE: hostsFile } : {}),
-        ...(scenes ? {} : { AUTOPILOT_DESIGN_EPIC: String(epic), AUTOPILOT_DESIGN_STAGE: stage }) };
+        ...(scenes ? {} : { AUTOPILOT_TALKS_FILE: talksFile, AUTOPILOT_DESIGN_EPIC: String(epic), AUTOPILOT_DESIGN_STAGE: stage }) };
     let at = null;
     const r = await (deps.runDetachedWorker || runDetachedWorker)({
         key, phase: scenes ? SCENES_KEY : DESIGN_PHASE, skill: scenes ? 'autopilot-design-scenes' : 'autopilot-design', cfg, log, state, shouldStop: () => !mine(), onAlive, env,
@@ -141,9 +144,10 @@ async function runWorker(ctx, rec, mine, handoff) {
             if (verifying) giveFiles(deps.env, rec, cwd);
             else fs.rmSync(path.join(cwd, WORK_DIR), { recursive: true, force: true });
             fs.writeFileSync(path.join(cwd, file), JSON.stringify(scenes ? sceneMaterial(rec) : { ...workOf(rec, liveRecords(state)), ...(handoff ? { handoff } : {}) }, null, 2), { mode: 0o600 });
+            if (talksFile) deliverTalks(state, epic, cwd);
             if (hostsFile) { giveHosts = hostsFileWriter(path.join(cwd, hostsFile)); giveHosts(state.designs[epic] || rec); }
         },
-    }, deps).finally(() => { giveHosts = null; if (at) for (const f of [file, hostsFile].filter(Boolean)) fs.rmSync(path.join(at, f), { force: true }); });
+    }, deps).finally(() => { giveHosts = null; if (at) for (const f of [file, hostsFile, talksFile].filter(Boolean)) fs.rmSync(path.join(at, f), { force: true }); });
     if (!verifying || !at) return { ...r, step };
     // 閉じた・頼み直したあとの分は、置き場に戻さずに消す
     if (!mine()) { fs.rmSync(path.join(at, WORK_DIR), { recursive: true, force: true }); return { ...r, step }; }

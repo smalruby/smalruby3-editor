@@ -20,6 +20,7 @@
     "design-scenes": { "model": "opus", "effort": "high" },
     "current-status": { "model": "opus", "effort": "medium" },
     "talk-sort": { "model": "opus", "effort": "medium" },
+    "talk-answer": { "model": "opus", "effort": "medium" },
     "learnings-review": { "model": "opus", "effort": "high" }
   }
 }

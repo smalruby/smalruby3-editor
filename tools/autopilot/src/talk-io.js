@@ -19,6 +19,8 @@ const { similarRows } = require('./talk-similar');
 const { splitTalks, familyOf } = require('./talk-split');
 const R = require('./talk-propose');
 const { hostPasteOf } = require('./talk-host');
+const W = require('./talk-work');
+const { workPlace, workTalks, workUnseen } = require('./monitor-work');
 
 const IMAGE_BYTES_MAX = 5 * 1024 * 1024;
 /** 画像は base64 で届くので 4/3 倍になる */
@@ -92,6 +94,31 @@ const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { past
 const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });
 const additionOf = (t, cfg) => P.talkAddition({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
 
+/**
+ * 話す所（monitor-work.js）。板と、マージして板から外れたものの記録から決める。GitHub は読まない。
+ * どちらにも無い子（済んで外れた子・起動し直して板をまだ読んでいないとき）は、分かっている親の所にする。送ったあとに、答えの付く所と開いている所が分かれないように。
+ * @param {object} state
+ * @param {number} issue
+ * @param {(number|null)} [parent] GitHub で確かめた親。無ければ、前に聞いたときの親か、着手の前に読んだ親（`state.parents`）
+ */
+function placeOf(state, issue, parent = null) {
+    const items = [...((state.board && state.board.items) || []),
+        ...Object.values((state.finished && state.finished.items) || {}).map((x) => ({ ...x, kind: x.size === 'epic' ? 'EPIC' : 'Issue' }))];
+    const at = workPlace(items, issue);
+    if (at.known) return at;
+    const asked = state.talkStore && state.talkStore.list().find((t) => t.purpose === 'work' && t.about === issue);
+    const up = parent || (asked && asked.issue) || (state.parents && state.parents.get(issue));
+    if (!up) return at;
+    const raw = ((state.itemsCache && state.itemsCache.items) || []).find((x) => x && x.issue === issue);
+    return { ...workPlace([...items, { kind: 'Issue', ...raw, issue, parent: { number: up } }], issue), known: false };
+}
+
+/** 答える worker が途中で置いた「分かった所」。いちばん多く書いたもの（頼み直すと 2 つ動く） */
+function readNotes(state, id) {
+    const all = [...((state.talkNotes && state.talkNotes.get(id)) || [])].map((f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return []; } });
+    return all.reduce((a, b) => (b.length > a.length ? b : a), []);
+}
+
 /** 届いた画像を確かめる。1 枚でも合わなければ、何も置かない */
 function readImages(images) {
     const blobs = [];
@@ -108,11 +135,12 @@ function readImages(images) {
 /**
  * POST の 1 回分。
  * @param {object} ctx { cfg, state, log }
- * @param {string} op `add`・`again`・`answer`・`choose`・`split`・`first`・`propose`・`stop`・`close`・`pick`・`unknown`・`draft`・`mark`・`images`・`handed`・`remove`
+ * @param {string} op `add`・`seen`・`again`・`answer`・`choose`・`split`・`first`・`propose`・`stop`・`close`・`pick`・`unknown`・`draft`・`mark`・`images`・`handed`・`remove`
  * @param {object} body
+ * @param {{purpose:string, about:(number|null)}} [as] `add` で、作業の所で聞いたとき（talk-work-io.js）。HTTP の body からは受けない
  * @returns {{status:number, body:object}}
  */
-function talkOnce({ cfg, state, log }, op, body) {
+function talkOnce({ cfg, state, log }, op, body, as = {}) {
     const store = state.talkStore;
     const now = cfg.now();
     const limits = T.talkLimits(cfg.settings);
@@ -131,7 +159,7 @@ function talkOnce({ cfg, state, log }, op, body) {
         const { blobs, error } = readImages(p.images);
         if (error) return no(400, 'bad image', error);
         const t = T.newTalk({
-            id: `t-${now.toString(36)}-${crypto.randomBytes(4).toString('hex')}`, text: p.text, issue: p.issue,
+            id: `t-${now.toString(36)}-${crypto.randomBytes(4).toString('hex')}`, text: p.text, issue: p.issue, ...as,
             images: blobs.map((b, i) => ({ n: i + 1, type: b.type, bytes: b.buf.length })),
         }, { now, waiting: T.waitingCount(store.list()), limits });
         return save(t, blobs.map((b) => b.buf), '保存できなかったので、渡せませんでした。書いた言葉を残したまま、もう一度押してください。');
@@ -152,6 +180,12 @@ function talkOnce({ cfg, state, log }, op, body) {
         return no(404, 'no such talk', 'もうありません。');
     }
     if (!t) return no(404, 'no such talk', 'もうありません。');
+    const refused = W.refuseWorkOp(t, op, body, now);
+    if (refused && !T.ENDS.includes(t.state)) return no(400, 'not for this talk', refused);
+    if (op === 'seen') {
+        const next = W.markSeen(t, now);
+        return !next ? changed() : next === t ? { status: 200, body: { ok: true, talk: talkView(t, cfg, false, state) } } : save(next, [], '見たことを保存できませんでした。');
+    }
     if (T.ENDS.includes(t.state)) return changed();
     if (op === 'stop') return save(T.endTalk(t, 'stopped', now), [], '保存できなかったので、やめられませんでした。もう一度押してください。');
     if (t.made) return no(409, 'already made', `もう #${t.made.issue} ができているので、替えられません。続きを押すか、やめてください。`, { notNow: true, talk: talkView(t, cfg, false, state) });
@@ -186,7 +220,8 @@ function talkOnce({ cfg, state, log }, op, body) {
         return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : no(400, 'nothing to propose', talkAskWhy(t) || 'いまは、案を頼めません。');
     }
     if (op === 'pick') {
-        const next = T.pickPlace(t, body.to, now);
+        const notes = t.purpose === 'work' ? readNotes(state, id) : [];
+        const next = T.pickPlace(notes.length ? { ...t, notes } : t, body.to, now);
         const choice = talkChoices(t).find((c) => c.key === body.to);
         return next ? save(next, [], '保存できなかったので、替えられませんでした。もう一度押してください。') : no(400, 'bad place', (choice && choice.why) || 'その種類には替えられません。');
     }
@@ -230,7 +265,8 @@ function talkOnce({ cfg, state, log }, op, body) {
 
 const OPS = Object.freeze({ '/talks': 'add', '/talks/again': 'again', '/talks/stop': 'stop', '/talks/close': 'close', '/talks/pick': 'pick',
     '/talks/answer': 'answer', '/talks/choose': 'choose', '/talks/split': 'split', '/talks/first': 'first', '/talks/propose': 'propose',
-    '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/mark': 'mark', '/talks/images': 'images', '/talks/make': 'make', '/talks/task': 'task', '/talks/handed': 'handed', '/talks/add': 'addTo', '/talks/remove': 'remove' });
+    '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/mark': 'mark', '/talks/images': 'images', '/talks/make': 'make', '/talks/task': 'task', '/talks/handed': 'handed', '/talks/add': 'addTo', '/talks/remove': 'remove',
+    '/talks/ask': 'ask', '/talks/seen': 'seen' });
 
 /**
  * `GET /talks`・`GET /talks/image`・`POST /talks` と {@link OPS} の口。扱ったら true。GitHub に触るのは、人間が押した `/talks/make`・`/talks/add`・`/talks/task` だけ。
@@ -246,7 +282,13 @@ function handleTalkHttp(req, res, url, ctx) {
     if (req.method === 'GET' && p === '/talks') {
         // 画面が 5 秒ごとに読むのは live=1。終えたものは期限なくたまるので、探すときだけ全部を返す
         const live = url.searchParams.get('live') === '1';
-        return send(200, { talks: store.list().filter((t) => !live || !T.ENDS.includes(t.state)).map((t) => talkView(t, cfg, state.talkMaking && state.talkMaking.has(t.id), state)), broken: store.broken() });
+        const issue = Number(url.searchParams.get('issue'));
+        if (issue) {
+            const place = placeOf(state, issue);
+            const at = workTalks(store.list(), place.issue);
+            return send(200, { place, talks: [...at.idea, ...at.here].map((t) => talkView(t, cfg, state.talkMaking && state.talkMaking.has(t.id), state)) });
+        }
+        return send(200, { talks: store.list().filter((t) => !live || !T.ENDS.includes(t.state) || workUnseen(t)).map((t) => talkView(t, cfg, state.talkMaking && state.talkMaking.has(t.id), state)), broken: store.broken() });
     }
     if (req.method === 'GET' && p === '/talks/image') {
         const im = store.imageFile(url.searchParams.get('id'), Number(url.searchParams.get('n')));
@@ -267,11 +309,14 @@ function handleTalkHttp(req, res, url, ctx) {
         if (size > BODY_BYTES_MAX) return send(413, { error: 'too large', message: '画像が大きすぎます。枚数を減らしてください。' });
         let body;
         try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(400, { error: 'invalid json', message: '渡したものの形が正しくありません。' }); }
-        const slow = { make: () => require('./talk-make').makeTalk, addTo: () => require('./talk-add').addTalk, task: () => require('./talk-task-io').openTaskPage }[op];
+        const made = op !== 'ask' && body && typeof body.id === 'string' && store.get(body.id);
+        const refused = made && ['make', 'addTo', 'task'].includes(op) ? W.refuseWorkOp(made, op, body, cfg.now()) : null;
+        if (refused) return send(400, { error: 'not for this talk', message: refused });
+        const slow = { ask: () => require('./talk-work-io').askWork, make: () => require('./talk-make').makeTalk, addTo: () => require('./talk-add').addTalk, task: () => require('./talk-task-io').openTaskPage }[op];
         if (slow) {
             slow()(ctx, body).then((r) => send(r.status, r.body), (e) => {
                 ctx.log(`talks: ${op} failed: ${e.code || e.name}`);
-                send(500, { error: 'talk not made', message: 'GitHub に書けませんでした。もう一度押してください。' });
+                send(500, { error: 'talk not made', message: op === 'ask' ? '渡せませんでした。もう一度押してください。' : 'GitHub に書けませんでした。もう一度押してください。' });
             });
             return true;
         }
@@ -283,4 +328,4 @@ function handleTalkHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { createTalkStore, handleTalkHttp, talkOnce, talkView, publicOf, additionOf, IMAGE_BYTES_MAX };
+module.exports = { createTalkStore, handleTalkHttp, talkOnce, talkView, placeOf, readNotes, publicOf, additionOf, IMAGE_BYTES_MAX };

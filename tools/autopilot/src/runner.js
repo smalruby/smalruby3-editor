@@ -113,6 +113,7 @@ const sendLine = (session, text) => getTerminal().sendLine(session, text);
  * @param {object} [opts.terminalSettings] resolveTerminalSettings の結果（既定 configureRunner の値）
  * @param {function} [opts.judge] blocked の AI 判定（テスト用。既定 `claude -p`）
  * @param {function} [opts.now] 時計（テスト用）
+ * @param {string} [opts.talksFile] 人間がその作業の所で話したことのファイル（あれば起動の指示で読ませる・#6273）
  * @param {string} [opts.answersFile] モニターで人間が答えた答えのファイル（あれば起動の指示で先に読ませる）
  * @param {function} [opts.readLoad] マシンの負荷 `{load1, cpus}` を返す（daemon の readResources。
  *   受理を待つ時間を重さに合わせて延ばす・#2504）
@@ -177,7 +178,7 @@ async function runPhase(opts) {
             ? createBlockedHandler({ term, session: opts.session, settings: tset, channel: opts.blocked, judge: opts.judge, log })
             : null;
         // Skill のスラッシュコマンドではなく、プロンプトファイルを読ませる指示を送る（#プロンプト移設）
-        const slash = phasePromptCommand(opts.skill, opts.issue, opts.promptDir, { answersFile: opts.answersFile });
+        const slash = phasePromptCommand(opts.skill, opts.issue, opts.promptDir, { answersFile: opts.answersFile, talksFile: opts.talksFile });
 
         let outcome = null;
         while (!outcome) {

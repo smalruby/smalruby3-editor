@@ -25,11 +25,11 @@ const TALK_CSS = `
   #talkmodal .mbox-h h3 { font-size: var(--ap-font-lg); }
   #talkscroll { padding: 12px 16px 16px; overflow: auto; font-size: var(--ap-font-md); line-height: 1.6; }
   #talkscroll p { margin: 0; overflow-wrap: anywhere; }
-  #talkscroll textarea, #talkq { width: 100%; box-sizing: border-box; display: block; font: inherit; color: var(--ap-ink); background: var(--ap-surface-2);
+  :is(#talkscroll, #workscroll) textarea, #talkq { width: 100%; box-sizing: border-box; display: block; font: inherit; color: var(--ap-ink); background: var(--ap-surface-2);
     border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: 8px 10px; }
   #talkbox { min-height: 84px; max-height: 40vh; resize: vertical; field-sizing: content; }
   #talkscroll .vbtn, #talkscroll .ibtn { min-height: 40px; padding: 6px 16px; font-size: var(--ap-font-md); font-weight: 700; white-space: normal; }
-  #talkscroll .vbtn#talksend, #talkscroll .vbtn.tk-main { min-height: 44px; padding: 8px 22px; }
+  #talkscroll .vbtn#talksend, :is(#talkscroll, #workscroll) .vbtn.tk-main { min-height: 44px; padding: 8px 22px; }
   .tk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
   .tk-sub { color: var(--ap-muted); font-size: var(--ap-font-sm); }
   #talkscroll p.tk-sub { margin-top: 6px; }
@@ -45,7 +45,7 @@ const TALK_CSS = `
   .tk-imgs:empty { display: none; }
   .tk-imgs figure { margin: 0; position: relative; }
   .tk-imgs img { display: block; height: 72px; max-width: 160px; object-fit: cover; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-sm); }
-  #talkscroll .tk-imgs .ibtn { display: block; width: 100%; min-height: 28px; padding: 2px 8px; margin-top: 4px; font-size: var(--ap-font-xs); }
+  :is(#talkscroll, #workscroll) .tk-imgs .ibtn { display: block; width: 100%; min-height: 28px; padding: 2px 8px; margin-top: 4px; font-size: var(--ap-font-xs); }
   .tk-place { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
   #talkhead { background: var(--ap-act-check); color: var(--ap-on-solid); border-radius: var(--ap-radius-md); padding: 6px 16px; min-height: 40px; box-sizing: border-box; font-size: var(--ap-font-md); font-weight: 700; margin: 0; display: inline-flex; align-items: center; }
   .tk-note { margin-top: 8px !important; padding: 8px 14px; border-radius: var(--ap-radius-md); color: var(--ap-act-hand); background: var(--ap-act-hand-wash); }
@@ -55,25 +55,25 @@ const TALK_CSS = `
   .tk-similar { margin-top: 12px; }
   .tk-form h4, .tk-similar h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
   .tk-form .tk-l { display: block; margin-top: 8px; font-weight: 700; }
-  #talkscroll .tk-form textarea { min-height: 40px; resize: vertical; field-sizing: content; margin-top: 4px; background: var(--ap-surface); font-weight: 600; }
-  #talkscroll .tk-form .ibtn { margin-top: 4px; }
+  :is(#talkscroll, #workscroll) .tk-form textarea { min-height: 40px; resize: vertical; field-sizing: content; margin-top: 4px; background: var(--ap-surface); font-weight: 600; }
+  :is(#talkscroll, #workscroll) .tk-form .ibtn { margin-top: 4px; }
   .tk-form dl { margin: 4px 0 0; } .tk-form dt { font-weight: 700; margin-top: 6px; } .tk-form dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   #talklog { margin-top: 16px; border-top: 1px solid var(--ap-line); padding-top: 4px; }
   #talklog > summary { cursor: pointer; padding: 8px 0; color: var(--ap-muted); font-size: var(--ap-font-sm); }
   .tk-row { border-top: 1px solid var(--ap-line-soft); padding: 8px 0; }
   .tk-row .tk-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .tk-row .tk-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: var(--ap-font-sm); color: var(--ap-muted); }
-  #talkscroll .tk-row .ibtn, #talkscroll .tk-row .vbtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
+  :is(#talkscroll, #workscroll) .tk-row .ibtn, :is(#talkscroll, #workscroll) .tk-row .vbtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
   #talkscroll [hidden] { display: none; }
 ${TALK_MAKE_CSS}${TALK_HAND_CSS}${TALK_SHAPE_CSS}  .tk-near { margin: 2px 0 0; padding: 0; list-style: none; }
   .tk-near li { margin-top: 6px; overflow-wrap: anywhere; }
   .tk-near .tk-why { display: block; }
-  #talkscroll .tk-near .ibtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
+  :is(#talkscroll, #workscroll) .tk-near .ibtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
   @media (max-width: 899px) {
     .tl-right { flex-wrap: wrap; }
     .tk-intro { grid-template-columns: 1fr 1fr; }
     #talkscroll { padding: 12px 14px; }
-    #talkscroll .tk-row .ibtn, #talkscroll .tk-row .vbtn, #talkscroll .tk-near .ibtn { min-height: 36px; }
+    :is(#talkscroll, #workscroll) .tk-row .ibtn, :is(#talkscroll, #workscroll) .tk-row .vbtn, :is(#talkscroll, #workscroll) .tk-near .ibtn { min-height: 36px; }
   }
 `;
 
@@ -124,12 +124,13 @@ try { tkDirty = JSON.parse(localStorage.getItem(TALK_FIELDS_KEY) || '{}') || {};
 
 const tkEl = (id) => document.getElementById(id);
 const tkSeq = (t) => t.seq || 0;
-const getTalk = (id) => lastTalks.find((t) => t.id === id) || (talkAll || []).find((t) => t.id === id) || null;
+const getTalk = (id) => lastTalks.find((t) => t.id === id) || (talkAll || []).find((t) => t.id === id) || wkTalks.find((t) => t.id === id) || null;
 // 届いた中身を当てる。押したあとに、先に頼んだ古い一覧が届いても戻さない
 function putTalk(t) {
   const put = (list) => { const i = list.findIndex((x) => x.id === t.id); if (i < 0) list.push(t); else if (tkSeq(t) >= tkSeq(list[i])) list[i] = t; };
   put(lastTalks);
   if (talkAll) put(talkAll);
+  if (wkTalks.some((x) => x.id === t.id)) put(wkTalks);
 }
 function setTalks(r) {
   if (!r || !Array.isArray(r.talks)) return;
@@ -173,18 +174,22 @@ const tkBase64 = (blob) => new Promise((done) => {
   r.onerror = () => done(null);
   r.readAsDataURL(blob);
 });
-async function addTalkImages(files, to) {
+// 選んだ・貼り付けた画像を読んで足す。足せなかったわけは、まとめて 1 回だけ出す
+async function tkReadImages(files, listOf) {
   const no = [];
   for (const f of files) {
     if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].indexOf(f.type) < 0) { no.push('PNG・JPEG・GIF・WebP の画像だけ付けられます'); continue; }
     if (f.size > TALK_IMAGE_BYTES_MAX) { no.push('画像が大きすぎます（1 枚 5 MB まで）'); continue; }
     const data = await tkBase64(f);
     if (!data) { no.push('画像を読めませんでした'); continue; }
-    const list = tkImagesFor(to); // 読んでいるあいだに、答えを渡し終えていることがある
+    const list = listOf(); // 読んでいるあいだに、答えを渡し終えていることがある
     if (list.length >= TALK_IMAGES_MAX) { no.push('画像は ' + TALK_IMAGES_MAX + ' 枚までです'); break; }
     list.push({ type: f.type, data });
   }
   if (no.length) toast(no.filter((x, i) => no.indexOf(x) === i).join('。'), true, { list: false });
+}
+async function addTalkImages(files, to) {
+  await tkReadImages(files, () => tkImagesFor(to));
   if (to) renderTalk();
   paintImages();
   tkSaveImages();
@@ -332,7 +337,7 @@ function renderTalkRows() {
   const gone = (id) => (tkGone === id ? '<span>消すと、戻せません。GitHub に出したものは変わりません。</span>' + tkBtn('tk-remove', '消す', { id, op: true, cls: 'vbtn a-hand' }) + tkBtn('tk-keep', '消さない', { id }) : tkBtn('tk-ask-remove', '消す', { id }));
   const html = (talkAll ? '' : '<p class="tk-sub">読んでいます…</p>') + list.map((t) => {
     const s = talkState(t);
-    const place = talkPlace(t);
+    const place = t.purpose === 'work' ? null : talkPlace(t);
     return '<div class="tk-row" data-testid="talk-row" data-talk="' + t.id + '"><div class="tk-t">' + esc(talkText(t)) + '</div><div class="tk-m"><span class="kind c-' + s.tone + '">' + esc(s.label) + '</span>'
       + '<span>' + esc(talkClock(t.at, Date.now())) + '</span>' + (place ? '<span>' + esc(talkPlaceWords(place).label) + '</span>' : '') + (t.issue ? lr('#' + t.issue) : '') + (t.made ? lr('#' + t.made.issue) : '') + tkBtn('tk-show', '開く', { id: t.id }) + gone(t.id) + '</div></div>';
   }).join('') + (tkEl('talkq').value.trim() ? '' : talkBroken.map((id) => '<div class="tk-row" data-testid="talk-broken"><div class="tk-t">壊れていて読めないものがあります（' + esc(id) + '）</div><div class="tk-m">' + gone(id) + '</div></div>').join(''))
@@ -393,6 +398,10 @@ function flushTalkFields() {
 
 // ---- 押したとき ----
 async function openTalk(id, from) {
+  // 作業の所で聞いたこと（#6273）は、その所の窓で見る
+  const known = id && getTalk(id);
+  if (known && known.purpose === 'work') { const back = tkShown && tkBack ? tkBack.el : from; if (tkShown) closeTalk(); await openWork(known.about || known.issue, back); return; }
+  if (wkShown) closeWork();
   if (!tkShown) {
     const a = from || document.activeElement;
     tkBack = a && a !== document.body ? { el: a, act: a.dataset && a.dataset.act, talk: a.dataset && a.dataset.talk } : null;
@@ -462,10 +471,8 @@ async function sendTalk(btn) {
   renderTalk();
   if (tkShown) tkFocus();
 }
-// 言葉と画像を、書く欄に戻す。書きかけがあれば消さずに下へ残す
-async function talkToBox(t) {
-  const box = tkEl('talkbox');
-  box.value = [t.text, box.value].filter((x) => x.trim()).join('\n\n');
+// 渡した画像を読み戻す
+async function tkFetchImages(t) {
   const back = [];
   for (const im of t.images) {
     const blob = await fetch('/talks/image?id=' + encodeURIComponent(t.id) + '&n=' + im.n).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
@@ -473,6 +480,13 @@ async function talkToBox(t) {
     if (data) back.push({ type: blob.type, data });
   }
   if (back.length < t.images.length) toast('前の画像を読めませんでした。もう一度付けてください', true, { list: false });
+  return back;
+}
+// 言葉と画像を、書く欄に戻す。書きかけがあれば消さずに下へ残す
+async function talkToBox(t) {
+  const box = tkEl('talkbox');
+  box.value = [t.text, box.value].filter((x) => x.trim()).join('\n\n');
+  const back = await tkFetchImages(t);
   const all = back.concat(tkImages);
   if (all.length > TALK_IMAGES_MAX) toast('画像は ' + TALK_IMAGES_MAX + ' 枚までなので、入りきらないものを外しました', true, { list: false });
   tkImages = all.slice(0, TALK_IMAGES_MAX);

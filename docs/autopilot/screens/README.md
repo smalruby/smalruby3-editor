@@ -15,6 +15,7 @@ autopilot のモニター（`http://localhost:8787/`）を、1 つの欄につ�
 | 作業机: 止まっている worker | [blocked.md](blocked.md) |
 | リリース確認: 確認ページ（artifact）・作業机の行・「確認の結果を書く」のダイアログ | [release-page.md](release-page.md) |
 | 新しいアイデアを話す（どの画面からでも開く窓） | [talk.md](talk.md) |
+| EPIC・小さなタスクの所で聞く・頼む | [work-talk.md](work-talk.md) |
 | 右の欄: EPIC の流れ（4 つの段の列・表との切りかえ） | [epic-flow.md](epic-flow.md) |
 | 右の欄: Issues の表（EPIC ごとの状況） | [issues.md](issues.md) |
 | 下の帯: 動作ログ・稼働バージョン・更新の知らせ | [footer.md](footer.md) |

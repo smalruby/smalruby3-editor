@@ -24,6 +24,7 @@
 | AI が画面を撮っています | 「小さなタスクのいま」。撮る順番を待つあいだも出る。2 時間動かなければ、［Issue を見る］の行になる | — |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
 | 行の 2 つ目のボタン | 設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」は、押すとすぐ送る。マージ待ちの「確認の画面を開く」は画面を開き、代わりの案が返ったときの「GitHub で Approve してマージする」は、確かめが通れば PR を開く | `inbox-secondary` |
+| 「新しい答え」の欄（`desk-news`） | 作業の所で聞いたことに、まだ見ていない答えがあるとき。「いま動けるもの」の数に入れない。［答えを見る］で[その所の窓](work-talk.md)が開く |
 | ［いまはやらない］ | 次の 1 件は文字のボタン、そのあとは「↓」。作業机から外す（下の「[いまはやらない](#いまはやらない)」） | `desk-aside-btn` |
 | 人間の作業を AI に渡す確かめ | ⋯ の「AI に始めてもらう」を押したとき | `inbox-handover-confirm`（`inbox-handover-do` / `inbox-handover-cancel`） |
 | マージの確かめの結果 | 「GitHub で Approve してマージする」（主ボタン・2 つ目のボタンのどちらでも）の確かめのあと | 通らない理由 `inbox-merge-refused`・PR を開いた知らせ `inbox-merge-opened` |

@@ -11,6 +11,9 @@
  * I/O・`Date.now()` は持ち込まない。返す文は HTML にしていないので、画面に出すときに `esc` を通す。
  */
 
+// ブラウザでは、同じ名前の関数が並べて埋め込まれている
+const { workDeskRow, workState } = require('./monitor-work');
+
 /**
  * 行き先ごとに聞く欄。名前は talk.js の FIELDS と同じ（テストが見張る）。作れない行き先では空。
  * @returns {Array<[string, string, string]>} [名前, 見出し, 例]
@@ -194,6 +197,7 @@ function talkText(t) {
  * @returns {{title:string, now:string, late:boolean, ready:boolean, host?:boolean}|null} host は、ホストに貼る文を渡す番
  */
 function talkDeskRow(t) {
+    if (t.purpose === 'work') return workDeskRow(t);
     const title = talkText(t).slice(0, 200);
     if (t.phase === 'late') return { title, now: '話したことを、AI がまだ読み終わっていません', late: true, ready: false };
     if (t.phase !== 'read' || t.making) return null;
@@ -211,6 +215,7 @@ function talkDeskRow(t) {
 
 /** 様子の札 */
 function talkState(t) {
+    if (t.purpose === 'work') return workState(t);
     const words = { reading: ['読んでいます', 'ai'], late: ['読み終わっていません', 'human'], read: ['決めるのを待っています', 'human'], done: ['済みました', 'done'], stopped: ['やめました', 'idle'], closed: ['言い直しました', 'idle'] };
     const w = talkFirst(t).state === 'reading' ? ['案を待っています', 'ai'] : t.result && t.result.kind === 'split' ? ['分けました', 'done'] : words[t.phase || t.state] || words.read;
     return { label: w[0], tone: w[1] };
@@ -224,7 +229,7 @@ function talkState(t) {
 function talkSearch(talks, query) {
     const norm = (s) => String(s == null ? '' : s).normalize('NFKC').toLowerCase();
     const words = norm(query).split(/\s/).filter(Boolean);
-    const body = (t) => norm([t.text, t.reply && t.reply.title, t.issue ? '#' + t.issue : '', t.result && t.result.issue ? '#' + t.result.issue : '']
+    const body = (t) => norm([t.text, t.reply && t.reply.title, t.reply && t.reply.text, t.about ? '#' + t.about : '', t.issue ? '#' + t.issue : '', t.result && t.result.issue ? '#' + t.result.issue : '']
         .concat(talkFields(t).map((f) => f.value)).join('\n'));
     return talks.filter((t) => { const b = body(t); return words.every((w) => b.indexOf(w) >= 0); }).sort((a, b) => b.at - a.at);
 }

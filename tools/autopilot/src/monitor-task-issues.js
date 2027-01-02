@@ -99,7 +99,8 @@ function renderTaskIssuesHtml(rows, o) {
     const far = (r) => (r.nextRunAt == null ? Infinity : r.nextRunAt);
     const list = rows.map((r) => ({ r, v: taskIssueView(r, o.now) }));
     list.sort((a, b) => a.v.rank - b.v.rank || (far(a.r) === far(b.r) ? a.r.issue - b.r.issue : far(a.r) - far(b.r)));
-    return list.map(({ r, v }) => {
+    // 定期タスクの所に「聞く・頼む」は無い（#6273・D14）
+    return '<div class="muted tk" data-testid="task-edit-note">中身や予定を直したいときは、GitHub で Issue の本文を直してください</div>' + list.map(({ r, v }) => {
         const n = Number(r.issue);
         const meta = [r.cron ? taskEsc(taskCronLabel(r.cron)) : r.type === 'once' ? '一度だけ' : '',
             // 過ぎた予定は「次」ではない（実行中・答え待ちの行では、いまの回の予定）

@@ -150,7 +150,7 @@ function boardNeeds(board, x = {}) {
         if (rows.length && out[t.issue]) out[t.issue] = [...out[t.issue], `task-last#${rows[0].run}`];
     }
     // 話したこと: めやすを過ぎた（何回めか）・読み終わって人間が決める。作業机に出す行（monitor-talk.js の talkDeskRow）と同じもの
-    for (const t of x.talks || []) out[t.id] = t.phase === 'late' ? [`talk-late#${t.try}`] : t.phase !== 'read' ? [] : t.proposal ? proposalNeeds(t.proposal) : [`talk-read#${t.readAt || ''}`];
+    for (const t of x.talks || []) out[t.id] = t.phase === 'late' ? [`talk-late#${t.try}`] : t.phase !== 'read' || (t.purpose === 'work' && !t.paste) ? [] : t.proposal ? proposalNeeds(t.proposal) : [`talk-read#${t.readAt || ''}`];
     const learn = x.learn;
     out[LEARN_KEY] = !learn || ['creating', 'reviewing', 'merging'].includes(learn.action) ? null
         : ['create', 'merge'].includes(learn.action) ? [`learn-${learn.action}#${learn.number || ''}`] : [];

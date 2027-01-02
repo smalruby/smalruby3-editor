@@ -56,7 +56,7 @@ function similarRows(t, { items, finished = [], talks }) {
             // 消したものは無い。言い直して閉じたものは、いまの話の前の形、分けたものは、分けたそれぞれが代わりになるので、似たものに数えない
             if (!other || other.state === 'closed' || (other.result && other.result.kind === 'split')) return null;
             const made = other.made || other.result;
-            return row({ title: talkText(other).replace(/\s+/g, ' ').slice(0, 80), label: made && made.issue ? `#${made.issue} に出しました` : other.state === 'stopped' ? 'やめました' : 'まだ GitHub に出していません' });
+            return row({ title: talkText(other).replace(/\s+/g, ' ').slice(0, 80), label: other.purpose === 'work' ? `#${other.issue} の所で聞きました` : made && made.issue ? `#${made.issue} に出しました` : other.state === 'stopped' ? 'やめました' : 'まだ GitHub に出していません' });
         }
         const it = (items || []).find((x) => x && x.issue === s.issue);
         const fact = (t.seen || []).find((x) => x.issue === s.issue);
