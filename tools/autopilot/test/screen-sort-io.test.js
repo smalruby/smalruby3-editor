@@ -5,6 +5,8 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { recordSort, attachSorts } = require('../src/screen-sort-io');
 const { latestSort } = require('../src/screen-sort');
+const { checkSection } = require('../src/screen-check');
+const { renderReleaseReviewComment } = require('../src/release-check');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const GUI = 'packages/scratch-gui/src/components/gui/gui.jsx';
@@ -198,4 +200,17 @@ test('撮っているあいだに PR が進んだら、撮った絵の版を残�
     const sort = await w.run({ phase: 'address-review' }, {}, state);
     const review = [{ field: 'Status', value: 'Review' }];
     assert.strictEqual(planShot({ intents: review, hitl: true, sort, result: { phase: 'address-review', signal: 'done' } }).hitl, false, '撮り直しへ');
+});
+
+test('直しのあと: ［気になる］と答えた点は、分け直しに無くても残す。直したことの 1 行を残す（#6119）', async () => {
+    const w = world();
+    const state = { board: { items: [row()] } };
+    await w.run({ screenSort: { ...human, points: [{ title: '見出し', files: [GUI] }, { title: 'ボタン', files: [GUI] }] } }, {}, state);
+    w.comments.push({ id: 50, user: BOT, createdAt: '2027-01-02T00:00:00Z', body: [
+        renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ng', note: '小さい' }, { id: 'R2', verdict: 'ok', note: '' }], decisions: [], comment: '', version: 'aaaaaaa', reply: true }), '',
+        checkSection({ round: 1, points: [{ id: 'R1', title: '見出し', files: [GUI] }, { id: 'R2', title: 'ボタン', files: [GUI] }] })].join('\n') });
+    w.head = 'bbbbbbb2';
+    await w.run({ phase: 'address-review', summary: '見出しを 14px にした', screenSort: { ...human, points: [{ title: 'ボタン', files: [GUI] }, { title: '余白', files: [GUI] }] } }, {}, state);
+    const sort = latestSort(w.comments);
+    assert.deepStrictEqual([sort.points.map((p) => p.title), sort.reply], [['見出し', 'ボタン', '余白'], '見出しを 14px にした']);
 });

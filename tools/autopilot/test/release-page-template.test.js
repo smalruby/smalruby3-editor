@@ -1327,3 +1327,38 @@ test('「撮った版」は、絵があるときだけ出す。訳だけのと�
     const gone = await open({ shots: [], version: null, why }, { shots: [], version: 'a1b2c3d', why: '答えたときの画面は、残っていません' });
     assert.ok(!gone.card('R1').textContent.includes('撮った版'), '直す前の絵が無いときも同じ');
 });
+
+// ---- 小さな PR（#6119） ----
+function smallPr(over = {}) {
+    const d = monitorData().monitor;
+    return { decisions: [], points: [{ id: 'R1', title: '見出し' }, { id: 'R2', title: 'ボタン', carriedFrom: 1 }], monitor: { ...d, small: { reason: '1 行を足す', when: '授業の時間の外に本番に出る', side: '前の画面' }, ...over } };
+}
+test('小さな PR: 見る点に答えて送れる。前に［よい］と答えた点は、たたんで選び直せない', async () => {
+    const p = await hosted(smallPr(), { results: { R2: { verdict: 'ok', note: '' } }, decisions: {}, comment: '' });
+    const send = () => p.doc.getElementById('send');
+    assert.match(p.box('release-page-kept').textContent, /ボタン[^]*で、よいと答えた/);
+    assert.equal(p.buttons(p.doc.body, 'よい').length, 1);
+    assert.equal(send().disabled, true);
+    p.press(p.card('R1'), '気になる');
+    assert.equal(send().disabled, true, '言葉か印が要る（D12）');
+    const t = areas(p.card('R1'))[0]; t.value = '字が小さい'; t.oninput();
+    assert.equal(send().disabled, false);
+});
+test('小さな PR: 直したあとは、前の画面・直す前・直したあとの 3 つが並ぶ（D10）', async () => {
+    const o = smallPr(); const shot = (n) => ({ src: shotUrlOf(n), caption: '', round: 1, version: 'a1b2c3d' });
+    o.monitor.points.R1 = { ...o.monitor.points.R1, chip: '直した所', fixed: true, before: { shots: [shot('b.png')], version: 'a1b2c3d', why: '' }, talk: [SAID, AI()] };
+    const p = await hosted(o);
+    assert.deepEqual([...p.card('R1').walk()].filter((n) => n.tagName === 'IMG').map((n) => n.src), ['a.png', 'b.png', 'n.png'].map(shotUrlOf));
+    for (const t of ['前の画面', '直す前', '直した所']) assert.ok(p.card('R1').textContent.includes(t), t);
+});
+test('小さな PR: 終わったあとに残った書きかけは、［新しい Issue にする］で渡せる。答える所は出ない（D42）', async () => {
+    const p = await hosted(smallPr({ leftover: '字が小さい', newIssue: true }), null, { key: 'closed', label: '閉じた', tone: 'done', note: 'PR は閉じています。', open: false });
+    assert.equal(p.buttons(p.doc.body, '気になる').length, 0);
+    p.box('release-page-new-issue').click();
+    assert.deepEqual(p.of('autopilot:newissue').map((m) => m.words), ['字が小さい']);
+    assert.equal(p.box('release-page-new-issue').disabled, true, '2 度押せない');
+});
+test('EPIC の画面には、［新しい Issue にする］を出さない', async () => {
+    const p = await hosted({ decisions: [], monitor: { ...monitorData().monitor, leftover: '字が小さい' } }, null, { key: 'done', label: '済み', tone: 'done', note: '', open: false });
+    assert.equal(p.box('release-page-new-issue'), undefined);
+});

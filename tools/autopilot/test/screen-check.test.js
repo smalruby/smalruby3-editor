@@ -13,7 +13,7 @@ const { addReply } = require('../src/release-reply');
 const { stickyUpsertPlan, phaseForItem } = require('../src/phases');
 const { attachSorts } = require('../src/screen-sort-io');
 const { renderSortComment, latestSort } = require('../src/screen-sort');
-const { settlePoints } = require('../src/screen-check');
+const { settlePoints, screenTasks } = require('../src/screen-check');
 const { watchScreens, keepWords, newIssueOnce } = require('../src/screen-check-io');
 const { humanAction } = require('../src/human-action');
 const { answerTurn } = require('../src/release-turn');
@@ -300,4 +300,18 @@ test('板の読み直しで、覚えている PR の会話を読み直さない'
     const n = w.reads;
     await w.board(); await w.board();
     assert.deepStrictEqual([n, w.reads], [1, 1]);
+});
+
+test('address-review が読む仕事: いちばん新しい答えの［気になる］と気づきのうち、返事の無いものだけ', async () => {
+    const w = world();
+    assert.strictEqual(screenTasks(w.comments), null);
+    await w.board();
+    await w.send({ R1: ng('字が小さい'), R2: ok }, '余白も広い');
+    assert.deepStrictEqual(screenTasks(w.comments), { round: 1, version: 'bbbbbbb', items: [{ id: 'R1', title: '見出し', text: '字が小さい' }, { id: 'C', title: 'ほかに気づいたこと', text: '余白も広い' }] });
+    w.reply(1, { id: 'R1', kind: 'fix', pr: 9, text: '直した' });
+    assert.deepStrictEqual(screenTasks(w.comments).items.map((x) => x.id), ['C']);
+    w.reply(1, { id: 'C', kind: 'answer', text: '決まった幅です' });
+    assert.deepStrictEqual(screenTasks(w.comments).items, []);
+    w.comments.push({ id: 99, body: w.comments.find((c) => c.body.startsWith('<!-- autopilot-release-review')).body.replace('round=1', 'round=5'), user: { login: 'someone', type: 'User', id: 5 }, createdAt: new Date(w.clock += 1000).toISOString() });
+    assert.strictEqual(screenTasks(w.comments).round, 1, 'Bot でない人の同じ目印は読まない');
 });

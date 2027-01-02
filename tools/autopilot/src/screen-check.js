@@ -13,6 +13,7 @@ const { carryOverLine, previousHumanAnswers, humanReviewsOf } = require('./relea
 const { priorAnswers, versionsOf, carryPlan } = require('./release-version');
 const { replyTargets, repliesOf } = require('./release-reply');
 const { leftConcerns } = require('./release-left');
+const { marksLines } = require('./release-marks');
 
 const MAX_POINTS = 3;
 const key = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -130,6 +131,26 @@ function wordsLeft(comments, mergedAt) {
     });
 }
 
+/**
+ * いちばん新しい人間の答えのうち、AI がまだ返事をしていない［気になる］と気づき。address-review の手順書（parts/small-pr-answers.md）が読む
+ * @param {object[]} comments PR の会話
+ * @returns {{round:number, version:(string|null), items:Array<{id:string, title:string, text:string}>}|null}
+ */
+function screenTasks(comments) {
+    const last = humanReviewsOf(comments).reduce((a, x) => (!a || x.round >= a.round ? x : a), null);
+    if (!last) return null;
+    const done = new Set(repliesOf(comments, last.round).map((r) => r.id));
+    const titles = new Map(previousHumanAnswers(comments, Infinity).points.filter((p) => p.round === last.round).map((p) => [p.id, p.title]));
+    const results = last.review.results || [];
+    const textOf = (id) => {
+        if (id === 'C') return last.review.comment || '';
+        const r = results.find((x) => x.id === id) || {};
+        return [r.note, ...marksLines(r.marks || [])].filter(Boolean).join('\n');
+    };
+    const items = replyTargets(last.review).filter((id) => !done.has(id)).map((id) => ({ id, title: id === 'C' ? 'ほかに気づいたこと' : titles.get(id) || '', text: textOf(id) }));
+    return { round: last.round, version: last.review.version || null, items };
+}
+
 /** 残った言葉の Issue */
 function wordsIssue({ issue, pr, title, text, why }) {
     const scope = (String(title || '').match(/^[a-z]+\(([^)]*)\)/i) || [])[1];
@@ -142,4 +163,4 @@ function wordsIssue({ issue, pr, title, text, why }) {
     };
 }
 
-module.exports = { filesLine, settlePoints, versionsNeeded, planRound, checkSection, withCheck, beforeOfParts, joinTalk, checkView, wordsLeft, wordsIssue };
+module.exports = { filesLine, settlePoints, versionsNeeded, planRound, checkSection, withCheck, beforeOfParts, joinTalk, checkView, screenTasks, wordsLeft, wordsIssue };

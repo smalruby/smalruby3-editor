@@ -220,7 +220,11 @@ console.log(JSON.stringify({
 モニターの指示コメントだけ（上の 2 つの関数が選ぶ）。行コメントは手順 1 の `tmp/trusted-pr-review-comments-*.json`
 （`reviewId` が選んだレビューの ID のもの）から読む。
 
-**手順 2 と 2A のどれも 1 件も無ければ何もしない**: 「🙋 が外れましたが、まだ対応していない Request changes もモニターの指示も
+**小さな PR の画面の確認の答えも指示**（#6119）: `AUTOPILOT_EPIC_FLOW` が `1` でなく、`tmp/pr-comments-$AUTOPILOT_ISSUE.json` に
+`<!-- autopilot-release-review round=` で始まる Bot のコメントがあれば（`grep -c 'autopilot-release-review round=' tmp/pr-comments-$AUTOPILOT_ISSUE.json` が 0 でない）、
+この手順書と同じフォルダの `parts/small-pr-answers.md` を Read して、そこに書かれた［気になる］を全部直し、1 つずつ返事をする。
+
+**手順 2 と 2A と上の画面の答えのどれも 1 件も無ければ何もしない**: 「🙋 が外れましたが、まだ対応していない Request changes もモニターの指示も
 無いので何もしていません。直してほしいことはモニターの「AI に直してもらう」に書くか、Request changes で指定してから
 🙋 を外してください」と PR に 1 行コメントして、出口 (b) で終える（マーカーは付けない・コードに触らない）。
 

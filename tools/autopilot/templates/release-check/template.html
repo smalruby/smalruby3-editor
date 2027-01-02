@@ -847,7 +847,7 @@ function renderHostedPoint(p, a, c) {
   renderTalk(talkOf(p.id), c, p.id);
   // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
   // 小さな PR の見る点には、手順も問いも無い（#6118）
-  if (HOSTED.small) { if (turn.open) { if (Number.isInteger(p.carriedFrom)) c.append(el('p', 'small muted', '前に［よい］と答えた点です。関わる所は変わっていないので、答えなくてかまいません。')); else hostedAnswer(p, a, c); } return c; }
+  if (HOSTED.small) { if (turn.open) hostedAnswer(p, a, c); return c; }
   const line = aiLine(p, null);
   if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
   // 相談のある観点は、読まないと答えられないので畳まず、答えるボタンより先に出す

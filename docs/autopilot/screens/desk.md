@@ -17,7 +17,7 @@
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
 | 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 画面の確認の分け | 小さなタスクの「PR を見る」の行。分けた先（人間が先に見る / AI が確かめる / 画面の確認なし）・理由・いつ本番に出るか。AI のレビューのあとに付く。EPIC の子と、分けを始める前からある PR には出ない（[決まり](../small-pr-check.md)） | `desk-sort`（`data-sort` は `human`・`ai`・`none`） |
-| 画面を見る | 「人間が先に見る」小さなタスクの画面を、AI が撮り終えたとき。「画面が変わる。前と後を見て答える」と出て、押すと版を確かめてから[確認の画面](release-page.md)を開く。⋯ の PR には、見るまで「まだ画面を見ていません」と添える | `inbox-action` |
+| 画面を見る | 「人間が先に見る」小さなタスクの画面を、AI が撮り終えたとき。「画面が変わる。前と後を見て答える」と出て、押すと版を確かめてから[確認の画面](release-page.md)を開く。⋯ の PR には、見るまで「まだ画面を見ていません」と添える。直ったあとは「R1 を、もう一度見て答える」、全部［よい］のあとは「PR を見る」になる | `inbox-action` |
 | AI が画面を撮っています | 「小さなタスクのいま」。撮る順番を待つあいだも出る。2 時間動かなければ、［Issue を見る］の行になる | — |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
 | 行の 2 つ目のボタン | 設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」は、押すとすぐ送る。マージ待ちの「確認の画面を開く」は画面を開き、代わりの案が返ったときの「GitHub で Approve してマージする」は、確かめが通れば PR を開く | `inbox-secondary` |
