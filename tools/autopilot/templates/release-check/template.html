@@ -508,6 +508,9 @@ function markNeedChip(n, need) {
 }
 // 送れない理由を全部並べ、押すとその観点・決定待ちへ飛ぶ（#3909。1 件目だけでは、どこを直せばよいか分かっても辿り着けなかった）
 function renderWhy(why, pr) {
+  // モニターの中では、答えるたびに少しあとで「保存しました」が届く。中身が同じなら作り直さない（作り直すと、リンクにいたフォーカスが消える）
+  const now = HOSTED && pr.length ? JSON.stringify(pr) : ''; if (now && why.dataset.list === now) return;
+  why.dataset.list = now;
   why.textContent = '';
   if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : unsaved ? '保存できるまで、送れません（押すと、もう一度保存します）' : '1 回押すと、AI に届きます')); return; }
   if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }

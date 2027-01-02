@@ -1299,6 +1299,15 @@ test('モニターの中: 足りないもののリンクを押しても、［ま
     press(a, a.box('release-page-not-yet')); assert.equal(focused(a).id, 'notyet');
     press(a, a.box('release-page-not-yet')); assert.ok(focused(a) && focused(a) === a.box('release-page-not-yet'));
 });
+test('モニターの中: 足りないもののリンクにいるときに「保存しました」が届いても、フォーカスが残る（#6107）', async () => {
+    const p = await hosted();
+    for (const ok of [true, false]) {
+        const b = p.buttons(p.doc.body, '決定待ちの D1 に答える →')[0]; p.doc.activeElement = b;
+        p.hear({ type: 'autopilot:saved', ok, message: '保存できませんでした' }); assert.equal(focused(p), b, String(ok));
+    }
+    pressIn(p, 'D1', '👍 推奨でよい');
+    assert.equal(p.buttons(p.doc.body, '決定待ちの D1 に答える →').length, 0);
+});
 test('モニターの中: フォーカスを戻すときは縦の位置を動かさない。マウスで押したとき・claude.ai のページでは、いままでどおり戻さない（#6107）', async () => {
     const p = await hosted(); const calls = [];
     const make = p.doc.createElement; p.doc.createElement = (t) => { const n = make(t); const f = n.focus; n.focus = (o) => { calls.push(o); f.call(n); }; return n; };
