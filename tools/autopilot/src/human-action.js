@@ -92,6 +92,7 @@ function restartSteps(it) {
  *   secondary は主ボタンの右の 2 つ目のボタン `{button, act, targets, happens}`（「答えた」「渡すのを取り消す」「確認の画面を開く」「GitHub で Approve してマージする」）
  *   mergePr / mergeHead は merge-epic のボタンがある行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
  *   planBack は［まだ出さない］の代わりの案が返った行（#6101）: EPIC の流れと表にも出す、同じ言葉
+ *   beforeLook は「人間が先に見る」小さな PR が、画面を見る前に止まった行だけ（#6215）: 「Approve 待ち」と言わない
  *   kept は合意の行が無い Backlog の EPIC だけ: 前に作業机に出していた行（⋯ から使う・#6030）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
@@ -465,6 +466,12 @@ function humanAction(it, ctx) {
             : r('check', '答えを見る', '答えた場所を開く。済んでいれば GitHub で 🙋 を外すと AI が先へ進む',
                 state, 'open', answered.url || prUrl || issueUrl);
         return Object.assign(row, { reminder: true });
+    }
+    // 「人間が先に見る」PR が、画面を見る前に止まった（直しきれない指摘・相談・#6215）。まだマージを頼まない。
+    // 撮った絵があっても（同じ版のまま相談で止まった）、全部［よい］でなければ同じ。beforeLook は、作業机・流れ・表が「Approve 待ち」に書きかえない目印
+    if (s === 'Review' && it.hitl && openPr && ss && ss.pr === openPr.number && ss.kind === 'human' && !(ss.shot && ss.check && ss.check.state === 'ok')) {
+        return Object.assign(r('check', 'PR を見る', 'PR #' + openPr.number + ' を開く。指摘か相談に答えて 🙋 を外すと、AI が続ける。画面の確認は、このあと',
+            'AI が途中で止まった。画面の確認はまだ。PR の指摘か相談に答えて 🙋 を外すと、［画面を見る］へ進む', 'open', prUrl), { beforeLook: true });
     }
     if (s === 'Review' || s === 'DoD') {
         const what = s === 'Review' ? 'あなたのレビュー待ち' : '動作の確認（DoD）待ち';

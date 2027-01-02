@@ -126,7 +126,7 @@ function deskWords(w, it) {
     const LABEL = { check: '確かめる', answer: '答える', go: '返事', hand: '人間の作業' };
     const r = { tag: { key: w.kind, label: w.act === 'merge-epic' || (w.planBack && w.act === 'review') ? '認める' : LABEL[w.kind] || '' }, now: w.state || '', button: w.button || null };
     const pr = (w.prs || []).find((p) => p.state === 'OPEN');
-    if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
+    if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && !w.beforeLook && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
     if (w.kind === 'go' && it.status === 'Sprint Backlog' && !w.epicPhase && !w.reminder) {
         r.now = '始めてよいかの返事待ち';
         if (it.kind !== 'EPIC') r.button = '始めてもらう'; // EPIC は「分解を始めてもらう」のまま（#6067）

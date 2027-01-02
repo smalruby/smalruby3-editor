@@ -285,7 +285,8 @@ test('M10: 質問・学びも外せる。探すと、外したものも当たる
 test('C6: 「PR を見る」の行に、分けた先・理由・いつ本番に出るかを足す。札とボタンは変えない（#6117）', () => {
     const screenSort = { pr: 20, kind: 'human', label: '人間が先に見る', reason: '1 行を足す', when: '授業の時間の外に本番に出る', points: [] };
     const m = desk([review(2, 20, { screenSort })]);
-    assert.deepStrictEqual([m.next.tag.label, m.next.button, m.next.now], ['確かめる', 'PR を見る', 'PR #20 の Approve 待ち']);
+    assert.deepStrictEqual([m.next.tag.label, m.next.button], ['確かめる', 'PR を見る']);
+    assert.match(m.next.now, /画面の確認はまだ/); // 画面を見る前なので、Approve を頼まない（#6215）
     assert.deepStrictEqual(m.next.sort, screenSort);
     // 始める前からある PR（D27）・別の PR の分け・EPIC の子（D25・D45）には足さない
     assert.strictEqual(desk([review(2, 20)]).next.sort, null);
