@@ -196,7 +196,7 @@ phone_pids() {
     local p a
     while read -r p a; do
         [[ "${a}" != *"${HOST_CLONE}/tools/autopilot/phone-gate/main.js --workspace-folder ${WS_REAL}" ]] || echo "${p}"
-    done < <(ps -eo pid=,args= 2>/dev/null)
+    done < <(ps -ww -eo pid=,args= 2>/dev/null) # -ww: Mac の ps は、端末の幅でコマンド行を切ることがある
 }
 
 stop_phone() {
@@ -204,7 +204,11 @@ stop_phone() {
     for pid in $(phone_pids); do
         kill "${pid}" 2>/dev/null || true
         for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "${pid}" 2>/dev/null || break; sleep 0.2; done
-        echo "devc: スマホの入口の中継を止めた"
+        if kill -0 "${pid}" 2>/dev/null; then
+            echo "devc: 警告: スマホの入口の中継（pid ${pid}）が止まらない" >&2
+        else
+            echo "devc: スマホの入口の中継を止めた"
+        fi
     done
 }
 

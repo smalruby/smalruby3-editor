@@ -1,7 +1,7 @@
 'use strict';
 /** bin/devc が、スマホの入口の中継（#6123）をホスト用の clone から起動し、自分のものだけを止めること。docker は偽物。 */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict'); // 緩い deepEqual は、物と null を同じとみなすことがある
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

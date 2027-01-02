@@ -4,7 +4,7 @@
  * 時計だけを動かす。置き場は一時フォルダ。
  */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict'); // 緩い deepEqual は、物と null を同じとみなすことがある
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
@@ -178,6 +178,53 @@ test('Wi-Fi の番地が替わると、QR コードを取り消す。番地が�
     const s = await env.state();
     assert.deepEqual([s.pairing, s.open, s.notice], [null, false, 'network-changed']);
     assert.equal((await env.admin('/api/qr/new')).status, 409);
+});
+
+test('覚えている iPhone の覚え直しをやめたら、「覚えました」と見分けられる（D36・D38）', async (t) => {
+    const env = await setup(t);
+    const phone = await env.phone();
+    await env.learn(phone);
+    const { learnedAt } = (await phone.open()).json;
+    assert.equal(learnedAt, env.now);
+    env.now += MIN;
+    assert.equal((await phone.pair(await env.newCode())).json.learnedAt, learnedAt, '覚え直す前の日付');
+    assert.equal((await phone.open('auto')).json.learnedAt, learnedAt);
+    await env.admin('/api/qr/new');
+    assert.deepEqual((await phone.open('auto')).json, { state: 'known', learnedAt }, 'やめたら、前の日付のまま');
+    await env.learn(phone);
+    assert.equal((await phone.open('auto')).json.learnedAt, env.now, '押したら、新しい日付');
+    assert.equal((await (await env.phone()).pair(await env.newCode())).json.learnedAt, 0, 'はじめての iPhone');
+});
+
+test('Mac の名前が替わって入口が閉じたら、QR コードも取り消す（D39）', async (t) => {
+    const env = await setup(t);
+    await env.newCode();
+    env.name = 'renamed-mac.local';
+    const s = await env.state();
+    assert.deepEqual([s.pairing, s.open, s.reason], [null, false, 'cert']);
+});
+
+test('ポートが使われていて開けないわけを、QR コードを出しているあいだも返す。空いたら開く', async (t) => {
+    const env = await setup(t);
+    const other = net.createServer();
+    await new Promise((ok) => other.listen(env.gatePort, '127.0.0.1', ok));
+    await env.newCode();
+    const s = await env.state();
+    assert.deepEqual([Boolean(s.pairing), s.open, s.reason], [true, false, 'EADDRINUSE']);
+    await new Promise((ok) => other.close(ok));
+    assert.equal((await env.state()).open, true);
+});
+
+test('記録: 証明書を信じない接続をくり返されても、記録を増やし続けない', async (t) => {
+    const env = await setup(t);
+    await env.newCode();
+    for (let i = 0; i < 3; i++) {
+        await new Promise((ok) => {
+            spawn('openssl', ['s_client', '-connect', `127.0.0.1:${env.gatePort}`, '-servername', env.name, '-verify_return_error'], { stdio: 'ignore' }).on('exit', ok);
+        });
+    }
+    for (let i = 0; i < 50 && !(await env.state()).trust; i++) await new Promise((ok) => setTimeout(ok, 20));
+    assert.equal(env.logs.filter((m) => m.includes('信じずに')).length, 1);
 });
 
 test('署名: 同じ要求の使い回し・作りかえ・番号の無いものは通らない（D2）', async (t) => {

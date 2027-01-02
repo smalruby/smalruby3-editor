@@ -72,6 +72,7 @@ const shot = async (page, name) => {
 try {
     const plain = await launch([]);
     const mac = await plain.newPage({viewport: {width: 1000, height: 800}});
+    mac.setDefaultTimeout(10000);
     const errors = [];
     mac.on('pageerror', e => errors.push(e.message));
     await mac.goto(`http://localhost:${ADMIN}/`);
@@ -79,7 +80,13 @@ try {
     await shot(mac, 'mac-empty');
     ok('1 台も覚えていないあいだは、閉じている');
 
+    const taken = http.createServer().listen(GATE, address);
     await mac.getByRole('button', {name: 'スマホを足す'}).click();
+    await mac.locator('#notice').getByText('ほかのプログラムが使っているので、開けません').waitFor();
+    taken.close();
+    await mac.locator('#notice').waitFor({state: 'hidden'});
+    ok('QR コードを出していても、入口が開けなければ、わけが出る');
+
     await mac.getByText('スマホを覚えさせる').waitFor();
     assert.equal(await mac.locator('#approve').isDisabled(), true, '読むまでは押せない');
     await shot(mac, 'mac-pair');
@@ -98,6 +105,7 @@ try {
     const device = {viewport: {width: 390, height: 700}, userAgent: IPHONE, deviceScaleFactor: 2};
     const mine = await trusting.newContext(device);
     const phone = await mine.newPage();
+    phone.setDefaultTimeout(10000);
     phone.on('pageerror', e => errors.push(e.message));
     await phone.goto(gate.currentUrl());
     await phone.locator('#digits').waitFor();
@@ -132,6 +140,18 @@ try {
     await mac.setViewportSize({width: 390, height: 800});
     await shot(mac, 'mac-door-narrow');
     ok('Mac で押すと、覚えましたと出る');
+
+    await mac.getByRole('button', {name: 'スマホを足す'}).click();
+    await mac.locator('#pair').waitFor();
+    await phone.goto(gate.currentUrl());
+    await phone.locator('#digits').waitFor();
+    await mac.locator('#digits').waitFor(); // Mac にも 4 けたが出てから、やめる
+    await mac.locator('#cancel:enabled').click();
+    await phone.getByText('取り消されました').waitFor();
+    await mac.locator('#digits').waitFor({state: 'hidden'});
+    await mac.locator('#cancel:enabled').click();
+    await mac.locator('#pair').waitFor({state: 'hidden'});
+    ok('覚えている iPhone の覚え直しをやめても、「覚えました」と出さない');
 
     await phone.close();
     const again = await mine.newPage();

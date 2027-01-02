@@ -118,6 +118,12 @@ function useDevice(devices, keyId, now, human) {
     return human ? devices.map((d) => (d.keyId === keyId ? { ...d, usedAt: now } : d)) : devices;
 }
 
+/** この鍵の iPhone を覚えた日時（覚えていなければ 0）。iPhone は、待つ前と変わったかで「覚えた」と「やめた」を見分ける（D38） */
+function learnedAtOf(devices, keyId) {
+    const found = devices.find((d) => d.keyId === keyId);
+    return found ? found.learnedAt : 0;
+}
+
 /** この鍵の iPhone の様子 */
 function phoneState({ devices, pairing, keyId, now, limits }) {
     const live = currentPairing(pairing, now, limits);
@@ -163,7 +169,8 @@ function certPlan({ name, root, leaf, now, limits }) {
  */
 function lanAddress(interfaces) {
     const home = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
-    const names = Object.keys(interfaces).filter((n) => /^(en|eth)\d+$/.test(n)).sort();
+    const names = Object.keys(interfaces).filter((n) => /^(en|eth)\d+$/.test(n))
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })); // en2 は en10 より先
     for (const n of names) {
         const found = (interfaces[n] || []).find((a) => a.family === 'IPv4' && !a.internal && home.test(a.address));
         if (found) return found.address;
@@ -190,5 +197,5 @@ function isTrustRefusal(code) {
 
 module.exports = {
     DEFAULT_LIMITS, limitsFrom, makeCode, newPairing, pairingEndsAt, currentPairing, claimPairing, approvePairing,
-    liveDevices, useDevice, phoneState, gatePlan, certPlan, lanAddress, localName, isTrustRefusal,
+    liveDevices, useDevice, learnedAtOf, phoneState, gatePlan, certPlan, lanAddress, localName, isTrustRefusal,
 };

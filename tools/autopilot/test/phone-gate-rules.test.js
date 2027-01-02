@@ -1,7 +1,7 @@
 'use strict';
 /** スマホの入口の決まり（#6123）: QR コード・4 けた・覚える日数・入口を開けるか・証明書の作り直し。 */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict'); // 緩い deepEqual は、物と null を同じとみなすことがある
 const r = require('../phone-gate/rules');
 
 const MIN = 60 * 1000;
@@ -124,6 +124,7 @@ test('待つ番地: 家の中の番地だけを選ぶ（VPN・Docker・外の番
     const v4 = (address, internal = false) => ({ family: 'IPv4', address, internal });
     assert.equal(r.lanAddress({ lo0: [v4('127.0.0.1', true)], utun3: [v4('10.0.0.9')], bridge100: [v4('192.168.64.1')] }), '');
     assert.equal(r.lanAddress({ en5: [v4('192.168.9.9')], en0: [{ family: 'IPv6', address: 'fe80::1' }, v4('192.168.1.5')] }), '192.168.1.5');
+    assert.equal(r.lanAddress({ en10: [v4('192.168.9.9')], en2: [v4('192.168.1.5')] }), '192.168.1.5', '番号の若い順（文字の順ではない）');
     assert.equal(r.lanAddress({ en0: [v4('203.0.113.5')] }), '');
     assert.equal(r.lanAddress({ en0: [v4('172.32.0.1')] }), '');
     assert.equal(r.lanAddress({ en0: [v4('172.20.10.2')] }), '172.20.10.2');

@@ -49,11 +49,13 @@ function drawPair(p) {
     $('approve').disabled = busy || !p.digits;
 }
 
+const whyShut = () => (state.open ? '' : REASONS[state.reason] || `入口を開けませんでした（${state.reason}）。`);
+
 function drawDoor() {
     $('door').hidden = Boolean(state.pairing);
     $('tag').classList.toggle('on', state.open);
     text('tag', state.open ? '開いています' : '閉じています');
-    text('reason', state.open ? '' : REASONS[state.reason] || `入口を開けませんでした（${state.reason}）。`);
+    text('reason', whyShut());
     const rows = state.devices.map((d) => {
         const at = new Date(d.learnedAt);
         return [d.label, `覚えた日 ${at.getMonth() + 1}/${at.getDate()}・最後に開いた ${clock(d.usedAt, state.now)}`];
@@ -85,8 +87,8 @@ function drawCert() {
 
 function draw() {
     endsAt = state.pairing ? Date.now() + state.pairing.leftMs : 0;
-    text('notice', NOTICES[state.notice] || '');
-    $('notice').hidden = !NOTICES[state.notice];
+    // QR コードを出しているのに入口が開いていなければ、読んでもつながらないので、わけを出す
+    note('notice', (state.pairing && whyShut()) || NOTICES[state.notice] || '');
     $('notice').className = state.notice === 'learned' ? 'note ok' : 'note warn';
     drawPair(state.pairing);
     drawDoor();

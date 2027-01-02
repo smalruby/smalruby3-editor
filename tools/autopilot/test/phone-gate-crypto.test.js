@@ -1,7 +1,7 @@
 'use strict';
 /** スマホの入口の証明書・署名・QR コード（#6123）。証明書は、本物の openssl と TLS で確かめる。 */
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict'); // 緩い deepEqual は、物と null を同じとみなすことがある
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');

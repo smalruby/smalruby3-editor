@@ -139,8 +139,9 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
         });
         server.on('tlsClientError', (e) => {
             if (!rules.isTrustRefusal(e.code)) return;
+            // 同じ Wi-Fi の人がくり返しつないでも、記録のファイルを増やし続けない
+            if (!trust || now() - trust.at >= 60000) log(`iPhone が証明書を信じずに切った（${e.code}）`);
             trust = { kind: 'refused', at: now() };
-            log(`iPhone が証明書を信じずに切った（${e.code}）`);
         });
         listenError = await new Promise((ok) => {
             server.once('error', (e) => ok(e.code || 'error'));
@@ -172,6 +173,7 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
         }
         const at = address();
         if (pairing && open && open.at !== at) dropPairing('network-changed');
+        if (pairing && !plan().usable) dropPairing(''); // 入口が閉じるので、待ちも取り消す（D39）。わけは証明書の案内に出る
         const want = gatePlan().open;
         if (open && (!want || open.at !== at)) await shut();
         if (want && !open) await listen(at);
@@ -284,14 +286,15 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
             });
             if (!r.ok) return [403, { state: r.reason }];
             pairing = r.pairing;
-            return [200, { state: 'waiting', digits: pairing.claim.digits }];
+            return [200, { state: 'waiting', digits: pairing.claim.digits, learnedAt: rules.learnedAtOf(devices, keyId) }];
         },
         '/api/open': (req, body, keyId) => {
             const state = rules.phoneState({ devices, pairing, keyId, now: now(), limits });
             if (state === 'unknown') return [401, { state }];
-            if (state === 'waiting') return [200, { state, digits: pairing.claim.digits }];
+            const learnedAt = rules.learnedAtOf(devices, keyId);
+            if (state === 'waiting') return [200, { state, digits: pairing.claim.digits, learnedAt }];
             if (body.use === 'open') setDevices(rules.useDevice(devices, keyId, now(), true)); // 自動の読み直しでは延ばさない（D32）
-            return [200, { state }];
+            return [200, { state, learnedAt }];
         },
     };
 

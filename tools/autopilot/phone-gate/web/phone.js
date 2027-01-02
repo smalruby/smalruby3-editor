@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 let waiting = false;
 let firstTime = false;
+let learnedBefore = 0; // 待ちはじめたときの、覚えた日時（覚えていなければ 0）
 let timer = 0;
 let turn = 0;
 let unread = ''; // まだ Mac に届いていない QR コードの文字（つながらなかったら、もう一度送る）
@@ -91,19 +92,26 @@ async function check(use) {
     } catch {
         out = { state: 'off' };
     }
+    if (!SCREENS[out.state]) out = { state: 'off' }; // Mac の側の失敗を「覚えていない」と言わない
     if (mine !== turn) return; // あとから始めた確かめがあれば、古い返事は使わない
     if (out.state !== 'off') unread = '';
     if (out.state === 'waiting') {
         waiting = true;
         firstTime = true;
+        learnedBefore = out.learnedAt;
         show('waiting', out.digits);
+    } else if (waiting && out.state === 'known' && out.learnedAt === learnedBefore) {
+        // 覚えている iPhone の覚え直しを、Mac でやめた。前に覚えた分は、そのまま使える
+        show('cancelled');
+        waiting = false;
+        firstTime = false;
     } else if (out.state === 'known') {
         show(firstTime ? 'paired' : 'known');
         waiting = false;
     } else if (out.state === 'off') {
         show('off');
     } else {
-        show(waiting && out.state === 'unknown' ? 'cancelled' : SCREENS[out.state] ? out.state : 'unknown');
+        show(waiting && out.state === 'unknown' ? 'cancelled' : out.state);
         waiting = false;
     }
     if (waiting) timer = setTimeout(() => check('auto'), 2000);
