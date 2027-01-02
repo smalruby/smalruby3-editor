@@ -65,7 +65,9 @@ function familyOf(t, talks) {
     const from = t.split ? t.split.from : T.isSplit(t) ? t.id : null;
     if (!from) return {};
     const family = talks.filter((x) => x.split && x.split.from === from).sort((a, b) => a.split.n - b.split.n).map((x) => ({
-        id: x.id, n: x.split.n, title: (x.reply && x.reply.title) || talkText(x).slice(0, 80), label: talkPlaceWords(talkPlace(x)).label, state: talkState(x).label, issue: (madeOf(x) || {}).issue || null,
+        id: x.id, n: x.split.n, title: (x.reply && x.reply.title) || talkText(x).slice(0, 80), 
+        // 聞いたことに答えて、読み直しているあいだは決まっていない
+        label: talkPlace(x) ? talkPlaceWords(talkPlace(x)).label : '種類はこれから', state: talkState(x).label, issue: (madeOf(x) || {}).issue || null,
     }));
     return { family, ...(t.split ? afterOf(t, talks) : {}) };
 }

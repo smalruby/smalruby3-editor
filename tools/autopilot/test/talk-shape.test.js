@@ -67,12 +67,12 @@ test('D37・D81: 答えたあとに、答える前に頼んだ分の返事が来
     assert.equal(s.answer(id, story()).reply.kind, 'small');
 });
 
-test('D51: 何のことか聞いているあいだも、替える・やめるはできる。空の答え・ほかの種類への答えは受けない', () => {
+test('D51: 何のことか聞いているあいだも、替える・やめるはできる。空の答え・ホストに相談に替えたあとの答えは受けない', () => {
     const s = setup();
     const { id } = s.say('これは？', WHICH);
     assert.equal(s.press('answer', id, { text: ' ' }).status, 400);
     assert.equal(s.press('answer', id, { text: 'x', images: [{ data: 'bm8=' }] }).status, 400);
-    assert.equal(s.press('pick', id, { to: 'epic' }).status, 200);
+    assert.equal(s.press('pick', id, { to: 'host' }).status, 200);
     assert.equal(s.press('answer', id, { text: '一覧' }).status, 400);
     assert.equal(s.press('pick', id, { to: 'which' }).status, 200, 'AI の見立てに戻せる');
     assert.equal(M.talkPlace(s.get(id)).kind, 'which');

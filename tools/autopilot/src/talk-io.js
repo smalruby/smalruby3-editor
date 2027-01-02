@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { stateDir } = require('./current-status-job');
 const T = require('./talk');
-const { talkPlace, talkChoices } = require('./monitor-talk');
+const { talkPlace, talkChoices, talkAsk, talkAskWhy } = require('./monitor-talk');
 const { talkTaskPublic } = require('./talk-task');
 const P = require('./talk-public');
 const { similarRows } = require('./talk-similar');
@@ -163,7 +163,7 @@ function talkOnce({ cfg, state, log }, op, body) {
     }
     const others = () => ({ now, waiting: T.waitingCount(store.list().filter((x) => x.id !== id)), limits });
     if (op === 'answer') {
-        if (t.state !== 'read' || (talkPlace(t) || {}).kind !== 'which') return no(400, 'nothing asked', 'いまは、聞いていることがありません。');
+        if (!talkAsk(t)) return no(400, 'nothing asked', 'いまは、聞いていることがありません。');
         const p = T.checkTalkInput({ text: body.text, images: body.images });
         if (!p.ok) return no(400, 'bad answer', p.error);
         const { blobs, error } = readImages(p.images);
@@ -183,7 +183,7 @@ function talkOnce({ cfg, state, log }, op, body) {
     }
     if (op === 'propose') {
         const next = R.askProposal(t, others());
-        return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : no(400, 'nothing to propose', 'いまは、案を頼めません。');
+        return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : no(400, 'nothing to propose', talkAskWhy(t) || 'いまは、案を頼めません。');
     }
     if (op === 'pick') {
         const next = T.pickPlace(t, body.to, now);

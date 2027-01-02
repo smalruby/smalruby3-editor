@@ -8,7 +8,7 @@
  * 置き場は talk-io.js、見分ける worker は talk-sort-job.js。I/O・時計を持ち込まない（`now` は引数）。
  */
 
-const { talkPlace, talkPlaceKey, talkChoices, talkFields, talkOptions } = require('./monitor-talk');
+const { talkAsk, talkPlace, talkPlaceKey, talkChoices, talkFields, talkOptions } = require('./monitor-talk');
 const { talkHostText } = require('./talk-host');
 
 /** AI が返してよい行き先（`prompts/parts/talk-sorting.md` の表と同じ） */
@@ -122,7 +122,7 @@ function askAgain(t, { now, waiting, limits }) {
 
 /**
  * AI の返事を受け取る。先に来たほうを使い、あとから来たもの・人間が行き先を替えたあとのもの・終えたあとのものは捨てる（D81）。
- * 「何のことですか」に答えたあとは、答える前に頼んだ回（`since` より前）の返事も捨てる。捨てたときは、同じものをそのまま返す。
+ * AI が聞いたことに答えたあとは、答える前に頼んだ回（`since` より前）の返事も捨てる。捨てたときは、同じものをそのまま返す。
  * @param {object} t
  * @param {{no:number, reply:object, now:number, searched?:boolean}} r no は何回めに頼んだものか。searched は、似たものを GitHub で探せたか
  */
@@ -130,23 +130,32 @@ function takeReply(t, { no, reply, now, searched }) {
     if (t.state !== 'reading' || t.picked || no < (t.since || 1)) return t;
     const old = t.marks || [];
     const secret = (reply.secret || []).filter((m) => !old.some((x) => x.words === m.words));
-    return withPaste({ ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: [...old, ...secret.map((m) => ({ ...m, state: 'open' }))],
-        ...(searched === undefined ? {} : { searched }) });
+    return withPaste(keepPick({ ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: [...old, ...secret.map((m) => ({ ...m, state: 'open' }))],
+        ...(searched === undefined ? {} : { searched }) }));
+}
+
+/** 答える前に人間が選んでいた行き先に戻す（D6）。読み直した AI が autopilot にはできないと見て、もう選べない行き先なら、AI の見立てにする */
+function keepPick(t) {
+    const { picked } = (t.answers || []).at(-1) || {};
+    if (!picked) return t;
+    const key = talkPlaceKey(picked);
+    return talkPlaceKey(talkPlace(t)) === key || talkChoices(t).some((c) => c.key === key && c.ok) ? { ...t, picked } : t;
 }
 
 /**
- * 「何のことですか」に答える。AI がもう一度読む（D37）。答えの言葉は公開しない（D52）。
+ * AI が聞いたことに答える。AI がもう一度読む（D37）。答えの言葉は公開しない（D52）。
+ * 人間が替えた行き先は、答えといっしょに覚えて外し（付いたままだと AI の返事を使わない）、返事が来たら戻す。頼んであった案は使わない。
  * @param {object} t
  * @param {{text:string, images:object[]}} a images は、話の画像に続きの番号を付けたもの
  * @param {{now:number, waiting:number, limits:object}} c
  */
 function answerAsk(t, { text, images }, { now, waiting, limits }) {
-    if (t.state !== 'read' || (talkPlace(t) || {}).kind !== 'which') return null;
+    if (!talkAsk(t)) return null;
     const { searched: _, seen: _seen, paste: _paste, ...rest } = t;
     return {
-        ...rest, ...pressed(t), state: 'reading', reply: null, readAt: null, error: null, try: t.try + 1, since: t.try + 1,
+        ...rest, ...pressed(t), state: 'reading', reply: null, picked: null, proposal: null, readAt: null, error: null, try: t.try + 1, since: t.try + 1,
         askedAt: now, etaAt: now + etaMinutes(waiting, limits) * MIN_MS, images: [...t.images, ...images],
-        answers: [...(t.answers || []), { ask: t.reply.ask, text, images: images.map((im) => im.n), at: now }],
+        answers: [...(t.answers || []), { ask: t.reply.ask, text, images: images.map((im) => im.n), at: now, ...(t.picked ? { picked: t.picked } : {}) }],
     };
 }
 

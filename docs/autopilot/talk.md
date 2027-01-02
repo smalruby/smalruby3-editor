@@ -38,14 +38,14 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `error` | 読めなかった理由 | job | 画面 | 頼みなおすと消える |
 | `reply`・`readAt`・`repliedTry`・`searched` | AI の返事・読めた時刻・何回めの返事か・似たものを GitHub で探せたか | job（先に来た 1 つだけ）。`searched` は、作る直前に探せたときに `/talks/make` も真にする | 画面・作る子・次の AI | 1 回だけ（`searched` は探しなおしたときも） |
 | `similar`・`seen` | 作る直前に見つけた似たもの `{issue, talk, why}` / GitHub で見た、似たものの題と開いているか（板に無い Issue の様子に使う） | `/talks/make` / job・`/talks/make` | 画面に返す `near` | 探したとき |
-| `answers` | 「何のことですか」への答え `{ask, text, images, at}`。公開しない | `POST /talks/answer` | 見分ける worker・案を書く worker・ホストに貼る文・画面 | 答えるたびに足す |
+| `answers` | AI が聞いたことへの答え `{ask, text, images, at, picked?}`。公開しない。`picked` は、答えたときに人間が選んでいた行き先 | `POST /talks/answer` | 見分ける worker・案を書く worker・ホストに貼る文・画面 | 答えるたびに足す |
 | `since` | いま待っている返事の、初めの回。これより前に頼んだ返事は使わない | `/talks/answer` | job | 答えたとき |
 | `chosen` | 選んだ案 `{title, what}`。題と「何をする」の案になる | `POST /talks/choose` | 出る文・欄 | 選んだとき・案の一覧に戻ったとき |
 | `split` | 分けたもの `{from, n, of, whole, after}`。`whole` はもとの言葉の全部（写し）、`after` は先に済ませる順番 | `POST /talks/split` | 画面・順番。`whole` は公開する文にも AI にも渡さない | 変わらない |
 | `first` | 案を先に見るかを人間が選んだ値。無ければ、AI の見立てか言葉（「意見して」「提案して」）で決める | `POST /talks/first` | 作る所・画面 | 入れる・外すとき |
 | `proposal`・`proposed` | 頼んだ案 `{state, try, since, askedAt, etaAt, error, text, basis, outside, readAt}` / これまでに頼んだ回数。`basis` は AI が読んだときの欄 | `/talks/propose`・`/talks/again`・job | 出る文・作る所・画面 | 頼む・届く。行き先を替えると `proposal` は消える（回数は残す） |
 | `marks` | 公開しないほうがよい言葉の印 `{words, why, instead?, state, to?}`。`state` は `open`・`ok`（出してよい）・`reworded`（`to` に言い換える）。行き先を替えても消えない | job・`/talks/make`（`open`）・`/talks/mark` | 出る文・作る所（`open` が残れば作らせない）・次の AI への渡し方 | 人間が言い換える・「出してよい」を選ぶ |
-| `picked` | 人間が選んだ行き先 `{kind, form, at}` | `POST /talks/pick` | job（入ったあとに来た返事は捨てる）・画面・作る子 | 人間が替えたとき |
+| `picked` | 人間が選んだ行き先 `{kind, form, at}` | `POST /talks/pick` | job（入ったあとに来た返事は捨てる）・画面・作る子 | 人間が替えたとき。AI が聞いたことに答えると外れ、返事が来ると戻る |
 | `moves` | 替えた記録 `{from, to, at}`。話した言葉といっしょに残し、見分けの決まりを直す材料にする（話を消すと消える） | `POST /talks/pick` | 見分けの決まりを直す人・AI | 替えるたびに足す |
 | `fields` | 人間が書いた欄（欄の名前 → 文）。AI の案（`reply.fields`）より先に使う | `POST /talks/draft` | 画面・作る子 | 書くたび |
 | `unknown` | 「まだ分からない（設計で決める）」にした欄の名前。EPIC だけ | `POST /talks/unknown` | 画面・作る子 | 選んだとき・その欄に書いたとき・EPIC 以外に替えたとき |
@@ -68,7 +68,7 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 |---|---|---|
 | `reading` 読んでいる | 話した・もう一度頼んだ | `read`・`done`・`stopped`・`closed` |
 | `late` めやすを過ぎた（**置かない**。`reading` のうち、`etaAt` を過ぎたか `error` があるもの） | 時刻から決める | `reading`（もう一度頼む）・`read`（遅れて返事が来た）・終わりの 3 つ |
-| `read` 読めた | 返事を受け取った | `reading`（「何のことですか」に答えた）・`done`・`stopped`・`closed` |
+| `read` 読めた | 返事を受け取った | `reading`（AI が聞いたことに答えた）・`done`・`stopped`・`closed` |
 | `done` 済んだ・`stopped` やめた・`closed` 閉じた（言い直した） | 人間が選んだ | 変わらない。探せば出るが、もう作れない |
 
 `late` を置かないのは、daemon を起動し直しても、画面を開いていなくても、同じ時刻に同じ様子になるようにするため。
@@ -92,7 +92,7 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `POST /talks` | `{text, images:[{data: base64}], issue?}`。言葉は 20000 字、画像は 6 枚・1 枚 5 MB まで（PNG・JPEG・GIF・WebP。中身で見分ける） |
 | `POST /talks/again` | `{id}` もう一度頼む（読むのも、案も）。`late` のときだけ（ほかは 409） |
 | `POST /talks/pick` | `{id, rev, to}` 行き先を替える。`to` は `epic`・`small`・`bug`・`task`・`host`（`答える`・`いまの作業に送る` は選べない）。替えたあとは、AI の見立てに戻す `which`・`vague`・`split` も選べる |
-| `POST /talks/answer` | `{id, rev, text, images}` 「何のことですか」に答える。AI がもう一度読む |
+| `POST /talks/answer` | `{id, rev, text, images}` AI が聞いたこと（`reply.ask`）に答える。AI がもう一度読む。聞いていなければ 400 |
 | `POST /talks/choose` | `{id, rev, n}` 案を選ぶ（0 から） |
 | `POST /talks/split` | `{id, rev}` 分ける。応答の `talks` に分けたものが入る |
 | `POST /talks/first` | `{id, rev, on}` 作る前に案を見るか |
@@ -181,7 +181,26 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 
 - **何のことか分からない**（`which`）: 1 つだけ聞く。答えると `reading` に戻り、めやすも出し直す。答える前に頼んだ返事があとから来ても使わない。印は消さない。
   答えの言葉は、ホストに貼る文にだけ入る。
+- **行き先は分かるが、知りたいことがある**（`reply.ask`）: 同じ欄で答えられる。下の「先に聞く」。
 - **気持ちだけ**（`vague`）: 案は、作れる種類だけ。選ぶともう AI は読まず、その種類の欄を聞く。「何をする」には案の中身が入る。
+
+### 先に聞く（`reply.ask`）
+
+答えていない `ask` があるかは、`monitor-talk.js` の `talkAsk` の 1 つで決める（画面・受け口・作業机が同じものを使う）。答えると返事が作り直されるので、残っている `ask` は答えていないもの。
+
+| 行き先 | 答える欄 | 答えないと |
+|---|---|---|
+| 小さなタスク（不具合も）・定期タスク | 出る | 作れない。`/talks/make`・`/talks/task`・`/talks/propose` も、同じわけ（`talkAskWhy`）で断る。案は、答えてから |
+| EPIC | 出る | 作れる（設計で決める） |
+| 何のことか分からない（`which`） | 出る | 行き先が決まらない |
+| AI がホストに相談・質問・作業への返事・決められないと見たもの | 出る | ホストに渡せる |
+| 人間が「ホストに相談」に替えたもの | 出ない | ホストに渡せる |
+| 案を出した・分けた形を出したもの（選んだあとも） | 出ない（文だけ） | 選ぶことが答えになる |
+
+- どの行き先でも、［#N に足す］・行き先を替える・言い直す・やめるは止めない。行き先を替えても `ask` は残る（`which` から替えたときも）。
+- **人間が替えた行き先は、答えたあとも残る。** `picked` が付いたままだと AI の返事を使わないので、`answers` のその回に覚えて外し、返事が来たら戻す。
+  読み直した AI が autopilot にはできないと見て、もう選べない行き先なら戻さず、AI の見立てを見せる。書いた欄はいつも残る。
+- 読み直した AI がまた聞いたら、また答える。答える前に頼んだ返事・案は使わない。
 
 ### 分ける（`split`）
 
