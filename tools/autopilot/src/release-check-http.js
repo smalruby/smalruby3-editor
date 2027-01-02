@@ -646,8 +646,36 @@ async function readyReleasePr(issue, result, cfg, log = () => {}, deps = {}) {
     }
 }
 
+/** 見つけた代わりの案の状態ファイル（案のコメントが板の 10 件の外に出たあとで daemon を起動し直しても、案が返ったと出し続ける・#6101） */
+function releasePlansPath(env) { return path.join(stateDir(env), 'release-check-plans.json'); }
+
+/** 見つけた案を読む。無い・壊れているときは空（板のコメントから見つけ直す） */
+function loadReleasePlans(deps = {}) {
+    try {
+        const v = JSON.parse((deps.readFileSync || fs.readFileSync)(releasePlansPath(deps.env), 'utf8'));
+        return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch {
+        return {};
+    }
+}
+
+/** 見つけた案を覚える（null なら忘れる）。同じなら書かない。書けなくても、メモリの値で動き続ける */
+function setReleasePlan(state, issue, plan, log = () => {}, deps = {}) {
+    const now = state.releasePlans || {};
+    if (JSON.stringify(now[issue] || null) === JSON.stringify(plan)) return;
+    state.releasePlans = { ...now, [issue]: plan };
+    if (!plan) delete state.releasePlans[issue];
+    if (!state.persistReleasePlans) return;
+    try {
+        const file = releasePlansPath(deps.env);
+        (deps.mkdirSync || fs.mkdirSync)(path.dirname(file), { recursive: true });
+        (deps.writeFileSync || fs.writeFileSync)(file, JSON.stringify(state.releasePlans, null, 2));
+    } catch (e) { log(`#${issue}: release plan save failed: ${e.message}`); }
+}
+
 /** 材料を消す（EPIC を終わらせたあと） */
 function forgetReleaseMerge(state, issue, deps = {}) {
+    setReleasePlan(state, issue, null, undefined, deps);
     if (!state.releaseMerges || !state.releaseMerges[issue]) return;
     state.releaseMerges = { ...state.releaseMerges };
     delete state.releaseMerges[issue];
@@ -713,16 +741,17 @@ function forgetEpicTopicPr(state, epic, deps = {}) {
  * @param {object} state releasePlans（見つけた案）を書く
  * @param {{issue:number, aiStatus?:string, hitlLabel?:boolean}} it Project の item
  * @param {object[]} [comments] phases.js の normalizeBoardEnrichment の releaseComments
+ * @param {function} [log]
+ * @param {object} [deps] { env, writeFileSync, mkdirSync }
  * @returns {object|null}
  */
-function releaseMergeOf(state, it, comments) {
+function releaseMergeOf(state, it, comments, log, deps) {
     if (!it || it.aiStatus !== 'Release Check' || !it.hitlLabel) return null;
     const merge = (state.releaseMerges && state.releaseMerges[it.issue]) || null;
     if (!merge) return null;
-    if (!(state.releasePlans instanceof Map)) state.releasePlans = new Map();
     const found = planBack(comments, merge);
-    if (found) state.releasePlans.set(it.issue, found);
-    const plan = state.releasePlans.get(it.issue);
+    if (found) setReleasePlan(state, it.issue, found, log, deps);
+    const plan = (state.releasePlans || {})[it.issue];
     return plan && plan.round === merge.round && sameVersion(plan.head, merge.head) ? { ...merge, plan: plan.n } : merge;
 }
 
@@ -1008,5 +1037,5 @@ module.exports = {
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
     epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr,
-    saveReleaseMerges, rememberReleaseMerge, setReleaseMerge, readyReleasePr, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
+    saveReleaseMerges, rememberReleaseMerge, setReleaseMerge, readyReleasePr, forgetReleaseMerge, loadReleasePlans, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

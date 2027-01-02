@@ -34,8 +34,9 @@ function world() {
     const read = (v) => async () => { w.reads++; return v(); };
     w.state = state;
     w.deps = { env: { AUTOPILOT_STATE_DIR: '/x' }, writeFileSync: () => {}, mkdirSync: () => {} };
+    w.boardDeps = {};
     w.look = async () => {
-        await refreshBoard(cfg, state, () => {}, { token: 't', forceFetch: true,
+        await refreshBoard(cfg, state, () => {}, { ...w.boardDeps, token: 't', forceFetch: true,
             listItems: read(() => [{ issue: 7, itemId: 'I7', title: '題', status: w.status, aiStatus: 'Release Check', kind: 'EPIC', hitlLabel: w.hitl, labels: ['🧭 tracking', ...(w.hitl ? [HITL_LABEL] : [])], assignees: ['me'] }]),
             getBoardEnrichment: read(() => {
                 if (w.down) throw new Error('down');
@@ -102,6 +103,28 @@ test('案のコメントがほかのコメントに押し出されても、板�
     planned(await w.look(), '押し出された');
     w.down = true;
     planned(await w.look(), '読めない');
+});
+test('案がほかのコメントに押し出されたあとで daemon を起動し直しても、言葉は戻らない。版が変われば戻る', async () => {
+    const files = {};
+    const fsDeps = { env: { AUTOPILOT_STATE_DIR: '/x' }, writeFileSync: (f, t) => { files[f] = t; }, mkdirSync: () => {}, readFileSync: (f) => files[f] };
+    const w = world();
+    w.hand(1); w.back(1);
+    Object.assign(w.boardDeps, fsDeps);
+    w.state.persistReleasePlans = true;
+    planned(await w.look(), '案');
+    const written = files['/x/release-check-plans.json'];
+    assert.ok(written);
+    files['/x/release-check-plans.json'] = '';
+    planned(await w.look(), '読み直し');
+    assert.strictEqual(files['/x/release-check-plans.json'], '', '同じ案なら書かない');
+    for (let i = 0; i < 12; i++) w.comments.push(node(`<!-- autopilot-other ${i} -->`));
+    files['/x/release-check-plans.json'] = written;
+    w.state.releasePlans = http.loadReleasePlans(fsDeps); // 起動し直した
+    planned(await w.look(), '起動し直した');
+    http.setReleaseMerge(w.state, 7, { ...w.state.releaseMerges[7], head: V2 }, () => {}, w.deps);
+    waiting(await w.look(), '版が変わった');
+    files['/x/release-check-plans.json'] = '{';
+    assert.deepStrictEqual(http.loadReleasePlans(fsDeps), {}, '壊れていたら空から');
 });
 test('ほかの人が書いた案・前の回の案・版のちがう案では、変えない', async () => {
     for (const c of [{ ...plan(1), author: { __typename: 'User', login: BOT.login } }, plan(1, V2), node(a.planComment({ round: 4, head: V1, n: 1, text: 'x' }))]) {
