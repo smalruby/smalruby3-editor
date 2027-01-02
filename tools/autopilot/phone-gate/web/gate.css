@@ -90,7 +90,8 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
 .options { display: grid; gap: 8px; }
 .op { text-align: left; min-height: 48px; width: 100%; }
 .op small { display: block; font-weight: 400; color: var(--muted); }
-.op[aria-pressed="true"] { color: var(--check); background: var(--check-bg); border-color: currentColor; }
+.op[aria-pressed="true"] { color: var(--surface); background: var(--check); border-color: var(--check); }
+.op[aria-pressed="true"] small { color: inherit; }
 .pt label { display: block; font-weight: 700; margin-top: 12px; }
 /* 16px より小さいと、押したときに iPhone が画面を拡大する */
 .pt textarea {
@@ -100,8 +101,8 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
 ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
 #ask-why, #ask-long { margin-top: 12px; }
 #ask-kept { margin-top: 6px; }
-.picked { font-weight: 700; }
-.sub.words { white-space: pre-line; }
+.picked { margin-bottom: 0; }
+p.words { white-space: pre-line; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
 .about a, .rv-top a { color: var(--check); }
 #relview { position: fixed; inset: 0; z-index: 5; display: none; flex-direction: column; background: var(--bg); }

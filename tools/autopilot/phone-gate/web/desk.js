@@ -112,7 +112,7 @@ function drawList(connected) {
     const out = [];
     if (note) out.push(make('p', 'note warn', connected ? note.text : `Mac につながりません。${note.blind ? '' : `見えているのは ${clock(lastBoard.updatedAt)} の様子です。`}GitHub でなら、いま答えられます。`));
     if (!connected) {
-        out.push(linkTo('btn main wide', 'GitHub で答える', $('github').href), button('wide', 'もう一度つなぐ', () => refresh('act')));
+        out.push(linkTo('btn wide', 'GitHub で答える', $('github').href), button('wide', 'もう一度つなぐ', () => refresh('act')));
     }
     if (kept.length) {
         const list = make('section', 'pt');
@@ -180,6 +180,7 @@ function writeDown(entry, q, change) {
     keepPut('answer', entry.issue, { ...writeAnswer(draftOf(entry), q, change, Date.now(), newId()), why: '' });
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveAnswers(entry.issue), SAVE_MS);
+    $('ask-why').hidden = true; // 前に断られた訳は、書き直したら消す
     tellKept(entry);
 }
 const answerOf = (entry) => {
@@ -294,6 +295,7 @@ function openAsk(issue, renewed = false) {
     toTop();
 }
 
+const answerLabel = (q, o) => o.label + (q.recommended === o.key ? '（AI のおすすめ）' : '');
 /** 送っていない答え・ほかで答えずみの答え */
 function drawKept(issue, kind) {
     const d = keepGet('answer', issue);
@@ -328,8 +330,8 @@ function drawKept(issue, kind) {
         card.append(make('h2', '', kind === 'wait' || kind === 'confirm' ? '送っていない答え 1 件' : '送っていない言葉'));
         for (const [id, x] of Object.entries(d.items)) {
             const o = ((((q && q.questions) || []).find((y) => y.id === id) || {}).options || []).find((y) => y.key === x.key);
-            if (o && q.status !== 'answered') card.append(make('p', 'picked', o.label));
-            if (String(x.note || '').trim()) card.append(make('p', 'sub words', x.note));
+            if (o && q.status !== 'answered') card.append(make('p', 'picked', answerLabel((q.questions || []).find((y) => y.id === id), o)));
+            if (String(x.note || '').trim()) card.append(make('p', 'words', x.note));
         }
     }
     card.append(acts);
@@ -390,7 +392,7 @@ function drawAsk(renewed) {
         options.setAttribute('role', 'group');
         options.setAttribute('aria-label', q.text);
         for (const o of q.options || []) {
-            const b = button('op', o.label + (q.recommended === o.key ? '（AI のおすすめ）' : ''), () => {
+            const b = button('op', answerLabel(q, o), () => {
                 writeDown(entry, q.id, { key: o.key });
                 fillAsk();
             });
