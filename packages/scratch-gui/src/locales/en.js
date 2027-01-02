@@ -3224,6 +3224,7 @@ export default {
     'gui.play.mesh.connected': 'Connected',
     'gui.play.mesh.lost': 'Disconnected',
     'gui.play.mesh.notYet': 'Ask the maker to press “Connect with phones by mesh”',
+    'gui.play.mesh.newCode': 'Scan the new QR code from the maker',
     'gui.play.mesh.failed': 'Could not connect',
     'gui.play.mesh.connect': 'Connect again',
     'gui.play.tapToAnswer': 'Tap to answer',

@@ -40,6 +40,7 @@ describe('MeshStatus', () => {
         ['lost', '切れました'],
         ['failed', 'つながりませんでした'],
         ['notYet', '作った人の画面で［スマホとメッシュでつなぐ］を押してもらってください'],
+        ['newCode', '作った人の新しい QR コードを読んでください'],
     ])('tells why and gives one button (%s)', (state, text) => {
         const { mesh } = show(state);
         expect(screen.getByRole('status')).toHaveTextContent(text);

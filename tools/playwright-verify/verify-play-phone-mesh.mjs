@@ -4,6 +4,7 @@
 //   chat     生徒がまだ → もう一度つなぐ → 3 台（QR・合言葉）→ 両方向のチャット → やめる。クラスのグループと混ざらない・送った中身に参加コードと席番号が無い
 //   polling  学校の通信が WebSocket を止めるとき（ポーリング）のチャットと、やめたとき
 //   lost     短い切れ・画面を消した・スマホだけが切れた・通信が全部止まった・WebSocket だけ止まった・QR コードが使えなくなったあとのつなぎ直し
+//   reissue  生徒が QR コードを出し直したあと、前の QR コードのスマホに新しい QR コードを読むよう出る → 読むとつながる・矢印のある作品でも重ならない
 //   gone     生徒の端末が急に消えてから、スマホに出るまでの時間（長くて 5 分）。ONLY=gone のときだけ流す
 // 1 場面 1 分ほど。`ONLY=chat` で 1 つだけ。並べて流すときは、別々に `ONLY=` を付けて 2 本まで（開く画面を 5 枚までにする）。
 // チャットの作品は、レッスン「チャットを作ろう」と同じ形（変数を変えて送り、受け取ったらセンサーの値を言う・一覧に足す）を、ここで作る。
@@ -21,9 +22,10 @@ const repo = (path) => new URL(`../../${path}`, import.meta.url);
 const JSZip = createRequire(repo('packages/scratch-gui/package.json'))('jszip');
 const STATE = tid('play-mesh-state');
 const AGAIN = tid('play-mesh-connect');
+const NEW_CODE = '作った人の新しい QR コードを読んでください';
 
-const makeChat = async () => {
-    if (process.env.SB3) return readFileSync(process.env.SB3);
+const makeChat = async (hasArrows = false) => {
+    if (process.env.SB3 && !hasArrows) return readFileSync(process.env.SB3);
     const zip = await JSZip.loadAsync(readFileSync(repo('packages/scratch-vm/test/fixtures/default.sb3')));
     const project = JSON.parse(await zip.file('project.json').async('string'));
     const stage = project.targets.find((target) => target.isStage);
@@ -53,6 +55,11 @@ const makeChat = async () => {
         say: block('looks_say', 'add', null, { MESSAGE: [3, 'value2', [10, '']] }),
         ...sensor('value2', 'say'),
     };
+    if (hasArrows) {
+        for (const key of ['up arrow', 'left arrow', 'right arrow', 'down arrow']) {
+            sprite.blocks[key] = block('event_whenkeypressed', null, null, {}, { KEY_OPTION: [key, null] });
+        }
+    }
     project.extensions = ['meshV2'];
     project.monitors = [{
         id: 'all', mode: 'list', opcode: 'data_listcontents', params: { LIST: '一覧' }, spriteName: null, value: [],
@@ -62,6 +69,7 @@ const makeChat = async () => {
     return zip.generateAsync({ type: 'nodebuffer' });
 };
 const chat = [...(await makeChat())];
+const arrows = await makeChat(true);
 
 /** チャットの作品を開いた生徒。QR コードを出し終えている。 */
 const openMaker = async (t, query) => {
@@ -82,8 +90,8 @@ const makerSay = async (page, text) => {
 };
 const makerList = (page) => page.evaluate(() => window.smalruby.stage.lookupVariableByNameAndType('一覧', 'list').value.join(' '));
 
-/** スマホ。`line.blocked` を `all`・`socket` にすると、メッシュの通信を止める。`sent` は、送った・受け取った中身。 */
-const openPhone = async (t, { code, id } = {}) => {
+/** スマホ。`line.blocked` を `all`・`socket` にすると、メッシュの通信を止める。`sent` は、送った・受け取った中身。`project` があれば、作品だけを差しかえる。 */
+const openPhone = async (t, { code, id, project, query = '' } = {}) => {
     const context = await newContext(t, { viewport: { width: 667, height: 320 }, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     page.setDefaultTimeout(WAIT);
@@ -118,7 +126,16 @@ const openPhone = async (t, { code, id } = {}) => {
         return route.fulfill({ response }).catch(() => {});
     });
     line.cut = () => line.sockets.splice(0).forEach((socket) => socket.close());
-    await page.goto(code ? `${BASE}play/` : `${BASE}play/#${id}`);
+    if (project) {
+        const url = `${new URL(BASE).origin}/swapped.sb3`;
+        await page.route(url, (route) => route.fulfill({ body: project }));
+        await page.route(/\/play\/(code\/)?start$/, async (route) => {
+            if (route.request().method() !== 'POST') return route.fallback();
+            const response = await route.fetch();
+            return route.fulfill({ response, json: { ...(await response.json()), projectUrl: url } });
+        });
+    }
+    await page.goto(`${BASE}play/${query}${code ? '' : `#${id}`}`);
     if (code) {
         await page.fill(tid('play-code-input'), code);
         await page.click(tid('play-code-open'));
@@ -297,6 +314,53 @@ const SCENES = {
         line.blocked = null;
         await phone.page.click(AGAIN);
         t.check('通信が戻って押すと、つながる', await shows(phone, 'つながりました'), await stateOf(phone));
+    },
+
+    reissue: async (t) => {
+        const { page, share } = await openMaker(t);
+        await connect(page);
+        const phone = await openPhone(t, { id: share.shareId });
+        await startPhone(phone);
+        t.check('はじめはつながる', (await stateOf(phone)) === 'つながりました', await stateOf(phone));
+        // 矢印のある作品（文は矢印の上だけ）。言葉は en も見る
+        const withKeys = await openPhone(t, { code: share.code, project: arrows });
+        const english = await openPhone(t, { id: share.shareId, project: arrows, query: '?locale=en' });
+        for (const each of [withKeys, english]) await startPhone(each);
+        const opens = [];
+        phone.page.on('request', (request) => request.method() === 'POST' && /\/play\/open$/.test(request.url()) && opens.push(request.url()));
+
+        // 生徒がつなぐのだけをやめた（QR コードは使える）
+        await page.click(tid('play-share-mesh-stop'));
+        await shows(phone, '切れました');
+        await phone.page.click(AGAIN);
+        t.check('QR コードが使えるあいだは、いまの文のまま', await until(async () => (await stateOf(phone)).startsWith('作った人の画面で')), await stateOf(phone));
+
+        await page.click(tid('play-share-stop'));
+        await page.waitForSelector(tid('play-share-issue'));
+        const next = await issueShare(page);
+        await connect(page);
+        opens.length = 0;
+        await phone.page.click(AGAIN);
+        t.check('出し直したあとは、新しい QR コードを読むよう出る', await shows(phone, NEW_CODE), await stateOf(phone));
+        t.check('B5 ［もう一度つなぐ］は 1 つのまま', (await phone.page.locator(AGAIN).count()) === 1);
+        await shoot(phone.page, '0114-mesh-new-code-667x320.png');
+        await sleep(5000);
+        t.check('自動でくり返し聞かない', opens.length === 1, opens.length);
+
+        for (const [each, text, name] of [[withKeys, NEW_CODE, 'ja'], [english, 'Scan the new QR code from the maker', 'en']]) {
+            await each.page.click(AGAIN);
+            t.check(`矢印のある作品でも出る（${name}）`, await shows(each, text), await stateOf(each));
+            const boxOf = (selector) => each.page.locator(selector).first().boundingBox();
+            const [state, keys] = [await boxOf(STATE), await boxOf('[class*="controls_arrows"]')];
+            t.check(`667×320 で、文が矢印と重ならない（${name}）`, state.y + state.height <= keys.y, `${state.y + state.height} <= ${keys.y}`);
+            if (!process.env.DOCS_SHOTS) await shoot(each.page, `new-code-arrows-${name}.png`);
+        }
+
+        // 同じタブで、新しい QR コードを読む
+        await phone.page.evaluate((id) => (window.location.hash = id), next.shareId);
+        await phone.page.waitForSelector(tid('play-start'));
+        await startPhone(phone);
+        t.check('新しい QR コードを読むと、つながる', (await stateOf(phone)) === 'つながりました', await stateOf(phone));
     },
 
     gone: async (t) => {

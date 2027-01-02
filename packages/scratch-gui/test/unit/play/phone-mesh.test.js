@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { CONNECT_TIMEOUT_MS, createPhoneMesh, usesMesh } from '../../../src/play/phone-mesh.js';
 
-const makeMesh = () => {
+const makeMesh = (isShareGone = jest.fn(() => Promise.resolve(false))) => {
     const runtime = new EventEmitter();
     let status = 'idle';
     let settle = null;
@@ -22,13 +22,13 @@ const makeMesh = () => {
         status = next;
         runtime.emit('MESH_V2_ONE_TIME_CHANGED');
     };
-    const mesh = createPhoneMesh(runtime, 'abc123');
+    const mesh = createPhoneMesh(runtime, 'abc123', isShareGone);
     const finish = async (connecting, result) => {
         if (result === 'connected') changeStatus('connected');
         settle({ result });
         await connecting;
     };
-    return { mesh, extension, changeStatus, finish };
+    return { mesh, extension, changeStatus, finish, isShareGone };
 };
 
 describe('createPhoneMesh', () => {
@@ -49,6 +49,42 @@ describe('createPhoneMesh', () => {
         const { mesh, finish } = makeMesh();
         await finish(mesh.connect(), result);
         expect(mesh.getState()).toBe(state);
+    });
+
+    test('asks for the new QR code when there is no group and this QR code cannot be used any more', async () => {
+        let answer;
+        const isShareGone = jest.fn(
+            () =>
+                new Promise((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        const { mesh, finish } = makeMesh(isShareGone);
+        const finished = finish(mesh.connect(), 'noGroup');
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(mesh.getState()).toBe('connecting');
+        answer(true);
+        await finished;
+        expect(mesh.getState()).toBe('newCode');
+        expect(isShareGone).toHaveBeenCalledTimes(1);
+    });
+
+    // QR コードが使えなくなっても、生徒がつないでいれば、つなぎ直せる
+    test.each(['connected', 'failed', 'busy', 'cancelled'])('does not check the QR code (%s)', async (result) => {
+        const { mesh, finish, isShareGone } = makeMesh();
+        await finish(mesh.connect(), result);
+        expect(isShareGone).not.toHaveBeenCalled();
+    });
+
+    test('does not wait for the check of the QR code longer than 10 seconds in all', async () => {
+        jest.useFakeTimers();
+        const { mesh, extension, finish } = makeMesh(jest.fn(() => new Promise(() => {})));
+        const finished = finish(mesh.connect(), 'noGroup');
+        await jest.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS);
+        jest.useRealTimers();
+        await finished;
+        expect(mesh.getState()).toBe('notYet');
+        expect(extension.disconnect).not.toHaveBeenCalled();
     });
 
     test('gives up after 10 seconds', async () => {

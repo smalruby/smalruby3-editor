@@ -25,6 +25,11 @@ const messages = defineMessages({
         defaultMessage: 'Ask the maker to press “Connect with phones by mesh”',
         description: 'Shown beside a shared work when its maker has not started the mesh yet',
     },
+    newCode: {
+        id: 'gui.play.mesh.newCode',
+        defaultMessage: 'Scan the new QR code from the maker',
+        description: 'Shown beside a shared work when its QR code cannot be used any more, so the mesh is not found',
+    },
     failed: {
         id: 'gui.play.mesh.failed',
         defaultMessage: 'Could not connect',

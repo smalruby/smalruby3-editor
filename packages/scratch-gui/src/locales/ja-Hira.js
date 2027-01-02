@@ -2329,6 +2329,7 @@ export default {
     'gui.play.mesh.connected': 'つながりました',
     'gui.play.mesh.lost': 'きれました',
     'gui.play.mesh.notYet': 'つくったひとのがめんで［スマホとメッシュでつなぐ］をおしてもらってください',
+    'gui.play.mesh.newCode': 'つくったひとのあたらしい QR コードをよんでください',
     'gui.play.mesh.failed': 'つながりませんでした',
     'gui.play.mesh.connect': 'もういちどつなぐ',
     'gui.play.tapToAnswer': 'おして こたえる',
