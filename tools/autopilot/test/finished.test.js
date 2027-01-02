@@ -6,8 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
     SITE_JOB, SITE_UPLOAD_STEP, SITE_WORKFLOW, INFRA_WORKFLOW, deployTargets, selectFinishedCandidates, mergedPrNumber, runDeployFacts,
-    runsToRead, applyDeploys, markSeen, reconcileFinished, publicFinished,
+    runsToRead, applyDeploys, markSeen, reconcileFinished, publicFinished, RELEASE_GATE_JOB, INFRA_SELECT_JOB, KEEP_DAYS, runDeployFailures, applyFailures,
 } = require('../src/finished');
+const { finishedDays } = require('../src/monitor-finished');
 
 const T = Date.parse('2027-01-01T03:00:00Z');
 const HOUR = 3_600_000;
@@ -114,4 +115,67 @@ test('画面に渡すのは、出すものだけ。中の覚え（commit など�
         [{ issue: 1, title: 't', url: 'u', size: 'small', priority: 'P1', pr: 90, mergedAt: T, doneAt: null, toProd: true, seenOn: null }]);
     assert.strictEqual(publicFinished({ items: { 1: entry(1, { targets: { site: false, infra: [] } }) } })[0].toProd, false);
     assert.deepStrictEqual(publicFinished(null), []);
+});
+
+const job = (name, conclusion) => ({ name, conclusion, completed_at: '2027-01-01T05:00:00Z', steps: [] });
+
+test('P1: 失敗と数えるのは、本番に出すジョブと、その前で止めるジョブだけ。取り消し・飛ばし・関係の無いジョブは数えない', () => {
+    const none = { site: false, infra: [], select: false };
+    assert.deepStrictEqual(runDeployFailures([job(SITE_JOB, 'failure'), job('preview-deploy', 'success')], 'push'), { ...none, site: true });
+    assert.deepStrictEqual(runDeployFailures([job(SITE_JOB, 'timed_out')], 'push'), { ...none, site: true });
+    // 定期実行の判定が落ちると、デプロイのジョブは飛ばされる
+    assert.deepStrictEqual(runDeployFailures([job(RELEASE_GATE_JOB, 'failure'), job(SITE_JOB, 'skipped')], 'schedule'), { ...none, site: true });
+    for (const c of ['cancelled', 'skipped', 'success', null]) assert.deepStrictEqual(runDeployFailures([job(SITE_JOB, c), job('[a] deploy prod', c)], 'push'), none, String(c));
+    assert.deepStrictEqual(runDeployFailures([job('preview-deploy', 'failure'), job('unit-test-gui', 'failure'), job('prod デプロイの失敗を知らせる', 'failure'), job(SITE_JOB, 'skipped')], 'push'), none);
+    assert.deepStrictEqual(runDeployFailures([job('[a] deploy prod', 'failure'), job('[b] deploy prod', 'success'), job('[c] deploy prod（削除・置き換えを含む）', 'failure')], 'push'), { ...none, infra: ['a', 'c'] });
+    // stg が 1 つでも落ちると、その run ではどれも prod に出ない。手で stg だけを動かしたときは、本番と関係が無い
+    const stg = [job('[a] deploy stg', 'failure'), job('[b] deploy stg', 'success'), job('[${{ matrix.project }}] deploy prod', 'skipped')];
+    assert.deepStrictEqual(runDeployFailures(stg, 'push'), { ...none, infra: ['a', 'b'] });
+    assert.deepStrictEqual(runDeployFailures(stg, 'workflow_dispatch'), none);
+    assert.deepStrictEqual(runDeployFailures([job(INFRA_SELECT_JOB, 'failure')], 'schedule'), { ...none, select: true });
+});
+
+test('P1: 失敗を見るジョブの名前が、本物の workflow にある', () => {
+    const wf = (f) => fs.readFileSync(path.join(__dirname, '..', '..', '..', '.github', 'workflows', f), 'utf8');
+    assert.ok(wf(SITE_WORKFLOW).includes(`\n  ${RELEASE_GATE_JOB}:\n`));
+    for (const s of [`name: ${INFRA_SELECT_JOB}\n`, 'name: "[${{ matrix.project }}] deploy stg"']) assert.ok(wf(INFRA_WORKFLOW).includes(s), s);
+});
+
+const RUN = { id: 5, sha: 'aaa', event: 'push', createdAt: T, url: 'u5' };
+const bad = (o) => ({ site: false, infra: [], select: false, ...o });
+
+test('P1・P2・D40: 失敗は、まだ出ていない先にだけ付く。新しい run の失敗を残し、出たら画面に渡さない', () => {
+    const both = entry(1, { targets: { site: true, infra: ['a'] } });
+    const f = applyFailures(both, bad({ site: true, infra: ['a', 'z'] }), RUN);
+    assert.deepStrictEqual(publicFinished({ items: { 1: f } })[0].failed, [{ where: 'site', projects: [], url: 'u5' }, { where: 'infra', projects: ['a'], url: 'u5' }]);
+    // 当たらない失敗では、同じものを返す
+    assert.strictEqual(applyFailures(entry(1), bad({ infra: ['a'], select: true }), RUN).failed, undefined);
+    const newer = applyFailures(f, bad({ site: true }), { ...RUN, createdAt: T + HOUR, url: 'u6' });
+    assert.strictEqual(applyFailures(newer, bad({ site: true }), RUN).failed.site.url, 'u6');
+    // エディタだけ出たら、残るのはサーバーの失敗だけ。出た先のあとの失敗は、別の変更のもの
+    const half = applyDeploys(f, { site: T + HOUR, infra: {} });
+    assert.deepStrictEqual(publicFinished({ items: { 1: applyFailures(half, bad({ site: true }), RUN) } })[0].failed.map((x) => x.where), ['infra']);
+    const done = applyDeploys(half, { site: null, infra: { a: T + HOUR } });
+    assert.ok(!('failed' in publicFinished({ items: { 1: applyFailures(done, bad({ site: true, infra: ['a'] }), RUN) } })[0]));
+});
+
+test('P1: 対象を選ぶ段の失敗は、定期実行なら待っている infra の全部、push ならその commit のものだけに当たる', () => {
+    const e = entry(1, { targets: { site: false, infra: ['a'] } });
+    assert.ok(applyFailures(e, bad({ select: true }), { ...RUN, sha: 'zzz', event: 'schedule' }).failed);
+    assert.ok(applyFailures(e, bad({ select: true }), RUN).failed);
+    assert.ok(!applyFailures(e, bad({ select: true }), { ...RUN, sha: 'zzz' }).failed);
+});
+
+test('G1: 記録を残す日数は、画面に出す日数より短くならない（画面の日数を 10 に変えても）', () => {
+    assert.ok(KEEP_DAYS >= finishedDays() + 2);
+    const at = require.resolve('../src/finished');
+    const view = require('../src/monitor-finished');
+    const saved = [require.cache[at], view.finishedDays];
+    try {
+        delete require.cache[at];
+        view.finishedDays = () => 10;
+        assert.ok(require('../src/finished').KEEP_DAYS >= 12);
+    } finally {
+        [require.cache[at], view.finishedDays] = saved;
+    }
 });

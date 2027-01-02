@@ -93,3 +93,10 @@ test('モニターに埋め込んでも動く（ほかに使うのは、一緒�
     vm.runInContext([epicHalted, ...TURN_CLIENT_FNS].map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
     assert.strictEqual(ctx.r, 'human');
 });
+
+test('P1: 本番へのデプロイが失敗したら、確認の画面でも「本番に出ます」と言わず、見に行く先を伝える', () => {
+    const t = answerTurn(null, { finished: { mergedAt: 1, doneAt: null, toProd: true, failed: [{ where: 'site', projects: [], url: 'u' }] } });
+    assert.deepStrictEqual([t.key, t.open, t.code], ['waiting', false, 'merged']);
+    assert.match(t.note, /本番へのデプロイが止まっているかもしれません/);
+    assert.doesNotMatch(t.note, /本番に出ます|することはありません/);
+});
