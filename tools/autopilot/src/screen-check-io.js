@@ -97,6 +97,8 @@ async function startShoot(ctx, item, { pr, sort, head, ids }, deps) {
  */
 async function watchScreens(ctx, deps = {}) {
     const { state } = ctx;
+    // 直しの空き待ちの印は、巡回のたびに決め直す（コンフリクトが無くなったあとまで、重い枠を空けさせない）
+    if (state.conflictWait) state.conflictWait.screen = false;
     if (!state.board || state.boardError || state.paused) return;
     const { inFlight } = require('./release-check-http'); // 読み込みが循環するので、ここで読む
     for (const item of state.board.items) {
@@ -188,6 +190,8 @@ async function screenReviewOnce(ctx, body, deps = {}) {
             let moved; let stale;
             try {
                 moved = await movedPoints(ctx, { pr, sort, from: sort.shot, head }, deps);
+                // AI がコンフリクトを解消している途中の版。いま撮る段へ移すと、終わった worker が AI Status を戻してしまう（終わると watchScreens が引き取る）
+                if (moved.length && state.running && state.running.has(issue)) return refuse('version-changed', '送りませんでした。版が変わりました。AI がコンフリクトを解消しているところです。終わるまで待ってください。書いたものは残っています。');
                 stale = await movedPoints(ctx, { pr, sort, from: shortVersion(body.seen.version) || sort.shot, head }, deps);
                 if (moved.length) await startShoot(ctx, item, { pr, sort, head, ids: moved }, deps);
             } catch (e) { return broken(e, '版が変わっていますが、画面を撮り直す段へ進められませんでした。書いたものは残っています。少し待ってから、もう一度押してください。'); }

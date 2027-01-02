@@ -192,8 +192,7 @@ async function attachSorts(items, cfg, state, log, deps = {}) {
         const sort = sorts.get(pr.number);
         const check = sort && sort.kind === 'human' && sort.shot ? await refreshTalk({ cfg, state, log }, pr, sort, deps) : null;
         x.screenSort = sortView(sort, pr.number, check);
-        const fix = x.screenSort && fixOnRow(state, pr);
-        if (fix) x.screenSort.fix = fix;
+        if (x.screenSort) Object.assign(x.screenSort, fixOnRow(state, pr));
     }
 }
 

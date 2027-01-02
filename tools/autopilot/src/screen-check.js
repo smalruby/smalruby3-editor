@@ -130,7 +130,7 @@ function checkView(plan, sort) {
  * @returns {Array<{id:string, round:number, title:string, text:string}>}
  */
 function wordsLeft(comments, mergedAt) {
-    const ask = openNotYet(comments);
+    const ask = openNotYet(comments, mergedAt);
     return [...leftConcerns(comments).filter((x) => {
         const fix = repliesOf(comments, x.round).find((r) => r.id === x.id && r.kind === 'fix');
         return !fix || (fix.pr && mergedAt && fix.at > mergedAt);

@@ -21,34 +21,47 @@ function fixOf(state, pr, kind, head) {
     return f && f.key === `${kind}:${shortVersion(head)}` ? f.state : null;
 }
 
-/** 板の行に載せる様子。版が進んだあとは出さない */
+/**
+ * 板の行に載せる様子（`{fix, fixKind}`）。版が進んだあとは出さない。
+ * GitHub は develop が進むたびに mergeable を計算し直す（UNKNOWN）ので、何を直しているかは mergeable でなく記録で決める
+ */
 function fixOnRow(state, pr) {
-    return fixOf(state, pr.number, 'conflict', pr.head) || (pr.mergeable === 'CONFLICTING' ? null : fixOf(state, pr.number, 'ci', pr.head));
+    const conflict = fixOf(state, pr.number, 'conflict', pr.head);
+    if (conflict && (conflict === 'running' || pr.mergeable !== 'MERGEABLE')) return { fix: conflict, fixKind: 'conflict' };
+    const ci = pr.mergeable === 'CONFLICTING' ? null : fixOf(state, pr.number, 'ci', pr.head);
+    return ci ? { fix: ci, fixKind: 'ci' } : null;
 }
 
 /**
  * 直しを始める。同じ版では 1 回だけ、CI は 1 つの PR で 2 回まで。終わるのは待たない。
- * @param {object} ctx { state, log, fixScreen? } fixScreen は `{issue, itemId, pr, kind}` を受けて直し、直せたかを返す（daemon が渡す）
+ * @param {object} ctx { state, log, fixScreen?, canFix? } fixScreen は `{issue, itemId, pr, kind}` を受けて直し、直せたか（始められなければ null）を返す。
+ *   canFix は、重い worker をもう 1 つ始めてよいか（どちらも daemon が渡す）。develop が進むと一度に何本もコンフリクトするので、必ず通す
  * @param {object} item 板の行
  * @param {{pr:number, kind:('conflict'|'ci'), head:string}} p
- * @returns {string|null} 'running' | 'done' | 'failed'。始められない（一時停止・ほかの worker が動いている）ときは null
+ * @returns {string|null} 'running' | 'done' | 'failed'。始められない（一時停止・ほかの worker が動いている・空きが無い）ときは null。次の板の読み直しか確かめで、もう一度試す
  */
 function startFix(ctx, item, { pr, kind, head }) {
     const { state } = ctx;
     const was = fixOf(state, pr, kind, head);
     if (was) return was;
     if (state.paused || !ctx.fixScreen || (state.running && state.running.has(item.issue))) return null;
-    const count = ((fixesOf(state).get(pr) || {}).count || 0) + (kind === 'ci' ? 1 : 0);
+    const one = kind === 'ci' ? 1 : 0;
+    const count = ((fixesOf(state).get(pr) || {}).count || 0) + one;
+    if (count <= MAX_CI_FIXES && ctx.canFix && !ctx.canFix()) return null;
     const f = { key: `${kind}:${shortVersion(head)}`, state: 'running', count };
     fixesOf(state).set(pr, f);
     const show = () => {
         const row = ((state.board && state.board.items) || []).find((x) => x && x.issue === item.issue);
-        if (row && row.screenSort && row.screenSort.pr === pr && fixesOf(state).get(pr) === f) row.screenSort = { ...row.screenSort, fix: f.state };
+        if (row && row.screenSort && row.screenSort.pr === pr && fixesOf(state).get(pr) === f) row.screenSort = { ...row.screenSort, fix: f.state, fixKind: kind };
     };
     if (count > MAX_CI_FIXES) { f.state = 'failed'; show(); return f.state; }
     show();
     ctx.log(`#${item.issue}: PR #${pr} の${kind === 'ci' ? ' CI の失敗' : 'コンフリクト'}を、行を残したまま AI が直す（${shortVersion(head)}）`);
-    Promise.resolve().then(() => ctx.fixScreen({ issue: item.issue, itemId: item.itemId, pr, kind })).then((ok) => { f.state = ok ? 'done' : 'failed'; }, (e) => {
+    Promise.resolve().then(() => ctx.fixScreen({ issue: item.issue, itemId: item.itemId, pr, kind })).then((ok) => {
+        // 始められなかったものは、失敗にも回数にも数えない
+        if (ok === null) Object.assign(f, { key: null, state: null, count: f.count - one });
+        else f.state = ok ? 'done' : 'failed';
+    }, (e) => {
         f.state = 'failed';
         ctx.log(`#${item.issue}: PR #${pr} を直せない: ${sanitizeForSurface(e.message || '')}`);
     }).then(show);

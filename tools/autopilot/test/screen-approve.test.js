@@ -14,7 +14,7 @@ const { finishedView, smallModel } = require('../src/monitor-finished');
 const { publicFinished, applyDeploys } = require('../src/finished');
 const { trackFinished } = require('../src/finished-io');
 const { runCiFix } = require('../src/screen-fix-io');
-const { fixScreenPr } = require('../src/daemon');
+const { fixScreenPr, dispatchResolveConflict, delegateHttpContext } = require('../src/daemon');
 const { run: releasePlan } = require('../bin/release-plan');
 
 const sha = (c) => V(c).slice(0, 7);
@@ -361,4 +361,108 @@ test('本物のつなぎ: daemon の口から、コンフリクトは resolve-co
     assert.strictEqual(await fixScreenPr({ issue: 7, pr: 9, kind: 'ci' }, cfg, state, () => {}, deps), true);
     assert.deepStrictEqual(got.pop(), { issue: 7, pr: 9 });
     assert.strictEqual(await fixScreenPr({ issue: 7, pr: 9, kind: 'ci' }, cfg, state, () => {}, { ...deps, checkOutsideText: async () => 'block' }), false, '外の人の文があれば始めない');
+});
+
+test('直しは、コンテナの上限と空きメモリに空きがあるときだけ始める。断られた回は数えず、あとで始める', async () => {
+    const w = world();
+    await w.approve();
+    let room = false;
+    w.ctx.canFix = () => room;
+    w.facts = { mergeable: 'CONFLICTING' };
+    await w.board();
+    await watchScreens(w.ctx, w.deps);
+    assert.match((await w.check()).body.message, /直って CI が通ると/);
+    assert.deepStrictEqual(w.fixes, [], '空きが無い');
+    room = true;
+    await watchScreens(w.ctx, w.deps);
+    await new Promise((res) => { setImmediate(res); });
+    assert.deepStrictEqual(w.fixes, [['conflict', 9]]);
+});
+
+test('daemon の口は、コンフリクトの解消の上限（conflictCapacity）を通す。使わないうちは、待ちの印に触らない', () => {
+    const state = { conflictWait: { screen: true }, running: new Map(), paused: false };
+    const ctx = delegateHttpContext({ now: () => 1, limits: {} }, state, () => {});
+    assert.strictEqual(typeof ctx.canFix, 'function');
+    assert.strictEqual(state.conflictWait.screen, true);
+});
+
+test('CI の直し: 会話の書き手を確かめる前から、作業中として押さえる。ほかの worker が動いていれば重ねない', async () => {
+    const state = { board: { items: [{ issue: 7, labels: [] }] }, running: new Map(), history: [] };
+    const cfg = { now: () => 5, repo: 'o/r' };
+    let during = null;
+    const deps = { checkOutsideText: async () => { during = state.running.has(7); return 'unavailable'; } };
+    assert.strictEqual(await fixScreenPr({ issue: 7, pr: 9, kind: 'ci' }, cfg, state, () => {}, deps), null, '確かめられないだけなら、直せなかったことにしない');
+    assert.deepStrictEqual([during, state.running.size], [true, 0]);
+    const other = { phase: 'address-review' };
+    state.running.set(7, other);
+    during = null;
+    assert.strictEqual(await fixScreenPr({ issue: 7, pr: 9, kind: 'ci' }, cfg, state, () => {}, deps), null);
+    assert.deepStrictEqual([during, state.running.get(7)], [null, other]);
+});
+
+test('始められなかった直しは、失敗にも回数にも数えない', async () => {
+    const w = world();
+    await w.approve();
+    w.facts = { statusCheckRollup: CI('COMPLETED', 'FAILURE') };
+    for (let i = 0; i < 4; i++) {
+        w.fixing = Promise.resolve(null);
+        await w.check();
+        await new Promise((res) => { setImmediate(res); });
+    }
+    assert.strictEqual(w.fixes.length, 4);
+    assert.doesNotMatch(humanAction(w.state.board.items[0], {}).state, /直せませんでした/);
+});
+
+test('［まだ出さない］の返事がマージより後なら、直しは入っていないので、理由を新しい Issue に残す', async () => {
+    const w = world();
+    await w.approve();
+    await w.notYet('名前を短く');
+    w.merged = true; w.mergedAt = new Date(w.clock + 500).toISOString();
+    await plan(w, 1, '短くしました');
+    await w.board();
+    await keepWords(w.ctx, w.row, w.deps);
+    assert.strictEqual(w.issues.length, 1);
+    assert.match(w.issues[0].body, /名前を短く/);
+});
+
+test('AI がコンフリクトを解消しているあいだに版が変わっていたら、答えを受けずに待ってもらう（撮る段へ移すのは、終わってから）', async () => {
+    const w = world();
+    await w.board();
+    const page = await w.page();
+    w.state.running.set(7, { phase: 'resolve-conflict' });
+    w.head = V('c');
+    w.diff['b>c'] = own(A);
+    const r = await w.send({ R1: ok, R2: ok }, '', { page });
+    assert.strictEqual(r.body.code, 'version-changed', JSON.stringify(r.body));
+    assert.match(r.body.message, /終わるまで待って/);
+    assert.deepStrictEqual([w.intents, w.labels], [[], ['🙋 HITL']]);
+});
+
+test('解消しているあいだに人間が 🙋 を外す答えを送ったら、解消できなくても 🙋 を付け直さない', async () => {
+    const go = async (answer) => {
+        const row = { issue: 7, itemId: 'x', kind: 'Issue', status: 'DoD', aiStatus: null, hitl: true, labels: [], prs: [{ number: 9, state: 'OPEN', mergeable: 'CONFLICTING' }] };
+        const state = { board: { items: [row] }, itemsCache: { items: [{ ...row, hitlLabel: true }] }, running: new Map(), history: [] };
+        const faces = [];
+        await dispatchResolveConflict({ issue: 7, pr: 9 }, { now: () => 1, repo: 'o/r', fields: {} }, state, () => {}, {
+            checkOutsideText: async () => 'ok', getDirectives: async () => ({ base: null, fetched: true }), resolveDispatchBase: async () => 'develop', ensureWorktree: async () => '/w',
+            followBaseBranch: async () => ({ status: 'conflict', baseRef: 'origin/develop', files: ['a.js'] }), setField: async () => {}, postIssueComment: async () => {},
+            readToken: async () => 'r', botToken: async () => 'b', syncFaces: async (x) => { faces.push(x.hitlLabel); }, stopLeftovers: () => {},
+            runConflictResolver: async () => { if (answer) state.board.items[0].hitl = false; return { ok: false, reason: '分からない' }; },
+        });
+        return faces;
+    };
+    assert.deepStrictEqual([await go(false), await go(true)], [[true], []]);
+});
+
+test('GitHub がコンフリクトを計算し直しているあいだも、直している理由を取りちがえない', async () => {
+    const w = world();
+    await w.approve();
+    w.facts = { mergeable: 'CONFLICTING' };
+    w.fixing = new Promise(() => {});
+    await w.board();
+    await watchScreens(w.ctx, w.deps);
+    w.facts = { mergeable: 'UNKNOWN' };
+    const s = humanAction(await w.board(), {}).state;
+    assert.match(s, /コンフリクト/);
+    assert.doesNotMatch(s, /CI が落ちた/);
 });

@@ -415,8 +415,10 @@ function humanAction(it, ctx) {
         // コンフリクトしていても行は残し、理由を添える（D17）。Approve とマージは人間が GitHub で行う
         const conflict = openPr && openPr.mergeable === 'CONFLICTING';
         if (ck.state === 'ok' && openPr) {
-            const why = ss.fix === 'failed' ? (conflict ? 'develop とコンフリクトしています。AI は解消できませんでした' : 'CI が落ちています。AI は直せませんでした') + '。確認の画面の［まだ出さない］で AI に伝えられます'
-                : conflict ? 'develop とコンフリクトしています。AI が解消すると、マージできます'
+            // 直しの様子があれば、何を直しているかは fixKind で決める（計算し直しのあいだ、mergeable は UNKNOWN になる）
+            const clash = conflict || (ss.fixKind === 'conflict' && ss.fix !== 'done');
+            const why = ss.fix === 'failed' ? (clash ? 'develop とコンフリクトしています。AI は解消できませんでした' : 'CI が落ちています。AI は直せませんでした') + '。確認の画面の［まだ出さない］で AI に伝えられます'
+                : clash ? 'develop とコンフリクトしています。AI が解消すると、マージできます'
                     : ss.fix === 'running' ? 'CI が落ちたので、AI が直しています。直ると、マージできます' : 'GitHub で Approve してマージしてください。まだ出さないときは、確認の画面で理由を書いてください';
             return Object.assign(r('check', 'GitHub で Approve してマージする', 'autopilot が PR #' + ss.pr + ' の版と CI を確かめ、通れば PR を新しいタブで開く。Approve とマージは GitHub で人間が行う。マージすると、この Issue は終わる',
                 '画面は全部「よい」。' + why + (ck.reply ? '（AI の返事: ' + ck.reply + '）' : ''), 'merge-epic', null, [it.issue]), { mergePr: ss.pr, mergeHead: openPr.head || null, small: true,

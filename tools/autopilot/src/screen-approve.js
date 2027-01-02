@@ -7,7 +7,7 @@
  * EPIC との違い: AI は理由を読んで PR を直せるので、返事は「書いたときの版」がいまの版なら見せる（直して版が進んでも、返事が消えない）。
  * I/O・時計を持ち込まない。I/O は screen-approve-io.js。
  */
-const { approveWords, approveTalk, parseAskComment } = require('./release-approve');
+const { approveWords, approveTalk, parseAskComment, isPlan } = require('./release-approve');
 const { planReleaseMerge } = require('./release-merge');
 const { shortVersion, sameVersion } = require('./release-version');
 const { humanReviewsOf } = require('./release-check');
@@ -52,12 +52,15 @@ function lastAskRound(comments) {
 /**
  * AI がまだ返事をしていない［まだ出さない］の理由。そのあとで人間が画面に答え直したものは、そちらの答えが正なので除く。
  * @param {object[]} comments PR の会話
+ * @param {number|null} [mergedAt] マージした時刻（ms）。返事がそれより後なら、直しは develop に入っていないので、まだ返事をしていないものとみなす
+ *   （別の Issue で進めると返したものは除く）。release-reply の fix と同じ決まり（screen-check.js の wordsLeft）
  * @returns {{round:number, n:number, reason:string}|null}
  */
-function openNotYet(comments) {
+function openNotYet(comments, mergedAt = null) {
     const round = lastAskRound(comments);
     const last = round ? approveTalk(comments, round).pop() : null;
-    if (!last || last.plan || humanReviewsOf(comments).some((x) => x.round >= round)) return null;
+    const late = (x) => Boolean(mergedAt) && !x.plan.issues.length && !(Date.parse(((comments || []).filter((c) => isPlan(c, round, x.n)).pop() || {}).createdAt || '') <= mergedAt);
+    if (!last || (last.plan && !late(last)) || humanReviewsOf(comments).some((x) => x.round >= round)) return null;
     return { round, n: last.n, reason: last.reason };
 }
 

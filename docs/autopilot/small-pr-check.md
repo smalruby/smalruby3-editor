@@ -106,6 +106,8 @@ EPIC を作らない小さな PR（develop 宛て）を、AI のレビューの�
 | AI が直せなかった | 押せない。直せなかったと書く | ［まだ出さない］で伝えると、もう一度直す |
 
 ［まだ出さない］は、CI の失敗・コンフリクト・確かめの途中でも送れる。AI が直すのは同じ版で 1 回だけ。一時停止中は始めない。
+直しは重い作業なので、コンフリクトの解消と同じ上限と空きメモリ（daemon の `conflictCapacity`）に空きがあるときだけ始め、無ければ次の板の読み直しか確かめで始める。
+始められなかった回は、失敗にも回数にも数えない。解消しているあいだに人間が答えたら、解消できなくても 🙋 を付け直さない。
 
 画面を 1 度も見ないままマージしたものは、本番待ちの行に「見ないまま出す」と付く（`keepWords` が、答えの無い「人間が先に見る」PR を見つける）。
 
@@ -114,7 +116,7 @@ EPIC を作らない小さな PR（develop 宛て）を、AI のレビューの�
 | 起きたこと | すること |
 |---|---|
 | 人間の番のあいだに PR の版が進んだ（`watchScreens`） | 手元の git で比べる。点に関わる（決められないときも）なら 🙋 を外して画面を撮り直し、済むまで AI の番。関わらなければ、答える前は何もしない。全部［よい］のあとは、AI がその版を 1 回確かめてから「認める」に戻す |
-| 直している途中にマージされた（`keepWords`） | まだ直っていない言葉（返事の付いていない［まだ出さない］の理由も）を、1 つの新しい Issue にして autopilot に乗せてから閉じる。Issue を作れないときは閉じるのを待ってやり直し、3 回だめなら PR に「残っている」と書いて閉じる |
+| 直している途中にマージされた（`keepWords`） | まだ直っていない言葉（返事の付いていない［まだ出さない］の理由と、マージより後に返事が付いた理由も）を、1 つの新しい Issue にして autopilot に乗せてから閉じる。Issue を作れないときは閉じるのを待ってやり直し、3 回だめなら PR に「残っている」と書いて閉じる |
 | マージせずに閉じた | Issue は作らない |
 | 終わったあとの、古い画面からの［気になる］ | 断る。言葉は残り、［新しい Issue にする］で Issue にできる（`POST /screen-check/new-issue`） |
 | 答えは届いたが、途中で止まった（🙋 を外せなかったなど） | ［続きを送る］が出る。答えは 2 つにならない |
@@ -138,7 +140,7 @@ DoD の段（`verify`）を「画面を見る」に使い、状態は増やさ�
 | 答え（PR のコメント `autopilot-release-review round=N`。後ろに、見た点 `autopilot-release-check round=N`） | daemon の `screenReviewOnce`（人間が送ったとき。1 回に 1 つ） | `planRound`（画面・行・番）・`recordSort`（`settlePoints`）・`address-review`（`screenTasks`）・`release-reply`・`keepWords`。EPIC の確認は Issue の会話だけを読むので、ここは読まない |
 | 返事（PR のコメント `autopilot-release-reply round=N`） | `address-review` の worker（`bin/release-reply`） | 確認の画面のやりとり・`planRound`（［続きを送る］を出すか）・`screenTasks`・`keepWords` |
 | ［まだ出さない］の理由と返事（PR のコメント `autopilot-release-notyet`・`autopilot-release-plan`） | 理由は daemon の `screenNotYet`、返事は `address-review` の worker（`bin/release-plan … --pr`） | 「認める」の画面（`screenApproveOf`）・`screenTasks`・`keepWords`（`openNotYet`）。EPIC の `approveTalk` は Issue の会話だけを読む |
-| 直しを始めた版（`state.screenFixes`・板の `screenSort.fix`） | daemon の `startFix`（押したとき・板の読み直し） | 作業机の行（`humanAction`）・押せない理由の文・`startFix`（同じ版で 2 度始めない） |
+| 直しを始めた版（`state.screenFixes`・板の `screenSort.fix`・`fixKind`） | daemon の `startFix`（押したとき・板の読み直し） | 作業机の行（`humanAction`）・押せない理由の文・`startFix`（同じ版で 2 度始めない） |
 | 見ないままマージした印（`state.screenUnseen` → `finished.json` の `unseen`） | daemon の `keepWords` → `trackFinished` | 作業机の「小さなタスクのいま」・確認の画面の帯 |
 | 残った言葉を Issue にした印（PR のコメント `autopilot-screen-left issue=N`） | daemon の `keepWords` | `keepWords`（あれば、もう作らない） |
 | 書きかけ（`release-drafts.json`。小さな PR のものには `pr` が付く） | daemon（`POST /release-check/draft`） | 画面・`screenReviewOnce`・`newIssueOnce`。EPIC と同じ 1 つの置き場で、Issue の番号で分かれる |
