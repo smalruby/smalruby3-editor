@@ -56,3 +56,26 @@ test('広げた見本は、枠の中を押したあとの Esc でも戻せる。
     const js = scriptOf(html(criteria));
     assert.match(js, /e\.key === 'Escape' && !e\.isComposing[^;]*'design:narrow'/);
 });
+
+// ---- 検証の段のページ（#6131・G8・D3・D38） ----
+const changes = { stage: 'verify', kind: 'changes', summary: '検証で、ここが変わります。これでよいですか？', questions: [], items: [
+    { id: 'C1', target: 'A1', text: `2 人のとき ${EVIL}`, before: `題が出る${EVIL}`, after: '題は 1 回だけ出る', goneBefore: '無し', gone: '2 回めの題', why: '2 回出てしまう', earlier: E },
+    { id: 'C2', target: 'S1', text: '一覧の画面', before: '一覧の画面', htmlBefore: '<p>前の絵</p>', html: '<p>後の絵</p>', why: '題が減る', earlier: E },
+    { id: 'C3', target: 'A2', text: '数をやめる', before: '数が出る', drop: true, why: '使わない', earlier: E }] };
+
+test('変わった所のページ: 前と後を並べ、わけを添える。絵も前と後の 2 つの枠で見せる（G8）', () => {
+    const h = html(changes);
+    assert.match(h, /検証で変わる所（相談のページ）[\s\S]*これでよいですか？[\s\S]*合意した文[\s\S]*題が出る[\s\S]*直したあと[\s\S]*題は 1 回だけ出る[\s\S]*消えるもの[\s\S]*無し[\s\S]*2 回めの題[\s\S]*わけ[\s\S]*2 回出てしまう/);
+    assert.match(h, /合意した絵[\s\S]*前の絵[\s\S]*直したあとの絵[\s\S]*後の絵/);
+    assert.match(h, /数が出る[\s\S]*この項目をやめる/);
+    assert.deepStrictEqual([count(h, '<iframe'), count(h, 'data-testid="design-wrong"'), count(h, 'sandbox="allow-scripts"')], [2, 3, 2]);
+    assert.ok(!h.includes('<img'));
+});
+
+test('合格しなかったページ: 合わなかった所を並べ、何も書かずに送るとどうなるかを出す。［違う］は無い（D3・D38）', () => {
+    const h = html({ stage: 'verify', kind: 'failed', summary: '何も書かずに送ると、もう 3 回まで試します', items: [], questions: [], failed: [`場面「2 人」: ${EVIL}`] });
+    assert.match(h, /検証に合格しませんでした（相談のページ）[\s\S]*もう 3 回まで[\s\S]*場面「2 人」[\s\S]*答えを送る/);
+    assert.deepStrictEqual([count(h, 'data-testid="design-wrong"'), h.includes('<img')], [0, false]);
+    assert.doesNotMatch(h, /違うものだけ押し/);
+    assert.match(scriptOf(h), /"kind":"failed"/);
+});

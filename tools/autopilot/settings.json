@@ -16,6 +16,7 @@
     "resolve-conflict": { "model": "opus", "effort": "medium" },
     "release-check": { "model": "opus", "effort": "high" },
     "design": { "model": "opus", "effort": "high" },
+    "design-scenes": { "model": "opus", "effort": "high" },
     "current-status": { "model": "opus", "effort": "medium" },
     "learnings-review": { "model": "opus", "effort": "high" }
   }

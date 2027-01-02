@@ -156,13 +156,28 @@ test('G7: 見本と基準の案は、いまの動き・消えるもの・確か�
     assert.ok(designDraftProblems(story({ samples: [] }), 'story').length, 'ストーリーの段に見本を混ぜない');
 });
 
-test('見本と基準に合意したら検証の段へ。動かす AI がまだ無いので、始めずに、次にすることを書く', () => {
+test('見本と基準に合意したら検証の段へ。人間を待たずに、AI の番になる（G8・#6131）', () => {
     const r = send(ready(criteria()));
-    assert.deepStrictEqual([r.rec.stage, r.rec.turn], ['verify', 'human']);
-    assert.strictEqual(designNext([r.rec]), null);
+    assert.deepStrictEqual([r.rec.stage, r.rec.turn], ['verify', 'ai']);
+    assert.ok(designNext([r.rec]));
     const v = designView(r.rec, { now: 10, staleMs: 1e6 });
-    assert.match(v.note, /合意[\s\S]*\/epic-design/);
+    assert.match(v.note, /検証/);
     assert.deepStrictEqual([v.page, v.again], [false, false]);
+});
+
+test('G7: 検証の場面が指せない番号の基準・決めは、合意の前に差し戻す（#6131）', () => {
+    const fields = { now: 'a', gone: 'b', check: 'c' };
+    for (const id of ['a1', 'S1', 'H1', 'O1']) assert.match(designDraftProblems(criteria({ items: [item(id, fields)], samples: [], noSample: '無し' }), 'criteria').join(), new RegExp(`${id}: 基準の番号`), id);
+    assert.match(designDraftProblems(criteria({ decided: [item('K1')] }), 'criteria').join(), /K1.*D1/);
+});
+
+test('ストーリーの番号は T だけ。見本の S1・基準の A1 と重なると、検証で変わる所が別のものを指す（#6131）', () => {
+    for (const id of ['S1', 'A1']) assert.match(designDraftProblems(story({ items: [item(id)] }), 'story').join(), new RegExp(`${id}: ストーリーの番号`), id);
+});
+
+test('検証に合格しなかったページでは、言葉があれば「合意」を選んでいても見本と基準に戻る（D38）', () => {
+    const page = { stage: 'verify', kind: 'failed', items: [], questions: [] };
+    assert.deepStrictEqual([a.answerNext(page, a.emptyForm(1)), a.answerNext(page, { ...a.emptyForm(1), free: 'x', next: 'agree' })], ['agree', 'again']);
 });
 
 test('D16: 人間の答えを受けた設計を、案を作るほうより先に動かす', () => {

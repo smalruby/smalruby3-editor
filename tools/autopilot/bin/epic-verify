@@ -4,9 +4,10 @@
 // 受け入れ基準を、作る前に試作で検証する。判断は src/epic-verify.js（純粋関数）。手順の正は .claude/skills/epic-design/verify.md。
 //   tools/autopilot/bin/epic-verify spec <EPIC の本文のファイル> <操作の一覧のファイル>
 //     会話を知らない別の AI に渡す仕様書を標準出力に出す（ストーリー・基準・操作・頼み方）
-//   tools/autopilot/bin/epic-verify run <フォルダ> <EPIC の本文のファイル> [--write]
+//   tools/autopilot/bin/epic-verify run <フォルダ> <EPIC の本文のファイル> [--write] [--detail]
 //     フォルダの proto.mjs（試作）に scenes.mjs（場面）を流し、わざと入れたまちがいを見つけるかも見る。
 //     --write を付けると、全部そろったときだけ、結果の節を本文のファイルに入れる。GitHub には触らない
+//     --detail を付けると、最後の 1 行の JSON に、合わない場面・見のがしたまちがい・決まらない場面・結果の節も入れる（daemon が読む・#6131）
 //   tools/autopilot/bin/epic-verify check <EPIC の番号 | 本文のファイル> [--repo owner/name]
 //     合意した EPIC に、いまの基準の検証の結果があるか。出力（1 行の JSON）: {"ok":true|false,"mode":"...","problems":[...]}
 // 終了コード: 0 = そろっている / 2 = 足りない / 1 = 道具の失敗 / 64 = 使い方の誤り
@@ -33,10 +34,17 @@ async function runScene(createWorld, scene, bug) {
     }
 }
 
-async function run(dir, bodyFile, write) {
-    const load = (f) => import(pathToFileURL(path.resolve(dir, f)).href);
+/** だれが書いたファイルの失敗かを付けて投げる */
+function fault(broken, message) { return Object.assign(new Error(message), { broken }); }
+
+async function run(dir, bodyFile, { write, detail }) {
+    const load = (f) => import(pathToFileURL(path.resolve(dir, f)).href).catch((e) => { throw fault(f.split('.')[0], `${f} を読めない: ${e.message}`); });
     const { createWorld, BUGS } = await load('proto.mjs');
+    if (typeof createWorld !== 'function' || !Array.isArray(BUGS)) throw fault('proto', 'proto.mjs に createWorld と BUGS が無い');
     const { SCENES, OPEN = [], SCREEN = {} } = await load('scenes.mjs');
+    if (!Array.isArray(SCENES) || !Array.isArray(OPEN) || !SCENES.every((s) => s && typeof s.name === 'string' && Array.isArray(s.from) && typeof s.run === 'function')) {
+        throw fault('scenes', 'scenes.mjs の SCENES（name・from・run）か OPEN の形が違う');
+    }
     const body = fs.readFileSync(bodyFile, 'utf8');
     const criteria = v.parseCriteria(body);
     if (!criteria.length) throw new Error(`${bodyFile} に「## 受け入れ基準」の表が無い`);
@@ -46,10 +54,10 @@ async function run(dir, bodyFile, write) {
     const known = (id) => ids.includes(id) || /^[a-zDE]\d+$/.test(id);
     const names = new Set();
     for (const s of SCENES) {
-        if (names.has(s.name)) throw new Error(`同じ名前の場面が 2 つある: ${s.name}`);
+        if (names.has(s.name)) throw fault('scenes', `同じ名前の場面が 2 つある: ${s.name}`);
         names.add(s.name);
         const strange = s.from.filter((id) => !known(id));
-        if (!s.from.some((id) => ids.includes(id)) || strange.length) throw new Error(`場面「${s.name}」の基準の番号がおかしい: ${strange.join('・') || '無い'}`);
+        if (!s.from.some((id) => ids.includes(id)) || strange.length) throw fault('scenes', `場面「${s.name}」の基準の番号がおかしい: ${strange.join('・') || '無い'}`);
     }
     const failed = new Map();
     for (const s of SCENES) {
@@ -58,10 +66,12 @@ async function run(dir, bodyFile, write) {
     }
     const good = SCENES.filter((s) => !failed.has(s.name));
     let found = 0;
+    const missed = [];
     for (const bug of BUGS) {
         let hit = null;
         for (const s of good) if (await runScene(createWorld, s, bug)) { hit = s.name; break; }
         if (hit) found += 1;
+        else missed.push(bug);
         process.stdout.write(`${hit ? '見つけた　' : '見のがした'} ${bug}${hit ? ` ← ${hit}` : ''}\n`);
     }
     const per = ids.map((id) => {
@@ -70,9 +80,11 @@ async function run(dir, bodyFile, write) {
     });
     const result = { criteria: v.criteriaDigest(criteria), scenes: SCENES.length, passed: good.length, bugs: BUGS.length, found,
         open: OPEN.length, covered: per.filter((c) => c.scenes).map((c) => c.id), screen: SCREEN };
-    for (const o of OPEN) process.stdout.write(`決まっていない: ${typeof o === 'string' ? o : JSON.stringify(o)}\n`);
+    const opens = OPEN.map((o) => (typeof o === 'string' ? o : JSON.stringify(o)));
+    for (const o of opens) process.stdout.write(`決まっていない: ${o}\n`);
     const problems = v.verificationProblems(result, criteria, stories);
-    process.stdout.write(`${JSON.stringify({ ok: !problems.length, scenes: result.scenes, passed: result.passed, bugs: result.bugs, found, open: result.open, problems })}\n`);
+    process.stdout.write(`${JSON.stringify({ ok: !problems.length, scenes: result.scenes, passed: result.passed, bugs: result.bugs, found, open: result.open, problems,
+        ...(detail ? { opens, missed, failed: [...failed].map(([name, why]) => ({ name, why: why.slice(0, 600) })), section: problems.length ? '' : v.renderVerification(result, per) } : {}) })}\n`);
     if (write && !problems.length) fs.writeFileSync(bodyFile, v.upsertVerification(body, v.renderVerification(result, per)));
     return !problems.length;
 }
@@ -83,17 +95,24 @@ async function main() {
     const repo = (at >= 0 && argv.splice(at, 2)[1]) || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
     const w = argv.indexOf('--write');
     if (w >= 0) argv.splice(w, 1);
+    const d = argv.indexOf('--detail');
+    if (d >= 0) argv.splice(d, 1);
     const [cmd, a, b] = argv;
     if (cmd === 'run' && a && b && argv.length === 3) {
         // 時間切れにした場面が動き続けても終われるように、終了コードを決めて抜ける
-        process.exit((await run(a, b, w >= 0)) ? 0 : 2);
+        const ok = await run(a, b, { write: w >= 0, detail: d >= 0 }).catch((e) => {
+            if (d < 0 || !e.broken) throw e;
+            process.stdout.write(`${JSON.stringify({ ok: false, broken: e.broken, problems: [e.message] })}\n`);
+            return false;
+        });
+        process.exit(ok ? 0 : 2);
     }
     if (cmd === 'spec' && a && b && argv.length === 3 && w < 0) {
         process.stdout.write(v.renderTesterSpec(fs.readFileSync(a, 'utf8'), fs.readFileSync(b, 'utf8')));
         return;
     }
     if (cmd !== 'check' || !a || argv.length !== 2 || w >= 0) {
-        process.stderr.write('使い方: epic-verify spec <本文のファイル> <操作の一覧> | epic-verify run <フォルダ> <本文のファイル> [--write] | epic-verify check <EPIC | 本文のファイル> [--repo owner/name]\n');
+        process.stderr.write('使い方: epic-verify spec <本文のファイル> <操作の一覧> | epic-verify run <フォルダ> <本文のファイル> [--write] [--detail] | epic-verify check <EPIC | 本文のファイル> [--repo owner/name]\n');
         process.exit(64);
     }
     const body = /^\d+$/.test(a)

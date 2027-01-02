@@ -418,11 +418,12 @@ async function abortMerge(cwd, exec = execFileP) {
  * すべての worker に共有の checkout の一部を足すと書ける範囲が広がるので、止まると分かるまでは足さない。
  * @returns {{command: string, promptDir: string|undefined}}
  */
-function workerCommand(cfg, phase, cwd) {
+function workerCommand(cfg, phase, cwd, { deny } = {}) {
     const envCmd = process.env.AUTOPILOT_CLAUDE_CMD;
     const command = envCmd
         || buildClaudeCommand(cfg.settings, phase, {
             extraDirs: cfg.snapshotDir ? [cfg.snapshotDir] : [],
+            deny,
             snapshotDir: cfg.snapshotDir,
             // Claude 使用率抽出（#879）: worker の status line にスクリプトを仕込む。
             // script は worker の worktree 内の絶対パス（動作中ブランチのものに一致）、
