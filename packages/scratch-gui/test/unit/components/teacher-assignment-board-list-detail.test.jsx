@@ -333,6 +333,57 @@ describe('one tag on a row (B3)', () => {
         expect(date('c2')).not.toHaveAttribute('title');
     });
 
+    test('「Sharing recommended」 gives its place to 「Now N」 only where both do not fit (#6157)', async () => {
+        const over = { hasLesson: true, recommendedForSharing: true };
+        const std = (id, timeId, more) =>
+            classroom(id, { ...over, standardSource: { id: timeId, version: '1.1.0' }, ...more });
+        const realFetch = global.fetch;
+        global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(standardIndex) }));
+        await renderBoard({
+            classrooms: [
+                std('c1', 'chat-intro', { sortDate: iso(0) }),
+                std('c2', 'chat-input-output'),
+                std('c3', 'chat-input-output', { hasLesson: false }),
+                classroom('c4', over),
+                std('c5', 'chat-input-output'),
+            ],
+            onLoadGroupPresence: jest.fn(() =>
+                Promise.resolve(
+                    ['c1', 'c2', 'c3', 'c4'].map((classroomId, i) => ({
+                        seatNumber: i + 1,
+                        classroomId,
+                        lastActiveAt: iso(0),
+                    })),
+                ),
+            ),
+        });
+        await waitFor(() => expect(byTestId('classroom-board-standard-mark-c2')).toBeInTheDocument());
+        global.fetch = realFetch;
+        await waitFor(() => expect(tagOf('c2')?.textContent).toBe('Now 1'));
+        const share = (id) => byTestId(`classroom-board-share-suggested-${id}`);
+        expect(share('c2')).not.toBeInTheDocument();
+        // Today's assignment may take a second line; the others have room, or nobody is there.
+        ['c1', 'c3', 'c4', 'c5'].forEach((id) => expect(share(id)).toBeInTheDocument());
+        // The right still says it.
+        press('c2');
+        expect(byTestId('classroom-board-pane-share-suggested')).toBeInTheDocument();
+    });
+
+    test('「Undecided」 beside 「Now N」 can shrink, so its title says the whole text (#6157)', async () => {
+        await renderBoard({
+            classrooms: [
+                classroom('c1', { lessonDateUndecided: true }),
+                classroom('c2', { lessonDateUndecided: true }),
+            ],
+            onLoadGroupPresence: jest.fn(() =>
+                Promise.resolve([{ seatNumber: 1, classroomId: 'c1', lastActiveAt: iso(0) }]),
+            ),
+        });
+        await waitFor(() => expect(tagOf('c1')?.textContent).toBe('Now 1'));
+        expect(byTestId('classroom-board-row-date-undecided-c1').title).toBe('Undecided');
+        expect(byTestId('classroom-board-row-date-undecided-c2')).not.toHaveAttribute('title');
+    });
+
     test('on the right, a not-returned count that nobody knows is "-", never nothing or 0', async () => {
         await renderBoard({
             classrooms: [classroom('c1', { unreturnedCount: undefined })],

@@ -6,6 +6,7 @@
 //   node verify-classroom-board-list-detail.mjs             # ja と en を並べて流す
 //   LOCALES=en node verify-classroom-board-list-detail.mjs
 //   ONLY=unit LOCALES=ja,en,ja-Hira node verify-classroom-board-list-detail.mjs   # 標準課題 8 件の行だけ（#6046）
+//   ONLY=unit STATES='^now' node verify-classroom-board-list-detail.mjs   # その中の場面を絞る（正規表現）。分けて流せる
 //   BASE=http://localhost:8621 node verify-classroom-board-list-detail.mjs
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -41,6 +42,7 @@ const assignment = (n, over) => ({
     ...over,
 });
 const LONG_NAME = 'ねこを動かしてステージの端まで歩いて戻るアニメーションを作ろう';
+const STATES = new RegExp(process.env.STATES || '.');
 // 見出しは 1 つ。c1 が今日の課題。
 const makeClassrooms = () => [
     assignment(1, { assignmentName: LONG_NAME, sortDate: iso(now), unreturnedCount: 3 }),
@@ -365,8 +367,13 @@ const UNIT_STATES = Object.fromEntries(
         ['expired', EXPIRED],
     ].flatMap(([state, over]) => Object.entries(MARKS).map(([marks, mark]) => [`${state}-${marks}`, { ...over, ...mark }])),
 );
-// 授業中: どの課題にも、いま開いている生徒がいる。「いま N 人」は、「共有おすすめ」を縮めてでも見せる。
-UNIT_STATES['plain-share-now'] = { recommendedForSharing: true, now: true };
+// 授業中: どの課題にも、いま開いている生徒がいる（3 人と 30 人の行が交互）。「いま N 人」は、どの行でも全文を見せる（#6157）。
+// 今日の課題（c1。授業日が未定の一覧には無い）にも 3 人と 30 人の両方を出す。
+Object.entries(MARKS).forEach(([marks, mark]) => {
+    UNIT_STATES[`now-3-${marks}`] = { ...mark, now: [3, 30] };
+    UNIT_STATES[`now-30-${marks}`] = { ...mark, now: [30, 3] };
+    UNIT_STATES[`now-undecided-${marks}`] = { ...UNDECIDED, ...mark, now: [30, 3] };
+});
 // 右の題が、横の印に押されて縮まない（縮むと縦に伸び、下のボタンが画面の外へ出る）。
 const measurePane = () => {
     const box = (id) => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
@@ -405,6 +412,8 @@ const measureUnit = () => {
             number: part('standard-mark') && [Math.round(box(part('standard-mark')).left - row.left), Math.round(box(part('standard-mark')).top - row.top)].join(),
             numberFirst: !!part('standard-mark') && box(part('standard-mark')).right <= box(name).left,
             current: whole(part('current-mark')),
+            // 授業日まで、名前と同じ段にある。
+            oneLine: box(part('row-date')).top < box(name).bottom,
             share: part('share-suggested') && {
                 whole: whole(part('share-suggested')) && box(part('share-suggested')).width >= 24,
                 title: part('share-suggested').title === part('share-suggested').textContent,
@@ -413,7 +422,7 @@ const measureUnit = () => {
                 // 入らない札（数の札の「…」・レッスンの行の「⚠ …」）が空きを取ったまま、印が縮んでいないか。
                 needless: part('share-suggested').scrollWidth > part('share-suggested').clientWidth && (emptyTagTakesRoom || (!!(part('lesson-mark') || part('current-mark')) && !!part('standard-mark') && box(slot || name).top < box(name).bottom && !!slot && shown !== expiry && box(slot).width > 40)),
             },
-            nowWhole: !!part('row-tag-now') && box(part('row-tag-now')).top < box(tags).bottom - 1,
+            nowWhole: !!part('row-tag-now') && box(part('row-tag-now')).top < box(tags).bottom - 1 && box(part('row-tag-now')).right <= box(tags).right + 0.5 && whole(part('row-tag-now')),
             dateCut: part('row-date').scrollWidth > part('row-date').clientWidth,
             // 行の中の並び（印・名前・札・授業日）が重ならない。
             overlap: [...part('row-toggle').children].some((x, i, all) =>
@@ -466,9 +475,12 @@ const runUnit = async (locale) => {
         if (path.endsWith('/assignment')) return json({ assignment: { pages: [{ text: '課題' }] } });
         return json(classrooms.find((c) => path.endsWith(`/${c.classroomId}`)) || {});
     });
-    for (const [state, over] of Object.entries(UNIT_STATES)) {
+    const states = Object.entries(UNIT_STATES).filter(([name]) => STATES.test(name));
+    // 絞りこみの書きまちがいで、何も確かめずに「all passed」にしない。
+    if (!states.length) throw new Error(`no state matches STATES=${process.env.STATES}`);
+    for (const [state, over] of states) {
         classrooms = unitClassrooms(over);
-        seats = over.now ? classrooms.flatMap((c, i) => Array.from({ length: i % 2 ? 30 : 3 }, (_, k) => ({ seatNumber: k + 1, classroomId: c.classroomId }))) : [];
+        seats = over.now ? classrooms.flatMap((c, i) => Array.from({ length: over.now[i % 2] }, (_, k) => ({ seatNumber: k + 1, classroomId: c.classroomId }))) : [];
         await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
         await page.waitForSelector(tid('classroom-teacher-menu-button'), { timeout: 60000 });
         await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
@@ -480,6 +492,7 @@ const runUnit = async (locale) => {
         await page.locator(tid('classroom-board-tab-classwork')).click();
         await page.waitForSelector(tid('classroom-board-standard-mark-c8'));
         await page.waitForTimeout(500);
+        if (over.now) await page.waitForSelector(tid('classroom-board-row-tag-now-c8'), { state: 'attached' });
         for (const width of [1300, 1024]) {
             await page.setViewportSize({ width, height: 600 });
             await page.waitForTimeout(200);
@@ -493,18 +506,20 @@ const runUnit = async (locale) => {
             record(`${name}: names keep 8 characters`, rows.every((r) => r.name >= 8 || r.nameWhole), rows.map((r) => r.name).join());
             record(`${name}: 📌, the date and 「今日の課題」 stay`, rows.every((r) => r.pin && r.date !== false) && new Set(rows.map((r) => r.dateRight)).size === 1 && rows.filter((r) => r.current).length === (expired || over.lessonDateUndecided ? 0 : 1), rows.map((r) => `${r.date}/${r.dateRight}`).join(' '));
             record(`${name}: nothing overlaps`, rows.every((r) => !r.overlap), rows.map((r) => r.overlap).join());
-            // 授業日は、英語の「Undecided」が印・札と並びきらない 1 つの場面だけ縮む。
-            record(`${name}: the lesson date is whole`, rows.every((r) => !r.dateCut) || (locale === 'en' && state === 'near-undecided-lesson-share'), rows.map((r) => r.dateCut).join());
+            // 授業日は、英語の「Undecided」が印・札と並びきらない場面だけ縮む。
+            record(`${name}: the lesson date is whole`, rows.every((r) => !r.dateCut) || (locale === 'en' && ['near-undecided-lesson-share', 'now-undecided-lesson', 'now-undecided-lesson-share'].includes(state)), rows.map((r) => r.dateCut).join());
+            // 「第 N 時」・レッスンの印・「いま N 人」が並ぶ、今日の課題でない行だけは、「共有おすすめ」を出さない（右の題の横で読める）。
+            const gone = (r) => !!over.now && !!over.hasLesson && !r.current;
             if (over.recommendedForSharing) {
                 record(
                     `${name}: 「共有おすすめ」 stays, its whole text in the title and on the right`,
-                    rows.every((r) => r.share?.whole && r.share.title && !r.share.needless) && !!(await page.$(tid('classroom-board-pane-share-suggested'))),
+                    rows.every((r) => (gone(r) ? !r.share : r.share?.whole && r.share.title && !r.share.needless)) && !!(await page.$(tid('classroom-board-pane-share-suggested'))),
                     rows.map((r) => `${r.share?.cut ? '…' : ''}${r.share?.width}`).join(' '),
                 );
             }
             if (over.now) {
-                // 今日の課題の行だけは、印が 1 つ多いので「…」でもよい。
-                record(`${name}: 「いま N 人」 is whole`, rows.every((r) => r.nowWhole || r.current), rows.map((r) => r.nowWhole).join());
+                record(`${name}: 「いま N 人」 is whole`, rows.every((r) => r.nowWhole), rows.map((r) => r.nowWhole).join());
+                record(`${name}: only 「今日の課題」 takes a second line`, rows.every((r) => r.oneLine || r.current), rows.map((r) => r.oneLine).join());
             }
             if (over.expiresAt) {
                 const kind = expired ? 'expired' : 'near';

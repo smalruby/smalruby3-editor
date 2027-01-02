@@ -475,7 +475,8 @@ const countTagsOf = (classroom, data, nowCount) => {
 
 /**
  * The count tags of a row. Beside the chosen assignment there is room for one (EPIC #5786 B3): who has it open
- * now, or else not returned. When even that one does not fit, CSS shows「…」in its place, and `title` says it.
+ * now, or else not returned. Who has it open now is never cut (#6157); when not returned does not fit, CSS shows「…」
+ * in its place, and `title` says it.
  * @param {object} props - component props
  * @param {object} props.classroom - the assignment
  * @param {?object} props.data - the counts (`countsToShow`)
@@ -493,7 +494,7 @@ const RowCountTags = ({ classroom, data, nowCount, single = false }) => {
         <span
             className={
                 single
-                    ? classNames(styles.boardRowTag, tags[0].kind === 'now' && styles.boardRowTagNowFirst)
+                    ? classNames(styles.boardRowTag, tags[0].kind === 'now' && styles.boardRowTagNowWhole)
                     : styles.boardRowTags
             }
             data-testid={`classroom-board-row-tags-${id}`}
@@ -1057,6 +1058,13 @@ const AssignmentRow = ({
             <FormattedMessage {...standardMarkMessage} values={{ number: standardNumber }} />
         </span>
     ) : null;
+    // 左の列の札は 1 つ（B3）: 保存期限があればそれだけ。
+    const showTags = !(paneId && urgent);
+    // 左の列の札が「いま N 人」の行。この札は縮めないので（#6157）、代わりにほかのものが場所をゆずる。
+    const showsNow = !!paneId && showTags && nowCount > 0;
+    // 「第 N 時」「レッスン」も並ぶと、「共有おすすめ」は「共…」まで縮めても入らないので、行には出さない。
+    // 今日の課題の行は 2 段になってよいので残す。
+    const hidesShareMark = showsNow && !!standardNumber && !!classroom.hasLesson && !isCurrent;
     const marks = [
         // 今日の課題の印 (#4364・EPIC #5480): 生徒の一覧の帯に出る課題（R5: 文字のラベル）。
         // 📌 で決めたときも決めていないときも、同じ言葉で分かる。
@@ -1086,7 +1094,7 @@ const AssignmentRow = ({
         paneId ? null : standardMark,
         // 共有推奨マーク (#1106): 運営が共有をおすすめした課題。
         // 左の列では、入りきらなければ「…」まで縮む（#6058）。全文は title と右の枠で読める。
-        classroom.recommendedForSharing ? (
+        classroom.recommendedForSharing && !hidesShareMark ? (
             <span
                 key="share"
                 className={styles.boardRowShareSuggested}
@@ -1097,12 +1105,13 @@ const AssignmentRow = ({
             </span>
         ) : null,
     ].filter(Boolean);
-    // 左の列の札は 1 つ（B3）: 保存期限があればそれだけ。
-    const showTags = !(paneId && urgent);
     // 左の列では、期限が近い札は「⚠ …」まで縮む（#6046）。「保存期限切れ」は縮めない。
     const shrinks = !!paneId && urgent && !expired;
-    // 「共有おすすめ」も並ぶ行では、未定の授業日も縮む（#6058。英語の「Undecided」が長いため）。日付は縮めない。
-    const undecidedShrinks = shrinks && !dateValue && undecided && !!classroom.recommendedForSharing;
+    // 期限が近い札と「共有おすすめ」が並ぶ行（#6058）と、「いま N 人」の行（#6157）では、未定の授業日も縮む
+    // （英語の「Undecided」が長いため）。日付は縮めない。
+    const shrinkableUndecided = !dateValue && undecided;
+    const undecidedShrinksNear = shrinkableUndecided && shrinks && !!classroom.recommendedForSharing;
+    const undecidedShrinksNow = shrinkableUndecided && showsNow;
     const nearText = urgent
         ? intl.formatMessage(nearExpiryMessage, { date: formatShortDate(intl, classroom.expiresAt) })
         : null;
@@ -1190,7 +1199,8 @@ const AssignmentRow = ({
                         className={classNames(
                             styles.boardRowTrailing,
                             shrinks && styles.boardRowTrailingNear,
-                            undecidedShrinks && styles.boardRowTrailingUndecided,
+                            undecidedShrinksNear && styles.boardRowTrailingUndecided,
+                            undecidedShrinksNow && styles.boardRowTrailingUndecidedNow,
                         )}
                     >
                         {shrinks ? (
@@ -1218,7 +1228,11 @@ const AssignmentRow = ({
                             <span
                                 className={styles.boardRowMeta}
                                 data-testid={`classroom-board-row-date-undecided-${id}`}
-                                title={undecidedShrinks ? intl.formatMessage(undecidedMessage) : null}
+                                title={
+                                    undecidedShrinksNear || undecidedShrinksNow
+                                        ? intl.formatMessage(undecidedMessage)
+                                        : null
+                                }
                             >
                                 <span className={styles.boardRowMetaLabel}>
                                     <FormattedMessage
