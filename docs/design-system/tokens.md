@@ -272,6 +272,9 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-suggestion` / `$color-suggestion-background` | `$color-info` / `$color-info-background`（枠 `$motion-primary`・地 `#E5F0FF`） | 提案・お知らせの帯（クラス管理の「提案の帯」。[`components/alerts.md`](components/alerts.md)）。**色は 1 色 1 意味**: 提案・お知らせは青。緑（`$color-success*`）は済んだ知らせと推薦の札だけ。赤は入力の誤りだけ。提案を緑で出すと、済んだ知らせと見分けられず、そこにその色で出す理由が分からなくなる |
 | `$color-emphasis` / `$color-emphasis-background` | `#a33d00` / `$ui-alert-orange` | 文言の中の強調（レッスンのヒントの `**…**`）。上流の `$red-tertiary`（`#E64D00`）は淡い地に 3.5:1 で足りないので濃くした値を持つ（地に 5.9:1・白に 6.5:1） |
 | `$color-hint-dim` / `$color-hint-press` | `hsla(0, 0%, 0%, 0.5)` / `#f2b500` | レッスンのヒントで照らすときの、残りを暗くする黒と、押す場所を囲む黄色の輪（[`components/lesson-hint.md`](components/lesson-hint.md)）。暗くしても画面の中身が読める濃さ |
+| `$color-not-yet-button` / `$color-not-yet-button-text` | `#fff3d6` / `#8a3d00` | 課題バーの［どこがまだ？］の地と文字（6.9:1）。まわりの青と白のボタンと見分ける |
+| `$color-not-yet` / `$color-not-yet-text` / `$color-not-yet-line` / `$color-not-yet-tag` | `#ffe3b0` / `#6b2f00` / `#e07a00` / `#b85300` | パネルの、まだの言葉の地・文字（8.3:1）・下線・「まだ」の札の地（白い文字に 4.9:1）。「まちがい」ではないので赤にしない |
+| `$color-done-mark` | `#1d7a46` | パネルの、できた言葉の ✓（白に 5.4:1） |
 | `$color-highlight-background` | `#fff59d` | 文の中のマーカー（クラス管理の課題のページの `*ことば*`。`classroom-modal.css` の `.assignment-text-highlight`）。黄色の蛍光ペンの地に本文の文字（`$color-text`）で 5.6:1 |
 | `$color-boost-background` / `$color-boost-text` / `$color-boost-hover` | `#ffd9b3` / `#4d2600` / `#ffeedd` | メッシュブーストのロケット（[`code-tab.md`](code-tab.md) の「メッシュブーストのロケット」）。ブースト中の札の地と文字（11:1）・休み中のボタンのホバーの地。絵のオレンジにそろえた淡いオレンジ |
 | `$color-mesh-background` / `$color-mesh-text` / `$color-mesh-surface` / `$color-mesh-border` | `#e4f4fb` / `#0b5a7a` / `#f3fafd` / `#9cc9de` | 先生の画面の、メッシュにつながっている数の札と、まだの番号の枠（[課題の状況](../classroom/screens/teacher-status-panel.md)）、［いまの様子］の席の「未接続」の札（白地に、文字と同じ色の枠）、[映す画面](../classroom/screens/teacher-projection.md#メッシュの様子)の枠と、押しているあいだのボタン。濃い青緑の文字は札の地に 6.7:1・枠の地に 7.2:1 |

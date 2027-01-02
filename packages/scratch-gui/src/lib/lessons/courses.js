@@ -4,6 +4,7 @@
 import { ARRAY_INDEX } from './answer-problems/array-index';
 import { problemLessons } from './answer-problems/problem-lessons';
 import { TRACE_TABLE } from './answer-problems/trace-table';
+import { whenTrue } from './goal';
 import { CONNECT_STEP_KIND } from './hint-pages';
 import { HINT_FOCUS, HINT_TARGETS } from './hint-targets';
 import arrowKeysImage from './images/arrow-keys.svg';
@@ -11,6 +12,7 @@ import turnAngleImage from './images/turn-angle.svg';
 import { ROLE_STEP_KIND } from './lesson-role';
 import { ja } from './lessons.locale';
 import { applyChallengeMode } from './read-diagram';
+import { goalFromTaskParts } from './task-parts';
 
 /** コースの言語。言語の中にコースが並ぶ。 */
 export const LANGUAGES = Object.freeze({
@@ -93,6 +95,59 @@ const GRADE_MAX = 12;
 const ELEMENTARY_LAST_GRADE = 6;
 const JUNIOR_HIGH_LAST_GRADE = 9;
 
+// 「言う」のブロック。秒のあり・なしは、文に書いてあっても問わない（taskParts の条件用）
+const SAY_OPCODES = ['looks_say', 'looks_sayforsecs'];
+// 同じ条件を何度も書かないためのきっかけ
+const FLAG_TRIGGER = { hat: 'event_whenflagclicked' };
+const CLICK_TRIGGER = { hat: 'event_whenthisspriteclicked' };
+const SWITCH_BACKDROP_OPCODES = ['looks_switchbackdropto', 'looks_switchbackdroptoandwait'];
+const TURN_OPCODES = ['motion_turnright', 'motion_turnleft'];
+const IF_OPCODES = ['control_if', 'control_if_else'];
+const CHANGE_COSTUME_OPCODES = ['looks_switchcostumeto', 'looks_nextcostume'];
+// 2 つに分けて動かした: 「もし〜なら でなければ」か、「もし〜なら」を 2 つ（1 つだけだと、片方をいつも動かす作品も合う）
+const branches = (trigger) => ({
+    type: 'anyOf',
+    options: [
+        [{ type: 'uses', trigger, blocks: ['control_if_else'] }],
+        [{ type: 'uses', trigger, blocks: [{ opcode: 'control_if', count: 2 }] }],
+    ],
+});
+// 作り方が何通りもあるとき（どれか 1 つの、条件の組を満たす）
+const eitherOf = (...options) => ({ type: 'anyOf', options });
+// 聞いたあとに (答え) を読み、そのあと then の順に動いた。その前に動いた分は数えない（始めに変数を 0 にしておいてよい・#5922）。
+// 聞く前に (答え) を読むプログラム（「ずっと」の中で、変数に入れてから聞く。聞くのを 1 つ忘れた形）は通さない
+const afterAnswer = (trigger, ...then) => ({
+    type: 'uses',
+    trigger,
+    blocks: ['sensing_askandwait'],
+    order: ['sensing_askandwait', 'sensing_answer'],
+    sequence: ['sensing_answer', ...then],
+    // 聞くたびに見る（くり返しの中で、入れる前に送る・言うものは通さない）
+    sequenceFrom: 'sensing_askandwait',
+    together: true,
+});
+// 聞いて、変数に入れて、then の順に動いた。それぞれが初めて動いた順か、始めの分を除いた順で見る
+const asksThenSets = (trigger, { blocks, set = 'data_setvariableto', then = [] }) =>
+    eitherOf(
+        [
+            {
+                type: 'uses',
+                trigger,
+                blocks,
+                order: [
+                    'sensing_askandwait',
+                    'data_setvariableto',
+                    ...then.map((step) => (Array.isArray(step) ? step : step.opcode)),
+                ],
+            },
+        ],
+        [afterAnswer(trigger, set, ...then)],
+    );
+// 「ずっと」は、ブロックの形ではなく、1 回の実行の中でこの回数より続けて動いたことで見る
+const KEEPS_RUNNING = 10;
+// 始めよりコスチュームが増えた（1-3 の 2 つの言葉で使う）
+const COSTUME_ADDED = { type: 'costumes', added: 1 };
+
 // defaultMessage は ja の文言（FormattedMessage が locale に無いときの表示）。
 const message = (id) => ({ id, defaultMessage: ja[id] });
 // 任意の文言: ja にキーがあるときだけ message descriptor、無ければ null
@@ -164,8 +219,11 @@ export const challengeCodeCandidates = (challenge, locale) => {
  * @param {object} def - チャレンジの定義（id は必須。number は defineLesson が付ける）。
  * @returns {object} 正規化したチャレンジ。
  */
-export const defineChallenge = (def) =>
-    applyChallengeMode({
+export const defineChallenge = (def) => {
+    if (def.taskParts && def.goal) {
+        throw new Error(`${def.id}: goal is made from taskParts; write only one of them`);
+    }
+    return applyChallengeMode({
         name: message(`gui.lessons.challenge.${def.id}.name`),
         // 課題の 1 行（message descriptor）。課題バーの下に出す全文では改行（\n）をそのまま出すので、
         // 長い課題は読みやすいところで改行しておく（バーの 1 行では改行を取ってつなぐ）
@@ -182,6 +240,12 @@ export const defineChallenge = (def) =>
         // できた の判定: 条件の配列（全部を満たしたら「できた」）。形は goal.js と
         // docs/lessons/README.md。null ならそのチャレンジは判定しない
         goal: null,
+        // 課題の文の言葉と、その条件の組（任意・#5856）: [{words: {ja, 'ja-Hira', en}, goal: [条件]}]。どの言葉ができて、
+        // どこがまだかを分ける。あれば goal はこの条件から作る（goal は書かない）。形は task-parts.js
+        taskParts: null,
+        // 動き続けるプログラムで、課題バーに［どこがまだ？］を出すまでの秒（taskParts のあるチャレンジ）。null なら
+        // try-watch.js の TRY_SECONDS。答えのプログラムが、それより長くかかるチャレンジだけに書く
+        notYetSeconds: null,
         // code のほかに、名前で決めたスプライトに入れるプログラム: [{sprite, code}]（`sprite` はライブラリの
         // スプライトの名前。いなければライブラリから足す）。このときの code は残りのスプライト（ネコ）に入る
         spriteCodes: [],
@@ -240,6 +304,7 @@ export const defineChallenge = (def) =>
         // （印の無いいまのコースは全部が必須）。クラス管理の課題では、先生がこの既定を変えられる
         advanced: false,
         ...def,
+        ...(def.taskParts ? { goal: goalFromTaskParts(def.taskParts) } : {}),
         // 答えを見せないか（#4437）。true = ヒントの最後の手段に「正解のプログラムを確認する」（code を入れる）を出さない。
         // null = レッスン・コースの指定に従う（isAnswerHidden）。レッスンと同じく、書いてあれば真偽にそろえる
         hideAnswer: typeof def.hideAnswer === 'undefined' || def.hideAnswer === null ? null : Boolean(def.hideAnswer),
@@ -265,6 +330,7 @@ export const defineChallenge = (def) =>
             ...step,
         })),
     });
+};
 
 /**
  * レッスンを定義する。何個めか（`number`。レッスンの中の番号）は並びから付ける（並びを
@@ -687,7 +753,16 @@ const blocksLesson0 = defineLesson({
                 blocks: ['motion_movesteps'],
                 message: challengeMessage('blocks-l0-click-block', 'wrongPlace'),
             },
-            goal: [{ type: 'uses', trigger: { click: 'palette' }, blocks: ['motion_movesteps'] }],
+            taskParts: [
+                {
+                    words: {
+                        ja: '「10 歩動かす」を押してみよう',
+                        'ja-Hira': '「10 ほうごかす」を おしてみよう',
+                        en: 'Click "move 10 steps"',
+                    },
+                    goal: [{ type: 'uses', trigger: { click: 'palette' }, blocks: ['motion_movesteps'] }],
+                },
+            ],
         },
         // 0-4 置いて、くっつけよう（コードエリア・ドラッグ・くっつける）: コードエリアで押した 1 つの実行で 2 つとも動いた
         // （= つながっている）
@@ -717,12 +792,30 @@ const blocksLesson0 = defineLesson({
                 },
             ]),
             debug: debugTips('blocks-l0-snap', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { click: 'codeArea' },
-                    blocks: ['motion_movesteps', 'motion_turnright'],
-                    together: true,
+                    words: { ja: '「10 歩動かす」', 'ja-Hira': '「10 ほうごかす」', en: '"move 10 steps"' },
+                    goal: [{ type: 'uses', trigger: { click: 'codeArea' }, blocks: ['motion_movesteps'] }],
+                },
+                {
+                    words: { ja: '「15 度回す」', 'ja-Hira': '「15 どまわす」', en: '"turn 15 degrees"' },
+                    // 左回りの「15 度回す」でもよい（文に向きは無い）
+                    goal: [{ type: 'uses', trigger: { click: 'codeArea' }, blocks: [{ opcode: TURN_OPCODES }] }],
+                },
+                {
+                    words: {
+                        ja: 'くっつけて押そう',
+                        'ja-Hira': 'くっつけて おそう',
+                        en: 'snap them together and click them',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { click: 'codeArea' },
+                            blocks: ['motion_movesteps', { opcode: TURN_OPCODES }],
+                            together: true,
+                        },
+                    ],
                 },
             ],
             code: L0_MOVE_TURN,
@@ -750,11 +843,35 @@ const blocksLesson0 = defineLesson({
             debug: debugTips('blocks-l0-flag', 1),
             // 「プログラムとは」の問い（書籍の第 1 章のたとえ・#2805）。旗でブロックが上から順に動くのを見たあとに聞く
             quiz: challengeQuiz('blocks-l0-flag', 0),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [{ opcode: ['motion_movesteps', 'motion_turnright', 'motion_turnleft'] }],
+                    words: {
+                        ja: 'いちばん上にくっつけて',
+                        'ja-Hira': 'いちばん うえに くっつけて',
+                        en: 'Snap "when flag clicked" on top',
+                    },
+                    goal: [
+                        // くっつけただけで、旗でなくスクリプトを押したときもできたことにする
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenflagclicked', click: 'any' },
+                            blocks: [{ opcode: ['motion_movesteps', 'motion_turnright', 'motion_turnleft'] }],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '緑の旗（ステージの左上の旗）を押そう',
+                        'ja-Hira': 'みどりのはた（ステージの ひだりうえの はた）を おそう',
+                        en: 'click the Green Flag',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [{ opcode: ['motion_movesteps', 'motion_turnright', 'motion_turnleft'] }],
+                        },
+                    ],
                 },
             ],
             code: L0_FLAG_MOVE_TURN,
@@ -788,13 +905,47 @@ const blocksLesson0 = defineLesson({
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
             debug: debugTips('blocks-l0-change-number', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { click: 'any' },
-                    blocks: [
-                        { opcode: 'motion_turnright', args: { DEGREES: { ne: 15 } } },
-                        { opcode: 'motion_goto', args: { TO: { ne: '_mouse_' } } },
+                    words: {
+                        ja: '「15」を「90」に変えて',
+                        'ja-Hira': '「15」を「90」に かえて',
+                        en: 'Change "15" in "turn 15 degrees" to "90"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { click: 'any' },
+                            blocks: [{ opcode: 'motion_turnright', args: { DEGREES: 90 } }],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '「どこかの場所」をえらぼう',
+                        'ja-Hira': '「どこかのばしょ」を えらぼう',
+                        en: 'Pick "random position"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { click: 'any' },
+                            blocks: [{ opcode: 'motion_goto', args: { TO: { ne: '_mouse_' } } }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: '緑の旗を押そう', 'ja-Hira': 'みどりのはたを おそう', en: 'Click the Green Flag' },
+                    goal: [
+                        // 変えたあとのプログラムを、旗で動かした
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [
+                                { opcode: 'motion_turnright', args: { DEGREES: 90 } },
+                                { opcode: 'motion_goto', args: { TO: { ne: '_mouse_' } } },
+                            ],
+                        },
                     ],
                 },
             ],
@@ -900,11 +1051,24 @@ const blocksLesson1 = defineLesson({
             ]),
             debug: debugTips('blocks-l1-key-sound', 2),
             // 見るのは「鳴いた」こと。「終わるまで鳴らす」でも「鳴らす」でもよい
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'space' },
-                    blocks: [{ opcode: ['sound_playuntildone', 'sound_play'] }],
+                    words: {
+                        ja: 'スペースキーを押したら',
+                        'ja-Hira': 'スペースキーをおしたら',
+                        en: 'when the space key is pressed',
+                    },
+                    goal: [{ type: 'uses', trigger: { hat: 'event_whenkeypressed', key: 'space' }, blocks: [] }],
+                },
+                {
+                    words: { ja: '「ニャー」と鳴く', 'ja-Hira': '「Meow」（ニャー）となく', en: 'Make the cat meow' },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: 'space' },
+                            blocks: [{ opcode: ['sound_playuntildone', 'sound_play'] }],
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('blocks-l1-key-sound', 0),
@@ -950,16 +1114,34 @@ const blocksLesson1 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('blocks-l1-arrow-move', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'up arrow' },
-                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { gt: 0 } } }],
+                    words: {
+                        ja: '上向き矢印キーで上へ',
+                        'ja-Hira': 'うえむきやじるしキーでうえへ',
+                        en: 'up with the up arrow key',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: 'up arrow' },
+                            blocks: [{ opcode: 'motion_changeyby', args: { DY: { gt: 0 } } }],
+                        },
+                    ],
                 },
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'down arrow' },
-                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }],
+                    words: {
+                        ja: '下向き矢印キーで下へ',
+                        'ja-Hira': 'したむきやじるしキーでしたへ',
+                        en: 'down with the down arrow key',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: 'down arrow' },
+                            blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }],
+                        },
+                    ],
                 },
             ],
             code: 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n\nwhen_key_pressed("down arrow") do\n  self.y += -10\nend\n',
@@ -1001,12 +1183,45 @@ const blocksLesson1 = defineLesson({
                 { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l1-click-say', 2),
-            goal: [
-                { type: 'costumes', added: 1 },
+            // 「言う」は秒のあり・なし、見た目は「次のコスチュームにする」「コスチュームを〜にする」のどちらでもよい（文に無い）
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: ['looks_sayforsecs', 'looks_nextcostume'],
+                    words: {
+                        ja: '好きなコスチュームを足して',
+                        'ja-Hira': 'すきなコスチュームをたして',
+                        en: 'Add a costume you like',
+                    },
+                    goal: [COSTUME_ADDED],
+                },
+                {
+                    words: { ja: '押したら', 'ja-Hira': 'おしたら', en: 'when it is clicked' },
+                    goal: [{ type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「こんにちは！」と言って',
+                        'ja-Hira': '「こんにちは！」といって',
+                        en: 'say "Hello!"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenthisspriteclicked' },
+                            blocks: [{ opcode: SAY_OPCODES }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: '見た目がかわる', 'ja-Hira': 'みためがかわる', en: 'change its look' },
+                    // コスチュームが 1 つだけなら、ブロックが動いても見た目はかわらない
+                    goal: [
+                        COSTUME_ADDED,
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenthisspriteclicked' },
+                            blocks: [{ opcode: ['looks_nextcostume', 'looks_switchcostumeto'] }],
+                        },
+                    ],
                 },
             ],
             // セリフは課題の文言に合わせる（en の課題は "Hello!"）
@@ -1053,11 +1268,54 @@ const blocksLesson1 = defineLesson({
                 { target: HINT_TARGETS.KEYBOARD },
             ]),
             debug: debugTips('blocks-l1-repeat', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: '1', target: 'stage' },
-                    blocks: ['control_repeat', { opcode: 'looks_switchbackdropto', count: 6 }],
+                    words: {
+                        ja: '1 のキーを押したら',
+                        'ja-Hira': '1 のキーをおしたら',
+                        en: 'when the 1 key is pressed',
+                    },
+                    goal: [{ type: 'uses', trigger: { hat: 'event_whenkeypressed', key: '1' }, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「Canyon」という名前の背景',
+                        'ja-Hira': '「Canyon」というなまえのはいけい',
+                        en: '"Canyon"',
+                    },
+                    goal: [
+                        // 背景を 2 回足すと「Canyon2」になる。同じ絵なので通す
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '1' },
+                            blocks: [{ opcode: SWITCH_BACKDROP_OPCODES, args: { BACKDROP: /^Canyon\d*$/ } }],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '「Arctic」という名前の背景',
+                        'ja-Hira': '「Arctic」というなまえのはいけい',
+                        en: '"Arctic"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '1' },
+                            blocks: [{ opcode: SWITCH_BACKDROP_OPCODES, args: { BACKDROP: /^Arctic\d*$/ } }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: '3 回かわる', 'ja-Hira': '3 かいかわる', en: '3 times' },
+                    goal: [
+                        // 2 つの背景に 3 回ずつで、合わせて 6 回
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '1' },
+                            blocks: [{ opcode: SWITCH_BACKDROP_OPCODES, count: 6 }],
+                        },
+                    ],
                 },
             ],
             // ステージのプログラムなので、「プログラムを入れる」はステージに入れる
@@ -1077,6 +1335,40 @@ const CATCH_MOUSE = 'Mouse1';
 const CATCH_MOUSE_CODE = 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n';
 // 「にふれた」の相手はスプライト（マウスのポインターでも端でもない）
 const TOUCHING_SPRITE = /^(?!_mouse_$|_edge_$)/;
+// 足したスプライト（ネズミ）が、マウスのポインターについていき続ける。作り方は 3 通り: 「へ行く」・「へ向ける」と「動かす」・
+// 「x座標（y座標）を (マウスのx座標（y座標）) にする」
+const followsMouse = (...blocks) => [
+    {
+        type: 'uses',
+        trigger: { addedSprite: true },
+        blocks: blocks.map((block) => ({ ...block, count: KEEPS_RUNNING })),
+        together: true,
+    },
+];
+const ADDED_SPRITE_FOLLOWS_MOUSE = {
+    type: 'anyOf',
+    options: [
+        followsMouse({ opcode: 'motion_goto', args: { TO: '_mouse_' } }),
+        followsMouse({ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, { opcode: 'motion_movesteps' }),
+        followsMouse(
+            { opcode: 'sensing_mousex' },
+            { opcode: 'motion_setx' },
+            { opcode: 'sensing_mousey' },
+            { opcode: 'motion_sety' },
+        ),
+    ],
+};
+// ほかのスプライトにふれたあとで、それまで言っていない言葉を言った（言う文字は何でもよい）。始めに「まて！」などと
+// 言ってもよい。「言う」が「もし」の外にあり、ふれる前から言っているものは通さない
+const TOUCHED = whenTrue('sensing_touchingobject');
+const SAYS_AFTER_TOUCHING = {
+    type: 'uses',
+    blocks: [
+        { opcode: TOUCHED, args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
+        { opcode: SAY_OPCODES, args: { MESSAGE: /\S/ }, after: TOUCHED },
+    ],
+    together: true,
+};
 const CATCH_SAY = { ja: 'つかまえた！', 'ja-Hira': 'つかまえた！', en: 'Caught you!' };
 // locale ごとの言葉の表から、locale ごとの Ruby を作る
 const perLocale = (words, make) => Object.fromEntries(Object.entries(words).map(([locale, w]) => [locale, make(w)]));
@@ -1115,6 +1407,12 @@ const BROADCAST_WORDS = {
     'ja-Hira': { message: 'あいさつ', hi: 'やあ！' },
     en: { message: 'hello', hi: 'Hi!' },
 };
+// 3-2 の、押したら送る
+const CLICK_SENDS = {
+    type: 'uses',
+    trigger: CLICK_TRIGGER,
+    blocks: [{ opcode: ['event_broadcast', 'event_broadcastandwait'] }],
+};
 const SPEAK_WORDS = {
     ja: { words: 'ボタンが押されました' },
     'ja-Hira': { words: 'ボタンがおされました' },
@@ -1149,13 +1447,43 @@ const blocksLesson2 = defineLesson({
                 { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l2-chase', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
+                    words: {
+                        ja: '緑の旗を押したら',
+                        'ja-Hira': 'みどりのはたをおしたら',
+                        en: 'When the green flag is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: [] }],
                 },
-                { type: 'moved' },
+                {
+                    words: {
+                        ja: 'ネコがマウスのポインターを',
+                        'ja-Hira': 'ネコがマウスのポインターを',
+                        en: 'chase the mouse pointer',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: 'ずっと追いかける', 'ja-Hira': 'ずっとおいかける', en: 'forever' },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [
+                                { opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' }, count: KEEPS_RUNNING },
+                                { opcode: 'motion_movesteps', count: KEEPS_RUNNING },
+                            ],
+                        },
+                        { type: 'moved' },
+                    ],
+                },
             ],
             code: CHASE_CODE,
         },
@@ -1207,12 +1535,31 @@ const blocksLesson2 = defineLesson({
                 { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l1-if', 3),
-            // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った
-            goal: [
+            // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った（分けたスクリプトなら、言い分けた）
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: ['sensing_touchingobject', { opcode: 'looks_say', distinct: 'MESSAGE', count: 2 }],
+                    words: {
+                        ja: 'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」と言う',
+                        'ja-Hira':
+                            'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」という',
+                        en: 'say "That tickles!" when the mouse touches it,\nand "Touch me" when it does not',
+                    },
+                    goal: [
+                        // 何で始めるかは文に無いので、きっかけは問わない
+                        // スクリプトを 2 本に分けて、さわったときと、さわっていないときに言ってもよい
+                        eitherOf(
+                            [
+                                {
+                                    type: 'uses',
+                                    blocks: [
+                                        'sensing_touchingobject',
+                                        { opcode: SAY_OPCODES, distinct: 'MESSAGE', count: 2 },
+                                    ],
+                                },
+                            ],
+                            [{ type: 'splitSaid', check: 'sensing_touchingobject' }],
+                        ),
+                    ],
                 },
             ],
             quiz: challengeQuiz('blocks-l1-if', 1),
@@ -1281,20 +1628,39 @@ const blocksLesson2 = defineLesson({
             ]),
             debug: debugTips('blocks-l1-ask-answer', 3),
             // 秒数は 3.217 のような小数のまま言う（四捨五入は入れない）
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [
-                        'sensing_resettimer',
-                        'sensing_askandwait',
-                        'sensing_answer',
-                        'sensing_timer',
-                        { opcode: 'looks_sayforsecs', count: 2 },
-                    ],
-                    order: ['sensing_resettimer', 'sensing_askandwait'],
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when it is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
                 },
-                { type: 'said', equalsAnswer: true },
+                {
+                    words: { ja: '名前を聞いて', 'ja-Hira': 'なまえをきいて', en: 'ask your name' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: { ja: '答えた名前', 'ja-Hira': 'こたえたなまえ', en: 'say the name' },
+                    goal: [{ type: 'said', includesAnswer: true }],
+                },
+                {
+                    words: {
+                        ja: '答えるまでにかかった秒数を言う',
+                        'ja-Hira': 'こたえるまでにかかったびょうすうをいう',
+                        en: 'how many seconds you took to answer',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [
+                                'sensing_resettimer',
+                                'sensing_askandwait',
+                                'sensing_timer',
+                                { opcode: SAY_OPCODES },
+                            ],
+                            order: ['sensing_resettimer', 'sensing_askandwait', 'sensing_timer'],
+                        },
+                    ],
+                },
             ],
             quiz: challengeQuiz('blocks-l1-ask-answer', 0),
             // 秒数を先に、名前をあとに言う。名前を言う 2 秒が、答えるまでの秒数に入らないようにするため
@@ -1367,9 +1733,36 @@ const blocksLesson2 = defineLesson({
             debug: debugTips('blocks-l1-quiz', 1),
             // 比べ方は Scratch と同じなので、全角の「７」は 7 と等しくない（「ちがいます」の側に入る）
             // ja-Hira の課題は「せいかいです」、en の課題は "Correct" / "Wrong" と書くので、どれで言っても数える
-            goal: [
-                { type: 'said', text: /^(正解です|せいかいです|correct)$/i, answer: { eq: 7 } },
-                { type: 'said', text: /^(ちがいます|wrong)$/i, answer: { ne: 7 } },
+            taskParts: [
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when it is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: { ja: '「4＋3＝？」と聞いて', 'ja-Hira': '「4＋3＝？」ときいて', en: 'ask "4+3=?"' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: { ja: '7 なら「正解です」', 'ja-Hira': '7 なら「せいかいです」', en: '"Correct" for 7' },
+                    goal: [
+                        {
+                            type: 'said',
+                            trigger: CLICK_TRIGGER,
+                            text: /^(正解です|せいかいです|correct)$/i,
+                            answer: { eq: 7 },
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: 'ちがえば「ちがいます」と言う',
+                        'ja-Hira': 'ちがえば「ちがいます」という',
+                        en: '"Wrong" for anything else',
+                    },
+                    goal: [
+                        { type: 'said', trigger: CLICK_TRIGGER, text: /^(ちがいます|wrong)$/i, answer: { ne: 7 } },
+                    ],
+                },
             ],
             code: {
                 ja:
@@ -1428,9 +1821,32 @@ const blocksLesson3 = defineLesson({
             // `$回数` はステージの変数 =「変数を作る」の既定（すべてのスプライト用）と同じ
             // ja-Hira のヒントは「かいすう」、en は「count」という変数を作ろうと書く。locale を途中で
             // 変えた作品（ja で作って en で開く等）でも通るよう、判定はどの名前でもよい
-            goal: [
-                { type: 'variable', name: ['回数', 'かいすう', 'count'], value: { gte: 3 } },
-                { type: 'said', equalsVariable: ['回数', 'かいすう', 'count'] },
+            taskParts: [
+                {
+                    words: {
+                        ja: 'ネコを押した回数を数えて',
+                        'ja-Hira': 'ネコをおしたかいすうをかぞえて',
+                        en: 'Count how many times the cat is clicked',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [{ opcode: ['data_changevariableby', 'data_setvariableto'] }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: 'その数を言う', 'ja-Hira': 'そのかずをいう', en: 'make it say the number' },
+                    goal: [
+                        // 変数の名前は問わない
+                        { type: 'said', text: { gte: 1, matches: /^\d+$/ }, equalsAnyVariable: true },
+                    ],
+                },
+                {
+                    words: { ja: '3 回押してみよう', 'ja-Hira': '3 かいおしてみよう', en: 'Try clicking it 3 times' },
+                    goal: [{ type: 'said', text: { gte: 3, matches: /^\d+$/ }, equalsAnyVariable: true }],
+                },
             ],
             quiz: challengeQuiz('blocks-l1-count', 1),
             code: {
@@ -1474,13 +1890,37 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('blocks-l1-broadcast', 2),
-            goal: [
-                { type: 'sprites', min: 2 },
-                { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: ['event_broadcast'] },
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
-                    blocks: ['looks_sayforsecs'],
+                    words: { ja: 'ペンギンを足して', 'ja-Hira': 'ペンギンをたして', en: 'Add a penguin' },
+                    goal: [{ type: 'sprites', min: 2 }],
+                },
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when the cat is clicked' },
+                    // 押して始まればよい。足したスプライト（ペンギン）を押しただけのものは数えない（ネコを足し直した
+                    // 作品もあるので、送っていれば、どのスプライトでもよい）
+                    goal: [
+                        eitherOf(
+                            [{ type: 'uses', trigger: { ...CLICK_TRIGGER, addedSprite: false }, blocks: [] }],
+                            [CLICK_SENDS],
+                        ),
+                    ],
+                },
+                {
+                    words: {
+                        ja: 'ペンギンが「やあ！」と言う',
+                        'ja-Hira': 'ペンギンが「やあ！」という',
+                        en: 'make the penguin say "Hi!"',
+                    },
+                    // 押したときに送ったことも、ここで見る（送り忘れは、ペンギンが言わないことで分かる）
+                    goal: [
+                        CLICK_SENDS,
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
+                            blocks: [{ opcode: SAY_OPCODES }],
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('blocks-l1-broadcast', 2),
@@ -1543,18 +1983,45 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
             debug: debugTips('blocks-l3-catch', 2),
-            goal: [
-                { type: 'sprites', min: 2 },
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [
-                        { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
-                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
+                    words: { ja: 'ネズミを足して', 'ja-Hira': 'ネズミをたして', en: 'Add a mouse' },
+                    goal: [{ type: 'sprites', min: 2 }],
+                },
+                {
+                    words: {
+                        ja: 'ネズミがマウスのポインターについていく',
+                        'ja-Hira': 'ネズミがマウスのポインターについていく',
+                        en: 'follows the mouse pointer',
+                    },
+                    goal: [ADDED_SPRITE_FOLLOWS_MOUSE],
+                },
+                {
+                    words: {
+                        ja: 'ネコはネズミを追いかけて',
+                        'ja-Hira': 'ネコはネズミをおいかけて',
+                        en: 'chase the mouse',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            blocks: [
+                                { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
+                                'motion_movesteps',
+                            ],
+                            // 動いたのがネズミだけのものは数えない
+                            sameTarget: true,
+                        },
                     ],
                 },
-                // 言う文字は何でもよい
-                { type: 'said', text: /\S/ },
+                {
+                    words: {
+                        ja: 'つかまえたら「つかまえた！」と言う',
+                        'ja-Hira': 'つかまえたら「つかまえた！」という',
+                        en: 'say "Caught you!" when it catches it',
+                    },
+                    goal: [SAYS_AFTER_TOUCHING],
+                },
             ],
             // code はネコのプログラム。ネズミのプログラムは spriteCodes で入れる（いなければライブラリから足す）
             code: CATCH_CODE,
@@ -1595,12 +2062,26 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('blocks-l1-speak', 1),
-            goal: [
-                { type: 'extension', id: 'text2speech' },
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: ['text2speech_speakAndWait'],
+                    words: {
+                        ja: '拡張機能「音声合成」を足して',
+                        'ja-Hira': 'かくちょうきのう「おんせいごうせい」をたして',
+                        en: 'Add the "Text to Speech" extension',
+                    },
+                    goal: [{ type: 'extension', id: 'text2speech' }],
+                },
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when it is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「ボタンが押されました」としゃべる',
+                        'ja-Hira': '「ボタンがおされました」としゃべる',
+                        en: 'speak "The button was clicked"',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['text2speech_speakAndWait'] }],
                 },
             ],
             // 拡張機能を足す前に入れても、変換が音声合成を読み込む（target-applier）
@@ -1651,7 +2132,35 @@ const blocksLesson3 = defineLesson({
             debug: debugTips('blocks-l1-message-list', 3),
             // `$トーク` はステージのリスト =「リストを作る」の既定（すべてのスプライト用）と同じ。
             // en の課題はリスト "talk"・質問 "Message?" と書く（#1514）。判定はどちらのリストの名前でもよい
-            goal: [{ type: 'list', name: ['トーク', 'talk'], length: { gte: 3 }, itemsFromAnswers: true }],
+            taskParts: [
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'When the cat is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「メッセージは？」と聞いて',
+                        'ja-Hira': '「メッセージは？」ときいて',
+                        en: 'ask "Message?"',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: {
+                        ja: '答えをリスト「トーク」にためよう',
+                        'ja-Hira': 'こたえをリスト「トーク」にためよう',
+                        en: 'keep the answers in the list "talk"',
+                    },
+                    goal: [
+                        // リストの名前は問わない
+                        { type: 'list', length: { gte: 1 }, itemsFromAnswers: true },
+                    ],
+                },
+                {
+                    words: { ja: '3 つためてみよう', 'ja-Hira': '3 つためてみよう', en: 'Try keeping 3' },
+                    goal: [{ type: 'list', length: { gte: 3 }, itemsFromAnswers: true }],
+                },
+            ],
             quiz: challengeQuiz('blocks-l1-message-list', 1),
             code: {
                 ja:
@@ -1675,9 +2184,27 @@ const blocksLesson3 = defineLesson({
 // キャラクターの名前もカタカナのシマラビ）、en が `shimaraby_message`（英語の生徒に日本語を入力させない）。
 // 判定はどの locale の名前でも通す（locale をまたいだ作品のため）
 const CHAT_START = { sprites: ['Shimaraby'] };
-const CHAT_MESSAGE_VARIABLE = ['シマラビのメッセージ', 'shimaraby_message'];
 // 「聞いて待つ」の質問（ja-Hira は漢字を使わない）
 const CHAT_ASK = { ja: 'メッセージを入力', 'ja-Hira': 'メッセージを にゅうりょく', en: 'Enter a message' };
+// 課題の文の言葉（taskParts）のうち、3-1 と 4-1 で同じもの
+const CHAT_ASK_WORDS = {
+    ja: 'シマラビが「メッセージを入力」と聞き',
+    'ja-Hira': 'シマラビが「メッセージを にゅうりょく」ときき',
+    en: 'Shimaraby asks "Enter a message"',
+};
+const CHAT_SET_WORDS = {
+    ja: '答えを変数「シマラビのメッセージ」に入れて',
+    'ja-Hira': 'こたえを へんすう「シマラビのメッセージ」にいれて',
+    en: 'puts the answer into the variable "shimaraby_message"',
+};
+// 旗のスクリプトで聞いた答えを変数に入れ、それを言った（taskParts の条件）。1 台の中で使う変数なので、名前は問わない
+const SETS_AFTER_ASKING = asksThenSets(FLAG_TRIGGER, { blocks: ['data_setvariableto'] });
+const ANSWER_IN_VARIABLE = { type: 'variable', fromAnswer: true };
+const SAYS_ANSWER_IN_VARIABLE = { type: 'said', equalsAnswer: true, equalsAnyVariable: true };
+// 1-4 の終わりの言葉と、そのほかの言葉
+const CHAT_END = /^(おわり|end)$/i;
+const NOT_CHAT_END = /^(?!(おわり|end)$)/i;
+const LOOP_OPCODES = ['control_repeat_until', 'control_while', 'control_forever'];
 // locale ごとの Ruby を、名前（変数・質問・セリフ）の差しかえで作る
 const CHAT_WORDS = {
     // hello は「言う」の、パレットの初期値（置いたばかりのブロックの絵）
@@ -1808,15 +2335,62 @@ const chatLesson1 = defineLesson({
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('chat-l1-sequence', 1),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: ['sensing_askandwait', 'data_setvariableto', 'looks_sayforsecs'],
-                    order: ['sensing_askandwait', 'data_setvariableto', 'looks_sayforsecs'],
+                    words: {
+                        ja: '緑の旗を押したら',
+                        'ja-Hira': 'みどりのはたをおしたら',
+                        en: 'When the Green Flag is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: [] }],
                 },
-                // 決めた名前の変数（答えを入れたもの）を言った
-                { type: 'said', equalsAnswer: true, equalsVariable: CHAT_MESSAGE_VARIABLE },
+                {
+                    words: {
+                        ja: '「メッセージを入力」と聞き',
+                        'ja-Hira': '「メッセージを にゅうりょく」ときき',
+                        en: 'ask "Enter a message"',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: {
+                        ja: '入力した文字を変数「シマラビのメッセージ」に入れて',
+                        'ja-Hira': 'にゅうりょくしたもじを へんすう「シマラビのメッセージ」にいれて',
+                        en: 'put what was typed into the variable "shimaraby_message"',
+                    },
+                    goal: [SETS_AFTER_ASKING, ANSWER_IN_VARIABLE],
+                },
+                {
+                    words: {
+                        ja: 'その変数を 2 秒言う',
+                        'ja-Hira': 'そのへんすうを 2 びょう いう',
+                        en: 'say that variable for 2 seconds',
+                    },
+                    goal: [
+                        // 始めに変数を 0 にしたり、先に「こんにちは」と言ったりしてもよい。そのときは、変数に入れた
+                        // あとに言ったことまで見る
+                        eitherOf(
+                            [
+                                {
+                                    type: 'uses',
+                                    trigger: FLAG_TRIGGER,
+                                    blocks: [{ opcode: SAY_OPCODES }],
+                                    order: ['sensing_askandwait', 'data_setvariableto', SAY_OPCODES],
+                                },
+                                SAYS_ANSWER_IN_VARIABLE,
+                            ],
+                            [
+                                afterAnswer(FLAG_TRIGGER, 'data_setvariableto', SAY_OPCODES),
+                                {
+                                    ...SAYS_ANSWER_IN_VARIABLE,
+                                    trigger: FLAG_TRIGGER,
+                                    sequence: ['sensing_answer', 'data_setvariableto'],
+                                    sequenceFrom: 'sensing_askandwait',
+                                },
+                            ],
+                        ),
+                    ],
+                },
             ],
             quiz: challengeQuiz('chat-l1-sequence', 1),
             code: chatCode(
@@ -1861,13 +2435,50 @@ const chatLesson1 = defineLesson({
             // 「聞いて待つ」が 3 回動いた = 最初の 1 回 + くり返しの中で 2 回（2 回以上入力した）。
             // 「(変数) と聞いて待つ」の質問は吹き出し（SAY）に出るので、答えを入れた変数を質問にしたことを said で見る
             // （作っただけの変数は 0 なので、変数の値だけを見ると変数に入れないプログラムでも通ってしまう）
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: ['control_forever', 'data_setvariableto', { opcode: 'sensing_askandwait', count: 3 }],
+                    words: {
+                        ja: '緑の旗を押したら',
+                        'ja-Hira': 'みどりのはたをおしたら',
+                        en: 'When the Green Flag is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: [] }],
                 },
-                { type: 'said', equalsAnswer: true, equalsVariable: CHAT_MESSAGE_VARIABLE },
+                {
+                    words: {
+                        ja: '「メッセージを入力」と聞く',
+                        'ja-Hira': '「メッセージを にゅうりょく」ときく',
+                        en: 'ask "Enter a message"',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: {
+                        ja: '変数「シマラビのメッセージ」を (答え) にして',
+                        'ja-Hira': 'へんすう「シマラビのメッセージ」を (こたえ) にして',
+                        en: 'set the variable shimaraby_message to (answer)',
+                    },
+                    goal: [SETS_AFTER_ASKING, ANSWER_IN_VARIABLE],
+                },
+                {
+                    words: {
+                        ja: '(シマラビのメッセージ) と聞いて待つ',
+                        'ja-Hira': '(シマラビのメッセージ) と きいてまつ',
+                        en: 'ask (shimaraby_message) and wait',
+                    },
+                    // 「聞いて待つ」の質問は、吹き出しに出る
+                    goal: [SAYS_ANSWER_IN_VARIABLE],
+                },
+                {
+                    words: { ja: 'をくり返そう', 'ja-Hira': 'をくりかえそう', en: 'forever repeat' },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: ['control_forever', { opcode: 'sensing_askandwait', count: 3 }],
+                        },
+                    ],
+                },
             ],
             quiz: challengeQuiz('chat-l1-repeat', 2),
             code: chatCode(
@@ -1927,10 +2538,52 @@ const chatLesson1 = defineLesson({
             debug: debugTips('chat-l1-branch', 1),
             // 何も入れずに試すのと、何か入れて試すのの両方（2 回試す）。分岐で言い分けたことを見るため、
             // 「何か書いてね」は答えが空のとき、答えは変数に入れて言ったとき、旗のスクリプトで「もし〜なら でなければ」が動いた
-            goal: [
-                { type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: ['control_if_else'] },
-                { type: 'said', text: /^(何か書いてね|なにか かいてね|write something)/i, answer: '' },
-                { type: 'said', equalsAnswer: true, equalsVariable: CHAT_MESSAGE_VARIABLE },
+            taskParts: [
+                {
+                    words: {
+                        ja: '緑の旗を押したら',
+                        'ja-Hira': 'みどりのはたをおしたら',
+                        en: 'When the Green Flag is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「メッセージを入力」と聞いて',
+                        'ja-Hira': '「メッセージを にゅうりょく」ときいて',
+                        en: 'ask "Enter a message"',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: {
+                        ja: '何も入力しなかったら「何か書いてね」と言い',
+                        'ja-Hira': 'なにも にゅうりょくしなかったら「なにか かいてね」といい',
+                        en: 'If nothing was typed, say "Write something"',
+                    },
+                    goal: [
+                        branches(FLAG_TRIGGER),
+                        { type: 'said', text: /^(何か書いてね|なにか かいてね|write something)/i, answer: '' },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '書いたら変数「シマラビのメッセージ」に入れて',
+                        'ja-Hira': 'かいたら へんすう「シマラビのメッセージ」にいれて',
+                        en: 'otherwise put it into the variable "shimaraby_message"',
+                    },
+                    // 書いたあとで空も試すと、変数が空になる作り方もある。言えていれば、入れたことも分かっている
+                    goal: [
+                        {
+                            type: 'anyOf',
+                            options: [[SETS_AFTER_ASKING, ANSWER_IN_VARIABLE], [SAYS_ANSWER_IN_VARIABLE]],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: '2 秒言う', 'ja-Hira': '2 びょう いう', en: 'say it for 2 seconds' },
+                    goal: [SAYS_ANSWER_IN_VARIABLE],
+                },
             ],
             quiz: challengeQuiz('chat-l1-branch', 0),
             code: chatCode(
@@ -1964,20 +2617,41 @@ const chatLesson1 = defineLesson({
                     { opcode: 'looks_say', inputs: { MESSAGE: { ja: 'またね', 'ja-Hira': 'またね', en: 'Bye!' } } },
                 ],
             },
-            // 「聞いて待つ」が 2 回動いた（くり返しの前の 1 回 + くり返しの中で 1 回 = 「おわり」の前に 1 回以上
-            // 入力して、くり返しを通った）あと「またね」と言った
-            goal: [
+            taskParts: [
+                // 何で始めるかは文に無いので、きっかけは問わない
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    // 「またね」は「言う」ブロックで言った（入力した「またね」を「答えと 1 秒言う」で言っても通さない）
-                    blocks: [
-                        'control_repeat_until',
-                        { opcode: 'sensing_askandwait', count: 2 },
-                        { opcode: 'looks_say', args: { MESSAGE: /^(またね|bye)/i } },
+                    words: {
+                        ja: '「おわり」と入力するまで',
+                        'ja-Hira': '「おわり」と にゅうりょくするまで',
+                        en: 'until "end" is typed',
+                    },
+                    goal: [{ type: 'answered', value: CHAT_END }],
+                },
+                {
+                    words: {
+                        ja: '聞いて言うをくり返し',
+                        'ja-Hira': 'きいて いうを くりかえし',
+                        en: 'repeats asking and saying',
+                    },
+                    goal: [
+                        // 「聞いて待つ」が 2 回 = くり返しの前の 1 回と、くり返しの中の 1 回
+                        {
+                            type: 'uses',
+                            blocks: [{ opcode: LOOP_OPCODES }, { opcode: 'sensing_askandwait', count: 2 }],
+                        },
+                        // くり返しの中で言った（前に 1 回だけ言う・終わってから「おわり」と言うプログラムを通さない）
+                        { type: 'said', equalsAnswer: true, answer: NOT_CHAT_END, after: LOOP_OPCODES },
                     ],
                 },
-                { type: 'said', text: /^(またね|bye)/i },
+                {
+                    words: {
+                        ja: '最後に「またね」と言う',
+                        'ja-Hira': 'さいごに「またね」という',
+                        en: 'says "Bye!" at the end',
+                    },
+                    // 「おわり」と答えたあとに言った（入力した「またね」を「答えと 1 秒言う」で言っても通さない）
+                    goal: [{ type: 'said', text: /^(またね|bye)/i, answer: CHAT_END }],
+                },
             ],
             quiz: challengeQuiz('chat-l1-read-diagram', 1),
             code: chatCode(
@@ -2028,10 +2702,11 @@ const chatL2Code = (make) =>
 // locale ごとの文字（パレットの初期値）
 const chatL2Text = (key) =>
     Object.fromEntries(Object.entries(CHAT_L2_WORDS).map(([locale, words]) => [locale, words[key]]));
-const CHAT_KUJI_VARIABLE = ['くじ', 'fortune'];
-const CHAT_TE_VARIABLE = ['手', 'て', 'hand'];
 // タイマーで知らせる秒数。本当に使いすぎを知らせるなら 600 秒（10 分）だが、授業で試せるように 10 秒にする
 const CHAT_TIMER_SECS = 10;
+
+// 2-2 の、時間がたったときの言葉
+const CHAT_TIME_UP = /^(10秒たったよ|10びょう たったよ|10 seconds)/i;
 
 const chatLesson2 = defineLesson({
     id: 'chat-l2',
@@ -2084,25 +2759,49 @@ const chatLesson2 = defineLesson({
             // 乱数を「くじ」に入れて、分岐で言い分けた: 大吉は「くじ」が 1 のとき、小吉は 1 でないときに言った
             // （分岐を使わずに両方を言うプログラムは通らない。くじを見ずに別の乱数で分けるプログラムは、乱数の出方しだいで
             // 何回か押すうちに通ることがある。判定は動いた結果を見るので、そこまでは見分けない）
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [
-                        { opcode: 'operator_random', args: { FROM: 1, TO: 3 } },
-                        'data_setvariableto',
-                        'control_if_else',
+                    words: {
+                        ja: 'シマラビを押したら',
+                        'ja-Hira': 'シマラビをおしたら',
+                        en: 'When Shimaraby is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '1 から 3 の乱数を変数「くじ」に入れて',
+                        'ja-Hira': '1 から 3 の らんすうを へんすう「くじ」にいれて',
+                        en: 'put a random number from 1 to 3 into the variable "fortune"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [{ opcode: 'operator_random', args: { FROM: 1, TO: 3 } }, 'data_setvariableto'],
+                            sequence: ['operator_random', 'data_setvariableto'],
+                        },
+                    ],
+                },
+                // 変数の名前は問わない（言ったスクリプトが値を入れた変数を見る）
+                {
+                    words: {
+                        ja: 'くじが 1 なら「大吉」',
+                        'ja-Hira': 'くじが 1 なら「だいきち」',
+                        en: 'If fortune is 1, say "Great luck"',
+                    },
+                    goal: [
+                        branches(CLICK_TRIGGER),
+                        { type: 'said', text: /^(大吉|だいきち|great)/i, variable: { value: 1 } },
                     ],
                 },
                 {
-                    type: 'said',
-                    text: /^(大吉|だいきち|great)/i,
-                    variable: { name: CHAT_KUJI_VARIABLE, value: 1 },
-                },
-                {
-                    type: 'said',
-                    text: /^(小吉|しょうきち|small)/i,
-                    variable: { name: CHAT_KUJI_VARIABLE, value: { ne: 1 } },
+                    words: {
+                        ja: 'それ以外は「小吉」',
+                        'ja-Hira': 'それいがいは「しょうきち」',
+                        en: 'otherwise say "Small luck"',
+                    },
+                    goal: [{ type: 'said', text: /^(小吉|しょうきち|small)/i, variable: { value: { ne: 1 } } }],
                 },
             ],
             quiz: challengeQuiz('chat-l2-omikuji', 0),
@@ -2142,26 +2841,83 @@ const chatLesson2 = defineLesson({
             debug: debugTips('chat-l2-timer', 1),
             // リセット → 待つ → 言う の順に動き、待つの条件が「(タイマー) > 10」（本当の 600 でもよい）だった。
             // 同じスレッドの「言う」は待つが終わってから動くので、order で「待ったあとに言った」ことになる
-            // （order は、それぞれのブロックが最初に動いた順だけを見る）。「> 0」「> 1」のように早く終わる条件、
+            // （order は、それぞれのブロックが最初に動いた順だけを見る。先にほかのことを言ったときは sequence で見る）。「> 0」「> 1」のように早く終わる条件、
             // 待つ前に言うプログラムは通らない。右は数に限る（「10秒」のような文字だと Scratch は文字として比べ、
             // 2 秒ほどで成り立ってしまう）。左の値（タイマー）は毎回ちがい、記録する引数の種類に上限があるので
             // （goal.js の MAX_ARGS_SEEN）条件にしない
-            goal: [
+            // 10 秒待つ課題なので、待っているあいだに［どこがまだ？］を出さない
+            notYetSeconds: 15,
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [
-                        'sensing_resettimer',
-                        'control_wait_until',
-                        'sensing_timer',
+                    words: {
+                        ja: '緑の旗を押したらタイマーをリセットして',
+                        'ja-Hira': 'みどりのはたをおしたら タイマーをリセットして',
+                        en: 'When the Green Flag is clicked, reset the timer',
+                    },
+                    goal: [
                         {
-                            opcode: 'operator_gt',
-                            args: { OPERAND2: { gte: CHAT_TIMER_SECS, matches: /^\s*\d+(\.\d+)?\s*$/ } },
+                            type: 'uses',
+                            trigger: { hat: 'event_whenflagclicked' },
+                            blocks: ['sensing_resettimer'],
                         },
                     ],
-                    order: ['sensing_resettimer', 'control_wait_until', 'looks_say'],
                 },
-                { type: 'said', text: /^(10秒たったよ|10びょう たったよ|10 seconds)/i },
+                {
+                    words: {
+                        ja: 'タイマーが 10 より大きくなるまで待ってから',
+                        'ja-Hira': 'タイマーが 10 より おおきくなるまで まってから',
+                        en: 'wait until the timer is greater than 10',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenflagclicked' },
+                            blocks: [
+                                'control_wait_until',
+                                'sensing_timer',
+                                {
+                                    opcode: 'operator_gt',
+                                    args: { OPERAND2: { gte: CHAT_TIMER_SECS, matches: /^\s*\d+(\.\d+)?\s*$/ } },
+                                },
+                            ],
+                            order: ['sensing_resettimer', 'control_wait_until'],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '「10秒たったよ」と言う',
+                        'ja-Hira': '「10びょう たったよ」と いう',
+                        en: 'say "10 seconds passed"',
+                    },
+                    goal: [
+                        // 待つ前に「はじめるよ」などと言ってもよい。そのときは、待ったあとにこの言葉を言ったことまで見る
+                        eitherOf(
+                            [
+                                {
+                                    type: 'uses',
+                                    trigger: { hat: 'event_whenflagclicked' },
+                                    blocks: [{ opcode: SAY_OPCODES }],
+                                    order: ['sensing_resettimer', 'control_wait_until', SAY_OPCODES],
+                                },
+                                { type: 'said', text: CHAT_TIME_UP },
+                            ],
+                            [
+                                {
+                                    type: 'uses',
+                                    trigger: { hat: 'event_whenflagclicked' },
+                                    blocks: [{ opcode: SAY_OPCODES }],
+                                    order: ['sensing_resettimer', 'control_wait_until'],
+                                    sequence: [
+                                        'control_wait_until',
+                                        { opcode: SAY_OPCODES, args: { MESSAGE: CHAT_TIME_UP } },
+                                    ],
+                                    together: true,
+                                },
+                            ],
+                        ),
+                    ],
+                },
             ],
             quiz: challengeQuiz('chat-l2-timer', 0),
             code: chatL2Code(
@@ -2223,26 +2979,58 @@ const chatLesson2 = defineLesson({
             // 乱数を「手」に入れて、答えと比べて言い分けた: あいこは「手」と答えが同じとき、勝負ありはちがうときに
             // 言った（分岐を使わずに両方を言うプログラムは通らない。答えを決まった数と比べるプログラムは、乱数の出方しだいで
             // 何回か試すうちに通ることがある。判定は動いた結果を見るので、そこまでは見分けない）
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [
-                        { opcode: 'operator_random', args: { FROM: 0, TO: 2 } },
-                        'sensing_askandwait',
-                        'data_setvariableto',
-                        'control_if_else',
+                    words: {
+                        ja: 'シマラビを押したら',
+                        'ja-Hira': 'シマラビをおしたら',
+                        en: 'When Shimaraby is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「0:グー 1:チョキ 2:パー」と聞こう',
+                        'ja-Hira': '「0:グー 1:チョキ 2:パー」と きこう',
+                        en: 'ask "0:rock 1:scissors 2:paper"',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: {
+                        ja: 'コンピューターの手を 0 から 2 の乱数で決めて変数「手」に入れ',
+                        'ja-Hira': 'コンピューターの てを 0 から 2 の らんすうで きめて へんすう「て」にいれ',
+                        en: 'Pick the computer\'s hand with a random number from 0 to 2 and put it into the variable "hand"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [{ opcode: 'operator_random', args: { FROM: 0, TO: 2 } }, 'data_setvariableto'],
+                            sequence: ['operator_random', 'data_setvariableto'],
+                        },
                     ],
                 },
                 {
-                    type: 'said',
-                    text: /^(あいこ|tie)/i,
-                    variable: { name: CHAT_TE_VARIABLE, equalsAnswer: true },
+                    words: {
+                        ja: '答えと手が同じなら「あいこ」',
+                        'ja-Hira': 'こたえと てが おなじなら「あいこ」',
+                        en: 'If the answer and hand are the same, say "Tie"',
+                    },
+                    goal: [
+                        branches(CLICK_TRIGGER),
+                        { type: 'said', text: /^(あいこ|tie)/i, variable: { equalsAnswer: true } },
+                    ],
                 },
                 {
-                    type: 'said',
-                    text: /^(勝負あり|しょうぶあり|no tie)/i,
-                    variable: { name: CHAT_TE_VARIABLE, equalsAnswer: false },
+                    words: {
+                        ja: 'ちがえば「勝負あり」',
+                        'ja-Hira': 'ちがえば「しょうぶあり」',
+                        en: 'if not, say "No tie"',
+                    },
+                    goal: [
+                        { type: 'said', text: /^(勝負あり|しょうぶあり|no tie)/i, variable: { equalsAnswer: false } },
+                    ],
                 },
             ],
             quiz: challengeQuiz('chat-l2-janken', 1),
@@ -2321,8 +3109,6 @@ const CHAT_WAVE_MESSAGE = ['てをふる', 'wave'];
 const messageMatcher = (names) => new RegExp(`^(${names.join('|')})$`, 'i');
 // 気分の変数（シマラビの役・シマネコの役のどちらの名前も、どの locale の名前も）
 const CHAT_MOOD_VARIABLE = ['シマラビのきぶん', 'シマネコのきぶん', 'shimaraby_mood', 'shimacat_mood'];
-// 3-1 の変数（受け取った側が読む）の名前
-const CHAT_MESSAGE_NAME = new RegExp(`^(${CHAT_MESSAGE_VARIABLE.join('|')})$`);
 // 合図を送るブロック（「送る」「送って待つ」「値つきで送る」のどれで送ってもよい）
 const CHAT_SEND_OPCODES = ['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue'];
 const CHAT_MOOD_NAME = new RegExp(`^(${CHAT_MOOD_VARIABLE.join('|')})$`);
@@ -2407,26 +3193,77 @@ const chatLesson3 = defineLesson({
             debug: debugTips('chat-l3-local-message', 2),
             // シマラビの旗のスクリプトで 聞く → 変数に入れる → 送る の順に動き、ほかのスプライト（シマネコ）が受け取った
             // スクリプトで、答えを入れた変数を言った（said の trigger で「受け取ったスクリプトで言った」ことを見る。
-            // シマラビが自分で言うだけ・受け取った側が別のことを言うプログラムは通らない）
-            goal: [
-                { type: 'sprites', min: 2 },
+            // シマラビが自分で言うだけ・受け取った側が別のことを言うプログラムは通らない）。1 台の中で送るので、変数の
+            // 名前がちがっても正しく動く。名前と「言う」の秒数は見ない
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: ['sensing_askandwait', 'data_setvariableto', 'event_broadcast'],
-                    order: ['sensing_askandwait', 'data_setvariableto', 'event_broadcast'],
+                    words: {
+                        ja: 'ライブラリからシマネコを足そう',
+                        'ja-Hira': 'ライブラリから シマネコを たそう',
+                        en: 'Add Shimacat from the library',
+                    },
+                    goal: [{ type: 'sprites', min: 2 }],
                 },
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
-                    // 受け取ったスクリプトで変数を読んで言った（(答え) を言うだけでは通さない）
-                    blocks: ['looks_sayforsecs', { opcode: 'data_variable', args: { VARIABLE: CHAT_MESSAGE_NAME } }],
+                    words: CHAT_ASK_WORDS,
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenflagclicked' },
+                            blocks: ['sensing_askandwait'],
+                        },
+                    ],
                 },
                 {
-                    type: 'said',
-                    trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
-                    equalsAnswer: true,
-                    equalsVariable: CHAT_MESSAGE_VARIABLE,
+                    words: CHAT_SET_WORDS,
+                    goal: [SETS_AFTER_ASKING, { type: 'variable', fromAnswer: true }],
+                },
+                {
+                    words: {
+                        ja: 'メッセージ「シマラビのメッセージ」を送る',
+                        'ja-Hira': 'メッセージ「シマラビのメッセージ」をおくる',
+                        en: 'broadcasts the message "shimaraby_message"',
+                    },
+                    goal: [
+                        asksThenSets(FLAG_TRIGGER, {
+                            blocks: [{ opcode: CHAT_SEND_OPCODES }],
+                            then: [CHAT_SEND_OPCODES],
+                        }),
+                    ],
+                },
+                {
+                    words: {
+                        ja: 'シマネコは、そのメッセージを受け取ったら',
+                        'ja-Hira': 'シマネコは、そのメッセージを うけとったら',
+                        en: 'When Shimacat receives that message',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
+                            blocks: [],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '変数「シマラビのメッセージ」を 3 秒言う',
+                        'ja-Hira': 'へんすう「シマラビのメッセージ」を 3 びょう いう',
+                        en: 'it says the variable "shimaraby_message" for 3 seconds',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
+                            // 受け取ったスクリプトで変数を読んで言った（(答え) を言うだけでは通さない）
+                            blocks: [{ opcode: SAY_OPCODES }, 'data_variable'],
+                        },
+                        {
+                            type: 'said',
+                            trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
+                            equalsAnswer: true,
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('chat-l3-local-message', 0),
@@ -2496,19 +3333,70 @@ const chatLesson3 = defineLesson({
             // メッシュを読み込み、スペースキーのスクリプトで「手をふる」を送り、「手をふる」を受け取ったスクリプトで言った。
             // 自分の送ったメッセージも自分に届くので、ひとりでも「できた」になる。メッシュで届いた合図は送り手を記録しない
             // ので sentBy は使わない（docs/lessons/README.md の「メッシュの練習相手」）
-            goal: [
-                { type: 'extension', id: 'meshV2' },
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'space' },
-                    blocks: [
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: messageMatcher(CHAT_WAVE_MESSAGE) } },
+                    words: {
+                        ja: '拡張機能「メッシュ」を足そう',
+                        'ja-Hira': 'かくちょうきのう「メッシュ」を たそう',
+                        en: 'Add the extension "Mesh"',
+                    },
+                    goal: [{ type: 'extension', id: 'meshV2' }],
+                },
+                {
+                    words: {
+                        ja: 'スペースキーを押したら',
+                        'ja-Hira': 'スペースキーを おしたら',
+                        en: 'When the space key is pressed',
+                    },
+                    goal: [{ type: 'uses', trigger: { hat: 'event_whenkeypressed', key: 'space' }, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: 'メッセージ「てをふる」を送る',
+                        'ja-Hira': 'メッセージ「てをふる」を おくる',
+                        en: 'broadcasts the message "wave"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: 'space' },
+                            blocks: [
+                                {
+                                    opcode: CHAT_SEND_OPCODES,
+                                    args: { BROADCAST_OPTION: messageMatcher(CHAT_WAVE_MESSAGE) },
+                                },
+                            ],
+                        },
+                    ],
+                },
+                // 自分の送ったメッセージも自分に届くので、相手を待たなくても進む
+                {
+                    words: {
+                        ja: '「てをふる」を受け取ったら',
+                        'ja-Hira': '「てをふる」を うけとったら',
+                        en: 'When Shimacat receives "wave"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_WAVE_MESSAGE },
+                            blocks: [],
+                        },
                     ],
                 },
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_WAVE_MESSAGE },
-                    blocks: ['looks_sayforsecs'],
+                    words: {
+                        ja: '「やあ！」と 2 秒言う',
+                        'ja-Hira': '「やあ！」と 2 びょう いう',
+                        en: 'it says "Hi!" for 2 seconds',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_WAVE_MESSAGE },
+                            blocks: [{ opcode: SAY_OPCODES }],
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('chat-l3-mesh-signal', 2),
@@ -2593,27 +3481,75 @@ const chatLesson3 = defineLesson({
             // 1 のキーで気分の変数を「うれしい」、2 のキーで「ねむい」にし（ステージの変数 = メッシュで共有される変数）、
             // 押したスクリプトで気分のセンサーの値を読んで、届いた気分を言った（センサーに値が届いていないと何も言わない
             // ので、相手が気分を変えてから押したことになる）。作っただけの変数（0）では通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: '1' },
-                    blocks: [{ opcode: 'data_setvariableto', args: { VARIABLE: CHAT_MOOD_NAME, VALUE: CHAT_HAPPY } }],
-                },
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: '2' },
-                    blocks: [
-                        { opcode: 'data_setvariableto', args: { VARIABLE: CHAT_MOOD_NAME, VALUE: CHAT_SLEEPY } },
+                    words: {
+                        ja: '1 のキーで変数「シマラビのきぶん」を「うれしい」',
+                        'ja-Hira': '1 のキーで へんすう「シマラビのきぶん」を「うれしい」',
+                        en: 'With the 1 key, set the variable "shimaraby_mood" to "happy"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '1' },
+                            blocks: [
+                                {
+                                    opcode: 'data_setvariableto',
+                                    args: { VARIABLE: CHAT_MOOD_NAME, VALUE: CHAT_HAPPY },
+                                },
+                            ],
+                        },
+                        // すべてのスプライト用の変数だけが、相手に届く
+                        { type: 'variable', name: CHAT_MOOD_VARIABLE, target: 'stage', value: CHAT_MOOD },
                     ],
                 },
-                { type: 'variable', name: CHAT_MOOD_VARIABLE, target: 'stage', value: CHAT_MOOD },
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [{ opcode: 'meshV2_getSensorValue', args: { NAME: CHAT_MOOD_NAME } }, 'looks_sayforsecs'],
+                    words: {
+                        ja: '2 のキーで「ねむい」',
+                        'ja-Hira': '2 のキーで「ねむい」',
+                        en: 'with the 2 key to "sleepy"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '2' },
+                            blocks: [
+                                {
+                                    opcode: 'data_setvariableto',
+                                    args: { VARIABLE: CHAT_MOOD_NAME, VALUE: CHAT_SLEEPY },
+                                },
+                            ],
+                        },
+                    ],
                 },
-                // 言ったのは、ほかのノード（練習相手・ペアの相手）から届いた値（自分の気分のセンサーの値では通さない）
-                { type: 'said', trigger: { hat: 'event_whenthisspriteclicked' }, text: CHAT_MOOD, remoteValue: true },
+                {
+                    words: {
+                        ja: 'シマネコを押したら',
+                        'ja-Hira': 'シマネコを おしたら',
+                        en: 'When Shimacat is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: 'シマネコの気分（「シマネコのきぶん」のセンサーの値）を 2 秒言う',
+                        'ja-Hira': 'シマネコの きぶん（「シマネコのきぶん」の センサーの あたい）を 2 びょう いう',
+                        en: 'it says the mood of Shimacat (the sensor value of "shimacat_mood") for 2 seconds',
+                    },
+                    waitsForPartner: true,
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [
+                                { opcode: 'meshV2_getSensorValue', args: { NAME: CHAT_MOOD_NAME } },
+                                { opcode: SAY_OPCODES },
+                            ],
+                        },
+                        // 言ったのは、ほかのノード（練習相手・ペアの相手）から届いた値（自分の気分のセンサーの値では通さない）
+                        { type: 'said', trigger: CLICK_TRIGGER, text: CHAT_MOOD, remoteValue: true },
+                    ],
+                },
             ],
             quiz: challengeQuiz('chat-l3-mesh-variable', 1),
             code: chatL3Code(
@@ -2791,15 +3727,22 @@ const CHAT_NAME_VARIABLE = ['なまえ', '名前', 'name'];
 const CHAT_NAME_VARIABLE_NAME = new RegExp(`^(${CHAT_NAME_VARIABLE.join('|')})$`);
 const CHAT_TO_VARIABLE = ['あてさき', 'あて先', 'to'];
 const CHAT_TO_VARIABLE_NAME = new RegExp(`^(${CHAT_TO_VARIABLE.join('|')})$`);
-const CHAT_SAY_OPCODES = ['looks_say', 'looks_sayforsecs'];
-// 「メッセージを入力」「〜にする」「送る」（自分のメッセージの名前で）
-const chatL4SendBlocks = (count) => [
-    { opcode: 'sensing_askandwait', count },
-    { opcode: 'data_setvariableto', args: { VARIABLE: CHAT_PAIR_MESSAGE_NAME }, count },
-    { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_PAIR_MESSAGE_NAME }, count },
-];
+// 「〜にする」「送る」（自分のメッセージの名前で）
+const chatL4SetBlock = (count) => ({
+    opcode: 'data_setvariableto',
+    args: { VARIABLE: CHAT_PAIR_MESSAGE_NAME },
+    count,
+});
+const chatL4SendBlock = (count) => ({
+    opcode: CHAT_SEND_OPCODES,
+    args: { BROADCAST_OPTION: CHAT_PAIR_MESSAGE_NAME },
+    count,
+});
 // 自分のメッセージの変数が、すべてのスプライト用（メッシュで共有される）で、入力した答えが入っている
 const CHAT_L4_SENT_ANSWER = { type: 'variable', name: CHAT_PAIR_MESSAGE, target: 'stage', fromAnswer: true };
+// 相手（シマネコの役）のメッセージを受け取ったスクリプト。この作品のスクリプトが送った合図では動いたことにしない
+// （`sentBy: 'remote'`。受け取る ▼ を自分のメッセージにしたプログラム・自分で相手の名前を送るプログラムを通さない）
+const fromPartner = (names) => ({ hat: 'event_whenbroadcastreceived', message: names, sentBy: 'remote' });
 // 4-1〜4-3 の練習相手: ボタンでシマネコのメッセージを変えて送り、シマラビのメッセージを受け取ったら「とどいたよ」を返す
 const chatL4PairPartner = () => ({
     name: chatL4Text('partner'),
@@ -2865,14 +3808,46 @@ const chatLesson4 = defineLesson({
             // 旗のスクリプトで 聞く → 変数に入れる → 送る の順に動き（変数とメッセージは自分のメッセージの名前）、
             // その変数がすべてのスプライト用（メッシュで共有される）で、入力した答えが入っている。作っただけの変数（0）・
             // 決まった文字を入れた変数・このスプライトのみの変数では通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: chatL4SendBlocks(1),
-                    order: ['sensing_askandwait', 'data_setvariableto', 'event_broadcast'],
+                    words: {
+                        ja: '緑の旗を押したら',
+                        'ja-Hira': 'みどりのはたを おしたら',
+                        en: 'When the Green Flag is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: [] }],
                 },
-                CHAT_L4_SENT_ANSWER,
+                {
+                    words: CHAT_ASK_WORDS,
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenflagclicked' },
+                            blocks: ['sensing_askandwait'],
+                        },
+                    ],
+                },
+                {
+                    words: CHAT_SET_WORDS,
+                    goal: [
+                        asksThenSets(FLAG_TRIGGER, { blocks: [chatL4SetBlock(1)], set: chatL4SetBlock(1) }),
+                        CHAT_L4_SENT_ANSWER,
+                    ],
+                },
+                {
+                    words: {
+                        ja: 'メッセージ「シマラビのメッセージ」を送る',
+                        'ja-Hira': 'メッセージ「シマラビのメッセージ」を おくる',
+                        en: 'broadcasts the message "shimaraby_message"',
+                    },
+                    goal: [
+                        asksThenSets(FLAG_TRIGGER, {
+                            blocks: ['sensing_askandwait', chatL4SetBlock(1), chatL4SendBlock(1)],
+                            set: chatL4SetBlock(1),
+                            then: [chatL4SendBlock(1)],
+                        }),
+                    ],
+                },
             ],
             quiz: challengeQuiz('chat-l4-send-once', 1),
             code: chatL4SendOnce,
@@ -2923,13 +3898,47 @@ const chatLesson4 = defineLesson({
             // 旗のスクリプトで「ずっと」が動き、聞いて待つ・自分のメッセージの変数に入れる・送る が 2 回以上ずつ動いた
             // （2 回以上入力して送った）＋ 変数に入力した答えが入っている。くり返さずに 2 つ並べるプログラム、ずっとの中で
             // 聞かずに送り続けるプログラムは通らない
-            goal: [
+            taskParts: [
+                // 1 回送っただけなら、ここが「まだ」になる
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: ['control_forever', ...chatL4SendBlocks(2)],
+                    words: {
+                        ja: '何回でも送れるようにしよう',
+                        'ja-Hira': 'なんかいでも おくれるように しよう',
+                        en: 'Make it send any number of times',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: ['control_forever', chatL4SendBlock(2)] }],
                 },
-                CHAT_L4_SENT_ANSWER,
+                {
+                    words: {
+                        ja: '「シマラビのメッセージを (答え) にする」と「送る」を「ずっと」の中に入れ',
+                        'ja-Hira': '「シマラビのメッセージを (こたえ) にする」と「おくる」を「ずっと」の なかに いれ',
+                        en: 'Put "set shimaraby_message to (answer)" and "broadcast" inside "forever"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [chatL4SetBlock(2), chatL4SendBlock(2)],
+                        },
+                        CHAT_L4_SENT_ANSWER,
+                    ],
+                },
+                {
+                    words: {
+                        ja: '「(シマラビのメッセージ) と聞いて待つ」を足す',
+                        'ja-Hira': '「(シマラビのメッセージ) と きいてまつ」を たす',
+                        en: 'add "ask (shimaraby_message) and wait"',
+                    },
+                    goal: [
+                        { type: 'uses', trigger: FLAG_TRIGGER, blocks: [{ opcode: 'sensing_askandwait', count: 2 }] },
+                        {
+                            type: 'said',
+                            trigger: FLAG_TRIGGER,
+                            equalsAnswer: true,
+                            equalsVariable: CHAT_PAIR_MESSAGE,
+                        },
+                    ],
+                },
             ],
             quiz: challengeQuiz('chat-l4-send-repeat', 1),
             code: chatL4SendRepeat,
@@ -2980,25 +3989,34 @@ const chatLesson4 = defineLesson({
             // 相手のメッセージの名前の `meshV2_getSensorValue` と「言う」が動いた ＋ そのスクリプトで言った文字が、
             // ほかのノード（練習相手・ペアの相手）から届いた値だった（remoteValue）。自分のメッセージのセンサーの値・
             // 自分の変数を言うプログラムは、相手と同じ文字でない限り通らない
-            goal: [
+            taskParts: [
+                // 自分から送ることは文に無いので、求めない
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [{ opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_PAIR_MESSAGE_NAME } }],
+                    words: {
+                        ja: 'メッセージ「シマネコのメッセージ」を受け取ったら',
+                        'ja-Hira': 'メッセージ「シマネコのメッセージ」を うけとったら',
+                        en: 'When it receives the message "shimacat_message"',
+                    },
+                    waitsForPartner: true,
+                    goal: [{ type: 'uses', trigger: fromPartner(CHAT_PAIR_MESSAGE), blocks: [] }],
                 },
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_PAIR_MESSAGE },
-                    blocks: [
-                        { opcode: 'meshV2_getSensorValue', args: { NAME: CHAT_PAIR_MESSAGE_NAME } },
-                        { opcode: CHAT_SAY_OPCODES },
+                    words: {
+                        ja: '「シマネコのメッセージ」のセンサーの値を言う',
+                        'ja-Hira': '「シマネコのメッセージ」の センサーの あたいを いう',
+                        en: 'it says the sensor value of "shimacat_message"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: fromPartner(CHAT_PAIR_MESSAGE),
+                            blocks: [
+                                { opcode: 'meshV2_getSensorValue', args: { NAME: CHAT_PAIR_MESSAGE_NAME } },
+                                { opcode: SAY_OPCODES },
+                            ],
+                        },
+                        { type: 'said', trigger: fromPartner(CHAT_PAIR_MESSAGE), text: /\S/, remoteValue: true },
                     ],
-                },
-                {
-                    type: 'said',
-                    trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_PAIR_MESSAGE },
-                    text: /\S/,
-                    remoteValue: true,
                 },
             ],
             quiz: challengeQuiz('chat-l4-both-ways', 1),
@@ -3075,23 +4093,40 @@ const chatLesson4 = defineLesson({
             // 旗のスクリプトで、変数「なまえ」に入れ、つなぐが 2 回動き、メッセージ「メッセージ」を送った ＋ 「なまえ」に
             // 入力した答えが入っている ＋ 変数「メッセージ」（すべてのスプライト用）が「：」を含み、「なまえ」の値を含む。
             // 名前を聞かずに決まった名前をつなぐ・「：」を入れないプログラムは通らない
-            goal: [
+            taskParts: [
+                // 名前の変数は相手に届かなくてよいので、名前を問わない（送る変数「メッセージ」のほかの、答えの入った変数）
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [
-                        { opcode: 'data_setvariableto', args: { VARIABLE: CHAT_NAME_VARIABLE_NAME } },
-                        { opcode: 'operator_join', count: 2 },
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_GROUP_MESSAGE_NAME } },
-                    ],
+                    words: {
+                        ja: '「名前は？」と聞いて変数「なまえ」に入れ',
+                        'ja-Hira': '「なまえは？」と きいて へんすう「なまえ」に いれ',
+                        en: 'ask "What is your name?", put the answer into the variable "name"',
+                    },
+                    goal: [SETS_AFTER_ASKING, { type: 'variable', fromAnswer: true, except: CHAT_GROUP_MESSAGE }],
                 },
-                { type: 'variable', name: CHAT_NAME_VARIABLE, fromAnswer: true },
                 {
-                    type: 'variable',
-                    name: CHAT_GROUP_MESSAGE,
-                    target: 'stage',
-                    value: /[：:]/,
-                    includesVariable: CHAT_NAME_VARIABLE,
+                    words: {
+                        ja: '「なまえ：メッセージ」の形で送ろう',
+                        'ja-Hira': '「なまえ：メッセージ」の かたちで おくろう',
+                        en: 'send in the form "name: message"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [
+                                { opcode: 'operator_join', count: 2 },
+                                { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_GROUP_MESSAGE_NAME } },
+                            ],
+                        },
+                        {
+                            type: 'variable',
+                            name: CHAT_GROUP_MESSAGE,
+                            target: 'stage',
+                            // 「：」のあとに文字がある（名前と「：」だけを送るプログラムを通さない）
+                            value: /[：:]\s*\S/,
+                            includesVariable: true,
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('chat-l4-group', 1),
@@ -3200,32 +4235,53 @@ const chatLesson4 = defineLesson({
             // 変数「なまえ」・言う が動いた ＋ そのスクリプトで、ほかのノードから届いたメッセージを言った（自分あての DM が
             // 届いて表示した）。あてさきを見ずに全部言うプログラム（もし が無い）、自分の「あてさき」の変数と比べる
             // プログラム、ほかの人あての DM だけでは通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [
-                        { opcode: 'data_setvariableto', args: { VARIABLE: CHAT_TO_VARIABLE_NAME } },
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_GROUP_MESSAGE_NAME } },
+                    words: {
+                        ja: '「だれに送る？」と聞いて、答えを変数「あてさき」に入れてから送る',
+                        'ja-Hira': '「だれに おくる？」と きいて、こたえを へんすう「あてさき」に いれてから おくる',
+                        en: 'ask "Send to whom?" and put the answer into the variable "to" before broadcasting',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [
+                                { opcode: 'data_setvariableto', args: { VARIABLE: CHAT_TO_VARIABLE_NAME } },
+                                { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_GROUP_MESSAGE_NAME } },
+                            ],
+                        },
+                        { type: 'variable', name: CHAT_TO_VARIABLE, target: 'stage', fromAnswer: true },
                     ],
                 },
-                { type: 'variable', name: CHAT_TO_VARIABLE, target: 'stage', fromAnswer: true },
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_GROUP_MESSAGE },
-                    blocks: [
-                        'control_if',
-                        'operator_equals',
-                        { opcode: 'meshV2_getSensorValue', args: { NAME: CHAT_TO_VARIABLE_NAME } },
-                        { opcode: 'data_variable', args: { VARIABLE: CHAT_NAME_VARIABLE_NAME } },
-                        { opcode: CHAT_SAY_OPCODES },
+                    words: {
+                        ja: '「あてさき」のセンサーの値が自分の名前（変数「なまえ」）と同じときだけ言う',
+                        'ja-Hira':
+                            '「あてさき」の センサーの あたいが じぶんの なまえ（へんすう「なまえ」）と おなじ ときだけ いう',
+                        en: 'says it only when the sensor value of "to" is the same as its own name (the variable "name")',
+                    },
+                    waitsForPartner: true,
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_GROUP_MESSAGE },
+                            blocks: [
+                                { opcode: IF_OPCODES },
+                                'operator_equals',
+                                { opcode: 'meshV2_getSensorValue', args: { NAME: CHAT_TO_VARIABLE_NAME } },
+                                // 名前は、練習相手が「あなたに DM」のあて先に使う
+                                { opcode: 'data_variable', args: { VARIABLE: CHAT_NAME_VARIABLE_NAME } },
+                                { opcode: SAY_OPCODES },
+                            ],
+                        },
+                        {
+                            type: 'said',
+                            trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_GROUP_MESSAGE },
+                            text: /[：:]/,
+                            remoteValue: true,
+                        },
                     ],
-                },
-                {
-                    type: 'said',
-                    trigger: { hat: 'event_whenbroadcastreceived', message: CHAT_GROUP_MESSAGE },
-                    text: /[：:]/,
-                    remoteValue: true,
                 },
             ],
             quiz: challengeQuiz('chat-l4-dm', 0),
@@ -3326,11 +4382,32 @@ const CHAT_L5_BASE = {
 };
 // 練習相手は 4-1〜4-3 と同じ（テーマで書きかえるものだけ変える）
 const chatL5Partner = (change = {}) => ({ ...chatL4PairPartner(), ...change });
-// 相手（シマネコの役）のメッセージを受け取ったスクリプト。この作品のスクリプトが送った合図では動いたことにしない
-// （`sentBy: 'remote'`。受け取る ▼ を自分のメッセージにしたプログラム・自分で相手の名前を送るプログラムを通さない）
-const fromPartner = (names) => ({ hat: 'event_whenbroadcastreceived', message: names, sentBy: 'remote' });
 const CHAT_READ_MESSAGE = chatL5Values('myRead').concat(chatL5Values('partnerRead'));
 const CHAT_STAMP_MESSAGE = chatL5Values('myStamp').concat(chatL5Values('partnerStamp'));
+// 5-1・5-5 の、押したスクリプトで自分の合図を送った。役の自分の名前か、相手の名前でも、それを自分の作品で受け取って
+// いなければよい（役を選ばずに、名前を入れかえて作った作品）。自分の名前を送ったあとで、相手の名前を送って自分で受け取る
+// 形に変えたら「まだ」に戻す。相手の合図がもう届いていれば、どちらの名前でもよい（#5934）
+const sendsMine = (mine, theirs) => {
+    const goalFor = (own, other) => {
+        const names = [...chatL5Values(own), ...chatL5Values(other)];
+        const sends = (values) => ({
+            type: 'uses',
+            trigger: CLICK_TRIGGER,
+            blocks: [{ opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: messageMatcher(values) } }],
+        });
+        const notEchoed = { type: 'notEchoed', message: chatL5Values(other), from: names };
+        return [
+            {
+                type: 'anyOf',
+                options: [
+                    [sends(chatL5Values(own)), { ...notEchoed, sending: true }],
+                    [sends(names), notEchoed],
+                ],
+            },
+        ];
+    };
+    return { goal: goalFor(mine, theirs), goalAsShimacat: goalFor(theirs, mine) };
+};
 // 5-2・5-4 で、送ったメッセージが NG ワード・合言葉ではない（入力したふつうの言葉が届いた）
 const notOneOf = (values) => new RegExp(`^(?!(${anyOf(values)})$)`, 'i');
 const oneOf = (values) => new RegExp(`^(${anyOf(values)})$`, 'i');
@@ -3343,6 +4420,31 @@ const neverSets = (value) => ({
     trigger: { hat: 'event_whenflagclicked' },
     blocks: [{ opcode: 'data_setvariableto', args: { VARIABLE: CHAT_PAIR_MESSAGE_NAME, VALUE: value } }],
 });
+
+// 5-4 の、合言葉がちがうときの言葉
+const CHAT_WRONG_PASSWORD = /ちがいます|wrong/i;
+// 5-4 を「もし」1 つで作った（チャットの下に注意を置く・注意して止める）。1 つだけでは、確かめずに注意する作品と区別が
+// つかないので、両方の合言葉を試した結果で見る:
+// 正しい合言葉では、注意せずに送って次を聞いた ＋ ちがう合言葉では、注意して、送らずに終わった
+const ONE_IF_CHECKS_PASSWORD = [
+    {
+        type: 'uses',
+        trigger: FLAG_TRIGGER,
+        blocks: ['control_if'],
+        firstAnswer: oneOf(chatL5Values('password')),
+        sequence: [chatL4SendBlock(1), 'sensing_askandwait'],
+        without: [{ opcode: SAY_OPCODES, args: { MESSAGE: CHAT_WRONG_PASSWORD } }],
+    },
+    {
+        type: 'uses',
+        trigger: FLAG_TRIGGER,
+        blocks: ['control_if', { opcode: SAY_OPCODES, args: { MESSAGE: CHAT_WRONG_PASSWORD } }],
+        together: true,
+        firstAnswer: notOneOf(chatL5Values('password')),
+        without: [chatL4SendBlock(1)],
+        ended: true,
+    },
+];
 
 // 5-1 の答え（足す分）
 const chatL5ReadReceive = chatL5Code(
@@ -3463,23 +4565,60 @@ const chatLesson5 = defineLesson({
             // 相手のメッセージを受け取ったスクリプトで音を鳴らした ＋ 押したスクリプトで既読の合図を送った ＋ 相手から届いた
             // 既読の合図を受け取ったスクリプトで「既読」と言った。押して送る名前と受け取る名前を同じにする（自分の画面だけで
             // 既読になる）プログラムは、自分で送った合図なので通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: fromPartner(CHAT_PAIR_MESSAGE),
-                    blocks: [{ opcode: ['sound_play', 'sound_playuntildone'] }],
-                },
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: messageMatcher(CHAT_READ_MESSAGE) } },
+                    words: {
+                        ja: '相手のメッセージを言ったあと「Meow の音を鳴らす」',
+                        'ja-Hira': 'あいての メッセージを いった あと「Meow の おとを ならす」',
+                        en: 'plays the sound "Meow" after saying the message of the other side',
+                    },
+                    waitsForPartner: true,
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: fromPartner(CHAT_PAIR_MESSAGE),
+                            blocks: [{ opcode: ['sound_play', 'sound_playuntildone'] }],
+                        },
                     ],
                 },
                 {
-                    type: 'said',
-                    trigger: fromPartner(CHAT_READ_MESSAGE),
-                    text: new RegExp(anyOf(chatL5Values('read')), 'i'),
+                    words: {
+                        ja: 'シマネコを押したら',
+                        'ja-Hira': 'シマネコを おしたら',
+                        en: 'When Shimacat is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: 'メッセージ「シマラビがよんだ」を送り',
+                        'ja-Hira': 'メッセージ「シマラビがよんだ」を おくり',
+                        en: 'broadcasts the message "shimaraby_read"',
+                    },
+                    ...sendsMine('myRead', 'partnerRead'),
+                },
+                {
+                    words: {
+                        ja: '「シマネコがよんだ」を受け取ったら',
+                        'ja-Hira': '「シマネコがよんだ」を うけとったら',
+                        en: 'When Shimaraby receives "shimacat_read"',
+                    },
+                    waitsForPartner: true,
+                    goal: [{ type: 'uses', trigger: fromPartner(CHAT_READ_MESSAGE), blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「既読」と 2 秒言う',
+                        'ja-Hira': '「きどく」と 2 びょう いう',
+                        en: 'it says "Read" for 2 seconds',
+                    },
+                    goal: [
+                        {
+                            type: 'said',
+                            trigger: fromPartner(CHAT_READ_MESSAGE),
+                            text: new RegExp(anyOf(chatL5Values('read')), 'i'),
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('chat-l5-read-receipt', 0),
@@ -3563,26 +4702,76 @@ const chatLesson5 = defineLesson({
             // 旗のスクリプトで「(NGワード) に (答え) が含まれる」「もし〜なら でなければ」「送る」が動いた ＋ NG ワードを入力
             // したときに旗のスクリプトで注意を言った ＋ 自分のメッセージの変数（ステージの変数）に、入力したふつうの言葉が
             // 入っている。「もし」の外で送る（注意してから送ってしまう）プログラムは「でなければ」が無いので通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [
-                        'data_listcontainsitem',
-                        'control_if_else',
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_PAIR_MESSAGE_NAME } },
+                    words: {
+                        ja: '入力した言葉がリスト「NGワード」に入っていたら',
+                        'ja-Hira': 'にゅうりょくした ことばが リスト「NGワード」に はいっていたら',
+                        en: 'If the word you typed is in the list "ng_words"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: ['data_listcontainsitem'],
+                        },
                     ],
                 },
                 {
-                    type: 'said',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    text: /送れません|おくれません|can't send|cannot send/i,
-                    answer: oneOf(chatL5Values('ngWords')),
+                    words: {
+                        ja: '送らずに「その言葉は送れません」と言おう',
+                        'ja-Hira': 'おくらずに「その ことばは おくれません」と いおう',
+                        en: 'do not send it and say "You can\'t send that word"',
+                    },
+                    goal: [
+                        {
+                            type: 'said',
+                            trigger: FLAG_TRIGGER,
+                            text: /送れません|おくれません|can't send|cannot send/i,
+                            answer: oneOf(chatL5Values('ngWords')),
+                        },
+                        // 注意のあとに、また聞いた（注意を言っている途中では、このあと送ってしまうかが分からない）
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [{ opcode: 'sensing_askandwait', lastAfter: SAY_OPCODES }],
+                        },
+                        // いちばん新しい旗の実行で、NG ワードを自分のメッセージの変数に入れていない（注意したあとに
+                        // 送ってしまうプログラムを通さない）
+                        neverSets(oneOf(chatL5Values('ngWords'))),
+                    ],
                 },
-                { ...CHAT_L4_SENT_ANSWER, value: notOneOf(chatL5Values('ngWords')) },
-                // いちばん新しい旗の実行で、NG ワードを自分のメッセージの変数に入れていない（注意したあとに
-                // 送ってしまうプログラムを通さない）
-                neverSets(oneOf(chatL5Values('ngWords'))),
+                {
+                    words: {
+                        ja: '入っていなければ、今までどおり送る',
+                        'ja-Hira': 'はいっていなければ、いままで どおり おくる',
+                        en: 'If it is not, send it as before',
+                    },
+                    goal: [
+                        // 「でなければ」の無い「もし」1 つだと、わるい言葉も送ってしまう
+                        {
+                            type: 'anyOf',
+                            options: [
+                                [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: ['control_if_else'] }],
+                                [
+                                    {
+                                        type: 'uses',
+                                        trigger: FLAG_TRIGGER,
+                                        blocks: [{ opcode: 'control_if', count: 2 }, 'operator_not'],
+                                    },
+                                ],
+                            ],
+                        },
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [
+                                { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_PAIR_MESSAGE_NAME } },
+                            ],
+                        },
+                        { ...CHAT_L4_SENT_ANSWER, value: notOneOf(chatL5Values('ngWords')) },
+                    ],
+                },
             ],
             quiz: challengeQuiz('chat-l5-ng-word', 0),
             code: chatL5Ng,
@@ -3649,17 +4838,49 @@ const chatLesson5 = defineLesson({
             // 相手から届いたメッセージを受け取ったスクリプトで、もし・「現在の時」・比べる が動き、もしの中で自分のメッセージの
             // 変数に入れて送った（自動返信が送られた。昼は 21 を小さい数にして確かめる）。自分の送ったメッセージを受け取る
             // プログラムは、自分で送った合図なので通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: fromPartner(CHAT_PAIR_MESSAGE),
-                    blocks: [
-                        { opcode: ['control_if', 'control_if_else'] },
-                        { opcode: 'sensing_current', args: { CURRENTMENU: 'HOUR' } },
-                        { opcode: ['operator_gt', 'operator_lt'] },
-                        { opcode: 'data_setvariableto', args: { VARIABLE: CHAT_PAIR_MESSAGE_NAME } },
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_PAIR_MESSAGE_NAME } },
+                    words: {
+                        ja: '「シマネコのメッセージ」を受け取ったとき',
+                        'ja-Hira': '「シマネコのメッセージ」を うけとったとき',
+                        en: 'When Shimaraby receives "shimacat_message"',
+                    },
+                    waitsForPartner: true,
+                    goal: [{ type: 'uses', trigger: fromPartner(CHAT_PAIR_MESSAGE), blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '現在の時が 21 より大きければ',
+                        'ja-Hira': 'げんざいの じが 21 より おおきければ',
+                        en: 'the current hour is greater than 21',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: fromPartner(CHAT_PAIR_MESSAGE),
+                            blocks: [
+                                { opcode: IF_OPCODES },
+                                { opcode: 'sensing_current', args: { CURRENTMENU: 'HOUR' } },
+                                { opcode: ['operator_gt', 'operator_lt'] },
+                            ],
+                        },
                     ],
+                },
+                {
+                    words: {
+                        ja: '変数「シマラビのメッセージ」を「もう寝ています。朝に返事します」にして',
+                        'ja-Hira': 'へんすう「シマラビのメッセージ」を「もう ねています。あさに へんじします」にして',
+                        en: 'set the variable "shimaraby_message" to "I am sleeping now. I will reply in the morning"',
+                    },
+                    goal: [{ type: 'uses', trigger: fromPartner(CHAT_PAIR_MESSAGE), blocks: [chatL4SetBlock(1)] }],
+                },
+                {
+                    words: {
+                        ja: 'メッセージ「シマラビのメッセージ」を送る',
+                        'ja-Hira': 'メッセージ「シマラビのメッセージ」を おくる',
+                        en: 'broadcast the message "shimaraby_message"',
+                    },
+                    goal: [{ type: 'uses', trigger: fromPartner(CHAT_PAIR_MESSAGE), blocks: [chatL4SendBlock(1)] }],
                 },
             ],
             quiz: challengeQuiz('chat-l5-auto-reply', 0),
@@ -3721,29 +4942,52 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('chat-l5-password', 2),
-            // 旗のスクリプトで =・もし〜なら でなければ・送る が動いた ＋ 合言葉でない答えのときに旗のスクリプトで「ちがいます」
+            // 旗のスクリプトで =・もし〜なら でなければ（か もし 2 つ。もし 1 つなら、両方の合言葉を試した結果）・送る が動いた ＋ 合言葉でない答えのときに旗のスクリプトで「ちがいます」
             // と言った ＋ 自分のメッセージの変数（ステージの変数）に、合言葉のあとに入力したメッセージ（合言葉ではない）が入って
             // いる。合言葉を確かめないプログラム、合言葉をそのまま送ってしまうプログラムは通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [
-                        'operator_equals',
-                        'control_if_else',
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_PAIR_MESSAGE_NAME } },
+                    words: {
+                        ja: '緑の旗を押したら',
+                        'ja-Hira': 'みどりのはたを おしたら',
+                        en: 'When the Green Flag is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '答えが「もみじ」なら、これまでのチャットを始め',
+                        'ja-Hira': 'こたえが「もみじ」なら、これまでの チャットを はじめ',
+                        en: 'If the answer is "maple", start the chat as before',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: ['operator_equals', chatL4SendBlock(1)],
+                        },
+                        { ...CHAT_L4_SENT_ANSWER, value: notOneOf(chatL5Values('password')) },
+                        // いちばん新しい旗の実行で、合言葉を自分のメッセージの変数に入れていない（合言葉をそのまま
+                        // 送ってしまうプログラムを通さない）
+                        neverSets(oneOf(chatL5Values('password'))),
                     ],
                 },
                 {
-                    type: 'said',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    text: /ちがいます|wrong/i,
-                    answer: notOneOf(chatL5Values('password')),
+                    words: {
+                        ja: 'ちがえば「合言葉がちがいます」と言う',
+                        'ja-Hira': 'ちがえば「あいことばが ちがいます」と いう',
+                        en: 'If not, say "Wrong password"',
+                    },
+                    goal: [
+                        eitherOf([branches(FLAG_TRIGGER)], ONE_IF_CHECKS_PASSWORD),
+                        {
+                            type: 'said',
+                            trigger: FLAG_TRIGGER,
+                            text: CHAT_WRONG_PASSWORD,
+                            answer: notOneOf(chatL5Values('password')),
+                        },
+                    ],
                 },
-                { ...CHAT_L4_SENT_ANSWER, value: notOneOf(chatL5Values('password')) },
-                // いちばん新しい旗の実行で、合言葉を自分のメッセージの変数に入れていない（合言葉をそのまま
-                // 送ってしまうプログラムを通さない）
-                neverSets(oneOf(chatL5Values('password'))),
             ],
             quiz: challengeQuiz('chat-l5-password', 0),
             code: chatL5Password,
@@ -3814,18 +5058,78 @@ const chatLesson5 = defineLesson({
             // 押したスクリプトでスタンプのメッセージを送った ＋ 相手から届いたスタンプのメッセージを受け取ったスクリプトで、
             // ちがう 2 つのコスチュームにかえて、待った。押して送る名前と受け取る名前を同じにするプログラムは、自分で送った
             // 合図なので通らない
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [
-                        { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: messageMatcher(CHAT_STAMP_MESSAGE) } },
+                    words: {
+                        ja: 'シマラビを押したら',
+                        'ja-Hira': 'シマラビを おしたら',
+                        en: 'When Shimaraby is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: 'メッセージ「シマラビのスタンプ」を送る',
+                        'ja-Hira': 'メッセージ「シマラビのスタンプ」を おくる',
+                        en: 'broadcast the message "shimaraby_stamp"',
+                    },
+                    ...sendsMine('myStamp', 'partnerStamp'),
+                },
+                {
+                    words: {
+                        ja: '「シマネコのスタンプ」を受け取ったら',
+                        'ja-Hira': '「シマネコのスタンプ」を うけとったら',
+                        en: 'When "shimacat_stamp" is received',
+                    },
+                    waitsForPartner: true,
+                    goal: [{ type: 'uses', trigger: fromPartner(CHAT_STAMP_MESSAGE), blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: 'シマネコのコスチュームを「shimacat-b」にして',
+                        'ja-Hira': 'シマネコの コスチュームを「shimacat-b」に して',
+                        en: 'switch the costume of Shimacat to "shimacat-b"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: fromPartner(CHAT_STAMP_MESSAGE),
+                            blocks: [{ opcode: CHANGE_COSTUME_OPCODES }],
+                        },
                     ],
                 },
                 {
-                    type: 'uses',
-                    trigger: fromPartner(CHAT_STAMP_MESSAGE),
-                    blocks: [{ opcode: 'looks_switchcostumeto', count: 2, distinct: 'COSTUME' }, 'control_wait'],
+                    words: { ja: '2 秒待ち', 'ja-Hira': '2 びょう まち', en: 'wait 2 seconds' },
+                    goal: [{ type: 'uses', trigger: fromPartner(CHAT_STAMP_MESSAGE), blocks: ['control_wait'] }],
+                },
+                {
+                    words: {
+                        ja: '「shimacat-a」にもどす',
+                        'ja-Hira': '「shimacat-a」に もどす',
+                        en: 'switch it back to "shimacat-a"',
+                    },
+                    // ちがう 2 つのコスチュームにかえた。「次のコスチュームにする」でもよい
+                    goal: [
+                        {
+                            type: 'anyOf',
+                            options: [
+                                [
+                                    {
+                                        type: 'uses',
+                                        trigger: fromPartner(CHAT_STAMP_MESSAGE),
+                                        blocks: [{ opcode: 'looks_switchcostumeto', count: 2, distinct: 'COSTUME' }],
+                                    },
+                                ],
+                                [
+                                    {
+                                        type: 'uses',
+                                        trigger: fromPartner(CHAT_STAMP_MESSAGE),
+                                        blocks: ['looks_nextcostume', { opcode: CHANGE_COSTUME_OPCODES, count: 2 }],
+                                    },
+                                ],
+                            ],
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('chat-l5-stamp', 1),

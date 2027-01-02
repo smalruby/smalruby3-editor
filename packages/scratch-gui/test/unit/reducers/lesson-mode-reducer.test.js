@@ -45,6 +45,8 @@ import reducer, {
     answerReadiness,
     nextReadiness,
     markReadinessOffered,
+    offerNotYet,
+    setTaskPartsDone,
 } from '../../../src/reducers/lesson-mode';
 
 const wrap = (lessonMode) => ({ scratchGui: { lessonMode } });
@@ -1234,5 +1236,62 @@ describe('the pages to connect and to choose a role are shown only when they are
         const isConnect = (title) => /connect\.(pair|group)$|mesh-signal\.step3$/.test(title);
         expect(walk(open(id)).filter(isConnect)).toHaveLength(1);
         expect(walk(open(id, true)).filter(isConnect)).toEqual([]);
+    });
+});
+
+describe('［どこがまだ？］（#5858）', () => {
+    const ID = 'blocks-l1-click-say';
+    const PAIR = 'chat-l4-send-once';
+    const run = (...actions) => actions.reduce(reducer, { ...lessonModeInitialState, progress: emptyProgress() });
+    const offered = [openChallenge(ID), setTaskPartsDone(ID, [false, true]), offerNotYet(ID)];
+
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    test('is offered for the open challenge and keeps up with the phrases', () => {
+        expect(run(openChallenge(ID))).toMatchObject({ notYetOffered: false, taskPartsDone: null });
+        const state = run(...offered);
+        expect(state).toMatchObject({ notYetOffered: true, taskPartsDone: [false, true] });
+        expect(reducer(state, setTaskPartsDone(ID, [true, true]))).toMatchObject({
+            notYetOffered: true,
+            taskPartsDone: [true, true],
+        });
+    });
+
+    test('ignores another challenge and the time outside lessons', () => {
+        const state = run(openChallenge(ID));
+        expect(reducer(state, offerNotYet(PAIR))).toBe(state);
+        expect(reducer(state, setTaskPartsDone(PAIR, [true]))).toBe(state);
+        const closed = run(...offered, closeLesson());
+        expect(closed).toMatchObject({ notYetOffered: false, taskPartsDone: null });
+        expect(reducer(closed, offerNotYet(ID))).toBe(closed);
+    });
+
+    test('goes away with "You did it!" and does not come back when that is closed', () => {
+        const state = run(...offered, markChallengeCompleted(ID), dismissCompleted());
+        expect(state.notYetOffered).toBe(false);
+    });
+
+    test('starts over when the challenge is opened again, also after it was done', () => {
+        expect(run(...offered, openChallenge(ID))).toMatchObject({ notYetOffered: false, taskPartsDone: null });
+        expect(run(...offered, markChallengeCompleted(ID), openChallenge(ID), offerNotYet(ID)).notYetOffered).toBe(
+            true,
+        );
+    });
+
+    test('starts over when the role changes, not when only the reason of the role changes', () => {
+        const state = run(
+            openChallenge(PAIR, { role: ROLES.SHIMARABY }),
+            setTaskPartsDone(PAIR, [true]),
+            offerNotYet(PAIR),
+        );
+        expect(reducer(state, setLessonRole(ROLES.SHIMARABY, { roleSource: ROLE_SOURCES.SEAT })).notYetOffered).toBe(
+            true,
+        );
+        expect(reducer(state, setLessonRole(ROLES.SHIMACAT))).toMatchObject({
+            notYetOffered: false,
+            taskPartsDone: null,
+        });
     });
 });
