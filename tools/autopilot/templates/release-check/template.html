@@ -428,6 +428,12 @@ function hostedProblems() {
   return out;
 }
 function hasWords() { return Boolean((ans.comment || '').trim() || points().some((p) => { const a = ans.results[p.id] || {}; return !Number.isInteger(p.carriedFrom) && (a.verdict || (a.note || '').trim() || marksOf(p.id).length); })); }
+// 「認める」を開いたまま版が変わった: 前の版への案を消す。小さな PR では、返事の無い最後の理由は残す（screen-approve.js の screenApproveOf と同じ決まり・#6213）
+function newVersion(version) {
+  const A = HOSTED.approve; const last = A.asks[A.asks.length - 1];
+  const keep = HOSTED.small && last && !last.plan ? [last] : [];
+  A.dropped = !keep.length && (A.dropped || A.asks.length > 0); A.asks = keep; A.version = version; HOSTED.version = version;
+}
 // 親（モニターの窓）からの知らせ。ほかの窓からのものは聞かない
 function onParent(e) {
   if (e.source !== window.parent || !e.data) return;
@@ -438,7 +444,7 @@ function onParent(e) {
     const A = HOSTED.approve; const r = m.result; opening = false; check = r;
     // 自動の確かめでも届くので、断った理由（notice）は消さない。番が変わったときだけ消す
     if (m.blocked) notice = 'ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください。'; else if (r.turn && r.turn.key !== turn.key) notice = '';
-    if (r.version && r.version !== A.version) { A.dropped = A.dropped || A.asks.length > 0; A.asks = []; A.version = r.version; HOSTED.version = r.version; }
+    if (r.version && r.version !== A.version) newVersion(r.version);
     if (r.turn) turn = r.turn;
     // 打っている途中の理由の欄から、フォーカスを取らない
     const was = document.activeElement && document.activeElement.id === 'notyet' ? document.activeElement : null; const at = was ? [was.selectionStart, was.selectionEnd] : null;
@@ -447,7 +453,7 @@ function onParent(e) {
   if (m.type === 'autopilot:notyet-sent' && HOSTED.approve) {
     const A = HOSTED.approve; sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
     if (m.ok) { const said = { reason: A.reason.trim(), plan: null, waits: true }; A.asks = A.asks.concat([said]); if (HOSTED.small) HOSTED.lastAsk = said; A.reason = ''; asking = false; }
-    if (m.version && m.version !== A.version) { A.version = m.version; HOSTED.version = m.version; check = null; A.dropped = A.dropped || A.asks.length > 0; A.asks = []; tell({ type: 'autopilot:check' }); }
+    if (m.version && m.version !== A.version) { newVersion(m.version); check = null; tell({ type: 'autopilot:check' }); }
     if (m.turn) turn = m.turn;
     render();
   }
@@ -1430,7 +1436,7 @@ function renderApprove(app) {
   if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は ' + (HOSTED.small ? 'PR' : 'Issue') + ' に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
   if (A.asks.length) {
     const box = el('div', 'talk'); box.dataset.testid = 'release-page-plan'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '［まだ出さない］のやりとり');
-    for (const x of A.asks) sayAsk(box, x, thinking ? '' : 'まだ案がありません');
+    for (const x of A.asks) sayAsk(box, x, thinking ? '' : HOSTED.small ? 'まだ返事がありません' : 'まだ案がありません');
     c.append(box);
     if (!thinking && A.asks[A.asks.length - 1].plan) c.append(el('p', 'small muted', '案は読むだけです。案のとおりにしてほしいときも、［まだ出さない］の理由に書いてください。'));
   }
