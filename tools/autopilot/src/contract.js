@@ -451,11 +451,42 @@ function normalizeResult(input) {
 }
 
 /**
+ * worker が書き忘れた `issue` と `phase` を、動かしたもので補う（#6240）。長い作業を済ませた worker が
+ * この 2 つを落としただけで、済んだ仕事が Blocked になったため。無い（null を含む）ときだけ補い、値は直さない。
+ * @param {object} obj パース済み JSON
+ * @param {{issue: number, phase: string}} run daemon が動かした Issue と段
+ * @returns {{obj: object, filled: string[]}} filled は補った欄の名前
+ */
+function fillRunFields(obj, run) {
+    if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return { obj, filled: [] };
+    const filled = ['issue', 'phase'].filter((k) => obj[k] == null);
+    return { obj: filled.reduce((o, k) => ({ ...o, [k]: run[k] }), obj), filled };
+}
+
+/**
+ * 形は正しいが、動かした Issue・段と違う値を見つける（別の Issue・別の段の結果を取りちがえない・#6240）。
+ * 形の不正は validateResult が知らせるので、ここでは重ねない。
+ * @param {object} obj
+ * @param {{issue: number, phase: string}} run
+ * @returns {string[]}
+ */
+function runMismatchErrors(obj, run) {
+    const errors = [];
+    if (Number.isInteger(obj.issue) && obj.issue !== run.issue) errors.push(`issue must be ${run.issue} (got ${obj.issue})`);
+    if (typeof obj.phase === 'string' && obj.phase && obj.phase !== run.phase) {
+        errors.push(`phase must be ${run.phase} (got ${obj.phase.slice(0, 40)})`);
+    }
+    return errors;
+}
+
+/**
  * 結果ファイルを読んで検証して返す。書き漏れは normalizeResult で補ってから検証する。
  * @param {string} filePath
- * @returns {{ok: boolean, result?: object, errors: string[]}}
+ * @param {{issue: number, phase: string}} [run] 動かした Issue と段。渡すと、無い `issue`・`phase` を補い（`filled`）、
+ *   違う値は不正にする
+ * @returns {{ok: boolean, result?: object, errors: string[], filled?: string[]}}
  */
-function readResultFile(filePath) {
+function readResultFile(filePath, run) {
     let raw;
     try {
         raw = fs.readFileSync(filePath, 'utf8');
@@ -468,9 +499,12 @@ function readResultFile(filePath) {
     } catch (e) {
         return { ok: false, errors: [`result file is not valid JSON: ${e.message}`] };
     }
+    let filled = [];
+    if (run) ({ obj, filled } = fillRunFields(obj, run));
     obj = normalizeResult(obj);
-    const { ok, errors } = validateResult(obj);
-    return ok ? { ok: true, result: obj, errors: [] } : { ok: false, errors };
+    const errors = validateResult(obj).errors;
+    if (run && obj) errors.push(...runMismatchErrors(obj, run));
+    return errors.length ? { ok: false, errors } : { ok: true, result: obj, errors: [], filled };
 }
 
 /**
