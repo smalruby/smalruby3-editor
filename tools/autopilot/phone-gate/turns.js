@@ -63,6 +63,18 @@ function phoneRow(r, item) {
     const issueUrl = item.url || 'https://github.com/smalruby/smalruby3-editor/issues/' + n;
     if (r.type === 'question') return row('ask', '質問が ' + r.entry.questions.length + ' つあります', '答えると、作業が続きます', { label: '答える' });
     if (r.type === 'assist') return row('ask', '手伝ってほしいことがあります', r.now, { label: '答える', clip: true });
+    // iPhone ではまだできない番。Mac のモニターで押すものを、そのままの名前で書く（#6296）
+    const press = (button) => 'Mac のモニターで［' + button + '］を押します';
+    if (r.type === 'talk') {
+        const t = r.talk.row || {};
+        return mac(t.late ? '話したことの返事が、AI から来ていません' : t.host ? 'ホストの Claude に渡す文があります' : t.asks ? '話したことについて、AI が聞いています' : '話したことを決める番です',
+            press(r.button), { name: r.title });
+    }
+    if (r.type === 'last') return mac(r.tag.label === '人間の作業' ? '人間の作業があります' : 'ホストに渡すものがあります', press(r.button) + '。' + r.now, { clip: true });
+    if (w.act === 'design-open') return mac('設計の番が来ています', press(r.button));
+    if (w.act === 'design-ask') return mac(item.design ? '設計が止まっています' : '設計の案ができています', press(r.button));
+    // 小さな PR の画面の確認は、Mac の画面で前と後を見る。確かめる前のマージへ誘わないように、GitHub へのリンクも出さない
+    if (w.act === 'screen' || w.act === 'screen-pr' || w.small || w.beforeLook) return mac(r.button, r.now);
     if (r.type === 'learn') return mac(r.title, 'Mac のモニターで進めます');
     if (r.type === 'host') return mac('ホストの作業があります', 'Mac の前で進めます。' + r.now, { clip: true });
     if (w.act === 'review' || w.act === 'release') return row('look', w.planBack ? '代わりの案を読む' : '画面を確かめる', r.now, { label: '見る' });
@@ -97,7 +109,7 @@ function phoneTurns(board, o) {
     const d = b.desk || {};
     const blocked = d.blocked || [];
     const m = deskModel({
-        board: b, inbox: inboxModel(b, d.learn || null), forYou: forYouModel(b, { now: o.now }), blocked, tasks: d.tasks || null, today: o.today, aside: b.aside || [],
+        board: b, inbox: inboxModel(b, d.learn || null), forYou: forYouModel(b, { now: o.now }), blocked, tasks: d.tasks || null, talks: d.talks || [], today: o.today, aside: b.aside || [],
     });
     const items = {};
     for (const it of b.items || []) if (it) items[it.issue] = it;

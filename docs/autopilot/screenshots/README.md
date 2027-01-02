@@ -21,6 +21,7 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `phone-turns-list.png`・`phone-turns-ask.png`・`phone-turns-look.png`・`phone-turns-look-big.png`・`phone-turns-look-send.png`（と `-dark.png`） | iPhone の人間の番の一覧・質問・画面を確かめる・絵を大きくする・答えを送る（幅 390）。撮り方は `tools/playwright-verify/verify-phone-turns.mjs`（#6127） |
 | `phone-wait-sending.png`・`phone-wait-look.png`（と `-dark.png`） | iPhone で、返事が来ないとき。答えを送っているあいだ・確認の画面の帯の下の知らせ（#6202） |
 | `phone-lost-look.png`（と `-dark.png`） | iPhone で、切れたまま確認の画面を開いたとき。つながると中身が出る（#6235） |
+| `phone-turns-kinds.png`（と `-dark.png`） | 番の全部の種類を入れた iPhone の一覧（幅 390）。撮り方は同じ（出力の `kinds-*.png`・#6296） |
 | `phone-turns-compare.png` | iPhone の一覧と質問の、合意した絵と実装した画面（#6127） |
 | `monitor-flow-light.png` / `monitor-flow-dark.png` / `monitor-flow-phone.png` | 右の「EPIC の流れ」。4 つの段の列（1470×830・スマホの幅）（#6029） |
 | `monitor-flow-table.png` | ［表］に切りかえたとき（#6029） |

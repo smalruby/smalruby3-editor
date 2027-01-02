@@ -14,6 +14,7 @@ const { asideKeys } = require('./aside');
 const { inboxModel } = require('./monitor-inbox');
 const { forYouModel } = require('./human-action');
 const { deskModel } = require('./monitor-desk');
+const { deskTalks } = require('./talk-io');
 const { jstDateKey } = require('./recheck');
 const { sanitizeForSurface, selectBoardItems } = require('./phases');
 const A = require('./away');
@@ -54,7 +55,7 @@ function learnNow(cfg, state) {
 }
 
 /**
- * `GET /board` の `desk`。作業机を組み立てる材料のうち、板のほかから来るもの（学び・タスク・止まっている worker）の要る項目だけ。
+ * `GET /board` の `desk`。作業机を組み立てる材料のうち、板のほかから来るもの（学び・タスク・話したこと・止まっている worker）の要る項目だけ。
  * モニターのページは別の口で読む。iPhone は `/board` しか読めないので、同じ数になるようにここに載せる（#6127）
  */
 function deskInputs(cfg, state) {
@@ -62,7 +63,9 @@ function deskInputs(cfg, state) {
     const tasks = tasksResponse(cfg, state).issues;
     return {
         learn: learn && { count: learn.count, action: learn.action },
-        tasks: { issues: tasks.map(({ issue, title, state: s, type, builtin, waitingOn, nextRunAt }) => ({ issue, title, state: s, type, builtin, waitingOn, nextRunAt })) },
+        tasks: { issues: tasks.map(({ issue, title, state: s, type, builtin, waitingOn, nextRunAt, lasts }) => ({ issue, title, state: s, type, builtin, waitingOn, nextRunAt,
+            ...(lasts && lasts.rows.length ? { lasts: { rows: lasts.rows.slice(0, 1).map(({ who, what }) => ({ who, what })) } } : {}) })) },
+        talks: deskTalks(cfg, state),
         blocked: (state.blockedHub ? state.blockedHub.list() : []).map((b) => ({ issue: b.issue })),
     };
 }
@@ -73,7 +76,7 @@ function turnsNow(cfg, state) {
     const learn = learnNow(cfg, state);
     const blocked = state.blockedHub ? state.blockedHub.list() : [];
     const desk = deskModel({
-        board, blocked, tasks: tasksResponse(cfg, state), today: jstDateKey(cfg.now()), aside: asideKeys(state.aside, needs),
+        board, blocked, tasks: tasksResponse(cfg, state), talks: deskTalks(cfg, state), today: jstDateKey(cfg.now()), aside: asideKeys(state.aside, needs),
         inbox: inboxModel(board, learn), forYou: forYouModel(board, { now: cfg.now() }),
     });
     return { board, ...A.currentTurns(desk, needs, blocked) };
