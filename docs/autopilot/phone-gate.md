@@ -86,7 +86,7 @@ iPhone からモニターへ届けられるのは、`phone-gate/allow.js` の `D
 
 | 口 | 何のため | 返すもの |
 |---|---|---|
-| `GET /board` | 番の一覧・質問 | 番に要る項目だけ。EPIC の PR（`topicPr`）は、番号・様子・版・コンフリクトの有無だけ。動作ログ・失敗の記録・版・使用量・手元の場所は除く |
+| `GET /board` | 番の一覧・質問 | 番に要る項目だけ。EPIC の PR（`topicPr`）は、番号・様子・PR の版・コンフリクトの有無だけ。動作ログ・失敗の記録・autopilot の版・使用量・手元の場所は除く |
 | `POST /answer` | 質問に答える・書きかけを写す | 結果。**ホストの作業の頼み（`assist.kind` が `host`）への答えは断る** |
 | `GET /release-check/page` | 確認の画面 | ページの文字（JSON の中） |
 | `GET /release-check/shot` | 確認の画面の絵 | png・jpeg・webp だけ（JSON の中） |
