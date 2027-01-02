@@ -28,6 +28,8 @@ function lockedWhy(rec) {
 /** その回に人間が見ていたページ（送った答え・取り消した答えに残っている。まだ送っていなければ、いまの案） */
 function pageOfRun(rec, run) {
     const a = rec.answers.find((x) => x.run === run) || (rec.undone || []).find((x) => x.run === run);
+    // 直している途中の、元の案（design-ahead.js）
+    if (rec.seed && rec.seed.run === run) return rec.seed.draft;
     return (a && a.page) || (run === rec.run ? rec.draft : null) || null;
 }
 

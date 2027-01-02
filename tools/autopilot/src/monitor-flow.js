@@ -105,13 +105,15 @@ function flowModel(o) {
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
             priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && shelved.indexOf(n) < 0 && (who === 'wait' || idle),
-            kept: it.designKept || null,
+            kept: it.designKept || null, ahead: it.designAhead || null, ask: it.designAsk || null,
         });
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
         if (own) { say('human', flowWords(own, false)); continue; }
         // モニターから頼んだ設計（#6126）。人間の番は、上の作業机の行から出る
         if (it.design && it.design.turn === 'ai') { say('ai', it.design.note); continue; }
+        // 案だけを頼んだもの（#6141）。並びに残したまま、AI の番と分かるようにする
+        if (it.designAhead && it.designAhead.state === 'making') { say('ai', it.designAhead.note); continue; }
         if (kidStop != null) { say('human', '子の #' + kidStop + ' が 返事待ちで止まっています' + count); continue; }
         if (kidRow) { say('human', '子の #' + kidRow.issue + ' が ' + flowWords(kidRow, true) + count); continue; }
         if (hosting.indexOf(n) >= 0) { say('ai', 'ホストで進めています'); continue; }
@@ -161,6 +163,7 @@ function flowModel(o) {
                 const r = design[rankOf[c.issue]];
                 if (!r) continue;
                 c.now = !numbers ? '設計の順番待ち' : r.rank ? '設計の順番 ' + r.rank + ' 番め' : '設計の順番待ち（ビューに無い）';
+                if (c.ahead) c.now += '。' + c.ahead.note;
             }
         }
         return { on, wait: waits, count: list.length };

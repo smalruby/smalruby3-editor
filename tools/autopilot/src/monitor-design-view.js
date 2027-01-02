@@ -12,6 +12,7 @@ const { FRAME_SANDBOX } = require('./frame-page');
 const DESIGN_CSS = `
   /* ---- 作業机: 設計中の EPIC（#6126・docs/autopilot/design-system.md） ---- */
   .dsg { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ap-line); min-width: 0; }
+  .dk-note[data-testid="design-both"] .ibtn { margin: 4px 0 0 8px; }
   .dsg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: var(--ap-font-md); }
   .dsg-head .dk-title { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
   .dsg-stages { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -42,10 +43,11 @@ const DESIGN_CSS = `
 
 const DESIGN_SCRIPT = String.raw`
 let designAsking = null; // 「ほかで設計が進んでいます」と知らせている行 { issue, owner }
-function designAskBtn(issue, strong, label) {
+function designAskBtn(issue, strong, label, why) {
+  const fresh = !label || label === '設計を頼む';
   const key = opKey('design/ask', issue);
   return '<button type="button" class="' + (strong ? 'vbtn a-check' : 'ibtn') + '" data-act="design-ask" data-issue="' + issue + '" data-op-key="' + key + '" data-testid="design-ask"'
-    + (busyOps.has(key) ? ' disabled' : '') + ' title="' + (label ? '答えと作りかけを残したまま、続きから始める' : 'コンテナの AI が、ストーリーの案を作り始める。GitHub の Issue は書きかえない') + '">' + esc(label || '設計を頼む') + '</button>';
+    + (why || busyOps.has(key) ? ' disabled' : '') + ' title="' + (why ? esc(why) : label === 'ストーリーの案まで頼む' ? 'いまの相談を待つあいだに、コンテナの AI がストーリーの案までを作っておく' : !fresh ? '答えと作りかけを残したまま、続きから始める' : 'コンテナの AI と、ストーリーから設計を始める。GitHub の Issue は書きかえない') + '">' + esc(label || '設計を頼む') + '</button>';
 }
 // 頼む前の知らせ（D29）。だれが進めているかを見てから、頼むかを選ぶ
 function designAskConfirm(issue) {
@@ -90,24 +92,27 @@ function designHostHtml(issue, v) {
 // やめる・あとで（G12）。渡したあとは、代わりにどうすればよいかを出す（D1）
 function designStopHtml(issue, v) {
   if (!v.canQuit) return v.locked ? '<div class="dsg-hint" data-testid="design-locked">' + esc(v.locked) + '。</div>' : '';
+  return '<div class="dk-acts dsg-stop">' + designStopBtns(issue) + '</div>';
+}
+function designStopBtns(issue) {
   const key = opKey('design/quit', issue);
   const btn = (act, label, title) => '<button type="button" class="ibtn" data-act="' + act + '" data-issue="' + issue + '" data-op-key="' + key + '" data-testid="' + act + '"' + (busyOps.has(key) ? ' disabled' : '') + ' title="' + title + '">' + label + '</button>';
-  return '<div class="dk-acts dsg-stop">' + btn('design-quit', '設計をやめる', '設計の順番の並びに戻す。作りかけは残り、続きから頼める')
-    + btn('design-later', 'あとで', '設計を止めて、並びからも外し、「いまはやらない」に移す。作りかけは残る') + '</div>';
+  return btn('design-quit', '設計をやめる', '設計の順番の並びに戻す。作りかけは残り、続きから頼める')
+    + btn('design-later', 'あとで', '設計を止めて、並びからも外し、「いまはやらない」に移す。作りかけは残る');
 }
 // 設計中に GitHub で閉じられた EPIC（D28）。板に出なくなったものもあるので、daemon の記録から出す
 function designClosedHtml(d) {
   const row = (x) => '<section class="dsg" data-testid="design-closed" data-issue="' + x.epic + '" aria-label="閉じられた設計 #' + x.epic + '"><div class="dsg-head"><span class="kind c-idle">止めた</span>'
     + ilink(x.epic) + '<span class="dk-title">' + esc(shortTitle(x.title)) + '</span></div>'
     + '<div class="dsg-note human" role="status">設計中に EPIC が GitHub で閉じられたので、AI を止めました。作りかけ（' + esc(x.label) + '）は残してあります。続けるなら、GitHub で開き直してから［続きから頼む］を押してください。</div>'
-    + '<div class="dk-acts">' + designAskBtn(x.epic, false, '続きから頼む')
+    + '<div class="dk-acts">' + designAskBtn(x.epic, false, x.ask ? x.ask.label : '続きから頼む', x.ask && x.ask.why)
     + '<button type="button" class="ibtn" data-act="design-seen" data-issue="' + x.epic + '" data-op-key="' + opKey('design/seen', x.epic) + '" data-testid="design-seen" title="この知らせをたたむ。作りかけは 30 日残る">分かった</button></div>' + designAskConfirm(x.epic) + '</section>';
   return (d.designClosed || []).filter((x) => !x.seen).map(row).join('');
 }
 // 知らせを見たあとも、開き直したときに続きを頼めるように、たたんで残す（D48）
 function designClosedSeenHtml(d) {
   const row = (x) => '<div class="dk-row" data-issue="' + x.epic + '"><div class="dk-title">' + esc(shortTitle(x.title)) + '</div><div class="dk-meta">' + ilink(x.epic) + '<span class="kind c-idle">作りかけあり（' + esc(x.label) + '）</span>'
-    + '<span class="acts-r">' + designAskBtn(x.epic, false, '続きから頼む') + '</span></div>' + designAskConfirm(x.epic) + '</div>';
+    + '<span class="acts-r">' + designAskBtn(x.epic, false, x.ask ? x.ask.label : '続きから頼む', x.ask && x.ask.why) + '</span></div>' + (x.ask && x.ask.why ? '<div class="dk-hint">' + esc(x.ask.why) + '</div>' : '') + designAskConfirm(x.epic) + '</div>';
   const seen = (d.designClosed || []).filter((x) => x.seen);
   return seen.length ? '<details class="fy-fold" data-fold="designClosed" data-testid="design-closed-seen"' + (deskFolds.designClosed ? ' open' : '') + '><summary>閉じられた設計 · ' + seen.length + '</summary><div class="dk-hint">続けるなら、GitHub で開き直してから［続きから頼む］を押してください。閉じてから 30 日で消えます</div>' + seen.map(row).join('') + '</details>' : '';
 }
@@ -135,10 +140,15 @@ function designCardsHtml(d) {
   };
   list.sort((a, b) => rank[a.design.turn] - rank[b.design.turn] || a.issue - b.issue);
   const past = list.filter(old);
-  return list.filter((it) => !old(it)).map(card).join('')
+  // 2 つとも人間の番なら、どちらのページに答えているかを見失わないようにする（D33）
+  const pages = list.filter((it) => it.design.page);
+  const both = pages.length > 1 ? '<div class="dk-note" role="status" data-testid="design-both">相談のページが ' + pages.length + ' つあります。答えは、番号を確かめてから、それぞれのページで送ってください。'
+    + pages.map((it) => '<button type="button" class="ibtn" data-act="design-open" data-issue="' + it.issue + '">#' + it.issue + ' のページへ</button>').join('') + '</div>' : '';
+  return both + list.filter((it) => !old(it)).map(card).join('')
     + (past.length ? '<details class="fy-fold" data-fold="designHanded" data-testid="design-handed"' + (deskFolds.designHanded || finding ? ' open' : '') + '><summary>渡した設計 · ' + past.length + '</summary>' + past.map(card).join('') + '</details>' : '');
 }
 async function askDesign(issue, btn, seen) {
+  let opened = false; // 案がもうできていれば、すぐページへ移る（D15）
   const body = seen ? { issue, seen } : { issue };
   // ほかで設計が進んでいるときは失敗ではない。行の中の知らせだけを出す
   const run = () => opPost(opUrl('design/ask', { issue }), body).catch((e) => {
@@ -146,11 +156,13 @@ async function askDesign(issue, btn, seen) {
     throw e;
   });
   await runOp({ op: 'design/ask', issue, btn, run,
-    ok: (j) => j.owner ? '' : j.page ? '#' + issue + ' の設計の続きです。答える途中だったページを出しました' : '#' + issue + ' の設計を頼みました。' + (j.waiting ? 'AI の手が空くと、自動で始まります' : 'AI が始めます'),
-    onOk: (j) => { designAsking = j.owner ? { issue, owner: j.owner } : null; },
+    ok: (j) => j.owner ? '' : j.ahead ? '#' + issue + (j.ready ? ' のストーリーの案は、もうできています。いまの相談のあとで開けます' : ' のストーリーの案までを頼みました。いまの相談のあとで開けます')
+      : j.page ? '#' + issue + (j.opened ? ' の相談のページを出しました' : ' の設計の続きです。答える途中だったページを出しました') : '#' + issue + ' の設計を頼みました。' + (j.waiting ? 'AI の手が空くと、自動で始まります' : 'AI が始めます'),
+    onOk: (j) => { opened = Boolean(j.page); designAsking = j.owner ? { issue, owner: j.owner } : null; },
     err: (m) => '#' + issue + ' の設計を頼めませんでした: ' + m });
   rerender();
   await refresh();
+  if (opened) openDesign(issue);
 }
 function askDesignSeen(issue, btn) { return askDesign(issue, btn, designAsking && designAsking.issue === issue ? designAsking.owner : null); }
 function cancelDesignAsk() { designAsking = null; rerender(); }

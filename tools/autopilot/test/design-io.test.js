@@ -335,3 +335,60 @@ test('相談のページの口: 通信も親の画面もさわれない頭を付
         assert.strictEqual((await get('/design/answer')).status, 405);
     } finally { server.close(); }
 });
+
+// ---- 相談は 1 つずつ・次は案まで（#6141） ----
+const AGREE = { rows: {}, choices: {}, free: '', next: 'again' };
+const criteria = (o = {}) => draft({ stage: 'criteria', items: [{ id: 'A1', text: '便りが 1 画面に収まる', earlier: NONE, now: 'x', gone: '無し', check: 'y' }], decided: [], noSample: '画面は変わらない', ...o });
+/** #5 の相談中に、#6 の案を頼んで、できたところまで進める */
+async function withAhead() {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    await s.finish(0, s.good(0));
+    const r = await io.askDesign(s.ctx, { issue: 6 });
+    await flush();
+    await s.finish(1, s.good(1));
+    return { s, r, item: (n) => { io.attachDesigns(s.cfg, s.state); return s.state.board.items.find((x) => x.issue === n); } };
+}
+
+test('相談中に次を頼むと案までを作り、並びに出す。3 つめは断る。相談中は、ページも開かない（G3・D15・D42）', async () => {
+    const { s, r, item } = await withAhead();
+    assert.deepStrictEqual([r.status, r.body.ahead, r.body.page], [200, true, false]);
+    assert.deepStrictEqual([item(6).design, item(6).designAhead.state, item(6).designAhead.human], [undefined, 'ready', false]);
+    s.state.board.items.push(epic(7));
+    assert.strictEqual(item(7).designAsk.code, 'slot');
+    const no = await io.askDesign(s.ctx, { issue: 7 });
+    assert.match(no.body.error, /1 つずつ/);
+    assert.match((await io.askDesign(s.ctx, { issue: 6 })).body.error, /相談（#5）のあと/);
+    let sent = null;
+    io.handleDesignHttp({ method: 'GET' }, { writeHead: (c) => { sent = c; }, end() {} }, new URL(`http://x/design/page?issue=6&run=${s.state.designs[6].run}`), s.ctx);
+    assert.strictEqual(sent, 409);
+});
+
+test('先の相談で決まると、AI が案を直してから人間の番に出す。答えの届いたほうが先（D16・D17）', async () => {
+    const { s, item } = await withAhead();
+    const answer = (stage) => io.answerDesign(s.ctx, { issue: 5, run: s.state.designs[5].run, seen: AGREE, key: `k-${stage}` });
+    assert.strictEqual(answer('story').status, 200);
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.calls[2].env.AUTOPILOT_DESIGN_EPIC], [3, '5']);
+    await s.finish(2, s.good(2, criteria()));
+    assert.strictEqual(answer('criteria').status, 200);
+    await flush();
+    assert.strictEqual(s.calls[3].env.AUTOPILOT_DESIGN_EPIC, '6', '検証より先に、案を直す');
+    assert.match(item(6).designAhead.note, /先の相談で決まったこと/);
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'design-cwd-'));
+    await s.calls[3].prepare(cwd);
+    const work = JSON.parse(fs.readFileSync(path.join(cwd, s.calls[3].env.AUTOPILOT_DESIGN_FILE), 'utf8'));
+    assert.strictEqual(work.recheck.items[0].id, 'T1');
+    assert.match(JSON.stringify(work.others), /便りが 1 画面に収まる/);
+    await s.finish(3, s.good(3));
+    assert.deepStrictEqual([item(6).designAhead.human, item(6).designAhead.ask.label], [true, '設計を頼む']);
+    const r = await io.askDesign(s.ctx, { issue: 6 });
+    assert.deepStrictEqual([r.status, r.body.page, item(6).design.page], [200, true, true]);
+});
+
+test('相談中の EPIC がホストに移ったら、次の相談を待たせない', async () => {
+    const { s, item } = await withAhead();
+    s.state.board.items.find((x) => x.issue === 5).labels.push('🖥 ホストで続ける');
+    assert.strictEqual(item(6).designAhead.human, true);
+});

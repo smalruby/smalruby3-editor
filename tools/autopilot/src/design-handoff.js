@@ -272,7 +272,7 @@ function handoffNote(rec, o) {
     const write = h && h.step === 'write';
     if (rec.startedAt) return write ? 'AI が autopilot に渡しています。' : `${passed}AI が、渡す前に、書く文とほかの設計を確かめています。`;
     if (write && h.fails && h.nextAt > o.now) return `GitHub に書けませんでした（${h.fails} 回め）。${Math.ceil((h.nextAt - o.now) / 60_000)} 分ほどあとに、自動でもう一度書きます。${o.paused ? 'いまは autopilot を一時停止しているので、再開してからになります。' : ''}`;
-    return `${passed}${o.paused ? 'autopilot を再開すると、自動で渡します。' : 'AI の手が空くと、自動で渡します。'}`;
+    return `${passed}${o.paused ? 'autopilot を再開すると、自動で渡します。' : o.wait || 'AI の手が空くと、自動で渡します。'}`;
 }
 
 module.exports = {
