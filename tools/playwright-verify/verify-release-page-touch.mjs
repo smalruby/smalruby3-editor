@@ -61,6 +61,7 @@ let marked = 0;
 try {
     const errors = [];
     // 1 枚の画面で、大きさを 1 つ受け持つ。大きさごとに同時に測る。touch なら、指で押す画面（pointer: coarse）にする
+    // setViewportSize と全体の撮影（fullPage）は、指で押す画面の印を外す。大きさを替えるときは画面を開き直し、撮るのは測ったあとにする
     const open = async (width, {height = 800, touch = false} = {}) => {
         const page = await browser.newPage({viewport: {width, height}, hasTouch: touch});
         assert.equal(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches), touch, '指で押す画面かどうか');
