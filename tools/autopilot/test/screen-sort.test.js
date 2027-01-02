@@ -167,6 +167,33 @@ test('review と address-review の手順書が、分け方と手本を持つ', 
     assert.match(fs.readFileSync(path.join(ROOT, 'docs/autopilot/small-pr-check.md'), 'utf8'), /## セッションの AI が自分で作った小さな PR[\s\S]*人間が「よい」と答えてから/);
 });
 
+test('セッションの AI の頼み方の表だけで、前と後をどこで撮るかが決まる（本番では撮らない・#6194）', () => {
+    const doc = fs.readFileSync(path.join(ROOT, 'docs/autopilot/small-pr-check.md'), 'utf8');
+    const section = doc.split('## セッションの AI が自分で作った小さな PR')[1].split('\n## ')[0];
+    for (const name of ['人間が先に見る', 'AI が確かめる']) {
+        const row = section.split('\n').find((l) => l.startsWith(`| ${name} |`));
+        assert.match(row, /前（develop のプレビュー）と後（PR のプレビュー）/, name);
+        assert.doesNotMatch(row, /本番/, name);
+    }
+    assert.match(section, /https:\/\/preview\.smalruby\.app\/develop\//);
+    assert.match(section, /preview-status --pr <PR>/);
+});
+
+test('リリース確認の手順書は、比べる相手を develop のプレビューにする（本番はコンテナから開けない・#6194）', () => {
+    const read = (f) => fs.readFileSync(path.join(ROOT, 'tools/autopilot/prompts', f), 'utf8');
+    const lineOf = (text, key) => text.split(/\n *- /).find((l) => l.includes(key));
+    const collect = read('parts/release-check-collect.md');
+    for (const [text, key] of [
+        [collect, '「公開したコースが、授業の途中の先生と生徒に'],
+        [collect, '「生徒が見る画面・操作と、年度始めの設定が変わっていない」'],
+        [read('autopilot-release-check.md'), '前からあるかは、'],
+    ]) {
+        const item = lineOf(text, key);
+        assert.match(item, /develop のプレビュー/, key);
+        assert.doesNotMatch(item, /本番(の版|か)/, key);
+    }
+});
+
 // ---- 画面を撮る段へ移す（#6118） ----
 const { planShot, renderSortComment: renderSort, latestSort: readSort } = require('../src/screen-sort');
 const REVIEWED = [{ field: 'Status', value: 'Review' }, { field: 'AI Status', value: null }];
