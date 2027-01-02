@@ -11,7 +11,7 @@
 const TALK_CSS = `
   /* ---- 新しいアイデアを話す（#6133・docs/autopilot/design-system.md） ---- */
   #talkopen { min-height: 26px; white-space: nowrap; }
-  #talkfloat { position: fixed; left: 16px; bottom: 16px; z-index: 64; display: none; min-height: 36px; box-shadow: 0 6px 24px var(--ap-shadow-menu); }
+  #talkfloat { position: fixed; left: 16px; bottom: 16px; z-index: 64; display: none; min-height: 36px; align-items: center; box-shadow: 0 6px 24px var(--ap-shadow-menu); }
   @media (min-width: 900px) {
     body:has(#drawer:not([hidden]), #modal.open, #updmodal.open, #apimodal.open, #failmodal.open, #fixmodal.open, #relmodal.open, #hostmodal.open):not(:has(#talkmodal.open)) #talkfloat { display: inline-flex; }
   }
@@ -60,7 +60,9 @@ const TALK_CSS = `
   .tk-row .tk-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: var(--ap-font-sm); color: var(--ap-muted); }
   #talkscroll .tk-row .ibtn, #talkscroll .tk-row .vbtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
   #talkscroll [hidden] { display: none; }
+  .tk-sub ul { margin: 2px 0 0; padding-left: 20px; }
   @media (max-width: 899px) {
+    .tl-right { flex-wrap: wrap; }
     .tk-intro { grid-template-columns: 1fr 1fr; }
     #talkscroll { padding: 12px 14px; }
     #talkscroll .tk-row .ibtn, #talkscroll .tk-row .vbtn { min-height: 36px; }
@@ -198,7 +200,7 @@ const tkEnd = (t) => tkBtn('tk-redo', '言い直す', { id: t.id, op: true }) + 
 function tkFormHtml(t) {
   const place = talkPlace(t);
   const fields = talkFields(t);
-  const title = place.kind === 'task' ? '予定を決めてください' : (place.form === 'bug' ? '不具合のこと' : 'ストーリー') + (t.reply && t.reply.fields ? '（AI の案。違う所を書きかえてください）' : '');
+  const title = place.kind === 'task' ? '予定を決めてください' : (place.form === 'bug' ? '不具合のこと' : 'ストーリー') + (fields.some((f) => f.value && t.reply && t.reply.fields && t.reply.fields[f.name]) ? '（AI の案。違う所を書きかえてください）' : '');
   return '<div class="tk-form" data-testid="talk-form"><h4>' + title + '</h4>' + fields.map((f) => '<label class="tk-l" for="tkf-' + f.name + '">' + f.label
     + ' <span class="kind" data-tag="' + f.name + '"></span></label><textarea id="tkf-' + f.name + '" rows="1" maxlength="20000" data-act="tk-field" data-fk="f-' + f.name + '" data-talk="' + t.id + '" data-field="' + f.name
     + '" placeholder="' + esc(f.hint) + '">' + esc(f.value) + '</textarea>'

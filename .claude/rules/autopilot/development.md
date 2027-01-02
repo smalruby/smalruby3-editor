@@ -75,6 +75,7 @@ paths:
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |
 | `src/talk.js` | 話したこと（言葉・画像・AI の返事・様子）の判断の**純粋関数**（#6130）。めやす・様子・次に読むもの・返事の形・次の AI に渡すもの | I/O・時計を持ち込まない。`late`（めやすを過ぎた）を置き場に書かない（`talkPhase` を通す）。欄を足したら `docs/autopilot/talk.md` の表も直す |
 | `src/talk-io.js` / `src/talk-sort-job.js` / `src/talk-tools.js` | 話したことの置き場と `/talks*` / 見分ける worker の起動と材料 / worker に渡す道具（`bin/talk-mcp`） | 話した言葉をログ・エラーの文に出さない。書けなかったのに 200 を返さない。worker に、コマンドを動かす道具・書きこみの道具・トークンを渡さない。見分けの決まりをコードに書かない（`prompts/parts/talk-sorting.md` だけ） |
+| `src/monitor-talk.js` / `src/monitor-talk-view.js` | 「新しいアイデアを話す」の行き先・欄・そろったか・作業机の行の**純粋関数**（`TALK_CLIENT_FNS` をモニターへ埋め込む・#6133） / 窓の見た目 | 書く欄（`#talkbox`）を描き直しの HTML に入れない。1 つの話への操作は `talkOp` を通し、見ていた `rev` を送る。話した言葉は `esc` か `lr` を通す |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |
 | `src/api-ledger.js` | GitHub API の呼び出しの記録の**純粋関数**（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計）。`renderApiUsageHtml` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（#2697） | I/O・時計を持ち込まない |
 | `src/project-rest.js` | Project の項目を REST＋ETag で読むための**純粋関数**（パス・Link・応答の頭の読み取り・REST の項目を item-list の形にする・#2698） | I/O を持ち込まない（gh の呼び出しと ETag の覚えは project.js の `listItemsRest`） |

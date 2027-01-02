@@ -51,3 +51,7 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-desk-closed.png` | 仕切りを左端まで引いて閉じたところ。机のアイコンと件数の帯（#2681） |
 | `monitor-desk-phone.png` | スマホの幅（390px）。仕切りは出さず、タブは「作業机」「Issues」のアイコンつき（#2681） |
 | `monitor-question-marks-wide.png` / `monitor-question-marks-narrow.png` | 質問の行（幅 1400・800）。選択肢の頭は key ではなく並び順の印（A・B…）。「AI に任せる」は推奨を「Q1: B・Q2: A」で言う（#2808） |
+| `monitor-talk-start-light.png` | 「新しいアイデアを話す」を開いたところ（1470×830） |
+| `monitor-talk-idea-light.png` / `monitor-talk-bug-dark.png` / `monitor-talk-phone.png` | 行き先と欄。EPIC・不具合（ダーク）・スマホの幅 |
+| `monitor-talk-late.png` | めやすを過ぎて［もう一度頼む］が出たところ |
+| `monitor-talk-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

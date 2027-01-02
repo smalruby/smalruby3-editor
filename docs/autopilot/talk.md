@@ -5,7 +5,7 @@
 人間がモニターでふつうの言葉で話すと、AI が行き先（EPIC・小さなタスク・定期タスク・答える・いまの作業に送る・ホストに相談）を見分け、
 欄の案を返す。人間が選ぶまで、GitHub には何も書かない。**話したことを、ホストの作業・Approve・マージを認めたことに使わない。**
 
-いまあるのは、置き場・受け口（HTTP）・見分ける worker まで。モニターの画面はまだ無い。
+画面は [`screens/talk.md`](screens/talk.md)。行き先を決めて欄をそろえる所まであり、GitHub に作る・足す・ホストに貼る文を出すボタンはまだ無い。
 
 ## 流れ
 
@@ -35,10 +35,15 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `error` | 読めなかった理由 | job | 画面 | 頼みなおすと消える |
 | `reply`・`readAt`・`repliedTry`・`searched` | AI の返事・読めた時刻・何回めの返事か・似たものを GitHub で探せたか | job（先に来た 1 つだけ） | 画面・作る子・次の AI | 1 回だけ |
 | `marks` | 公開しないほうがよい言葉の印 `{words, why, state}`。`state` は `open`・`ok`・`reworded` | job（`open`）・作る子（`ok`・`reworded`） | 作る子（`open` が残れば作らせない）・次の AI への渡し方 | 人間が言い換える・「出してよい」を選ぶ |
-| `picked` | 人間が選んだ行き先 `{kind, at}` | 作る子 | job（入ったあとに来た返事は捨てる）・画面 | 人間が替えたとき |
+| `picked` | 人間が選んだ行き先 `{kind, form, at}` | `POST /talks/pick` | job（入ったあとに来た返事は捨てる）・画面・作る子 | 人間が替えたとき |
+| `moves` | 替えた記録 `{from, to, at}`。話した言葉といっしょに残し、見分けの決まりを直す材料にする（話を消すと消える） | `POST /talks/pick` | 見分けの決まりを直す人・AI | 替えるたびに足す |
+| `fields` | 人間が書いた欄（欄の名前 → 文）。AI の案（`reply.fields`）より先に使う | `POST /talks/draft` | 画面・作る子 | 書くたび |
+| `unknown` | 「まだ分からない（設計で決める）」にした欄の名前。EPIC だけ | `POST /talks/unknown` | 画面・作る子 | 選んだとき・その欄に書いたとき・EPIC 以外に替えたとき |
+| `rev` | 人間が押した・返事が来た回数。画面が見ていた番号と違えば受けない（先勝ち） | `talk.js` の `pressed` | 受け口・画面 | 押す・返事が来る。書いているだけでは変えない |
+| `seq` | 置き場に書いた回数。画面が、あとから届いた古い一覧で戻さないために見る | `talk-io.js` の `put` | 画面 | 書くたび |
 | `result` | 作った・足した・渡した結果（番号など） | 作る子・#6098・#6099 | 画面 | 済んだとき |
 
-`picked`・`result`・`done`・`closed` は、続きの子（GitHub に作る・足す・定期タスク・ホストに貼る文・案・分ける）が書く。いまは形だけを決めてある。
+`result`・`done` は、続きの子（GitHub に作る・足す・定期タスク・ホストに貼る文・案・分ける）が書く。いまは形だけを決めてある。
 欄を足すときは、この表に足す。
 
 | 様子 | いつ入るか | 次に行けるところ |
@@ -64,14 +69,19 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 
 | 口 | すること |
 |---|---|
-| `GET /talks` | 全部（古い順）と、壊れて読めないものの id。`phase` に様子（`late` を含む）が入る。GitHub は読まない |
+| `GET /talks` | 全部（古い順）と、壊れて読めないものの id。`phase` に様子（`late` を含む）が入る。GitHub は読まない。`?live=1` は終えたものを除く（画面の 5 秒ごとの読み直し） |
 | `GET /talks/image?id=&n=` | 画像 1 枚 |
 | `POST /talks` | `{text, images:[{data: base64}], issue?}`。言葉は 20000 字、画像は 6 枚・1 枚 5 MB まで（PNG・JPEG・GIF・WebP。中身で見分ける） |
 | `POST /talks/again` | `{id}` もう一度頼む。`late` のときだけ（ほかは 409） |
-| `POST /talks/stop` | `{id}` やめる |
+| `POST /talks/pick` | `{id, rev, to}` 行き先を替える。`to` は `epic`・`small`・`bug`・`task`・`host`（`答える`・`いまの作業に送る` は選べない） |
+| `POST /talks/unknown` | `{id, rev, field}` 「まだ分からない」にする |
+| `POST /talks/draft` | `{id, fields}` 欄の書きかけ。`rev` は見ない（欄ごとに、あとから書いたほうが残る） |
+| `POST /talks/close` | `{id, rev}` 言い直すために閉じる |
+| `POST /talks/stop` | `{id, rev}` やめる |
 | `POST /talks/remove` | `{id}` 1 つ消す |
 
-モニターの操作の一覧（`monitor-ops.js`）には、画面の子が `runOp` の呼び出しと対で足す（一覧にあって画面で使わないものがあると、テストが落ちる）。
+`rev` がいまと違えば 409（`notNow`・「様子が変わりました」）で、いまの `talk` を返す。画面はその中身に替える。
+モニターの操作の一覧（`monitor-ops.js`）には、`runOp` の呼び出しと対で足す（一覧にあって画面で使わないものがあると、テストが落ちる）。
 
 ## 見分ける worker
 
@@ -105,6 +115,7 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 |---|---|
 | `tools/autopilot/src/talk.js` | 1 件の形・様子・めやす・次に読むもの・返事の形・渡す材料の選び方の**純粋関数** |
 | `tools/autopilot/src/talk-io.js` | 置き場と HTTP の口 |
+| `tools/autopilot/src/monitor-talk.js`・`monitor-talk-view.js` | 行き先・欄・そろったか・作業机の行の**純粋関数** / 窓の見た目 |
 | `tools/autopilot/src/talk-sort-job.js` | worker を動かす・材料を集める・返事を置く |
 | `tools/autopilot/src/talk-tools.js`・`bin/talk-mcp` | worker に渡す 3 つの道具 |
 | `tools/autopilot/prompts/autopilot-talk-sort.md`・`parts/talk-sorting.md` | 手順書・見分けの決まりと手本 |

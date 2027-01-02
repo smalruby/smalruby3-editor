@@ -75,6 +75,7 @@ test('作るボタンは無く、そろったかと、まだ作れないこと�
     assert.match(p.el('talkready').textContent, /「教えてください」の所（.+）を書くと、そろいます/);
     assert.match(p.body(), /まだ分からない（設計で決める）/);
     assert.ok(!/GitHub に作る<\/button>/.test(p.body()));
+    assert.ok(!p.body().includes('AI の案'), '案が無いのに、案と言わない');
 });
 
 test('終えたものの中は見られるが、替える・欄を直すことはできない', () => {
