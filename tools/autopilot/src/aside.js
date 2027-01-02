@@ -15,6 +15,8 @@ const { wantsHostThread } = require('./host-turn');
 
 /** 学びの行の鍵（Issue が無い）。ほかの行の鍵は Issue の番号 */
 const LEARN_KEY = 'learn';
+/** 話したこと（#6133）の鍵の形。話の id をそのまま使う */
+const TALK_KEY_RE = /^t-[A-Za-z0-9-]{1,40}$/;
 /** ホストの時刻は、ラベルとコメントのどちらから読めたかで少しずれる。このくらいのずれは同じ用とみなす */
 const SAME_TIME_MS = 10 * 60_000;
 /** 作業机に出さない Status */
@@ -93,8 +95,8 @@ function itemNeeds(it, ctx) {
 /**
  * 板に出ている Issue ごとの、いまの用。
  * @param {object} board { items, running: [{issue}], monitorQuestions, humanWait }
- * @param {object} [x] { tasks: GET /tasks, turnMarks: Map（issue → 最後の印）, marksRead: 印を読めているか（無いことと、読めていないことを分ける）, learn: {action, number}（学びの次の一手。読めていなければ null） }
- * @returns {Object<string, string[]|null>} null は「いまは決められない」。鍵は Issue の番号と {@link LEARN_KEY}
+ * @param {object} [x] { tasks: GET /tasks, turnMarks: Map（issue → 最後の印）, marksRead: 印を読めているか（無いことと、読めていないことを分ける）, learn: {action, number}（学びの次の一手。読めていなければ null）, talks: 話したこと（`phase` つき） }
+ * @returns {Object<string, string[]|null>} null は「いまは決められない」。鍵は Issue の番号・{@link LEARN_KEY}・話の id
  */
 function boardNeeds(board, x = {}) {
     const items = (board.items || []).filter(Boolean);
@@ -113,6 +115,8 @@ function boardNeeds(board, x = {}) {
             questions: open.map((q) => q.issue).filter((n) => n !== it.issue),
         });
     }
+    // 話したこと: めやすを過ぎた（何回めか）・読み終わって人間が決める。作業机に出す行（monitor-talk.js の talkDeskRow）と同じもの
+    for (const t of x.talks || []) out[t.id] = t.phase === 'late' ? [`talk-late#${t.try}`] : t.phase === 'read' ? [`talk-read#${t.readAt || ''}`] : [];
     const learn = x.learn;
     out[LEARN_KEY] = !learn || ['creating', 'reviewing', 'merging'].includes(learn.action) ? null
         : ['create', 'merge'].includes(learn.action) ? [`learn-${learn.action}#${learn.number || ''}`] : [];
@@ -133,8 +137,8 @@ function sameNeed(now, rec) {
 }
 const covered = (need, recs) => recs.some((r) => sameNeed(need, r));
 
-/** 鍵の形。Issue の番号は数、学びは文字 */
-const keyOf = (k) => (k === LEARN_KEY ? k : Number(k));
+/** 鍵の形。Issue の番号は数、学びと話したことは文字 */
+const keyOf = (k) => (k === LEARN_KEY || TALK_KEY_RE.test(k) ? k : Number(k));
 
 /**
  * いま「いまはやらない」に出す鍵。
@@ -181,4 +185,4 @@ function pruneAside(store, board, needs) {
     return changed ? next : store;
 }
 
-module.exports = { LEARN_KEY, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };
+module.exports = { LEARN_KEY, TALK_KEY_RE, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };

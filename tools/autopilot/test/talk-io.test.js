@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const io = require('../src/talk-io');
+const T = require('../src/talk');
 const { startHttp } = require('../src/daemon');
 
 const PNG = Buffer.from('89504e470d0a1a0a0001', 'hex');
@@ -133,4 +134,90 @@ test('合言葉の無い POST は断る。GET だけでは何も変わらない'
         assert.equal((await s.call('POST', '/talks', { text: 'a' }, { 'x-autopilot-token': 'no' })).status, 403);
         assert.equal((await s.call('GET', '/talks/remove')).status, 405);
     } finally { s.close(); }
+});
+
+/** AI の返事が届いたことにする */
+const reply = (s, id, r) => s.state.talkStore.put(T.takeReply(s.state.talkStore.get(id), { no: 1, now: s.clock.now, reply: T.checkReply(r).reply }));
+const EPIC = { kind: 'epic', title: '題', fields: { who: '先生', when: null, what: '見る', joy: null } };
+
+test('替える・まだ分からない・欄の書きかけが残り、起動し直しても同じ（H2・D43・D51）', async () => {
+    const s = await setup();
+    try {
+        const { id } = (await s.call('POST', '/talks', { text: 'x' })).json.talk;
+        reply(s, id, EPIC);
+        const d = await s.call('POST', '/talks/draft', { id, fields: { when: '朝', joy: '' } });
+        assert.equal(d.status, 200);
+        const u = await s.call('POST', '/talks/unknown', { id, rev: d.json.talk.rev, field: 'joy' });
+        assert.deepEqual(u.json.talk.unknown, ['joy']);
+        const p = await s.call('POST', '/talks/pick', { id, rev: u.json.talk.rev, to: 'small' });
+        assert.deepEqual([p.status, p.json.talk.picked.kind, p.json.talk.moves.length], [200, 'small', 1]);
+        const again = io.createTalkStore({ dir: s.dir }).get(id);
+        assert.deepEqual([again.fields, again.unknown, again.picked.kind], [{ when: '朝', joy: '' }, [], 'small']);
+    } finally { s.close(); }
+});
+
+test('D64: 2 つの画面で違うものを押すと、先に押したほうだけが効き、あとには変わったと返す', async () => {
+    const press = { pick: { to: 'small' }, stop: {}, close: {}, unknown: { field: 'joy' }, remove: {} };
+    for (const first of Object.keys(press)) {
+        for (const second of Object.keys(press)) {
+            const s = await setup();
+            try {
+                const { id } = (await s.call('POST', '/talks', { text: 'x' })).json.talk;
+                reply(s, id, EPIC);
+                const { rev } = s.state.talkStore.get(id);
+                assert.equal((await s.call('POST', `/talks/${first}`, { id, rev, ...press[first] })).status, 200, first);
+                const before = JSON.stringify(s.state.talkStore.get(id));
+                const b = await s.call('POST', `/talks/${second}`, { id, rev, ...press[second] });
+                assert.equal(b.status, first === 'remove' ? 404 : 409, `${first} → ${second}`);
+                if (b.status === 409) { assert.match(b.json.message, /変わりました/); assert.equal(b.json.notNow, true); assert.equal(b.json.talk.id, id); }
+                assert.equal(JSON.stringify(s.state.talkStore.get(id)), before);
+            } finally { s.close(); }
+        }
+    }
+});
+
+test('替えられない先・無い欄は 400 で理由が出る。終えたものの欄は書きかえられない', async () => {
+    const s = await setup();
+    try {
+        const { id } = (await s.call('POST', '/talks', { text: 'x' })).json.talk;
+        reply(s, id, { ...EPIC, cannot: '本番のデータは見られない' });
+        const { rev } = s.state.talkStore.get(id);
+        const r = await s.call('POST', '/talks/pick', { id, rev, to: 'small' });
+        assert.equal(r.status, 400);
+        assert.match(r.json.message, /本番のデータは見られない/);
+        assert.equal((await s.call('POST', '/talks/pick', { id, rev, to: 'answer' })).status, 400);
+        assert.equal((await s.call('POST', '/talks/draft', { id, fields: { nope: 'x' } })).status, 400);
+        assert.equal((await s.call('POST', '/talks/unknown', { id, rev, field: 'who' })).status, 400);
+        await s.call('POST', '/talks/stop', { id, rev });
+        assert.equal((await s.call('POST', '/talks/draft', { id, fields: { who: 'x' } })).status, 409);
+    } finally { s.close(); }
+});
+
+test('D10: 言い直すと前のものは閉じ、探せば出る。画面が 5 秒ごとに読む一覧には、終えたものを入れない', async () => {
+    const s = await setup();
+    try {
+        const a = (await s.call('POST', '/talks', { text: 'a' })).json.talk;
+        await s.call('POST', '/talks', { text: 'b' });
+        assert.equal((await s.call('POST', '/talks/close', { id: a.id, rev: a.rev })).json.talk.state, 'closed');
+        assert.deepEqual((await s.call('GET', '/talks?live=1')).json.talks.map((t) => t.text), ['b']);
+        assert.deepEqual((await s.call('GET', '/talks')).json.talks.map((t) => t.text), ['a', 'b']);
+    } finally { s.close(); }
+});
+
+test('作業机の「いまはやらない」に、話したことも外せる。もう一度頼んでまた過ぎたら、出し直す', async () => {
+    const s = await setup();
+    s.state.aside = {};
+    process.env.AUTOPILOT_STATE_DIR = tmp();
+    try {
+        const { id } = (await s.call('POST', '/talks', { text: 'x' })).json.talk;
+        s.clock.now += 11 * MIN;
+        const needs = (await s.call('GET', '/board')).json.deskNeeds[id];
+        assert.equal(needs.length, 1);
+        assert.equal((await s.call('POST', '/aside', { key: id, aside: true, needs })).status, 200);
+        assert.deepEqual((await s.call('GET', '/board')).json.aside, [id]);
+        await s.call('POST', '/talks/again', { id });
+        s.clock.now += 11 * MIN;
+        assert.deepEqual((await s.call('GET', '/board')).json.aside, []);
+        assert.equal((await s.call('POST', '/aside', { key: 't-../x', aside: false })).status, 400);
+    } finally { delete process.env.AUTOPILOT_STATE_DIR; s.close(); }
 });

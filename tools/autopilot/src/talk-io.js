@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { stateDir } = require('./current-status-job');
 const T = require('./talk');
+const { talkChoices } = require('./monitor-talk');
 
 const IMAGE_BYTES_MAX = 5 * 1024 * 1024;
 /** 画像は base64 で届くので 4/3 倍になる */
@@ -41,9 +42,11 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
         list: () => [...talks.values()].sort((a, b) => a.at - b.at),
         broken: () => [...broken],
         get: (id) => talks.get(id) || null,
-        /** 書いてから覚える。書けなければ投げ、前のものが残る */
+        /** 書いてから覚え、置いたものを返す。書けなければ投げ、前のものが残る */
         put(t, blobs = []) {
             const isNew = !talks.has(t.id);
+            // 書くたびに進める。画面が、先に頼んだ古い一覧で、あとの中身を戻さないため
+            t = { ...t, seq: (t.seq || 0) + 1 };
             try {
                 fs.mkdirSync(at(t.id), { recursive: true, mode: 0o700 });
                 t.images.forEach((im, i) => { if (blobs[i]) fs.writeFileSync(at(t.id, `${im.n}.${im.type}`), blobs[i], { mode: 0o600 }); });
@@ -54,6 +57,7 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
                 throw e;
             }
             talks.set(t.id, t);
+            return t;
         },
         /** ファイルに書けないときに、メモリの様子だけを変える（同じものを、すぐにくり返し読み始めないため） */
         remember(t) { if (talks.has(t.id)) talks.set(t.id, t); },
@@ -92,7 +96,7 @@ function readImages(images) {
 /**
  * POST の 1 回分。
  * @param {object} ctx { cfg, state, log }
- * @param {string} op `add`・`again`・`stop`・`remove`
+ * @param {string} op `add`・`again`・`stop`・`close`・`pick`・`unknown`・`draft`・`remove`
  * @param {object} body
  * @returns {{status:number, body:object}}
  */
@@ -102,11 +106,12 @@ function talkOnce({ cfg, state, log }, op, body) {
     const limits = T.talkLimits(cfg.settings);
     const no = (status, error, message, more) => ({ status, body: { error, message, ...more } });
     const save = (t, blobs, failed) => {
-        try { store.put(t, blobs); } catch (e) {
+        let saved;
+        try { saved = store.put(t, blobs); } catch (e) {
             log(`talks: not saved: ${e.code || e.name}`);
             return no(500, 'talk not saved', failed);
         }
-        return { status: 200, body: { ok: true, talk: talkView(t, now) } };
+        return { status: 200, body: { ok: true, talk: talkView(saved, now) } };
     };
     if (op === 'add') {
         const p = T.checkTalkInput(body);
@@ -120,6 +125,10 @@ function talkOnce({ cfg, state, log }, op, body) {
         return save(t, blobs.map((b) => b.buf), '保存できなかったので、渡せませんでした。書いた言葉を残したまま、もう一度押してください。');
     }
     const id = body && typeof body.id === 'string' ? body.id : '';
+    const t = store.get(id);
+    const changed = () => no(409, 'the talk has changed', '様子が変わりました。いまの様子を見てください。', { notNow: true, talk: talkView(t, now) });
+    // 押した画面で見ていたものから変わっていたら、先に押したほうだけを効かせる（D64）。書いているだけ（draft）は止めない
+    if (t && body.rev !== undefined && body.rev !== T.revOf(t)) return changed();
     if (op === 'remove') {
         try { if (store.remove(id)) return { status: 200, body: { ok: true, id } }; } catch (e) {
             log(`talks: not removed: ${e.code || e.name}`);
@@ -127,21 +136,32 @@ function talkOnce({ cfg, state, log }, op, body) {
         }
         return no(404, 'no such talk', 'もうありません。');
     }
-    const t = store.get(id);
     if (!t) return no(404, 'no such talk', 'もうありません。');
-    const changed = no(409, 'the talk has changed', '様子が変わりました。いまの様子を見てください。', { notNow: true, talk: talkView(t, now) });
-    if (op === 'stop') {
-        const next = T.endTalk(t, 'stopped', now);
-        return next === t ? changed : save(next, [], '保存できなかったので、やめられませんでした。もう一度押してください。');
+    if (T.ENDS.includes(t.state)) return changed();
+    if (op === 'stop') return save(T.endTalk(t, 'stopped', now), [], '保存できなかったので、やめられませんでした。もう一度押してください。');
+    if (op === 'close') return save(T.endTalk(t, 'closed', now), [], '保存できなかったので、言い直せませんでした。もう一度押してください。');
+    if (op === 'pick') {
+        const next = T.pickPlace(t, body.to, now);
+        const choice = talkChoices(t).find((c) => c.key === body.to);
+        return next ? save(next, [], '保存できなかったので、替えられませんでした。もう一度押してください。') : no(400, 'bad place', (choice && choice.why) || 'その種類には替えられません。');
+    }
+    if (op === 'unknown') {
+        const next = T.setUnknown(t, body.field);
+        return next ? save(next, [], '保存できませんでした。もう一度押してください。') : no(400, 'bad field', 'その欄では選べません。');
+    }
+    if (op === 'draft') {
+        const next = T.writeFields(t, body.fields);
+        return next ? save(next, [], '書いた所を保存できませんでした。') : no(400, 'bad fields', '書いた所の形が正しくありません。');
     }
     const next = T.askAgain(t, { now, waiting: T.waitingCount(store.list().filter((x) => x.id !== id)), limits });
-    return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : changed;
+    return next ? save(next, [], '保存できなかったので、頼めませんでした。もう一度押してください。') : changed();
 }
 
-const OPS = Object.freeze({ '/talks': 'add', '/talks/again': 'again', '/talks/stop': 'stop', '/talks/remove': 'remove' });
+const OPS = Object.freeze({ '/talks': 'add', '/talks/again': 'again', '/talks/stop': 'stop', '/talks/close': 'close', '/talks/pick': 'pick',
+    '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/remove': 'remove' });
 
 /**
- * `GET /talks`・`GET /talks/image`・`POST /talks`・`/talks/again`・`/talks/stop`・`/talks/remove`。扱ったら true。GitHub は読まない。
+ * `GET /talks`・`GET /talks/image`・`POST /talks` と {@link OPS} の口。扱ったら true。GitHub は読まない。
  * @param {object} ctx { cfg, state, log, onChange } onChange は、読み始めるものができたとき
  */
 function handleTalkHttp(req, res, url, ctx) {
@@ -152,7 +172,9 @@ function handleTalkHttp(req, res, url, ctx) {
     const store = state.talkStore;
     if (!store) { req.resume(); return send(503, { error: 'talks are not ready', message: 'まだ使えません。少し待ってください。', notNow: true }); }
     if (req.method === 'GET' && p === '/talks') {
-        return send(200, { talks: store.list().map((t) => talkView(t, cfg.now())), broken: store.broken() });
+        // 画面が 5 秒ごとに読むのは live=1。終えたものは期限なくたまるので、探すときだけ全部を返す
+        const live = url.searchParams.get('live') === '1';
+        return send(200, { talks: store.list().filter((t) => !live || !T.ENDS.includes(t.state)).map((t) => talkView(t, cfg.now())), broken: store.broken() });
     }
     if (req.method === 'GET' && p === '/talks/image') {
         const im = store.imageFile(url.searchParams.get('id'), Number(url.searchParams.get('n')));
