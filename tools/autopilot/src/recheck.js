@@ -18,7 +18,7 @@
  * I/O・時計・乱数は持ち込まない（時刻は ms epoch を引数で受ける）。
  */
 
-const { isAutopilotBot, sanitizeForSurface } = require('./phases');
+const { isAutopilotBot, sanitizeForSurface, escapeMarkers } = require('./phases');
 
 /** 日付は JST で数える（人間が書く日は日本の日付） */
 const RECHECK_TZ_MIN = 9 * 60;
@@ -197,7 +197,7 @@ function recheckOutcomePlan(schedule, res, nowMs, item = {}) {
     const pr = Number.isInteger(item.pr) && item.pr > 0 ? item.pr : null;
     const attempt = (schedule.attempt || 0) + 1;
     const today = jstDateKey(nowMs);
-    const findings = sanitizeForSurface(res.findings || '（結果の説明なし）', 1500);
+    const findings = escapeMarkers(sanitizeForSurface(res.findings || '（結果の説明なし）', 1500));
     const head = `## 🔁 確かめ直し（${attempt} 回目・${today}）`;
     const howToRestart = '確かめ直すときは、本文の `autopilot-recheck:` の日を書きかえてください（書きかえた日から数え直します）。';
     if (res.outcome === 'ready') {
@@ -348,7 +348,7 @@ function planRecheckPark(choice, body, nowMs) {
             '## 🔁 確かめ直しを待つ',
             '',
             `モニターの答えで、Icebox に置きました。**${at}** から AI が確かめ直します（本文の \`autopilot-recheck:\`）。`,
-            what ? `確かめること: ${sanitizeForSurface(what, 500)}` : '確かめること: 本文から AI が読み取ります。',
+            what ? `確かめること: ${escapeMarkers(sanitizeForSurface(what, 500))}` : '確かめること: 本文から AI が読み取ります。',
             '',
             '進められると分かったら Sprint Backlog に戻します。日を変えるときは本文の `autopilot-recheck:` を書きかえてください。',
         ].join('\n'),

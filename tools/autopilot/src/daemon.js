@@ -101,6 +101,7 @@ const {
     renderTrackerSticky,
     TRACKER_STICKY_MARKER,
     sanitizeForSurface,
+    escapeMarkers,
     isAuthError,
     authRecoveryPatch,
     authNoticeKind,
@@ -178,9 +179,14 @@ const releaseAnswerJob = require('./release-answer-job');
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
+const { attachReply } = require('./release-reply-io');
+const releaseViewHttp = require('./release-view-http');
 const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
 const finishedIo = require('./finished-io');
+const releaseDraftIo = require('./release-draft-io');
+const releaseVersionIo = require('./release-version-io');
+const releaseApproveIo = require('./release-approve-io');
 const asideIo = require('./aside-io');
 const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
@@ -1166,7 +1172,7 @@ async function epicRestartSteps(item, cfg, state, log, deps = {}) {
 function failureBlockBody(skill, issue, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの run が完了できなかったため **Blocked** にしました。\n\n` +
-        `**理由**: ${reason}\n\n` +
+        `**理由**: ${escapeMarkers(reason)}\n\n` +
         humanStepsText(steps, `ログ（\`/log?issue=${issue}\`）と worktree を確認し、原因を取り除いた上で ` +
             '`🙋 HITL` を外すと autopilot が再開します' +
             '（PR があれば指摘対応、無ければ再トリアージ）。手動で Status を動かして再ルートしても、' +
@@ -1197,7 +1203,7 @@ function stoppedBlockBody(skill, steps = null) {
 function errorBlockBody(skill, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズが回復不能なエラーを報告したため **Blocked** にしました。\n\n` +
-        `**理由（サニタイズ済み要約）**: ${reason || '（ローカルログ参照）'}\n\n` +
+        `**理由（サニタイズ済み要約）**: ${escapeMarkers(reason || '（ローカルログ参照）')}\n\n` +
         '詳細な生ログは機密情報を含む可能性があるため GitHub には載せていません。' +
         'ローカルの daemon ログと worktree を確認してください。\n\n' +
         humanStepsText(steps, '原因を取り除いた上で `🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。')
@@ -3931,7 +3937,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
                 releasePageUrl: releasePageUrl(state.releasePages, it.issue),
                 // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#3259）
-                releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
+                releaseMerge: releaseCheckHttp.releaseMergeOf(state, it, extra.releaseComments, log, deps),
                 // 人間が渡した答えを AI が読むのを待っている EPIC（#5614）。「作業机」の「AI に渡した」に出す
                 releaseHandover: releaseCheckHttp.releaseHandoverOf(state, it),
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
@@ -3939,6 +3945,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             });
             // AI が確かめ中・直し中・設計の相談の答え待ち などの印（#6030）
             epicTurnHttp.attachTurn(enriched[enriched.length - 1], extra.turn, cfg, state,
+                partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
+            attachReply(enriched[enriched.length - 1], extra.releaseComments, cfg, state,
                 partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
         }
         // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める
@@ -4068,8 +4076,17 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     }
     // 人間が GitHub で topic → develop の PR をマージした Release Check の EPIC を閉じる（ほかの EPIC は「EPIC を閉じる」を出す・#2544）
     await releaseCheckHttp.applyReleaseMergedEpics(
-        state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
+        state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, enrollFollowUps: delegateHttpContext(cfg, state, log).enrollFollowUps, ...(deps.releaseMerged || {}) },
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    // 閉じた EPIC の、確認で撮った画面を消す（#6075）
+    releaseViewHttp.sweepReleaseShots(cfg, state, log);
+    releaseDraftIo.reconcileDrafts({ state, log, now: cfg.now });
+    // 人間の確認のあいだに版が変わったら、関わる観点だけを見直してもらう（#6078）
+    await apiLedgerIo.withApiScope('watchVersions', () => releaseVersionIo.watchVersions(delegateHttpContext(cfg, state, log), deps.releaseVersions))
+        .catch((e) => log(`release versions: ${e.message}`));
+    // マージを待っているあいだに版が変わったら、関わる観点があれば受け入れ確認に戻す（#6080）
+    await apiLedgerIo.withApiScope('watchApprovals', () => releaseApproveIo.watchApprovals(delegateHttpContext(cfg, state, log), deps.releaseApprovals))
+        .catch((e) => log(`release approvals: ${e.message}`));
     // マージしたものが本番に出たかを追う（#6031）。EPIC を閉じたあとに見るので、閉じたばかりのものも載る
     await apiLedgerIo.withApiScope('trackFinished', () => finishedIo.trackFinished(cfg, state, log, deps.finished))
         .catch((e) => log(`finished: ${e.message}`));
@@ -4345,6 +4362,7 @@ function startAnswerReads(cfg, state, log) {
 function delegateHttpContext(cfg, state, log) {
     return {
         cfg, state, log, now: cfg.now,
+        enrollFollowUps: (result) => applyFollowUpEnroll(result, { answerStore: state.answerStore }, cfg, log),
         afterRelease: () => {
             if (state.paused) return;
             startAnswerReads(cfg, state, log);
@@ -4406,6 +4424,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // モニターの中で開く確認の画面と絵（GET /release-check/page・/release-check/shot・#6075）
+        if (releaseViewHttp.handleReleaseViewHttp(req, res, url, { cfg, state, log, now: cfg.now })) return;
         // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
         if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // ホストの手が要る 1 件を読み直す（POST /host-turn/check・#6032）
@@ -4864,12 +4884,18 @@ async function main(opts = {}) {
     state.releaseHandovers = releaseCheckHttp.loadReleaseHandovers();
     state.persistReleaseHandovers = true;
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
+    state.releasePlans = releaseCheckHttp.loadReleasePlans();
+    state.persistReleasePlans = true;
     // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
     // マージしたものと、人間が済みを見た日（#6031）
     state.finished = finishedIo.loadFinished();
     // 人間が「いまはやらない」に外したもの（#6033）
     state.aside = asideIo.loadAside();
+    // 確認の画面の書きかけ（#6076）
+    state.releaseDrafts = releaseDraftIo.loadDrafts();
+    state.releaseVersions = releaseVersionIo.loadVersions();
+    state.persistReleaseDrafts = true;
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。

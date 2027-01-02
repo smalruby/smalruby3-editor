@@ -28,11 +28,12 @@ function page({ store = {}, visible = true, blocked, fetch = async () => { throw
     ctx.window = ctx;
     ctx.__apBlocked = blocked;
     ctx.addEventListener = () => {};
+    ctx.open = () => null;
     ctx.getComputedStyle = () => ({ getPropertyValue: () => '0' });
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); }, tasks: (t) => { lastTasks = t; }, learn: (l) => { lastLearn = l; },'
-        + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou, setAside, settleAside,'
+        + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou, mergeCheck: (n) => checkMergeEpic(findForYou(n), null), setAside, settleAside,'
         + ' last: () => lastDesk, table: (d) => { lastBoard = d; for (const g of d.epicGroups) openGroups.add(g.key); renderInbox(d); renderBoard(d); } }; toast = () => {};', ctx);
     return { ...ctx.api, rows: () => el('rows').innerHTML, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
 }
@@ -64,6 +65,19 @@ test('開くだけのボタンはすぐ開き、AI に頼むボタンは行の�
     p.render(board([item(2)]));
     assert.match(p.html(), /data-act="fy-ask" data-issue="2" data-testid="inbox-action"[^>]*>始めてもらう</);
     assert.match(p.html(), /title="押すと: 🙋 を外す。/);
+});
+
+test('代わりの案が返った行（#6101）: 主ボタンは確認の画面、2 つ目のボタンで確かめてから GitHub を開く。通らない理由も行に出る', async () => {
+    const calls = [];
+    const p = page({ fetch: async (url) => { calls.push(String(url)); return { ok: false, status: 409, headers: { get: () => null }, json: async () => ({ code: 'ci-failed', message: 'CI が落ちています' }), text: async () => '' }; } });
+    const b = board([item(7, { kind: 'EPIC', tracker: true, agreed: true, status: 'In Progress', aiStatus: 'Release Check', releaseMerge: { pr: 9, head: 'abc1234', round: 5, plan: 1 } })]);
+    p.render(b);
+    assert.match(p.html(), /data-act="fy-do" data-issue="7" data-testid="inbox-action"[^>]*>確認の画面を開く</);
+    assert.match(p.html(), /data-act="merge-check" data-issue="7" data-op-key="release-check\/merge-check:7" data-testid="inbox-secondary"[^>]*>GitHub で Approve してマージする</);
+    await p.mergeCheck(7);
+    assert.ok(calls.some((u) => /release-check\/merge-check\?issue=7/.test(u)), calls.join());
+    p.render(b);
+    assert.match(p.html(), /data-testid="inbox-merge-refused"[^]*CI が落ちています/);
 });
 
 test('質問は閉じた行で出し、開くと選択肢が出る。頼み・学び・止まっている worker も出る（M11）', () => {

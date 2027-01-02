@@ -116,7 +116,7 @@ test('writeTurnMark: 前の印を 1 つのコメントで書きかえる', async
 
 test('マージの確かめ: 直し中・直したあと確かめ直していないなら断る（D48・D1）', async () => {
     const run = (state) => releaseMergeCheckOnce({ cfg: { repo: 'o/r' }, log: () => {}, state: { running: new Map(), releaseMerges: { 9: { pr: 5, head: 'abcdef1', at: T } },
-        board: { items: [{ issue: 9, aiStatus: 'Release Check', hitl: true }] } } }, 9,
+        board: { items: [{ issue: 9, status: 'In Progress', aiStatus: 'Release Check', hitl: true }] } } }, 9,
     { readToken: async () => 'r', listIssueComments: async () => [{ id: '1', user: BOT, body: renderTurnComment(mark(state, T + 1, { fixedAt: T + 1 })) }] });
     assert.deepStrictEqual([(await run('fixing')).status, (await run('fixing')).body.code], [409, 'fixing']);
     assert.strictEqual((await run('done')).body.code, 'fixed-after-ok');
@@ -201,7 +201,7 @@ test('答えを渡すとき、板を読んだあとで AI が直し始めてい�
 });
 
 test('マージの確かめで断ったら、板の材料も消す（D1・D48）', async () => {
-    const item = { issue: 9, kind: 'EPIC', aiStatus: 'Release Check', hitl: true, releaseMerge: { pr: 5 } };
+    const item = { issue: 9, kind: 'EPIC', status: 'In Progress', aiStatus: 'Release Check', hitl: true, releaseMerge: { pr: 5 } };
     await releaseMergeCheckOnce({ cfg: { repo: 'o/r' }, log: () => {}, now: () => T + 5, state: { running: new Map(), releaseMerges: { 9: { pr: 5, head: 'abcdef1', at: T } }, board: { items: [item] } } }, 9,
         { readToken: async () => 'r', listIssueComments: async () => [{ id: '1', user: BOT, body: renderTurnComment(mark('fixing', T + 1, { fixedAt: T + 1 })) }] });
     assert.deepStrictEqual([item.releaseMerge, item.turn.state], [null, 'fixing']);

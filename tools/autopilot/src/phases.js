@@ -11,6 +11,7 @@ const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = requi
 const { isWebpackServerProcess } = require('./dev-server');
 const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
 const { latestTurn } = require('./epic-turn');
+const { epicHalted } = require('./human-action');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -136,7 +137,7 @@ function baseFollowConflictBody(skill, issue, baseRef, detail, steps = null) {
         `🤖 autopilot: \`${skill}\` フェーズの着手時に、作業ブランチを最新の base（\`${baseRef}\`）へ` +
         '自動追従（merge）しようとしましたが**コンフリクト**したため、安全のため merge を中断して' +
         '元に戻し **Blocked** にしました（古い起点のまま進めると PR が大量コンフリクトになるため）。\n\n' +
-        `**詳細（サニタイズ済み）**: ${detail || '（ローカルログ参照）'}\n\n` +
+        `**詳細（サニタイズ済み）**: ${escapeMarkers(detail || '（ローカルログ参照）')}\n\n` +
         humanStepsText(steps, 'worktree で base を手動 merge / rebase してコンフリクトを解決し、`🙋 HITL` を外すと autopilot が再開します。',
             'worktree で base を手動 merge / rebase してコンフリクトを解決してください。')
     );
@@ -158,7 +159,7 @@ function resolveConflictFailureBody(baseRef, files, reason, steps = null) {
         'AI（`autopilot-resolve-conflict`）で解消を試みましたが、**解消できませんでした**。' +
         'merge は中断して元に戻してあります。\n\n' +
         `**コンフリクトしたファイル**:\n${list}\n\n` +
-        `**理由**: ${reason || '（ローカルログ参照）'}\n\n` +
+        `**理由**: ${escapeMarkers(reason || '（ローカルログ参照）')}\n\n` +
         humanStepsText(steps, '解消方針をコメントで指示して `🙋 HITL` を外すか、手で解消して push してから `🙋 HITL` を外してください。',
             '解消方針をコメントで指示するか、手で解消して push してください。')
     );
@@ -1137,7 +1138,7 @@ function isMonitorInstructionComment(comment) {
 
 /**
  * 指示コメントの本文から、人間が書いた指示の文だけを取り出す（純粋関数・#2415）。
- * {@link renderMonitorInstructionComment} の逆。
+ * {@link renderMonitorInstructionComment} の逆（崩した目印も戻し、AI と画面には書いたとおりの文を渡す・#6106）。
  * @param {string} body
  * @returns {string}
  */
@@ -1147,7 +1148,7 @@ function monitorInstructionText(body) {
     if (i < 0) return '';
     const rest = s.slice(i + MONITOR_INSTRUCTION_MARKER.length).replace(/^\s*\n/, '');
     // 2 行目は「モニターから <login> の指示」の見出し、その下の空行のあとが本文
-    return rest.replace(/^[^\n]*\n\n?/, '').trim();
+    return rest.replace(/^[^\n]*\n\n?/, '').trim().split('&lt;!--').join('<!--');
 }
 
 /**
@@ -1162,7 +1163,7 @@ function renderMonitorInstructionComment({ text, login }) {
         // `@` は通知が飛ぶのでコードにする
         `🖥️ モニターから ${login ? '`' + who + '`' : who} の指示（autopilot が代わりに投稿しています）`,
         '',
-        String(text || '').trim(),
+        escapeMarkers(text || '').trim(),
     ].join('\n');
 }
 
@@ -1205,7 +1206,7 @@ function normalizeDelegateInstruction(body) {
  * @returns {{action:'post'|'skip', existingId?:(number|string)}}
  */
 function planMonitorInstructionPost(comments, text) {
-    const same = selectMonitorInstructions(comments).find((c) => monitorInstructionText(c.body) === String(text || '').trim());
+    const same = selectMonitorInstructions(comments).find((c) => escapeMarkers(monitorInstructionText(c.body)) === escapeMarkers(text || '').trim());
     return same ? { action: 'skip', existingId: same.id } : { action: 'post' };
 }
 
@@ -3154,6 +3155,10 @@ function normalizeBoardEnrichment(node) {
         agreed: node && typeof node.body === 'string' ? hasAgreementLine(node.body) : null,
         // AI が確かめ中・設計の相談の答え待ち などの印（#6030）。コメントは EPIC の分だけ頼む。ほかの人の文は、ここで捨てる
         turn: latestTurn((node && node.comments && node.comments.nodes) || [], isAutopilotBot),
+        // 確認の画面の答えと、AI の返事（#6079）。判断は release-reply.js。Bot のものだけを残す
+        releaseComments: ((node && node.comments && node.comments.nodes) || [])
+            .filter((c) => c && isAutopilotBot(c.author) && String(c.body || '').startsWith('<!-- autopilot-release-'))
+            .map((c) => ({ body: c.body, user: c.author, createdAt: c.createdAt })),
         // 親の EPIC（#2388。EPIC ごとにまとめるため。無ければ null）
         parent: node && node.parent && Number.isInteger(node.parent.number)
             ? { number: node.parent.number, title: node.parent.title || '' } : null,
@@ -3172,6 +3177,8 @@ function normalizeBoardEnrichment(node) {
             // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
             branch: n.headRefName || null,
             base: n.baseRefName || null,
+            // 先頭の commit（#6078。人間の確認のあいだに版が変わったかを、追加の読み取りなしで見る）
+            ...(n.headRefOid ? { head: n.headRefOid } : {}),
         })),
     };
 }
@@ -3514,7 +3521,7 @@ function dodHandoffBody({ issue, pr, repo, branch, previewUrl, dodChecklist }) {
         : '_（プレビュー URL を CI コメントから取得できませんでした。CI のビルド完了を待つか、'
             + 'ローカル dev server で確認してください。）_';
     const checklist = dodChecklist && dodChecklist.trim()
-        ? dodChecklist.trim()
+        ? escapeMarkers(dodChecklist.trim())
         : '_（Issue 本文に DoD チェックリストが見つかりませんでした。Issue と PR 本文を読んで'
             + '検証項目を補完してください。）_';
     return [
@@ -3846,23 +3853,25 @@ function continuationCommentBody(parsed) {
     const safe = p.reason ? `${safeLabel}: ${p.reason}` : safeLabel;
     return [
         CHECKPOINT_CONTINUATION_COMMENT_MARKER,
-        `## ⏸️ チェックポイント継続待ち（${iteration} 回目・フェーズ \`${phase}\`）`,
-        '',
-        `soft-limit のため \`${phase}\` フェーズを安全な区切りで中断しました（EPIC #906）。`,
-        '',
-        '### 完了済み',
-        bullets(p.completed),
-        '',
-        '### 残タスク',
-        bullets(p.remaining),
-        '',
-        '### 次の一手',
-        p.nextStep || '_(記載なし)_',
-        '',
-        '### 継続して安全か',
-        safe,
-        '',
-        `\`🙋 HITL\` を外すと \`${phase}\` フェーズへ再開します。`,
+        ...[
+            `## ⏸️ チェックポイント継続待ち（${iteration} 回目・フェーズ \`${phase}\`）`,
+            '',
+            `soft-limit のため \`${phase}\` フェーズを安全な区切りで中断しました（EPIC #906）。`,
+            '',
+            '### 完了済み',
+            bullets(p.completed),
+            '',
+            '### 残タスク',
+            bullets(p.remaining),
+            '',
+            '### 次の一手',
+            p.nextStep || '_(記載なし)_',
+            '',
+            '### 継続して安全か',
+            safe,
+            '',
+            `\`🙋 HITL\` を外すと \`${phase}\` フェーズへ再開します。`,
+        ].map(escapeMarkers),
     ].join('\n');
 }
 
@@ -4219,7 +4228,7 @@ function renderReviewFindingsComment({ round, findings, start }) {
                 + ' `🙋 HITL` を外してください（例: `Q1はOK, FYI1は修正して`）。ふつうのコメントだけでは autopilot は動きません。',
         );
     }
-    return lines.join('\n');
+    return [lines[0], ...lines.slice(1).map(escapeMarkers)].join('\n');
 }
 
 /** 「直さなくてよい」系の否定。fix より先に判定する（「修正しなくていい」を fix にしない） */
@@ -4336,6 +4345,18 @@ function planAddressReview(comments, humanTexts) {
             source: ref ? 'human' : 'policy',
         };
     });
+}
+
+/**
+ * 人間や AI が書いた文の中の目印（HTML コメントの始まり）を、文字に崩す（純粋関数・#6106）。
+ * 段や番を決める側は、autopilot の Bot のコメントなら本文のどこにある目印でも読む。書いた文をそのまま載せると、
+ * 記録を写しただけの言葉が目印として読まれる。Bot のコメント・Issue の本文に文を載せる所は、必ずこれを通す。
+ * GitHub の画面では、書いたとおりに見える（` で囲んだ中だけは `&lt;` がそのまま見える）。コードブロックに入れる所は崩し方が違う（task-issues.js の codeBlock）。
+ * @param {string} text
+ * @returns {string}
+ */
+function escapeMarkers(text) {
+    return String(text).split('<!--').join('&lt;!--');
 }
 
 /**
@@ -5340,7 +5361,7 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
         const evaluation = evaluationLines(q);
         if (evaluation.length) lines.push('', '**AI の評価**', '', ...evaluation.map((l) => sanitizeForSurface(l, MAX_EVALUATION_LINE)));
     }
-    return lines.join('\n');
+    return [lines[0], ...lines.slice(1).map(escapeMarkers)].join('\n');
 }
 
 /** 頼み（assist）を質問の置き場に載せるときの質問 ID（#3821） */
@@ -5426,7 +5447,7 @@ function renderAssistComment(issue, round, qs, opts) {
             lines.push(`- \`${o.key}\` ${s(o.label, 200)}${desc}`);
         }
     }
-    return lines.join('\n');
+    return [lines[0], ...lines.slice(1).map(escapeMarkers)].join('\n');
 }
 
 /**
@@ -5804,7 +5825,7 @@ function renderMonitorAnswerComment(issue, round, question, record) {
         `- 選んだもの: ${chosen}`,
     ];
     if (record.note) lines.push(`- メモ: ${sanitizeForSurface(record.note, MAX_MONITOR_NOTE).replace(/\n/g, '\n  ')}`);
-    return lines.join('\n');
+    return [lines[0], ...lines.slice(1).map(escapeMarkers)].join('\n');
 }
 
 /**
@@ -6156,6 +6177,7 @@ function hitlAnsweredAfter(activity) {
  *
  * - Project に無い・worker が実行中・答え待ちの質問がある → 受けない（4xx）
  * - Kind=Task → 受けない（409 `task`・#4642）。Sprint Backlog へ動かしても 🙋 を外しても、進む段が無い
+ * - 止まった EPIC（🧭 tracking。`epicHalted` か、In Progress でない Release Check）→ 受けない（409 `halted`・#6089）
  * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
  *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
@@ -6179,6 +6201,10 @@ function planDelegate(item, opts = {}) {
     const no = (status, code, error) => ({ ok: false, status, code, error });
     if (!item) return no(404, 'unknown-item', 'not a board item');
     if (isTaskItem(item)) return no(409, 'task', 'Kind=Task is not handled by issue phases');
+    // 止まった EPIC（#6089）。🙋 を外しても phaseForItem が null なので、「もう進んでいる」と取り違えない
+    const resting = TERMINAL_STATUSES.has(item.status) || ['In Progress', 'Backlog', 'Icebox'].includes(item.status);
+    if (!opts.running && !opts.openQuestions && hasTrackingLabel(item)
+        && (epicHalted(item) || (itemHasHitl(item) && !resting && item.aiStatus === RELEASE_CHECK_AI_STATUS))) return no(409, 'halted', 'the EPIC is stopped');
     if (!itemHasHitl(item) && !isBacklogEpic(item) && !isBacklogIssue(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
     if (opts.running) return no(409, 'running', 'worker is running');
     if (opts.openQuestions) return no(409, 'open-questions', 'has questions to answer: use POST /answer');
@@ -6222,6 +6248,7 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'open-questions': '答え待ちの質問があります。作業机のその行で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
     tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
+    halted: 'EPIC が止まっているので、AI に渡せません。作業机のその行から進めてください（理由は Issue のコメントにあります）',
     'human-work': '人間がする作業（🙋 の付いた Backlog の Issue）です。AI に渡すなら、行の ⋯ の「AI に始めてもらう」で確かめてから渡してください',
     undesigned: '設計がまだの EPIC なので始められません。受け入れ基準を人間と合意して、EPIC の本文に「合意:」の行を書いてから始めてください',
     'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',
@@ -6500,6 +6527,7 @@ module.exports = {
     planResend,
     evaluate,
     sanitizeForSurface,
+    escapeMarkers,
     isAuthError,
     BOT_TOKEN_UNAVAILABLE,
     botTokenFromOutput,

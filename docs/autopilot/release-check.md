@@ -31,18 +31,20 @@ artifact）を 1 枚作り（[`screens/release-page.md`](screens/release-page.md
 
 ## 3. 人間が確かめる
 
-モニターの「作業机」の行（札「🚀 リリース確認」）のボタンが **「確認ページを開く」**（別タブ）になる
-（確認ページがまだ無いときは、プレビューへのリンクと、確認の結果を書くダイアログを出す）。確認ページで観点ごとの OK / NG・
-決定待ちごとの答え・全体のコメントを書いて「答えを送る」を押し、モニターの行の主ボタン「確認ページを開く」の右にある
-**「答えを AI に渡す」**（枠だけのボタン。⋯ の「確認ページの答えを AI に渡す」・トラッカーの 🙋 を外す、でも同じ）で AI に渡す
-（`POST /delegate`。`humanAction` の `secondary`。develop へのマージを待つ行・確認ページの無い行には出ない）。
-worker が答えを読み、`<!-- autopilot-release-review round=N -->` のコメントを Bot で書いてから 4. に進む。
+モニターの「作業机」の行（札「🚀 リリース確認」）のボタンが **「確かめる」** になる。押すと、モニターの中に確認の画面が開き、
+観点ごとに合意した絵といまの画面を見比べられる（[`screens/release-page.md`](screens/release-page.md) の「モニターの中の確認の画面」）
+（確認ページがまだ無いときは、プレビューへのリンクと、確認の結果を書くダイアログを出す）。
+観点ごとに［よい］［気になる］を選び、［気になる］には言葉を書いて、**［答えを送る］を 1 回押すと AI に届く**
+（「AI に渡す」を押す必要は無い。AI の番のあいだは答える所が閉じ、理由が出る）。
+claude.ai の確認ページ（⋯ の「📄 確認ページを開く」）でも答えられる。そのときだけ、送ったあとに ⋯ の
+**「✨ 確認ページの答えを AI に渡す」**（トラッカーの 🙋 を外す、でも同じ）を押す（`POST /delegate`）。両方で答えたら、先に届いたほうを使う。
+渡したあとは、worker が答えを読み、`<!-- autopilot-release-review round=N -->` のコメントを Bot で書いてから 4. に進む。
 **答えを送る前に渡したとき**（ページの答えが下書きのまま・同じ round の結果も PR のまだ受けていないレビューも無い・
 観点を書いたあとに子が足されていない・`releasePageUnanswered`）は、worker は観点をまとめ直さず、トラッカーに「確認ページの答えがまだありません。答えを送ってから、
 もう一度渡してください」と書いて 🙋 を戻す。
 AI といっしょに確かめるときは、セッションで「リリース確認 #<EPIC>」と頼む（スキル `.claude/skills/release-check/SKILL.md`。
 AI が観点を 3〜5 件ずつのまとまりにして画面を動かし、人間の判定を確認ページに書く。書いたあとは**セッションの AI が daemon の
-`POST /delegate` で AI に渡す**。daemon が動いていない・断られたときだけ、人間に行の「答えを AI に渡す」を頼む）。
+`POST /delegate` で AI に渡す**。daemon が動いていない・断られたときだけ、人間に ⋯ の「確認ページの答えを AI に渡す」を頼む）。
 **モニターのダイアログ「確認の結果を書く」も残す**（確認ページが開けないときの予備。⋯ の「✨ 確認の結果を書く」）。
 ダイアログは観点のコメントを整形して見せ、観点ごとに **OK / NG** と
 メモ、全体のコメントを書ける（`GET /release-check?issue=N` で押したときだけトラッカーのコメントを 1 回読む）。
@@ -118,23 +120,30 @@ Bot は develop 宛ての PR をマージできない。autopilot は確かめ�
 全部 OK のとき、release-check は結果の目印を
 `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
 topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`tmp/autopilot-state/release-check-merges.json`）、
-「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
+確認の画面に **「認める」** を出し（[画面の形](screens/release-page.md#認める)）、「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする。
+マージの時間の決まりは無い（本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
 
-- 「押すと:」に、確かめる PR と topic の SHA（短い形）と、「エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る」を出す。マージの時間の決まりは無い
-  （本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
-- 確かめが通ると、PR の Release Gate のラベル（`🕘 release: anytime` / `🏫 release: after-school`）からリリースの分類を
-  注意（notes）に添える（`releaseCategoryNote`。ラベルが無ければ「チェックを待って」）。名前は `scripts/release-gate-pr.mjs` に合わせる。
-- 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
-  sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
+- **確かめは自動**。確認の画面を開いたとき・押せないあいだ 2 分ごと（窓が見えているときだけ）・［GitHub を開く］を押す直前に
+  `POST /release-check/merge-check?issue=N` を呼ぶ。作業机の行のボタンは、押したその場で同じ確かめを通り、通れば PR が新しいタブで開く。
+  確かめだけのボタンは無い。
+- daemon はそのつどトラッカーのコメント・PR のレビューとコメント・sub-issue の本文・PR を読み直し（1 回に 8 回ほど）、
+  `releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
   いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い
   （本文のある Approve は数えない）、PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ。
-  **読むだけで、GitHub に何も書かない**。
-- 通らなければ 409 で理由を返す。モニターはボタンを押せなくして理由を行に出す（直ったら ⋯ の「🔄 もう一度確かめる」）。
-  結果は EPIC と topic の SHA の組で覚えるので、新しい全部 OK の結果で SHA が変われば、また押せるようになる。
-- 通れば、行の中に「これを行います: GitHub で PR #N を開く（確かめた topic `abc1234`）」と **「PR を開く」** を出す。
-  押すと PR を新しいタブで開く。人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
+  Approve・マージはしない。書くのは、下の「版が変わったとき」の目印だけ。
+- 通らなければ 409 で理由を返す。画面では［GitHub を開く］を押せなくして理由を出し、行では理由を出す（押し直すと、もう一度確かめる）。
+- PR の Release Gate のラベル（`🕘 release: anytime` / `🏫 release: after-school`）からリリースの分類を読み、「押すと」「元に戻せるか」の文に使う
+  （`approveWords`。行の注意は `releaseCategoryNote`）。名前は `scripts/release-gate-pr.mjs` に合わせる。
+- 人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
   `.github/workflows` などのファイルを含む（差分を読んでから Approve）・ファイルの一覧を全部読めなかった・PR が draft（人間の回が全部 OK なら daemon が外す〔`readyReleasePr`。確かめた版のままのときだけ〕。残っていたら、GitHub で「Ready for review」にしてから）。
-- 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
+- 確かめが重なったら（二重押し・ほかの窓の自動の確かめ）、走っている確かめと同じ結果を返す。ほかの操作を送っている途中・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
+- **マージを待っているあいだに版が変わったとき**（`settleApproval`。板の読み直し・確かめ・［まだ出さない］の前が同じものを通る）:
+  関わる観点があれば `autopilot-release-reopen` を書き、🙋 を外して受け入れ確認に戻す（段は `collect`。関わらない観点の「よい」は引き継ぐ）。
+  無ければ、いまの版で「全部 OK」の目印を書き直し、CI が通るまで押せないままにする（AI の worker は起こさない）。
+- **［まだ出さない］**: 理由（`autopilot-release-notyet`）を Issue に書いて 🙋 を外す → 段 `plan` の worker が代わりの案（`autopilot-release-plan`・
+  `bin/release-plan`）を返す → 人間の番に戻る。案が返ると、作業机・EPIC の流れ・表は「代わりの案が返りました」と出し、作業机の主ボタンは「確認の画面を開く」になる。CI の失敗・コンフリクト・確かめの途中でも、理由があれば送れる。版が変わると案は画面から消え、理由は Issue に残る。
+- **残った気になる所**: 確認が済む前に人間が GitHub でじかにマージしたら、EPIC を閉じる前に、まだ直していない［気になる］・気づき・案を返していない理由を
+  Issue にして、フォローアップの EPIC の子にする（`src/release-left.js`）。できないあいだは閉じるのを待ち、3 回だめなら、そう Issue に書いて閉じる。
 - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
   topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
   EPIC を Status=Close・AI Status 空にし、🙋 を外して Issue を閉じる（`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。
@@ -156,9 +165,11 @@ topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く�
 - 確かめのファイルの一覧（メッシュ・workflow のファイル）は、REST でページを送って全部のファイルを読む
   （`gh pr view --json files` は 100 件で切れる）。`changedFiles` より少なければ、断らずに注意（`files-incomplete`）を添える。
 
-![全部 OK の EPIC の「GitHub で Approve してマージする」。確かめが通り、行の中に「PR を開く」が出たところ](screenshots/monitor-release-merge-row-light.png)
+![全部 OK の EPIC の行](screenshots/monitor-release-merge-row-light.png)
 
-![確かめが通らなかったところ（ボタンを押せなくして理由を出す）](screenshots/monitor-release-merge-refused-light.png)
+![代わりの案が返った EPIC の行](screenshots/monitor-release-plan-back-light.png)
+
+![確かめが通らなかったところ（理由を出す）](screenshots/monitor-release-merge-refused-light.png)
 
 どちらの段（まとめる / 受ける）かは、トラッカーの目印付きコメントと、PR のまだ受けていないレビュー・コメントの数だけで
 決める（`releaseCheckMode`）。
@@ -193,7 +204,7 @@ round 1 は主に機能性、round 2 からは前の観点を全部引き継ぎ�
 
 - **口**: モニターの行の ⋯「🔁 AI の回からやり直す」か、`tools/autopilot/bin/release-ai-redo <EPIC>`（動いている daemon の
   `POST /release-check/ai-redo?issue=N` に頼む）。受けるのは、Release Check で 🙋 が付いた人間の回の EPIC だけ
-  （AI の回のあいだ・観点がまだ無い・worker が走っているときは断る）。
+  （AI の回のあいだ・観点がまだ無い・worker が走っているとき・Status が In Progress でないとき（409 `halted`）は断る）。
 - **daemon がすること**: トラッカーに Bot の目印 `<!-- autopilot-release-ai-redo from=N -->`（N = いちばん新しい観点の round + 1）を書き、
   🙋 を外す（書くのも外すのも daemon・単一ライター。同じ N の目印があれば書かない・`planReleaseAiRedo`）。目印は Bot が書いたものだけを読む。
 - **そのあとの流れ**: round N から、上の AI の回をもう一度行う。`aiReleaseStartRound` が N を返し、`aiReleaseEndRound`・
@@ -221,6 +232,9 @@ round 1 は主に機能性、round 2 からは前の観点を全部引き継ぎ�
   質問を Issue とモニターに出す。答えを待つあいだも、ほかの直しは止めない。
 - AI が直したものは仕様として扱う。次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にし、
   人間の回の観点には残さない。
+- 人間の回の途中で topic の版が変わったら、変わった所に関わる観点だけを AI が確かめ直してから、もう一度聞く（段 `recheck`・#6078。決め方は `screens/release-page.md` の「版が変わったとき」）。
+- 人間の回で［気になる］になった観点と気づきには、AI が 1 つずつ返事を書く（直す・直さない・ここでは直さない。`bin/release-reply`・#6079）。全部に付くまで先へ進まない。
+  ［気になる］だった観点は、直さないものも、次の回に同じ題でもう一度出す（画面の形は `screens/release-page.md` の「AI の返事と、直したあとの見直し」）。
 - 人間の回の観点は、**相談するもの・AI では確かめられないもの（本物のアカウントでのログイン・音 など）・最後の通しの確認**の 3 つだけにする。
   iPad・スマホの実機での確認は、人間に頼まない（`.claude/rules/working-practices.md`）。
 - 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして**ペルソナの学び**（`autopilot-learn --kind persona`）

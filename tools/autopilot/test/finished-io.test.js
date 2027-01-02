@@ -102,7 +102,7 @@ test('再起動しても、済みの表示と「見た日」が残る', async ()
 test('EPIC を閉じたら、次の読み直しを待たずに、本番待ちとして載る', async () => {
     const w = world({ items: [] });
     const it = { issue: 1, title: '題 1', kind: 'EPIC', labels: [], hitl: false };
-    const io = { closeIssue: async () => {}, applyIntents: async () => {}, editLabels: async () => {}, env: w.env };
+    const io = { closeIssue: async () => {}, applyIntents: async () => {}, editLabels: async () => {}, readToken: async () => 'r', listIssueComments: async () => [], env: w.env };
     await finishEpicMerge({ cfg: w.cfg, state: w.state, log: () => {} }, it, io, 't', 90);
     assert.deepStrictEqual([w.state.finished.items[1].size, w.state.finished.items[1].pr, w.state.finished.items[1].doneAt], ['epic', 90, null]);
     w.items = [item(1, { kind: 'EPIC' })];

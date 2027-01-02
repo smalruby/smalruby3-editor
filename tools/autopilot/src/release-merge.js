@@ -6,7 +6,7 @@
  * develop のルールセットは人間の Approve を 1 つ必須にしている（2026-12-04 から）。Bot は develop 宛ての PR をマージできない
  * ので、autopilot はマージしない。流れ: release-check が全部 OK の結果をトラッカーに書く
  * （`<!-- autopilot-release-result round=N allOk=1 pr=P head=SHA -->`）→ 人間がモニターの「GitHub で Approve してマージする」を
- * 押す（`POST /release-check/merge-check`）→ daemon がここの {@link planReleaseMerge} で確かめる → 通れば、モニターが
+ * 押す（`POST /release-check/merge-check`。確認の画面を開いたときは自動・#6080）→ daemon がここの {@link planReleaseMerge} で確かめる → 通れば、モニターが
  * GitHub の PR を新しいタブで開き、人間が Approve してマージする → 次のボードの更新で {@link selectMergedReleaseEpics} が
  * merged を見て、EPIC を Close にして閉じる。
  *
@@ -21,6 +21,7 @@
 const { TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, protectedPaths } = require('./phases');
 const { ciStateFromRollup } = require('./epic-flow');
 const { parseReleaseResultMarker, releaseCheckRounds } = require('./release-check');
+const { sameVersion } = require('./release-version');
 
 /**
  * Release Gate（`.github/workflows/release-gate.yml`）が PR に付けるリリースの分類のラベル（#4297）。
@@ -58,17 +59,18 @@ const REFUSE_TEXT = {
     'not-all-ok': 'いちばん新しいリリース確認の結果が全部 OK ではありません',
     'no-head': '全部 OK の結果に topic の SHA がありません（古い形の結果です）。もう一度リリース確認をしてください',
     'new-round': '全部 OK のあとに新しい観点か確認の結果があります',
-    'pr-feedback': 'topic → develop の PR に、まだ受けていないレビュー・コメントがあります',
-    'permission-unknown': 'topic → develop の PR のレビュー・コメントに、書いた人の権限を確かめられなかったものがあります。少し待ってから押してください',
+    'pr-feedback': 'topic → develop の PR に、まだ受けていないレビュー・コメントがあります。［まだ出さない］で伝えると、AI が読みます',
+    'permission-unknown': 'topic → develop の PR のレビュー・コメントに、書いた人の権限を確かめられなかったものがあります。少し待つと、もう一度確かめます',
     'no-pr': 'topic → develop の PR が見つかりません',
     'pr-not-open': 'topic → develop の PR が open ではありません',
+    'pr-closed': 'topic → develop の PR は、マージされずに閉じられました。出すときは、GitHub で PR を開き直してください。やめるときや、変えたいことがあるときは、［まだ出さない］で AI に伝えてください',
     'pr-mismatch': '全部 OK の結果の PR と、いまの PR が違います',
     'not-develop': 'PR の base が develop ではありません',
-    conflict: 'PR が develop とコンフリクトしています',
-    'mergeable-unknown': 'GitHub がまだマージできるかを計算しています。少し待ってから押してください',
-    'ci-failed': 'PR の CI が落ちています',
-    'ci-pending': 'PR の CI がまだ終わっていません',
-    'no-ci': 'PR の CI がまだ動いていません',
+    conflict: 'PR が develop とコンフリクトしています。解消すると、押せるようになります',
+    'mergeable-unknown': 'GitHub が、マージできるかをまだ計算しています。少し待つと、もう一度確かめます',
+    'ci-failed': 'PR の CI が落ちています。直って CI が通ると、押せるようになります',
+    'ci-pending': 'PR の CI がまだ終わっていません。終わると、押せるようになります',
+    'no-ci': 'PR の CI がまだ動いていません。動いて通ると、押せるようになります',
     'head-changed': '全部 OK のあとに topic が変わりました（確かめた中身と違います）。もう一度リリース確認をしてください',
 };
 
@@ -151,6 +153,7 @@ function planReleaseMerge({ readiness, pr, epic }) {
     const refuse = (code) => ({ action: 'refuse', code, reason: REFUSE_TEXT[code] || code });
     if (!readiness || !readiness.ready) return refuse((readiness && readiness.code) || 'no-result');
     if (!pr) return refuse('no-pr');
+    if (pr.state === 'CLOSED') return refuse('pr-closed');
     if (pr.state && pr.state !== 'OPEN') return refuse('pr-not-open');
     if (readiness.pr && pr.number !== readiness.pr) return refuse('pr-mismatch');
     if (pr.baseRefName && pr.baseRefName !== 'develop') return refuse('not-develop');
@@ -160,7 +163,7 @@ function planReleaseMerge({ readiness, pr, epic }) {
     if (ci === 'failure') return refuse('ci-failed');
     if (ci === 'pending') return refuse('ci-pending');
     if (ci === 'none') return refuse('no-ci');
-    if (!pr.headRefOid || pr.headRefOid !== readiness.head) return refuse('head-changed');
+    if (!sameVersion(pr.headRefOid, readiness.head)) return refuse('head-changed');
     const files = (pr.files || []).map((f) => (typeof f === 'string' ? f : f && f.path)).filter(Boolean);
     const notes = [];
     if (protectedPaths(files).length) notes.push({ code: 'protected', text: NOTE_TEXT.protected });

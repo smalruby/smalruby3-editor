@@ -4,7 +4,7 @@
  * モニターの「答えた」（`POST /epic-turn/answered?issue=N`）。判断は epic-turn.js の純粋関数。
  */
 const project = require('./project');
-const { isAutopilotBot, sanitizeForSurface, stickyUpsertPlan } = require('./phases');
+const { isAutopilotBot, sanitizeForSurface, escapeMarkers, stickyUpsertPlan } = require('./phases');
 const { epicHalted } = require('./human-action');
 const { TURN_MARKER, nextTurn, renderTurnComment, latestTurn, newerTurn, isConfirming, isCheckTurn, boardTurn, mergeHeldByFix } = require('./epic-turn');
 
@@ -110,7 +110,7 @@ async function writeTurnMark(repo, issue, change, now, token, deps = {}) {
         const cur = latestTurn(comments, isAutopilotBot);
         if (deps.from && !(cur && deps.from.includes(cur.state))) { out = cur; return []; }
         out = nextTurn(cur, change, now);
-        const body = renderTurnComment(out);
+        const body = renderTurnComment(out).split('\n').map((l, i) => (i ? escapeMarkers(l) : l)).join('\n');
         const mine = comments.filter((c) => isAutopilotBot(c.user) && String(c.body).startsWith(TURN_MARKER));
         return [{ body, ...stickyUpsertPlan(mine, body) }];
     }, token, { readToken: deps.readToken });
@@ -166,4 +166,4 @@ function handleEpicTurnHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { attachTurn, dropCheckMarks, takeFreshTurn, writeTurnMark, turnAnsweredOnce, handleEpicTurnHttp };
+module.exports = { staleMsOf, attachTurn, dropCheckMarks, takeFreshTurn, writeTurnMark, turnAnsweredOnce, handleEpicTurnHttp };

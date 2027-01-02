@@ -13,7 +13,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { isAutopilotMarkerComment, sanitizeForSurface, AUTOPILOT_LABEL, EXISTING_BUG_LABEL, SPEC_CHANGE_LABEL, PRIVACY_LABEL } = require('./phases');
+const { isAutopilotMarkerComment, sanitizeForSurface, escapeMarkers, AUTOPILOT_LABEL, EXISTING_BUG_LABEL, SPEC_CHANGE_LABEL, PRIVACY_LABEL } = require('./phases');
 
 /** 相談を後続へ回すフェーズ。設計・実装の段の相談は、合意の前なので今までどおり */
 const DEFER_PHASES = new Set(['review', 'address-review']);
@@ -97,7 +97,7 @@ function deferredIssueTitle(item, originTitle) {
 
 /** 後続の Issue の本文 */
 function renderDeferredIssueBody(item, { epic, issue, pr }) {
-    const clean = (s) => sanitizeForSurface(s, 2000);
+    const clean = (s) => escapeMarkers(sanitizeForSurface(s, 2000));
     return [
         `#${issue}${pr ? `（PR #${pr}）` : ''} のレビューで出たもの。${item.bugBasis
             ? '前からある不具合で、受け入れ基準に要らない' : '受け入れ基準に行を足さないと直せない'}ので、EPIC #${epic} には入れず、いまの動きのままにした。`,
@@ -126,7 +126,7 @@ function renderDeferredComment(items, { stopped = false } = {}) {
         '',
         'この PR では、いまの動きのまま進めます。',
         '',
-        ...items.map((i) => `- ${sanitizeForSurface(oneLine(i.title), 300)}（${i.bugBasis ? '既存の不具合' : '仕様の変更'}${i.privacy ? '・個人情報に関わる' : ''}）${i.issue ? ` → #${i.issue}` : '（Issue を作れませんでした。記録だけ残します）'}${i.unlinked ? '（後続の EPIC にまだ足せていません。次の機会に足します）' : ''}`),
+        ...items.map((i) => `- ${escapeMarkers(sanitizeForSurface(oneLine(i.title), 300))}（${i.bugBasis ? '既存の不具合' : '仕様の変更'}${i.privacy ? '・個人情報に関わる' : ''}）${i.issue ? ` → #${i.issue}` : '（Issue を作れませんでした。記録だけ残します）'}${i.unlinked ? '（後続の EPIC にまだ足せていません。次の機会に足します）' : ''}`),
         '',
         '</details>',
     ].join('\n');
@@ -158,16 +158,16 @@ function deferredState(comments) {
 let addQueue = Promise.resolve();
 
 /** 後続の EPIC（無ければ作る）に Issue を足す。道具は子の topic・依存の行も書く。何度流しても同じ結果になる */
-function addToFollowUpEpic(epic, issues, cfg) {
-    const run = addQueue.then(() => runEpicFollowUpAdd(epic, issues, cfg));
+function addToFollowUpEpic(epic, issues, cfg, { next = true } = {}) {
+    const run = addQueue.then(() => runEpicFollowUpAdd(epic, issues, cfg, next));
     addQueue = run.catch(() => {});
     return run;
 }
 
-async function runEpicFollowUpAdd(epic, issues, cfg) {
+async function runEpicFollowUpAdd(epic, issues, cfg, next) {
     const bin = path.join(__dirname, '..', 'bin', 'epic-followup');
     const { stdout } = await promisify(execFile)(process.execPath,
-        [bin, 'add', String(epic), ...issues.map(String), '--repo', cfg.repo, '--next'], { maxBuffer: 8 * 1024 * 1024, timeout: ADD_TIMEOUT_MS });
+        [bin, 'add', String(epic), ...issues.map(String), '--repo', cfg.repo, ...(next ? ['--next'] : [])], { maxBuffer: 8 * 1024 * 1024, timeout: ADD_TIMEOUT_MS });
     return JSON.parse(stdout.trim().split('\n').pop());
 }
 

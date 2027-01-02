@@ -26,7 +26,7 @@ const {
     nextEpicDecisionsBody, renderUnsavedDecisionsComment, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
     selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, fixResetRoundFromUnlabels,
 } = require('./epic-flow');
-const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
+const { nextReviewFindingsRound, sanitizeForSurface, escapeMarkers, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
 const { deferredState, isDeferredDecision, applyDeferrals, addToFollowUpEpic } = require('./deferral');
 const { countEpicDecisions } = require('./epic-summary');
 const {
@@ -564,11 +564,11 @@ function topicSyncHitlBody(t, reason, cause = null) {
         : `${pr} を見て、競合を解いてください。競合しているあいだは CI が動かず、プレビューが作られません。`;
     return [
         ...(t.syncPr && cause ? [topicSyncHandoffMarker(t.syncPr, cause)] : []),
-        `🙋 \`${t.base}\` を topic ブランチ \`${t.topic}\` に取り込めませんでした（${sanitizeForSurface(reason || '', 300)}）。`,
+        `🙋 \`${t.base}\` を topic ブランチ \`${t.topic}\` に取り込めませんでした（${escapeMarkers(sanitizeForSurface(reason || '', 300))}）。`,
         '',
         todo,
         ...(cause === 'ci' && (t.fixNotes || []).length
-            ? ['', 'AI が直そうとして分かったこと:', ...t.fixNotes.map((n) => `- ${sanitizeForSurface(n, 500).replace(/\s*\n\s*/g, ' ')}`)] : []),
+            ? ['', 'AI が直そうとして分かったこと:', ...t.fixNotes.map((n) => `- ${escapeMarkers(sanitizeForSurface(n, 500)).replace(/\s*\n\s*/g, ' ')}`)] : []),
     ].join('\n');
 }
 

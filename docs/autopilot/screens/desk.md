@@ -17,10 +17,10 @@
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
 | 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
-| 行の 2 つ目のボタン | 確認ページのあるリリース確認の「答えを AI に渡す」・設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」。押すとすぐ送る | `inbox-secondary` |
+| 行の 2 つ目のボタン | 設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」は、押すとすぐ送る。マージ待ちの「確認の画面を開く」は画面を開き、代わりの案が返ったときの「GitHub で Approve してマージする」は、確かめが通れば PR を開く | `inbox-secondary` |
 | ［いまはやらない］ | 次の 1 件は文字のボタン、そのあとは「↓」。作業机から外す（下の「[いまはやらない](#いまはやらない)」） | `desk-aside-btn` |
 | 人間の作業を AI に渡す確かめ | ⋯ の「AI に始めてもらう」を押したとき | `inbox-handover-confirm`（`inbox-handover-do` / `inbox-handover-cancel`） |
-| マージの確かめの結果 | 「GitHub で Approve してマージする」の確かめのあと | 通らない理由 `inbox-merge-refused`・確かめた commit `inbox-merge-sha` |
+| マージの確かめの結果 | 「GitHub で Approve してマージする」（主ボタン・2 つ目のボタンのどちらでも）の確かめのあと | 通らない理由 `inbox-merge-refused`・PR を開いた知らせ `inbox-merge-opened` |
 | 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
 | することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数。全部を外したときは「いま出しているものはありません」と、外した件数 | `desk-empty` |
 | 「ホストで進めています」 | ホストの AI が引き取ったもの。数に入れない。［手順を見る］で案内を開ける | `desk-hosting`・`host-open` |
@@ -127,15 +127,16 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | 状態 | すること | ボタン | 押すと |
 |---|---|---|---|
 | 🧭 EPIC の最後の確認（Release Check・子が全部済んだ）で topic → develop の PR が develop とコンフリクト | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。EPIC の PR は直接 push せず、develop を topic に取り込む PR を作って解く（`resolveEpicTopicConflict` → `runTopicSync`。CI が通れば daemon が topic にマージする）。🙋 と Status はそのまま。済めば行は確認のボタンに戻る。まとめの PR が板に載っていない（本文が `Refs #<EPIC>`）ときも、develop 宛ての open な PR から探す。自律で進んでいる途中の EPIC は AI の番なのでボタンにしない |
-| 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。いまの一文は「子は全部済み（8/8）」。残りがあれば「子は 7/8 済み」。子に答え待ちの質問があれば一文で示す（子は自分の行に出る） |
+| 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確かめる | モニターの中に[確認の画面](release-page.md)を開く。確認ページの artifact ができるまでは、ボタンは「確認ページを開く」で、プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く。いまの一文は「子は全部済み（8/8）」。残りがあれば「子は 7/8 済み」。子に答え待ちの質問があれば一文で示す（子は自分の行に出る） |
 | 🧭 EPIC で子が全部済んだ（Release Check の前。In Progress / EPIC Decomposed か、設計がまだの EPIC） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
-| 🧭 EPIC でリリース確認が全部 OK（マージ待ち） | 認める | GitHub で Approve してマージする | topic → develop の PR を確かめ、通れば PR を新しいタブで開く。Approve とマージは人間が GitHub で行う（[リリース確認](../release-check.md)） |
+| 🧭 EPIC でリリース確認が全部 OK（マージ待ち） | 認める | GitHub で Approve してマージする。2 つ目に「確認の画面を開く」 | 押したその場で topic → develop の PR を確かめ、通れば PR が新しいタブで開く。Approve とマージは人間が GitHub で行う（[リリース確認](../release-check.md)） |
+| 🧭 EPIC で、［まだ出さない］の代わりの案が、いまの版に返っている | 認める | 確認の画面を開く。2 つ目に「GitHub で Approve してマージする」 | 一文は「代わりの案が返りました。確認の画面で読んでください」（EPIC の流れ・表も同じ言葉）。案を読む前にマージへ進まないよう、ボタンの順を入れ替える。コンフリクトしているときは、主ボタンは「コンフリクトを解消してもらう」のまま、一文の頭で案が返ったことを伝え、2 つ目に「確認の画面を開く」を出す。版が変わって案が消えると、上の行に戻る。「いまはやらない」に外していても、案が返ると作業机に戻る |
 | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
 | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | 返事 | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
 | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
 | Blocked（分ける前の EPIC も） | 確かめる | Issue を見る | Issue を開く。直したら 🙋 を外す |
 | 🧭 EPIC が Blocked（Release Check・区切り・子が残っている、のどれでも。**🙋 を外したあとも同じ**） | 確かめる | Issue を見る | Issue を開く。いまの一文は「止まった。理由はコメントにある」。🙋 を外したあとは「止まったまま。🙋 を外すだけでは動かない」。確認ページで答えても先へ進まないので、［確認ページを開く］［答えを AI に渡す］は出さない。🙋 を外すだけでも動かないので、ツールチップに動き出す手順を書く（下の「[止まった EPIC](#止まった-epic)」） |
-| 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
+| 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く。Release Check のまま In Progress でないものは、Backlog でもここに入る。答えても AI が動かないので［確かめる］は出さず、🙋 を残したまま Status だけを In Progress に戻してもらう）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
 | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
 | Sprint Backlog + 🙋（Issue） | 返事 | 始めてもらう | 🙋 を外す（`POST /delegate`）。AI が実装して PR を作る |
 | Sprint Backlog + 🙋（EPIC・未分解・合意ずみ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
@@ -203,7 +204,7 @@ Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）�
    「AI が進めています」と言わない。「topic に自動でマージ」は、topic があると分かるとき（EPIC の topic → develop の PR か、topic 宛ての子の PR）だけ書く。
 3. **途中の相談**（`consult`）: 途中で人間に返すのは 2 種類だけ — 方針が 3 案以上に分かれた（`diverge`。子の質問に答える）と、
    環境の問題で止まった（`environment`。Blocked の理由を確かめる）。作業机には子の行を出す（EPIC の行は重ねない）。
-4. **最後の確認**（`final-check`）: 子が全部 topic に入ると Release Check になる。「確認ページを開く」で確かめて答える
+4. **最後の確認**（`final-check`）: 子が全部 topic に入ると Release Check になる。「確かめる」で見比べ、確認ページで答える
    （確認ページの artifact ができるまでは「確認の結果を書く」のダイアログ）。develop へのマージは人間。
 
 ## 「作業机」の開け閉めと仕切り

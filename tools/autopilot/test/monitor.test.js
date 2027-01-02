@@ -512,9 +512,9 @@ test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答�
     assert.match(MONITOR_HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.go, \.pulse \{ animation: none; \} \}/);
 });
 
-test('MONITOR_HTML: 作業机の行の 2 つ目のボタン（答えを AI に渡す）は /delegate へ送る（#3267）', () => {
+test('MONITOR_HTML: 作業机の行の 2 つ目のボタン（答えた・渡すのを取り消す）と、⋯ の「確認ページの答えを AI に渡す」（#3267・#6076）', () => {
     // 主ボタンの右に枠だけのボタン（ibtn）。押すと既存の data-act="delegate"（delegateIssue）で 🙋 を外す
-    assert.ok(MONITOR_HTML.includes("{ delegate: 'delegate', 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act]"));
+    assert.ok(MONITOR_HTML.includes("{ 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act]"));
     assert.ok(MONITOR_HTML.includes(`'<button type="button" class="ibtn" data-act="' + w.secondary.act + '" data-issue="' + w.issue + '" data-op-key="' + opKey(secOp, w.issue) + '" data-testid="inbox-secondary"'`));
     assert.match(MONITOR_HTML, /return \{ btn: btn \+ sec \+ moreBtn\(w\.issue\)/);
     assert.match(MONITOR_HTML, /if \(act === 'delegate'\) \{ delegateIssue\(issue, t\); return; \}/);
@@ -542,7 +542,7 @@ test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を
     assert.ok(MONITOR_HTML.includes('data-testid="release-collect"'));
     assert.match(MONITOR_HTML, /act === 'rel-collect'\) \{ closeRelease\(\); delegateIssue\(issue, t\)/);
     // OK / NG を選ばずにメモだけ書いた観点は、全体のコメントに入れて送る（捨てない）
-    assert.match(MONITOR_HTML, /body: \{ issue, round: relRound, results, comment \}/);
+    assert.match(MONITOR_HTML, /body: \{ issue, round: relRound, results, comment, version: relVersion \|\| undefined \}/);
     assert.ok(MONITOR_HTML.includes("const comment = [document.getElementById('relnote').value.trim()].concat(loose).filter(Boolean).join('\\n');"));
 });
 
@@ -647,7 +647,7 @@ test('MONITOR_HTML: 作業机は動詞のボタン → 行の中の確かめ →
     // EPIC にまとめたゴーサインは、子ごとに既存の POST /delegate
     assert.match(MONITOR_HTML, /for \(const n of w\.targets\) await delegateIssue\(n, btn, btn \? opKeyForControl\(controlOf\(btn\)\) : null\)/);
     // 「押すと」はボタンの title と題名のツールチップに出し、いまの一文の #N は別タブのリンクにする（#6028）
-    assert.ok(MONITOR_HTML.includes("' title=\"' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens)"));
+    assert.ok(MONITOR_HTML.includes("' title=\"' + esc('押すと: ' + w.happens)"));
     assert.ok(MONITOR_HTML.includes("'<span class=\"dk-now\">' + lr(now)"));
     // 人間の番ではないものは最後にたたむ
     assert.ok(MONITOR_HTML.includes("deskFold('idle', 'inbox-idle'"));

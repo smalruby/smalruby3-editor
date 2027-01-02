@@ -793,7 +793,7 @@ async function getPrInfo(repo, prNumber, token) {
     // REST（1 呼び出し = 1 リクエスト）。gh pr view は GraphQL 予算を使うため使わない。
     const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrInfo' });
     const j = JSON.parse(out);
-    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name) };
+    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name), headSha: (j.head && j.head.sha) || null, merged: Boolean(j.merged) };
 }
 
 /**
@@ -1339,9 +1339,9 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
-                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
+                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
-            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName baseRefName}} }',
+            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName headRefOid baseRefName}} }',
         ).join(' ');
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(

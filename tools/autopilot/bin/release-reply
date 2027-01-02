@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 確認の画面で人間が［気になる］にした観点と、気づきに、AI の返事を書く（#6079）。release-check の worker とセッションの AI が使う。
+//   release-reply add <EPIC> --round N --point R2 --kind fix   --issue 123 [--pr 130] --text "…"   直す（どこで直すか）
+//   release-reply add <EPIC> --round N --point R2 --kind keep  --text "…"                          直さない（その理由）
+//   release-reply add <EPIC> --round N --point R2 --kind later --issue 140 --text "…"              ここでは直さない（あとで直す Issue）
+//   release-reply add <EPIC> --round N --point C  --kind answer --text "…"                         気づきへの返事（直しの要らないもの）
+//   release-reply add <EPIC> --round N --point R2 --kind left  --text "…"                          直したが、まだ直っていない所（fix に足す）
+//   release-reply check <EPIC> --round N     全部に返事が付いたか。{"round":N,"left":["R2","C"]}。残っていれば終了コード 1
+//   release-reply again --comments <会話の JSON> --round <次の round> --body <観点のコメントの本文>
+//                                            もう一度出すはずの観点で、抜けているもの。1 つでもあれば終了コード 1
+// --round は人間の答えの round（again だけは、これから書く round）。長い文は --text-file <ファイル>。同じ観点にもう一度書くと置きかわる。
+// 返事は Issue の Bot のコメントになり、公開される。個人の名前・秘密・手元のパスを書かない。gh はいつも bin/bot-gh で呼ぶ。
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { stickyUpsertPlan } = require('../src/phases');
+const { parseReleaseCheckPoints } = require('../src/release-check');
+const { addReply, isReplyComment, replyStatus, missingAgain } = require('../src/release-reply');
+
+const USAGE = '使い方は、このファイルの頭（add / check / again）';
+const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+const callGh = (args, input) => execFileSync(botGh, args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+const KEYS = ['round', 'point', 'kind', 'issue', 'pr', 'text', 'text-file', 'comments', 'body'];
+
+/** 引数を読む。知らない引数・値の無い引数は断る（打ちまちがいを黙って捨てない） */
+function parseArgs(argv) {
+    const o = {};
+    for (let i = 0; i < argv.length; i += 2) {
+        const key = String(argv[i]).startsWith('--') ? argv[i].slice(2) : '';
+        if (!KEYS.includes(key) || argv[i + 1] === undefined) throw new Error(`${argv[i]} を読めません。${USAGE}`);
+        o[key] = argv[i + 1];
+    }
+    if (!/^[1-9]\d*$/.test(o.round || '')) throw new Error(`--round が要ります。${USAGE}`);
+    return { ...o, round: Number(o.round) };
+}
+
+/**
+ * @param {string[]} argv
+ * @param {{gh:function(string[], string=):string, now:number, repo:string}} io
+ * @returns {Promise<object>} 出力。exitCode が 0 でなければ、まだ先へ進めない
+ */
+async function run(argv, { gh, now, repo }) {
+    const [command, ...rest] = argv;
+    if (command === 'again') {
+        const o = parseArgs(rest);
+        if (!o.comments || !o.body) throw new Error(USAGE);
+        const missing = missingAgain(JSON.parse(fs.readFileSync(o.comments, 'utf8')), o.round, parseReleaseCheckPoints(fs.readFileSync(o.body, 'utf8')));
+        return { missing, exitCode: missing.length ? 1 : 0 };
+    }
+    const [issue, ...opts] = rest;
+    if (!['add', 'check'].includes(command) || !/^[1-9]\d*$/.test(issue || '')) throw new Error(USAGE);
+    const o = parseArgs(opts);
+    const base = `repos/${repo}/issues`;
+    // Bot の確認のコメントだけを読む（ほかの人の文は、この道具に入れない）
+    const comments = gh(['api', '--paginate', `${base}/${issue}/comments?per_page=100`, '--jq',
+        '.[] | select(.user.type == "Bot" and (.body | startswith("<!-- autopilot-release-"))) | {id, body, created_at, user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'])
+        .split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    if (command === 'check') {
+        const s = replyStatus(comments);
+        if (!s || s.round !== o.round) throw new Error(`round ${o.round} は、いちばん新しい人間の答えの round ではありません`);
+        return { round: s.round, left: s.left, exitCode: s.left.length ? 1 : 0 };
+    }
+    const r = addReply(comments, o.round, { id: o.point, kind: o.kind, issue: o.issue, pr: o.pr, text: o['text-file'] ? fs.readFileSync(o['text-file'], 'utf8') : o.text }, now);
+    if (!r.ok) throw new Error(r.error);
+    const plan = stickyUpsertPlan(comments.filter((c) => isReplyComment(c, o.round)).reverse(), r.body);
+    const input = JSON.stringify({ body: r.body });
+    if (plan.action === 'post') gh(['api', '-X', 'POST', `${base}/${issue}/comments`, '--input', '-'], input);
+    if (plan.action === 'patch') gh(['api', '-X', 'PATCH', `${base}/comments/${plan.keepId}`, '--input', '-'], input);
+    for (const id of plan.deleteIds) gh(['api', '-X', 'DELETE', `${base}/comments/${id}`]);
+    return { ok: true, round: o.round, left: r.left };
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+    run(process.argv.slice(2), { gh: callGh, now: Date.now(), repo: process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor' })
+        .then(({ exitCode = 0, ...out }) => { process.stdout.write(`${JSON.stringify(out)}\n`); process.exitCode = exitCode; })
+        .catch((e) => { process.stderr.write(`release-reply: ${e.message}\n`); process.exit(2); });
+}
