@@ -30,6 +30,41 @@
 
 独自の画面の知らせは、この 3 種類の色の組（別名 `$color-warning*`・`$color-success*`・`$color-info*`）を使う。文の色は `#555` ではなく `$color-text` にしてよい（上流でも `#555` はここだけ）。
 
+## 同じエラーは、直るまで 1 回だけ
+
+自動でくり返すもの（自動保存・つなぎ直し・定期的な問い合わせなど）が失敗したとき、**同じエラーのお知らせは、一度知らせたら直るまで出さない**。
+授業中に、生徒の画面に同じエラーが何度も出てじゃまをしないため。エラーのお知らせを足す・直すときは、共通のしくみ
+`packages/scratch-gui/src/lib/error-notices.js` の `ErrorNotices` を使う（1 度にすべては替えない。触ったところから入れる）。
+
+使う側は「失敗した」「直った」を伝えるだけで、出すかどうかは `ErrorNotices` が決める。お知らせそのものは、いまあるアラートで出す。
+
+```js
+import { ErrorNotices } from '../lib/error-notices';
+
+const notices = new ErrorNotices(); // 画面を開いているあいだ、1 つを使い続ける
+const show = (alertId) => showAlertWithTimeout(dispatch, alertId);
+
+// 失敗した（scope は、何についての失敗か。作品や保存先が替わったら、また知らせる）
+notices.failed('googleDriveSaveFailed', { scope: `${generation}:${fileId}`, show, byUser: false });
+// 直った（次に失敗したら、また 1 回知らせる）
+notices.recovered({ scope: `${generation}:${fileId}` });
+```
+
+- **人が自分で押した操作の失敗は `byUser: true`** にして、毎回知らせる。押したのに何も出ないと、できたと思ってしまうため。
+- **違う種類のエラーは、違うアラートの id** にする。id ごとに覚えるので、別のエラーは知らせる。
+- お知らせを閉じても、覚えたことは消えない。localStorage やサーバーには残さない。
+- 部品が作り直される（スマホと PC の画面の切りかえ）・同じ部品が 2 つあるときは、`ErrorNotices` を部品の外（VM ごとなど）に置く
+  （手本: `containers/google-drive-saver-hoc.jsx`）。
+- **成功したところで、必ず `recovered` を呼ぶ**。忘れると、次の失敗が伝わらない。
+- **お知らせをプログラムで閉じるところでも `recovered` を呼ぶ**。閉じたのに覚えたままだと、まだ直っていない失敗が伝わらない。
+  どの成功でもお知らせを閉じるなら、`scope` を渡さずに呼ぶ（全部忘れる）。
+
+使わなくてよい場合:
+
+- 人が押したときにだけ起きるエラー（読み込みの失敗・入力の誤りなど）。毎回知らせるので、覚えるものが無い。
+- 一度失敗したら止まり、人が直すまで自動で試し直さないもの（コンピューターのファイルの自動保存。止めた理由 `saveTarget.problem` があるあいだは試さない）。
+- お知らせではなく、状態の表示（「再認証して保存」など）を変えるだけのもの。
+
 ## 提案の帯（クラス管理・`components/classroom-modal/suggestion-banner.jsx`）
 
 先生に「次にこうしてみませんか」と勧める帯。済んだ知らせ（緑）や入力の誤り（赤）ではなく、**提案なので青**（`$color-suggestion*`）にする。提案は、その場で動けるように**帯の中に操作を置く**（⋮ の中にだけ置かない）。
