@@ -105,8 +105,9 @@ const isResult = (result, { steps }) =>
     Array.isArray(result.parts) &&
     result.parts.length === steps.length &&
     result.parts.every(
-        (part) =>
+        (part, index) =>
             isObject(part) &&
+            (!part.similar || part.similar === steps[index].similar) &&
             [part.number, part.points, part.max].every(isCount) &&
             Array.isArray(part.wrong) &&
             part.wrong.every((row) => isObject(row) && [row.label, row.own, row.expected].every(isText)),

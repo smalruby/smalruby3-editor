@@ -27,5 +27,7 @@ export const practiceToResume = ({ classcode, lessonParam }) => {
         const { challenge, lesson } = resolveLessonUrl(lessonParam);
         return challenge && lesson.id === kept.lessonId ? kept.at : null;
     }
-    return kept.isOpen && !classcode && window.location.hash.length <= 1 ? kept.at : null;
+    const { hash, search } = window.location;
+    const isPointed = classcode || hash.length > 1 || new URLSearchParams(search).has('tutorial');
+    return kept.isOpen && !isPointed ? kept.at : null;
 };

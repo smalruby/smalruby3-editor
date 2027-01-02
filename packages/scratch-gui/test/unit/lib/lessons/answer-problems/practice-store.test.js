@@ -78,6 +78,13 @@ test.each([
     expect(keptAttempt()).toBeNull();
 });
 
+test('a result is thrown away when the lesson of the same form is unknown', () => {
+    finishAttempt(finished(3));
+    expect(loadAttempt(ROUND1)).not.toBeNull();
+    edit((current) => (current.result.parts[0].similar = 'nothing'));
+    expect(loadAttempt(ROUND1)).toBeNull();
+});
+
 test.each(['{', 'null', '[]', '{"version":9}', '{"version":1,"scores":[],"current":3}'])(
     'broken contents (%s) are no record, and a new attempt can be kept',
     (text) => {

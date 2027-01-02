@@ -41,9 +41,9 @@ const LessonUrlOpener = ({
 }) => {
     useEffect(() => {
         if (opened) return;
-        const resumedId = practiceToResume({ classcode, lessonParam });
-        if (!lessonParam && !resumedId) return;
+        // 開くものが無かったときも、もう見ない。あとで始めた通し練習を、マウントし直されたときに開き直さない
         opened = true;
+        const resumedId = practiceToResume({ classcode, lessonParam });
         // 読み直しただけのときは、URL のレッスンは前に開いてある
         if (lessonParam && !(resumedId && isPageReloaded())) {
             onOpenLessonUrl(lessonParam, { teacherLoggedIn: teacherLoggedIn || teacherLoginStored() });

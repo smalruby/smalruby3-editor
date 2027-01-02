@@ -98,7 +98,7 @@ describe('LessonUrlOpener container', () => {
         });
         afterEach(() => {
             performance.getEntriesByType = getEntriesByType;
-            window.location.hash = '';
+            window.history.replaceState(null, '', '/');
             window.localStorage.clear();
         });
 
@@ -131,6 +131,22 @@ describe('LessonUrlOpener container', () => {
             expect(start({ classcode: 'abc' }).onResume).not.toHaveBeenCalled();
             resetLessonUrlOpener();
             window.location.hash = '#123';
+            expect(start().onResume).not.toHaveBeenCalled();
+        });
+
+        test('a link to a tutorial is opened as usual, except when the page is only loaded again', () => {
+            window.history.replaceState(null, '', '?tutorial=getStarted');
+            expect(start().onResume).not.toHaveBeenCalled();
+            resetLessonUrlOpener();
+            reloaded();
+            expect(start().onResume).toHaveBeenCalledWith(AT, false);
+        });
+
+        test('only when the page is opened: not by a remount (PC <-> SP layout switch) after it began', () => {
+            clearPracticeRecords('');
+            const first = render(<LessonUrlOpener onOpenLessonUrl={jest.fn()} onResume={jest.fn()} />);
+            keep();
+            first.unmount();
             expect(start().onResume).not.toHaveBeenCalled();
         });
 
