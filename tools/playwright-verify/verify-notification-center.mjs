@@ -6,10 +6,11 @@
  * あわせて、先生メニューの「!」・既読の送り直し・書きかけがあるときの確認・ログアウトで端末から消えることを見る。
  * band は、大事なお知らせの帯（#5982）: どの画面でもヘッダーのすぐ下・行の数・本文に重ならないこと、×・［くわしく］・
  * 「ほか N 件」・もう 1 つのブラウザ・保存の失敗・終わりの時刻・ログイン画面を見る。
+ * two-tabs は、同じブラウザの 2 つのタブ（#6287）: 片方で閉じた帯が、もう片方でお知らせを読んでも、開き直して戻らないことを見る。
  * classroom の API は route interception で答えるので、ログインも stg も要らない。1 つでも外れたら exit 1。
  *
  *   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-notification-center.mjs
- * 最後に layout・flow・band（帯の収まり）・band-flow（帯の動き）のどれかを付けると、その部分だけを流す。LOCALES=ja で言葉を絞る。
+ * 最後に layout・flow・band（帯の収まり）・band-flow（帯の動き）・two-tabs のどれかを付けると、その部分だけを流す。LOCALES=ja で言葉を絞る。
  * 分けて 2 本ずつ並べると早い。
  */
 import { mkdirSync } from 'node:fs';
@@ -563,10 +564,72 @@ const bandFlow = async () => {
     await shot('band-login');
 };
 
+/** 同じブラウザの 2 つのタブ: 端末の控えを分け合う（#6287）。 */
+const twoTabs = async () => {
+    await page.setViewportSize({ width: 1300, height: 600 });
+    const press = (p, id) => p.locator(tid(id)).first().click({ timeout: T });
+    const shown = async (p) => !!(await p.$(tid(BAND)));
+    const cache = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
+    const enter = async (p) => {
+        await p.goto('about:blank');
+        await p.goto(`${BASE}/?no_beforeunload=1&class_hours=off&locale=ja&devlogin=${TOKEN}`, { waitUntil: 'load' });
+        await p.locator(tid('classroom-teacher-menu-button')).click({ timeout: 60000 });
+        await press(p, 'classroom-teacher-menu-class-list');
+        await p.waitForSelector(tid('classroom-class-open-g1'), { timeout: T });
+        await p.waitForTimeout(500);
+    };
+    const tabB = await context.newPage();
+    tabB.on('pageerror', (e) => check('pageerror', false, e.message));
+    await tabB.setViewportSize({ width: 1300, height: 600 });
+    await stub(tabB);
+    for (const failing of [false, true]) {
+        const at = `2 つのタブ（保存に${failing ? '失敗' : '成功'}）`;
+        await open('ja');
+        await page.evaluate((key) => localStorage.removeItem(key), KEY);
+        state = { ...bandState([notice('stop', '今夜 22:00 から 1 時間、クラス管理が止まります', iso(-1))]), personal: makeState().personal };
+        await enter(page);
+        await enter(tabB);
+        check(`${at}: どちらのタブにも帯が出ている`, (await shown(page)) && (await shown(tabB)));
+        state.failMarks = failing;
+        await click(`${BAND}-close`);
+        await gone(BAND);
+        await page.waitForTimeout(300);
+        await press(tabB, 'classroom-notifications-button');
+        await press(tabB, 'classroom-notification-item-share');
+        await tabB.waitForTimeout(300);
+        check(`${at}: 読んだタブの帯も消える`, !(await shown(tabB)));
+        const kept = await cache();
+        check(`${at}: 控えに閉じた印が残る`, !!kept.broadcasts[0].dismissedAt
+            && kept.marks.some((m) => m.id === 'stop' && m.dismissed) === failing, JSON.stringify(kept.marks));
+        await enter(page);
+        check(`${at}: 開き直しても帯は出ない`, !(await shown(page)));
+        if (failing) {
+            state.failMarks = false;
+            state.marks = [];
+            // 1 分より前に取ったことにして、開き直す。
+            await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), at: null })), KEY);
+            await enter(page);
+            check(`${at}: 次に取りに行くときに送り直し、帯は出ない`, !(await shown(page))
+                && state.marks.some((m) => m.dismissed && m.notificationIds.includes('stop')), JSON.stringify(state.marks));
+        }
+    }
+    // 片方でログアウトしたあと、開いたままのタブが控えを作り直さない（共有のパソコン）。
+    await click('classroom-avatar-button');
+    await click('classroom-teacher-logout');
+    if (await has('classroom-logout-confirm-ok')) await click('classroom-logout-confirm-ok');
+    await gone('classroom-notifications-button');
+    await press(tabB, 'classroom-notification-back');
+    await press(tabB, 'classroom-notification-item-gone');
+    await tabB.waitForTimeout(300);
+    check('2 つのタブ: ログアウトで消えた控えを、もう片方のタブが作り直さない', (await cache()) === null);
+    await tabB.close();
+};
+
 if (part('layout')) for (const locale of LOCALES) await layout(locale);
 if (part('flow')) await flow();
 if (part('band')) for (const locale of LOCALES) await bandLayout(locale);
 if (part('band-flow')) await bandFlow();
+if (part('two-tabs')) await twoTabs();
 
 await browser.close();
 console.log(failed ? `${failed} 件が外れた` : 'ぜんぶ通った');

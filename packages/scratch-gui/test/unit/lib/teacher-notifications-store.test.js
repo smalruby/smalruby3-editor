@@ -365,3 +365,171 @@ describe('既読・閉じたの印', () => {
         expect(mockMarkRead).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('2 つのタブ（同じブラウザ・#6287）', () => {
+    // タブごとにモジュールを読み込み直す。localStorage と API だけを分け合う。
+    const openTab = async (token = TOKEN) => {
+        const tab = {};
+        jest.isolateModules(() => {
+            Object.assign(tab, require('../../../src/lib/teacher-notifications-store.js'));
+            tab.logout = require('../../../src/lib/classroom-teacher-session.js').clearTeacherSession;
+        });
+        tab.item = (id) => tab.getTeacherNotifications().notifications.find((n) => n.notificationId === id);
+        await tab.refreshTeacherNotifications(token);
+        await settled();
+        return tab;
+    };
+    const dismissals = () => mockMarkBroadcasts.mock.calls.filter(([, , mark]) => mark.dismissed);
+
+    beforeEach(() => {
+        mockList.mockResolvedValue(answer([personal('p'), personal('q')], [broadcast('b')]));
+    });
+
+    test('閉じたあとに別のタブで別のお知らせを読んでも、開き直して閉じたまま', async () => {
+        const a = await openTab();
+        const b = await openTab();
+        a.dismissNotification(TOKEN, 'b');
+        await settled();
+        b.markNotificationsAsRead(TOKEN, ['p']);
+        await settled();
+        expect(b.item('b').dismissedAt).toBeTruthy();
+        const reopened = await openTab();
+        expect(mockList).toHaveBeenCalledTimes(1);
+        expect(reopened.item('b').dismissedAt).toBeTruthy();
+    });
+
+    test('閉じた印の保存に失敗しても、別のタブの書きこみで消えず、次に取りに行くときに送り直す', async () => {
+        const a = await openTab();
+        const b = await openTab();
+        mockMarkBroadcasts.mockRejectedValue(failure(500));
+        a.dismissNotification(TOKEN, 'b');
+        await settled();
+        b.markNotificationsAsRead(TOKEN, ['p']);
+        await settled();
+        expect(cache().marks).toEqual([expect.objectContaining({ id: 'b', dismissed: expect.any(String) })]);
+        jest.setSystemTime(START + 61000);
+        mockMarkBroadcasts.mockReset().mockResolvedValue({ updated: 1 });
+        const reopened = await openTab();
+        expect(dismissals()).toHaveLength(1);
+        expect(reopened.item('b').dismissedAt).toBeTruthy();
+        expect(cache().marks).toEqual([]);
+    });
+
+    test('既読も、別のタブの書きこみで未読に戻らない', async () => {
+        const a = await openTab();
+        const b = await openTab();
+        a.markNotificationsAsRead(TOKEN, ['p']);
+        await settled();
+        b.markNotificationsAsRead(TOKEN, ['q']);
+        await settled();
+        const reopened = await openTab();
+        expect(reopened.item('p').readAt).toBeTruthy();
+        expect(reopened.getTeacherNotifications().unreadCount).toBe(1);
+    });
+
+    test('別のタブで閉じる前に頼んだ返事が遅れて来ても、閉じたまま', async () => {
+        const a = await openTab();
+        const b = await openTab();
+        jest.setSystemTime(START + 61000);
+        const slow = later();
+        mockList.mockReturnValueOnce(slow.promise);
+        b.refreshTeacherNotifications(TOKEN);
+        a.dismissNotification(TOKEN, 'b');
+        await settled();
+        slow.resolve(answer([personal('p')], [broadcast('b')]));
+        await settled();
+        expect(b.item('b').dismissedAt).toBeTruthy();
+        expect(cache().broadcasts[0].dismissedAt).toBeTruthy();
+    });
+
+    test('片方で閉じ、もう片方で読んだだけの印が残っても、閉じたまま', async () => {
+        const a = await openTab();
+        const b = await openTab();
+        mockMarkBroadcasts.mockRejectedValue(failure(500));
+        b.markNotificationsAsRead(TOKEN, ['b']);
+        a.dismissNotification(TOKEN, 'b');
+        await settled();
+        b.markNotificationsAsRead(TOKEN, ['p']);
+        a.markNotificationsAsRead(TOKEN, ['q']);
+        await settled();
+        jest.setSystemTime(START + 61000);
+        const reopened = await openTab();
+        expect(reopened.item('b').dismissedAt).toBeTruthy();
+    });
+
+    test.each([
+        ['送り終えた', null],
+        ['受け付けられなかった（400）', failure(400)],
+    ])('%s印は、別のタブが控えに戻しても送り続けない', async (_name, result) => {
+        const a = await openTab();
+        mockMarkBroadcasts.mockRejectedValue(failure(500));
+        a.dismissNotification(TOKEN, 'b');
+        await settled();
+        mockMarkBroadcasts.mockReset();
+        if (result) mockMarkBroadcasts.mockRejectedValue(result);
+        else mockMarkBroadcasts.mockResolvedValue({ updated: 1 });
+        // b は控えの印を引き継いで送り終える。a はまだ覚えていて、控えに戻す。
+        const b = await openTab();
+        b.markNotificationsAsRead(TOKEN, ['p']);
+        await settled();
+        expect(dismissals()).toHaveLength(1);
+        a.markNotificationsAsRead(TOKEN, ['q']);
+        b.flushNotificationMarks(TOKEN);
+        await settled();
+        // a が 1 回送るのは受け入れる。
+        expect(dismissals()).toHaveLength(2);
+        for (const at of [61000, 122000, 183000]) {
+            jest.setSystemTime(START + at);
+            await a.refreshTeacherNotifications(TOKEN);
+            await b.refreshTeacherNotifications(TOKEN);
+            await settled();
+        }
+        expect(dismissals()).toHaveLength(2);
+        expect(cache().marks).toEqual([]);
+    });
+
+    test('ログアウトの前に、別のタブが送れなかった印も送る', async () => {
+        const b = await openTab();
+        const a = await openTab();
+        mockMarkBroadcasts.mockRejectedValueOnce(failure(500));
+        a.dismissNotification(TOKEN, 'b');
+        await settled();
+        b.flushNotificationMarks(TOKEN);
+        b.logout();
+        await settled();
+        expect(dismissals()).toHaveLength(2);
+        expect(window.localStorage.getItem(KEY)).toBeNull();
+    });
+
+    test('別のタブでログアウトしたら、開いたままのタブは控えを作り直さない', async () => {
+        const a = await openTab();
+        const b = await openTab();
+        mockMarkBroadcasts.mockRejectedValue(failure(500));
+        a.dismissNotification(TOKEN, 'b');
+        await settled();
+        a.logout();
+        b.markNotificationsAsRead(TOKEN, ['p']);
+        await settled();
+        jest.setSystemTime(START + 61000);
+        await b.refreshTeacherNotifications(TOKEN);
+        await settled();
+        expect(window.localStorage.getItem(KEY)).toBeNull();
+        expect(b.item('p').readAt).toBeTruthy();
+    });
+
+    test('別の先生の控えの印は重ねず、その控えを書きかえない', async () => {
+        const b = await openTab();
+        const a = await openTab();
+        a.logout();
+        mockMarkBroadcasts.mockRejectedValue(failure(500));
+        const other = await openTab(OTHER);
+        other.dismissNotification(OTHER, 'b');
+        await settled();
+        mockMarkBroadcasts.mockClear();
+        b.markNotificationsAsRead(TOKEN, ['p']);
+        await settled();
+        expect(b.item('b').dismissedAt).toBeFalsy();
+        expect(mockMarkBroadcasts).not.toHaveBeenCalled();
+        expect(cache()).toMatchObject({ teacherId: 'sub-2', marks: [{ id: 'b' }] });
+    });
+});

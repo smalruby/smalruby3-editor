@@ -7,6 +7,7 @@
  *   取れた返事には手元の印を重ねる（印より前に頼んだ返事が遅れて来ても戻らない）。
  * - 端末の控えは先生の ID（sub）で見分け、ログインが終わると消える（docs/security/data-placement.md）。ID の無い
  *   トークン（dev-bypass）では、端末に何も書かない。共有のパソコンで、ほかの先生の分が混ざるため。
+ * - 端末の控えは、同じブラウザのほかのタブも書く。書く前と送る前に読み直し、ほかのタブが付けた印を引き継ぐ。
  */
 import classroomAPI from './classroom-api.js';
 import { teacherIdFromToken } from './classroom-class-label.js';
@@ -29,8 +30,12 @@ const emptyState = (owner = null, teacherId = null) => ({
     broadcasts: null,
     // まだ送れていない印 {id, broadcast, read, dismissed, sending}。sending は端末に書かない。
     marks: [],
-    // このページで付けた印（送れたものも）。あとから来た返事に重ねる。
+    // このページで付けた印・控えから引き継いだ印（送れたものも）。あとから来た返事に重ねる。
     overlay: new Map(),
+    // このタブが送り終えた印。ほかのタブが控えに戻しても、もう引き継がない（送り続けないため）。
+    settled: new Set(),
+    // 端末に控えがあった・書けた。そのあと消えていたら、ほかのタブでログインが終わっている。
+    kept: false,
     request: null,
 });
 
@@ -41,6 +46,23 @@ const listeners = new Set();
 let endTimer = null;
 
 const markKey = ({ id, broadcast }) => `${broadcast ? 'b' : 'p'}:${id}`;
+// 読んだだけの印と閉じた印は、別々に送る。
+const sendKey = (mark) => `${markKey(mark)}:${mark.dismissed ? 'dismissed' : 'read'}`;
+
+/**
+ * 印を重ねる。前に付いた時刻は変えない（読んだだけの印で、閉じた印を消さない）。
+ * @param {object} mark - 印 {id, broadcast, read, dismissed}
+ * @returns {boolean} 新しく付いたものがあるか
+ */
+const addToOverlay = (mark) => {
+    const key = markKey(mark);
+    const before = state.overlay.get(key) || {};
+    const read = before.read || mark.read || null;
+    const dismissed = before.dismissed || mark.dismissed || null;
+    if (read === (before.read || null) && dismissed === (before.dismissed || null)) return false;
+    state.overlay.set(key, { read, dismissed });
+    return true;
+};
 
 const withMarks = (list, broadcast) =>
     list &&
@@ -71,9 +93,37 @@ const readCache = (teacherId) => {
     }
 };
 
+/**
+ * 端末の控えにある印を引き継ぐ。まだ送れていない印は、このタブからも送る。
+ * @param {?object} cache - この先生の控え（readCache）
+ */
+const takeOverMarks = (cache) => {
+    if (!cache) return;
+    const known = new Set([...state.settled, ...state.marks.map(sendKey)]);
+    const marks = (Array.isArray(cache.marks) ? cache.marks : []).filter((mark) => !known.has(sendKey(mark)));
+    state.marks = [...state.marks, ...marks];
+    const noticed = [
+        [cache.personal, false],
+        [cache.broadcasts, true],
+    ].flatMap(([list, broadcast]) =>
+        (Array.isArray(list) ? list : []).map((n) => ({
+            id: n.notificationId,
+            broadcast,
+            read: n.readAt,
+            dismissed: n.dismissedAt,
+        })),
+    );
+    const added = [...marks, ...noticed].filter(addToOverlay);
+    if (added.length > 0) update();
+};
+
 const writeCache = () => {
     if (!state.teacherId) return;
     const { teacherId, at } = state;
+    const cache = readCache(teacherId);
+    // ほかのタブでログインが終わった（ほかの先生に替わった）: 消えた控えを作り直さない。
+    if (!cache && state.kept) return;
+    takeOverMarks(cache);
     // 送れた印は marks から消える。重ねて控えないと、次に取り直すまで未読に戻って見える。
     const personal = withMarks(state.personal, false);
     const broadcasts = withMarks(state.broadcasts, true);
@@ -83,6 +133,7 @@ const writeCache = () => {
             STORAGE_KEY,
             JSON.stringify({ version: CACHE_VERSION, teacherId, at, personal, broadcasts, marks }),
         );
+        state.kept = true;
     } catch {
         // 容量・プライベートモード。控えは無くても動く。
     }
@@ -142,8 +193,8 @@ const adopt = (idToken) => {
         state.at = typeof cache.at === 'number' ? cache.at : null;
         state.personal = Array.isArray(cache.personal) ? cache.personal : null;
         state.broadcasts = Array.isArray(cache.broadcasts) ? cache.broadcasts : null;
-        state.marks = Array.isArray(cache.marks) ? cache.marks : [];
-        for (const mark of state.marks) state.overlay.set(markKey(mark), mark);
+        state.kept = true;
+        takeOverMarks(cache);
     } else {
         removeCache();
     }
@@ -165,7 +216,10 @@ const sendMarks = async (idToken, marks, send) => {
     }
     if (state !== sentFor) return;
     for (const mark of marks) mark.sending = false;
-    if (done) state.marks = state.marks.filter((mark) => !marks.includes(mark));
+    if (done) {
+        for (const mark of marks) state.settled.add(sendKey(mark));
+        state.marks = state.marks.filter((mark) => !marks.includes(mark));
+    }
     writeCache();
 };
 
@@ -175,6 +229,7 @@ const sendMarks = async (idToken, marks, send) => {
  */
 const flushNotificationMarks = (idToken) => {
     if (!idToken || state.owner !== ownerOf(idToken).owner) return;
+    if (state.teacherId) takeOverMarks(readCache(state.teacherId));
     const waiting = state.marks.filter((mark) => !mark.sending);
     const kinds = [
         [(m) => !m.broadcast, (token, ids) => classroomAPI.markNotificationsRead(token, ids)],
@@ -205,7 +260,7 @@ const addMarks = (idToken, ids, dismissed) => {
             ...(dismissed ? { dismissed: now } : {}),
         }));
     if (marks.length === 0) return;
-    for (const mark of marks) state.overlay.set(markKey(mark), mark);
+    marks.forEach(addToOverlay);
     state.marks = [...state.marks, ...marks];
     update();
     writeCache();
