@@ -64,7 +64,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     if (['done', 'waiting'].includes(first.key) || (item && first.key === 'closed')) {
         const f = ((state.finished && state.finished.items) || {})[issue] || {};
         const data = draftReleasePageData({ epic: issue, title: (item && item.title) || f.title || '', repo: cfg.repo, comments: [], prNumber: f.pr || null });
-        return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, leftover: leftoverText(draftOf(state, issue), { reason: true }) }));
+        return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, marks: MARK_RULES, leftover: leftoverText(draftOf(state, issue), { reason: true }) }));
     }
     if (!item) return notice(404, `#${issue} は、モニターの一覧にありません。`);
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };

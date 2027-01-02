@@ -14,6 +14,8 @@ const { delegateOnce } = require('../src/monitor-answers');
 const { renderTurnComment } = require('../src/epic-turn');
 const { HITL_LABEL } = require('../src/phases');
 const shotsIo = require('../src/release-shots-io');
+const draft = require('../src/release-draft');
+const { cleanAsk } = require('../src/release-approve');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const CHECK = (n = 5) => [rc.releaseCheckMarker(n), '### R1. 1 行が出る', '- OK: 出る', '### R2. 音が鳴る', '- OK: 鳴る'].join('\n');
@@ -356,9 +358,27 @@ test('書きかけ: 長すぎる言葉だけを断り、ほかの観点は保存
         if (status === 200) assert.strictEqual(d.results.R2.note.length, n);
         else {
             assert.deepStrictEqual([r.body.code, r.body.long, r.body.notNow, d.results.R2.note.length], ['too-long', ['R2'], true, 20000]);
-            assert.match(r.body.message, /R2 の言葉が長すぎて保存できません（20000 字まで/);
+            assert.match(r.body.message, /長すぎて保存できません: R2（送れるのは 2000 字まで。いま (20001|70000) 字）/);
         }
     }
+});
+test('長すぎる言葉は、初めの断りに書いてある長さまで縮めると、1 回で送れる（#6100・R10）', async () => {
+    const title = '色';
+    const put = { 観点: (t) => ({ results: { R2: { verdict: 'ng', note: t, title: '音が鳴る' } } }), 気づき: (t) => ({ comment: t }), 決定待ちのメモ: (t) => ({ decisions: { D1: { choice: 'comment', note: t, title } } }), 別の案: (t) => ({ decisions: { D1: { choice: 'alternative', alternative: t, title } } }) };
+    for (const [name, of] of Object.entries(put)) {
+        const w = world(); w.fill();
+        const max = Number(w.save(of('あ'.repeat(20001))).body.message.match(/送れるのは (\d+) 字まで/)[1]);
+        const fits = { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: 'x' } }, decisions: {}, comment: '' };
+        const put1 = of('あ'.repeat(max)); const v = { ...fits, results: { ...fits.results, ...put1.results }, decisions: put1.decisions || {}, comment: put1.comment || '' };
+        const data = { points: [{ id: 'R1' }, { id: 'R2' }], decisions: [{ id: 'D1', title }] };
+        assert.strictEqual(draft.tooLongText(v), '', name);
+        assert.strictEqual(rc.normalizeReleaseReviewBody({ issue: 7, round: 5, ...draft.answersToSend(v, data) }).ok, true, name);
+        const over = of('あ'.repeat(max + 1)); const o = { ...v, results: { ...v.results, ...over.results }, decisions: over.decisions || {}, comment: over.comment || '' };
+        assert.match(draft.tooLongText(o), new RegExp(`長すぎて送れません: .*送れるのは ${max} 字まで。いま ${max + 1} 字`), name);
+    }
+    const reason = Number(world().save({ notYet: 'あ'.repeat(20001) }).body.message.match(/送れるのは (\d+) 字まで/)[1]);
+    const ask = (n) => cleanAsk({ issue: 7, round: 5, notYet: { reason: 'あ'.repeat(n) } }).ok;
+    assert.deepStrictEqual([ask(reason), ask(reason + 1)], [true, false]);
 });
 test('書きかけ: 古い回の画面で書いた長すぎる言葉も、気づきの欄に移して失わない', async () => {
     const w = world(); w.fill(); w.comments.push({ id: 2, body: CHECK(6), user: bot }); await w.open();

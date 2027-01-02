@@ -17,8 +17,10 @@ const { MARKS_MAX, cleanMarks, marksLines } = require('./release-marks');
 const MAX_DRAFT_TEXT = 20000;
 /** 閉じた Issue の書きかけを残しておく日数（D34。まちがって閉じて、開き直すことがある） */
 const DRAFT_KEEP_DAYS = 30;
+/** 送れる長さ。release-check.js の normalizeReleaseReviewBody・release-approve.js の cleanAsk と同じ値（release-review-http.test.js が見張る） */
 const MAX_NOTE = 2000;
 const MAX_COMMENT = 4000;
+const MAX_ALTERNATIVE = 500;
 const EVENTS_MAX = 300;
 const CHOICES = ['recommended', 'alternative', 'comment'];
 
@@ -31,8 +33,8 @@ const isMap = (v) => v == null || (typeof v === 'object' && !Array.isArray(v));
  * 画面から届いた書きかけの変更を確かめる。
  * @param {object} body `{issue, round, results?, decisions?, comment?, event?('open'|'close'|'away'), from?}`
  * @param {number} now ms（離れた時刻が先の時刻でないかを見る）
- * @returns {{ok:true, issue:number, round:number, results:object, decisions:object, comment:(string|null), event:(object|null), long:Array<{id:string, size:number}>}|{ok:false, error:string}}
- *   long は、長すぎて保存できない欄（観点・決定待ちの番号か、`comment`・`notYet`）。ほかの欄は保存できる（{@link withoutLong}）
+ * @returns {{ok:true, issue:number, round:number, results:object, decisions:object, comment:(string|null), event:(object|null), long:Array<{id:string, size:number, max:number, alternative?:boolean}>}|{ok:false, error:string}}
+ *   long は、長すぎて保存できない欄（観点・決定待ちの番号か、`comment`・`notYet`。max は送れる長さ）。ほかの欄は保存できる（{@link withoutLong}）
  */
 function cleanPatch(body, now) {
     const no = (error) => ({ ok: false, error });
@@ -41,11 +43,11 @@ function cleanPatch(body, now) {
     if (!isMap(b.results) || !isMap(b.decisions)) return no('results and decisions must be objects');
     if (!isText(b.comment) || !isText(b.notYet)) return no('comment and notYet must be strings');
     const long = [];
-    const measure = (id, ...texts) => { const size = Math.max(...texts.map((t) => text(t).length)); if (size > MAX_DRAFT_TEXT) long.push({ id, size }); };
+    const measure = (id, t, max, more) => { const size = text(t).length; if (size > MAX_DRAFT_TEXT) long.push({ id, size, max, ...more }); };
     const results = {};
     for (const [id, r] of Object.entries(b.results || {})) {
         if (!/^R\d{1,3}$/.test(id) || !r || ![undefined, null, 'ok', 'ng'].includes(r.verdict) || !isText(r.note) || !isText(r.title, 500)) return no(`results ${id.slice(0, 10)} is malformed`);
-        measure(id, r.note);
+        measure(id, r.note, MAX_NOTE);
         const marks = cleanMarks(r.marks);
         if (!marks) return no(`results ${id}: marks are malformed`);
         results[id] = { verdict: r.verdict || null, note: text(r.note), title: text(r.title), ...(marks.length ? { marks } : {}), ...(/^[0-9a-f]{8}$/.test(r.sig) ? { sig: r.sig } : {}) };
@@ -55,11 +57,12 @@ function cleanPatch(body, now) {
     const decisions = {};
     for (const [id, r] of Object.entries(b.decisions || {})) {
         if (!/^D\d{1,4}$/.test(id) || !r || !(r.choice == null || CHOICES.includes(r.choice)) || !isText(r.note) || !isText(r.alternative) || !isText(r.title, 2000)) return no(`decisions ${id.slice(0, 10)} is malformed`);
-        measure(id, r.note, r.alternative);
+        measure(id, r.note, MAX_NOTE);
+        measure(id, r.alternative, MAX_ALTERNATIVE, { alternative: true });
         decisions[id] = { choice: r.choice || null, alternative: text(r.alternative), note: text(r.note), title: text(r.title) };
     }
-    measure('comment', b.comment);
-    measure('notYet', b.notYet);
+    measure('comment', b.comment, MAX_COMMENT);
+    measure('notYet', b.notYet, MAX_NOTE);
     if (b.event != null && !['open', 'close', 'away'].includes(b.event)) return no('event must be open, close or away');
     if (b.event === 'away' && !(Number.isFinite(b.from) && b.from > 0 && b.from < now)) return no('away needs from');
     const event = b.event ? { type: b.event, ...(b.event === 'away' ? { from: b.from } : {}) } : null;
@@ -74,11 +77,15 @@ function withoutLong(p) {
     return { ...rest, results: keep(p.results), decisions: keep(p.decisions), comment: over.has('comment') ? null : p.comment, ...(notYet == null || over.has('notYet') ? {} : { notYet }) };
 }
 
+/** 長すぎる欄と、送れる長さを並べた文。保存できる長さを書くと、そこまで縮めても、送るときにもう一度断られる */
+function longList(long) {
+    const name = (x) => ({ comment: 'ほかに気づいたこと', notYet: '［まだ出さない］の理由' }[x.id] || (x.id[0] === 'D' ? `決定待ちの ${x.id}${x.alternative ? ' の別の案' : ''}` : x.id));
+    return long.map((x) => `${name(x)}（送れるのは ${x.max} 字まで。いま ${x.size} 字）`).join('・');
+}
+
 /** 長すぎて保存できない欄の文。無ければ空 */
 function longText(long) {
-    if (!long.length) return '';
-    const name = (id) => ({ comment: 'ほかに気づいたこと', notYet: '［まだ出さない］の理由' }[id] || (id[0] === 'D' ? `決定待ちの ${id}` : id));
-    return `${long.map((x) => name(x.id)).join('・')} の言葉が長すぎて保存できません（${MAX_DRAFT_TEXT} 字まで。いま ${Math.max(...long.map((x) => x.size))} 字）。短くしてください。書いた言葉は、この画面に残っています。`;
+    return long.length ? `言葉が長すぎて保存できません: ${longList(long)}。短くしてください。書いた言葉は、この画面に残っています。` : '';
 }
 
 /** 画面の開け閉めを、確認ページの［はじめる］［待っててね］［続ける］と同じ種類の時刻にする。変わらないときは足さない */
@@ -263,9 +270,15 @@ function lackingText(l) {
 function tooLongText(v) {
     const marks = Object.values(v.results).reduce((n, r) => n + (r.verdict === 'ng' ? marksOf(r).length : 0), 0);
     if (marks > MARKS_MAX) return `印が多すぎて送れません（全部で ${MARKS_MAX} 個まで。いま ${marks} 個）。`;
-    const over = Object.entries(v.results).filter(([, r]) => r.verdict === 'ng' && r.note.trim().length > MAX_NOTE).map(([id]) => id);
-    if (v.comment.trim().length > MAX_COMMENT) over.push('ほかに気づいたこと');
-    return over.length ? `${over.join('・')} の言葉が長すぎて送れません（観点は ${MAX_NOTE} 字、気づきは ${MAX_COMMENT} 字まで）。` : '';
+    const over = [];
+    const measure = (id, t, max, more) => { const size = text(t).trim().length; if (size > max) over.push({ id, size, max, ...more }); };
+    for (const [id, r] of Object.entries(v.results)) if (r.verdict === 'ng') measure(id, r.note, MAX_NOTE);
+    for (const [id, r] of Object.entries(v.decisions || {})) {
+        if (r.choice && r.choice !== 'recommended') measure(id, r.note, MAX_NOTE);
+        if (r.choice === 'alternative') measure(id, r.alternative, MAX_ALTERNATIVE, { alternative: true });
+    }
+    measure('comment', v.comment, MAX_COMMENT);
+    return over.length ? `言葉が長すぎて送れません: ${longList(over)}。短くしてください。` : '';
 }
 
 /**

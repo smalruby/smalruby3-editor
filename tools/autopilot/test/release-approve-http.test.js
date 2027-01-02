@@ -180,6 +180,7 @@ test('マージされたあとも、送っていない書きかけを画面で�
     const m = (await w.open()).monitor;
     assert.strictEqual(m.turn.key, 'waiting');
     assert.match(m.leftover, /戻ると遅い[\s\S]*まだ早い/);
+    assert.ok(m.marks.places.length, '窓だけが持っている印の場所も、言葉で書ける');
 });
 test('GitHub でじかにマージ: 残った気になる所をフォローアップに移してから、EPIC を閉じる（D25）', async () => {
     const ng = () => rc.renderReleaseReviewComment({ round: 5, results: [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: '鳴らない' }], comment: '', source: 'monitor', shownDecisions: [] });
