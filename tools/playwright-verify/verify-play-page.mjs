@@ -152,7 +152,7 @@ const makeKeyWork = (keyInput = [1, 'menu']) => makeWork({
 }, { variables: ['key', 'mouse', 'down', 'times'] });
 
 /** まねの API。QR の値・合言葉と、やめる・出し直す・片づける操作を返す。 */
-const mockShares = async (project, page = mainPage) => {
+const mockShares = async (project, page = mainPage, more = {}) => {
     let available = true;
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     const projectUrl = 'https://play.example.com/project.sb3';
@@ -165,7 +165,7 @@ const mockShares = async (project, page = mainPage) => {
         if (!available || (code && code !== 'ljkd2345')) {
             return route.fulfill({ status: 404, headers: cors, json: { reason: 'unavailable' } });
         }
-        return route.fulfill({ headers: cors, json: { projectName: 'ばんごはんチャット', projectUrl } });
+        return route.fulfill({ headers: cors, json: { projectName: 'ばんごはんチャット', projectUrl, ...more } });
     });
     return {
         issue: async () => {
@@ -368,7 +368,7 @@ try {
     // どの拡張機能の作品も開ける（本体の書き出し方が拡張機能ごとに違うので、全部を読んでみる）。3 画面ずつ並べる
     if (!onStg) {
         check('拡張機能の id を見つけた', extensionIds.length > 15, `${extensionIds.length} 個`);
-        const works = ['pen', 'music', 'text2speech', 'translate', 'makeymakey', 'smalrubyRuby', 'smalrubyConsole'];
+        const works = ['pen', 'music', 'text2speech', 'translate', 'makeymakey', 'meshV2', 'smalrubyRuby', 'smalrubyConsole'];
         const waiting = [...extensionIds];
         const openNext = async () => {
             for (let id = waiting.shift(); id; id = waiting.shift()) {
@@ -377,17 +377,52 @@ try {
                 await tab.goto(`${BASE_URL}/play/#${share.shareId}`);
                 await tab.getByTestId('play-start').waitFor({ timeout: 30000 });
                 const told = (await tab.getByTestId('play-notices').allInnerTexts()).join('');
-                const expected = { meshV2: 'つながりません' }[id] || (works.includes(id) ? '' : '動きません');
+                const expected = works.includes(id) ? '' : '動きません';
                 check(`${id} の作品の、始める前の知らせ`, expected ? told.includes(expected) : told === '', told);
                 if (id === 'videoSensing') await tab.screenshot({ path: resolve(SHOT_DIR, 'play-notice.png') });
                 await tab.getByTestId('play-start').tap();
                 const played = tab.getByTestId('play-restart');
                 await played.or(tab.getByText('いまは、開けません')).waitFor({ timeout: 30000 });
                 check(`${id} の作品が開ける`, await played.isVisible());
+                const meshShown = await tab.getByTestId('play-mesh').count();
+                check(`${id} の作品の、メッシュの表示`, meshShown === (id === 'meshV2' ? 1 : 0), `${meshShown} 個`);
                 await tab.close();
             }
         };
         await Promise.all([openNext(), openNext(), openNext()]);
+
+        // メッシュの表示が、矢印のボタン・ステージに重ならない（いちばん長い文で。生徒がまだつないでいないことにする）
+        const tab = await context.newPage();
+        await mockShares(await makeWork({
+            flag: { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: ['up arrow', null] } },
+            left: { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: ['left arrow', null] } },
+            down: { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: ['down arrow', null] } },
+            mesh: { opcode: 'meshV2_messageValue' },
+        }, { extensions: ['meshV2'] }), tab, { meshDomain: 'verifyplaypage' });
+        await tab.route('**/graphql', (route) => route.fulfill({
+            headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+            json: { data: { listGroupsByDomain: [] } },
+        }));
+        await tab.goto(`${BASE_URL}/play/#${share.shareId}`);
+        await tab.getByTestId('play-start').tap({ timeout: 30000 });
+        await tab.getByTestId('play-restart').waitFor({ timeout: 30000 });
+        const text = await tab.getByTestId('play-mesh-state').innerText();
+        check('生徒がまだなら、頼むことが出る', text.startsWith('作った人の画面で'), text);
+        for (const [width, height] of [[667, 320], [844, 390], [1024, 768]]) {
+            await tab.setViewportSize({ width, height });
+            await tab.waitForTimeout(500);
+            const hits = await tab.evaluate(() => {
+                const shown = ['play-mesh-state', 'play-mesh-connect', 'play-key-up-arrow', 'play-key-left-arrow', 'play-key-down-arrow', 'play-restart']
+                    .map((id) => document.querySelector(`[data-testid="${id}"]`));
+                const boxes = [...shown, document.querySelector('canvas')].map((element) => element.getBoundingClientRect());
+                return boxes.flatMap((a, i) => boxes.slice(i + 1).map((b, j) => [i, i + 1 + j, a, b]))
+                    .filter(([, , a, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+                    .map(([i, j]) => `${i}-${j}`);
+            });
+            check(`メッシュの表示が、キーのボタンとステージに重ならない（${width}×${height}）`, hits.length === 0, hits.join());
+            await tab.screenshot({ path: resolve(SHOT_DIR, `play-mesh-keys-${width}.png`) });
+        }
+        await tab.close();
     }
 
     if (!onStg) {

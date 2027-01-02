@@ -26,6 +26,7 @@
 | [`boost.md`](boost.md) | メッシュブーストモード ／ ブーストを切る ／ 3 人のグループで測った値（stg） |
 | [`practice.md`](practice.md) | ひとりで使える練習相手 ／ レッスンの練習相手（ブラウザの中で折り返す） |
 | [`one-time-connection.md`](one-time-connection.md) | 1 回の接続だけ、別のドメインでつなぐ（席番号を外す・切れたら元のクラスに戻る・台数・切れたわけ） |
+| [`../play/README.md`](../play/README.md#作った生徒の端末とつながる) | QR コードで開いたスマホと、作った生徒の端末をつなぐ画面（1 回の接続だけのドメインを使う） |
 | [`cost.md`](cost.md) | AWS のコスト試算 |
 
 ## UI / 操作フロー
