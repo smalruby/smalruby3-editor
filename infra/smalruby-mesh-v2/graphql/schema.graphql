@@ -199,6 +199,7 @@ type Mutation {
     domain: String!
     maxConnectionTimeSeconds: Int  # オプション: 1以上、環境変数の値以下
     useWebSocket: Boolean!         # NEW: WebSocket 使用フラグ
+    unlisted: Boolean              # オプション: true なら searchGroupsByNamePrefix に出ない (issue #6021)
   ): Group!
 
   joinGroup(

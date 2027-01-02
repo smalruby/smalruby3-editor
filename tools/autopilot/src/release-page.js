@@ -17,6 +17,7 @@
  * I/O・時計を持ち込まない（時刻は引数で受ける）。
  */
 
+const { createHash } = require('crypto');
 const {
     releaseCheckView, isPersonaRound, parsePersonaQuestions, PERSONA_ASPECTS, parseCarryOver, isValidCarryOver,
     isResolvedCarryOver, isHumanReleaseRound, normalizeAspects, previousHumanAnswers, normalizeDecisionTitle,
@@ -25,6 +26,7 @@ const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS }
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
 const { estimateMinutes, askedItemCount } = require('./release-timing');
 const { decisionEvaluationList, decisionEvaluationProblems } = require('./consultation');
+const { shortVersion } = require('./release-version');
 
 /** テンプレートの中で、データの JSON に置きかえる印。 */
 const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
@@ -42,7 +44,12 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 //    1 行で見せる。本物のアカウントなどが要る観点（points[].needsReal）は「今回は確かめない」を選べる
 // 11: 人間の回の時刻の文書（timingDoc。db の timing/round-N）と、はじめる前に出すめやす（estimateMinutes）を足した。
 //    ページが送る答えに、時刻の記録（timing）も入れる
-const RELEASE_PAGE_SCHEMA = 11;
+// 12: 観点に合意した絵の名前（points[].agreed）と、絵が無いときに見ること（look）を足した。モニターの中で出すときだけ、
+//    release-view.js が `monitor`（版・だれの番か・観点ごとの絵）を足す（#6075）
+// 13: 作ったときの版（version）・観点の関わるファイル（files）と文の印（sig）・前の人間の回の答え（before）・引き継いだ答えの版
+//    （carriedVersion）を足した。ページが送る答えにも version を入れる（前の版を見て送った答えを断るため・#6078）
+// 14: before に、答えたときの番号（id）・時刻（at）・答えた回の並び（trail）を足した（直す前の絵を探すため・#6079）
+const RELEASE_PAGE_SCHEMA = 14;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -58,7 +65,7 @@ const MONITOR_URL_RE = /^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/(?:#\d+)?$
 const DECISION_TIERS = ['now', 'soon', 'any'];
 
 /** 観点の本文の決まった行（プロンプトの書き方 `- 開く: …` と対） */
-const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ']];
+const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ'], ['agreed', '合意した絵'], ['look', '見ること'], ['files', '関わるファイル']];
 
 /**
  * round ごとの答えを入れる db の文書のパス（`collection/doc` の 2 段）。
@@ -153,11 +160,11 @@ const NEEDS_REAL_TITLE_RE = /AI では確かめられない/;
  * 引き継ぎの行（`- 引き継ぎ: round N で OK`・#3888）は `carriedFrom` に読む（round の正しさは {@link draftReleasePageData} が見る）。
  * @param {string} body
  * 解決済みの印（`carryOverLine(R, {resolved:true})`・#4564）は `resolved` に読む。
- * @returns {{open:string, do:string, ok:string, source:string, rest:string, carriedFrom:(number|null), resolved:boolean, needsReal:string,
+ * @returns {{open:string, do:string, ok:string, source:string, agreed:string, look:string, rest:string, carriedFrom:(number|null), resolved:boolean, needsReal:string,
  *   questions:Array<{who:string, aspect:string, label:string, text:string}>}}
  */
 function splitPointBody(body) {
-    const out = { open: '', do: '', ok: '', source: '', rest: '', carriedFrom: null, resolved: false, needsReal: '', questions: [] };
+    const out = { open: '', do: '', ok: '', source: '', agreed: '', look: '', files: '', rest: '', carriedFrom: null, resolved: false, needsReal: '', questions: [] };
     const rest = [];
     for (const line of String(body || '').split('\n')) {
         const q = parsePersonaQuestions(line);
@@ -299,6 +306,7 @@ function draftReleasePageData(p) {
     for (const pt of points) {
         if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound, view.aiStartRound)) { pt.carriedFrom = null; pt.resolved = false; }
     }
+    for (const pt of points) pt.sig = createHash('sha256').update(JSON.stringify([pt.open, pt.do, pt.ok])).digest('hex').slice(0, 8);
     const asked = decisionIdsInPoints(points);
     // 機能性・安全性・操作性を確かめるのは AI の役目なので、人間の回では判定させない（人間の決め・2026-12-28）。
     // 人間は画面を見て、観点ごとに OK か「気になる」の 1 つだけを答える
@@ -315,11 +323,19 @@ function draftReleasePageData(p) {
     const prev = humanRound
         ? previousHumanAnswers(p.comments || [], round) : null;
     const prefillDecisions = applyPreviousDecisionAnswers(shown, prev);
+    // 前に人間が答えた観点か・そのときの版（#6078。画面が「もう一度見てください」と「前の版で、よいと答えた」を出すため）
+    for (const pt of points) {
+        const was = ((prev && prev.points) || []).filter((x) => normalizeDecisionTitle(x.title) === normalizeDecisionTitle(pt.title));
+        const last = was[was.length - 1];
+        pt.before = last ? { round: last.round, id: last.id, verdict: last.verdict, version: last.version || null, at: last.at || null, trail: was.map((x) => ({ round: x.round, id: x.id })) } : null;
+        pt.carriedVersion = (was.find((x) => x.round === pt.carriedFrom) || {}).version || null;
+    }
     return {
         schema: RELEASE_PAGE_SCHEMA,
         epic: p.epic,
         title: p.title || '',
         round,
+        version: shortVersion(p.version),
         generatedAt: p.generatedAt || null,
         lead: '',
         previewUrl: check ? check.previewUrl : null,
@@ -386,6 +402,7 @@ function answerToReviewBody(doc, want) {
         comment: typeof doc.comment === 'string' ? doc.comment : '',
         // その回に出ていた決定待ちの題（#4569）。検証は normalizeReleaseReviewBody が行うので、配列ならそのまま渡す
         ...(Array.isArray(doc.shownDecisions) ? { shownDecisions: doc.shownDecisions } : {}),
+        ...(doc.version ? { version: doc.version } : {}),
         source: 'page',
     };
 }

@@ -11,6 +11,7 @@ const { boardNeeds } = require('../src/aside');
 const { designBlocks } = require('../src/epic-design-gate');
 const { selectReleaseCheckEntries } = require('../src/release-check');
 const { attachTurn } = require('../src/epic-turn-http');
+const { answerTurn } = require('../src/release-turn');
 const { humanWaitRows, isStuckCandidate, phaseForItem, planDelegate, selectStalledInFlightItems } = require('../src/phases');
 
 const TODAY = '2027-01-01';
@@ -288,4 +289,62 @@ test('いまの一文が、Status と AI Status の名前だけの行は無い',
 
 test('ツールチップの手順は、止まったときのコメントに書く手順（restartSteps）と同じ', () => {
     for (const [name, it] of STOPPED) assert.strictEqual(show([it]).row(1).w.happens, `Issue を開く。${restartSteps(it)}`, name);
+});
+
+test('Status × AI Status × 🙋 のどれでも、作業机・流れ・表・確認の画面で、だれの番かが合う（#6089）', () => {
+    const WHO = { human: 'human', ai: 'ai', wait: 'idle' };
+    const bad = [];
+    for (const status of ['New Item', 'Backlog', 'Icebox', 'Sprint Backlog', 'In Progress', 'Blocked', 'Review', 'DoD']) {
+        for (const aiStatus of ['Release Check', 'EPIC Decomposed']) for (const subIssues of [DONE, LEFT]) for (const hitl of [{}, OFF]) {
+            const off = Boolean(hitl.labels);
+            // 渡した答え・返事の残りは 🙋 の無いときだけ、全部 OK の記録は 🙋 のあるときだけ載る
+            const more = off ? [{}, ...(aiStatus === 'Release Check' ? [{ releaseHandover: { at: 1 } }, { releaseHandover: { at: 1, plan: true } }, { releaseHandover: { at: 1, stale: true } }, { releaseHandover: { at: 1, plan: true, stale: true } }] : []),
+                { releaseReply: { round: 1, left: ['R1'], fix: [], stale: false } }, { releaseReply: { round: 1, left: ['R1'], fix: [], stale: true } }]
+                : [{ releasePageUrl: PAGE }, ...(aiStatus === 'Release Check' ? [{ releasePageUrl: PAGE, releaseMerge: { pr: 9, round: 1 } }] : [])];
+            for (const o of more) {
+                // 子の残る EPIC は、ふつうは作る段。確認の画面を持つのは、確認のあとに直しの子ができたもの
+                const it = E(1, { status, aiStatus, subIssues, ...hitl, ...o });
+                const m = show([it]);
+                const card = m.card(1);
+                const turn = answerTurn(m.board.items[0], {});
+                const row = Boolean(m.row(1));
+                const name = [status, aiStatus, subIssues.completed, off ? 'なし' : '🙋', JSON.stringify(o)].join(' / ');
+                if (WHO[card.who] !== turn.tone || row !== (card.who === 'human') || m.turns[1].human !== row) bad.push(`${name}: 流れ ${card.who} ${card.now}・画面 ${turn.tone} ${turn.key}・行 ${row}・表 ${m.turns[1].human}`);
+                if (turn.open && phaseForItem({ ...it, ...OFF }) !== 'release-check') bad.push(`${name}: 答えても AI が動かない`);
+                if (row && m.row(1).w.act === 'review' && !turn.open) bad.push(`${name}: ［確かめる］を押しても答えられない`);
+            }
+        }
+    }
+    assert.deepStrictEqual(bad, []);
+});
+
+test('In Progress でない Status で答えを待っているものは、🙋 を残したまま Status だけを戻してもらう（#6089）', () => {
+    // 🙋 まで外すと AI が観点をまとめ直し、「よい」と答え終えた確認もやり直しになる
+    for (const status of ['Backlog', 'Review', 'DoD']) for (const releaseMerge of [null, { pr: 9, round: 1 }]) {
+        const { happens } = show([E(1, { status, releasePageUrl: PAGE, releaseMerge })]).row(1).w;
+        assert.match(happens, /Status を In Progress に戻す。🙋 は外さない/, status);
+        assert.doesNotMatch(happens, /🙋 を外す/, status);
+        assert.ok(['human', 'approve'].includes(answerTurn(E(1, { status: 'In Progress', releaseMerge }), {}).key));
+    }
+});
+
+test('設計の順番を待つ EPIC の確認の画面は、作業机と同じ始め方を出す（#6089）', () => {
+    const m = show([E(1, { status: 'Backlog', agreed: false, releasePageUrl: PAGE })]);
+    const turn = answerTurn(m.board.items[0], {});
+    assert.deepStrictEqual([turn.key, turn.open], ['parked', false]);
+    assert.match(turn.note, /設計の順番.*「合意:」の行/);
+    assert.doesNotMatch(turn.note, /In Progress/);
+});
+
+test('案を考え中・答えを読んでいるの言葉が、流れ・表・確認の画面で同じ（worker が動いてからも・#6089）', () => {
+    for (const [h, words] of [[{ at: 1 }, 'AI が答えを読んでいます'], [{ at: 1, plan: true }, 'AI が案を考え中']]) {
+        const it = E(1, { ...OFF, status: 'In Progress', releaseHandover: h });
+        for (const running of [[], [1]]) {
+            const m = show([it], { running });
+            assert.deepStrictEqual([m.card(1).now, m.turns[1].now, answerTurn(it, { running: running.length ? 'release-check' : null }).label], [words, words, words]);
+        }
+        const late = show([{ ...it, releaseHandover: { ...h, stale: true } }]);
+        assert.deepStrictEqual([late.card(1).who, late.card(1).now], ['human', late.row(1).now]);
+        assert.match(late.row(1).now, /止まっているかもしれません/);
+    }
 });

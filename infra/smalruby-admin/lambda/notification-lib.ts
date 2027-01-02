@@ -6,6 +6,8 @@
  * inbox-lib.ts とそろえる（プロジェクトをまたいで import できないため、それぞれが持つ）。
  */
 
+import { isDeepStrictEqual } from 'util';
+
 type Row = Record<string, unknown>;
 
 /** 全員へのお知らせの本体を置くパーティション。 */
@@ -13,6 +15,20 @@ export const BROADCAST_PARTITION = 'broadcast#all';
 
 /** メールでしか分からない共同の先生の受信箱。email は正規化したもの。 */
 export const coTeacherInboxPartition = (email: string): string => `co-teacher#${email}`;
+
+/** 送信の番号を使ったことを残す行のパーティション。先生の受信箱とは重ならない。 */
+export const broadcastSendPartition = (sendId: string): string => `broadcast-send#${sendId}`;
+
+/** 送信の番号の形（画面が作る UUID など）。 */
+export const isSendId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(value);
+
+/** 先生に届く中身が同じか（作った日時や、作った人は見ない）。 */
+export const isSameBroadcast = (a: Row, b: Row): boolean => {
+  const content = ({ category, title, body, startsAt, endsAt, link }: Row) =>
+    ({ category, title, body, startsAt, endsAt, link: link || null });
+  return isDeepStrictEqual(content(a), content(b));
+};
 
 /**
  * 使い方のページ（/guide/<ページ>/）のパス。`.`・`%`・`?`・`//` を通さないので、

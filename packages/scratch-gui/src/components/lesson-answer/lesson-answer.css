@@ -263,6 +263,71 @@
     background-color: $color-warning-background;
 }
 
+/* 時間の帯の図。1 行 18px。時刻が入らない細い帯は、時刻を帯の横に書く */
+.bands {
+    margin: $space-small 0 $space-medium;
+    font-size: $font-size-small;
+    line-height: 1.125rem;
+}
+
+.band-row {
+    display: grid;
+    grid-template-columns: 4.6em minmax(0, 1fr);
+    height: 1.125rem;
+    margin-right: 0.75rem;
+}
+
+.band-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.band-scale,
+.band-track {
+    position: relative;
+}
+
+.band-scale span {
+    position: absolute;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    font-size: $font-size-xsmall;
+    transform: translateX(-50%);
+}
+
+.band-track {
+    overflow: hidden;
+    border-bottom: 1px dotted $color-border;
+    border-left: 1px solid $color-border;
+}
+
+.band {
+    position: absolute;
+    top: 0.125rem;
+    height: 0.8125rem;
+    border-radius: $radius-small;
+    background-color: $color-primary;
+    color: $color-surface;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    font-size: 0.6875rem;
+    font-weight: $font-weight-bold;
+    line-height: 0.8125rem;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.band-beside {
+    padding: 0 0.125rem;
+    background-color: $color-surface;
+    color: $color-text;
+}
+
+.band-wait {
+    position: absolute;
+    top: 0.5rem;
+    border-top: 2px dotted $color-emphasis;
+}
+
 /* いまの表示と、めざす表示。ちがう行は、色のほかに「ちがう」の文字で伝える */
 .compare {
     border-collapse: collapse;

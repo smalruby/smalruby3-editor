@@ -330,7 +330,7 @@ query ListConnectedNodesByDomain($domain: String!) {
 
 ### searchGroupsByNamePrefix
 
-グループ名のプレフィックスで全ドメイン横断検索します。
+グループ名のプレフィックスで全ドメイン横断検索します。[`createGroup`](#creategroup) に `unlisted: true` を渡して作ったグループは出ません。
 
 ```graphql
 query SearchGroupsByNamePrefix($namePrefix: String!, $limit: Int) {
@@ -495,6 +495,7 @@ mutation CreateGroup(
   $domain: String!
   $useWebSocket: Boolean!
   $maxConnectionTimeSeconds: Int
+  $unlisted: Boolean
 ) {
   createGroup(
     name: $name
@@ -502,6 +503,7 @@ mutation CreateGroup(
     domain: $domain
     useWebSocket: $useWebSocket
     maxConnectionTimeSeconds: $maxConnectionTimeSeconds
+    unlisted: $unlisted
   ) {
     id
     domain
@@ -519,9 +521,10 @@ mutation CreateGroup(
 **パラメータ**:
 - `useWebSocket: Boolean!` - WebSocket 使用フラグ。`false` の場合、ポーリングプロトコルを使用
 - `maxConnectionTimeSeconds: Int` - グループの最大接続時間（オプション、1以上、環境変数の値以下）
+- `unlisted: Boolean` - 名前の索引に載せない（オプション）。`true` のグループは `searchGroupsByNamePrefix` に出ない。送らない・`null`・`false` なら載る。`listGroupsByDomain` には、どちらも出る（ドメインを知っている端末だけが見つけられる）
 - `name` / `hostId` の長さと文字は[入力の上限](#入力の上限)を参照
 
-**冪等性**: 同じ `hostId` + `domain` で呼び出すと、既存のグループを返します。
+**冪等性**: 同じ `hostId` + `domain` で呼び出すと、既存のグループを返します。このとき `unlisted` は見ません（既にあるグループの、索引に載る・載らないは変わりません）。
 
 ### joinGroup
 

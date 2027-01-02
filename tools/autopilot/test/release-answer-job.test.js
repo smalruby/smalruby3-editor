@@ -18,7 +18,7 @@ function setup(answer, extra = {}) {
     const state = { board: { items: [item] }, running: new Map(), releasePages: { 10: { url: 'https://claude.ai/artifact/abc' } },
         releaseHandovers: { 10: { at: 1, read: 'pending' } } };
     const deps = {
-        listIssueComments: async () => [{ id: 1, body: check, user: bot }], readToken: async () => 'r', botToken: async () => 't',
+        listIssueComments: async () => [{ id: 1, body: extra.check || check, user: bot }], readToken: async () => 'r', botToken: async () => 't',
         postIssueComment: async (_r, n, body) => posted.push([n, body]), editLabels: async (_r, _n, _k, e) => edits.push(e),
         runPhase: async (o) => {
             runs.push(o);
@@ -73,4 +73,13 @@ test('読んでいるあいだに取り消したら書かない。一時停止�
     await p.go();
     assert.equal(p.runs.length, 0);
     assert.equal(isReadingAnswer(p.state, 10), true); // 再開後の tick で読む
+});
+
+test('人間の回で一部だけの答えは書かず、足りない観点を Issue に書いて、人間の番に戻す（#6076・e2）', async () => {
+    const s = setup({ ...ANSWER, round: 5 }, { check: `${rc.releaseCheckMarker(5)}\n### R1. a\n- OK: a\n### R2. b\n- OK: b` });
+    await s.go();
+    assert.equal(s.item.hitl, true);
+    assert.equal(s.posted.length, 1);
+    assert.match(s.posted[0][1], /R2/);
+    assert.doesNotMatch(s.posted[0][1], /autopilot-release-review/);
 });

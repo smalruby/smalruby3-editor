@@ -87,7 +87,7 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
   答えずに AI のおすすめで進めてよいときは、🙋 を外すだけで着手する。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
 - 載った質問は、Status（Sprint Backlog・Backlog・Blocked など）・⏳ 待ちによらず「答える」になる（`humanAction`）。
   「返事」にはしない。EPIC の子でも隠さない: 子は札「答える」の行で出て、EPIC の行は段階によらずそれを指す
-  （Release Check の行は「確認ページを開く」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の
+  （Release Check の行は「確かめる」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の
   「この EPIC を AI に任せる」には質問のある子を入れず、同じ一文で子を指す）。
 - 答えると、いまと同じく答えを記録して 🙋 を外す。Sprint Backlog の Issue は implement に進み、答えのファイル
   （`tmp/autopilot-answers-<issue>.md`）を受け取る。

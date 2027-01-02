@@ -89,8 +89,9 @@ function restartSteps(it) {
  *   kidsOf: Object<number, object[]>（親の番号 → 子の board item。入れ子の EPIC の人間の番を孫から決めるのに使う・#3179）,
  *   path: number[]（たどってきた EPIC の番号。内部用） }
  * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl?, mergePr?, mergeHead?, secondary? }
- *   secondary は確認ページのある Release Check の行だけ: 主ボタンの右の 2 つ目のボタン `{button, act:'delegate', targets, happens}`（#3267）
- *   mergePr / mergeHead は merge-epic の行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
+ *   secondary は主ボタンの右の 2 つ目のボタン `{button, act, targets, happens}`（「答えた」「渡すのを取り消す」「確認の画面を開く」「GitHub で Approve してマージする」）
+ *   mergePr / mergeHead は merge-epic のボタンがある行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
+ *   planBack は［まだ出さない］の代わりの案が返った行（#6101）: EPIC の流れと表にも出す、同じ言葉
  *   kept は合意の行が無い Backlog の EPIC だけ: 前に作業机に出していた行（⋯ から使う・#6030）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
@@ -222,55 +223,75 @@ function humanAction(it, ctx) {
             askedNote + 'PR #' + openPr.number + ' が develop とコンフリクトしている。確かめる前に解消が要る', 'resolve', prUrl, [it.issue]))
         : null);
     // 答えを渡して、AI が続きを始めるのを待っている（#5614）。届いたことと待っている理由を見せ、始める前なら取り消せる
-    if (ai === 'Release Check' && !it.hitl && it.releaseHandover && !halted) {
-        const undo = '🙋 を付け直し、「答えを AI に渡す」を押す前に戻す。確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う';
+    // In Progress でなければ、待っていても読まれない（phaseForItem が null・#6089）
+    if (ai === 'Release Check' && s === 'In Progress' && !it.hitl && it.releaseHandover && !halted) {
+        // Issue に書いた答えは、あとから送ったもので置きかえない（#6076）。書く前に戻したときだけ、答えを変えられる
+        const undo = it.releaseHandover.plan ? '🙋 を付け直し、「認める」に戻す。書いた理由は Issue に残る' : '🙋 を付け直し、答えを AI に渡す前に戻す。送った答えは残る。' + (it.releaseHandover.read === 'done'
+            ? '変えたいことは、次の確認で伝える。そのまま渡すときは、確認の画面の［続きを送る］を押す' : '答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う');
+        const got = it.releaseHandover.plan ? '［まだ出さない］の理由' : '答え';
         // 渡してから長く読まれていない（#6030・D38）。人間の番に戻す
         if (it.releaseHandover.stale) {
-            return Object.assign(r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '答えの読み取りが止まっているかもしれません', 'open', issueUrl),
+            return Object.assign(r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', got + 'の読み取りが止まっているかもしれません', 'open', issueUrl),
                 { secondary: { button: '渡すのを取り消す', act: 'undo-handover', targets: [it.issue], happens: undo } });
         }
         const at = new Date(it.releaseHandover.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
         const h = it.releaseHandover;
         const wait = 'AI が続きを始める順番を待っています' + (c.waitWhy ? '（' + c.waitWhy + '）' : '');
         const now = h.read === 'pending' ? '確認ページの答えを読んで、Issue に書いています'
-            : h.read === 'done' ? '答えは Issue に書きました。' + wait
+            : h.read === 'done' ? got + 'は Issue に書きました。' + (h.plan ? 'AI が代わりの案を考えます。' : '') + wait
                 : h.read === 'failed' ? '⚠️ 答えを Issue に書けませんでした（' + (h.readError || '理由が分かりません') + '）。続きの作業がもう一度読みます。すぐ試すときは、取り消してから押し直してください。' + wait
                     : wait;
         return phase('final-check', r('handed', '渡すのを取り消す',
             undo,
-            '答えを受け取りました（' + at + '）。' + now,
+            got + 'を受け取りました（' + at + '）。' + now,
             'undo-handover', null, [it.issue]));
+    }
+    // 送った言葉に、返事が付かないまま止まっている（#6079・D33）。人間の番に出す
+    if (!it.hitl && it.releaseReply && it.releaseReply.stale && !halted && s !== 'Backlog') {
+        return phase('final-check', r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる',
+            '送った答えに、まだ返事の無い所があります。止まっているかもしれません', 'open', issueUrl));
     }
     if (ai === 'Release Check' && it.hitl) {
         // 確認のあいだに直しの子が増えることがある。残りがあれば「全部」と言わない（#6060）
         const kidsIn = !sub.total ? '' : sub.completed >= sub.total ? '子は全部 topic に入りました（' + sub.completed + '/' + sub.total + ' 済み）。'
             : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
         const conflicted = conflictRow();
-        if (conflicted) return conflicted;
+        // ［まだ出さない］の代わりの案が返っている（#6101）。案を読む前にマージへ進まないよう、先に確認の画面を開いてもらう
+        const rm = it.releaseMerge;
+        const back = rm && rm.pr && rm.plan ? '代わりの案が返りました。確認の画面で読んでください' : null;
+        const view = (happens) => ({ button: '確認の画面を開く', act: 'open-review', targets: [it.issue], happens });
+        const readPlan = 'モニターの中に「認める」の画面を開く。AI の案を読んで、［GitHub を開く］か、もう一度［まだ出さない］を選ぶ';
+        if (conflicted) {
+            return back && s === 'In Progress' ? Object.assign(conflicted, { state: back + '。' + conflicted.state, planBack: back, secondary: view(readPlan) }) : conflicted;
+        }
+        // daemon がリリース確認を進めるのは In Progress だけ。答えても動かないので、［確かめる］を出さない（#6089）。
+        // 人間の答えを待っている所なので、restartSteps と違って 🙋 は残す（外すと、答え終えた確認も AI がまとめ直す）
+        if (s !== 'In Progress') return r('check', 'Issue を見る', 'Issue を開く。GitHub の Project で Status を In Progress に戻す。🙋 は外さない（外すと、AI が観点をまとめ直す）。戻すと、確認の続きができる', s + ' / ' + ai + ' のままでは、AI が先へ進めない', 'open', issueUrl);
         const pr = prUrl ? 'PR #' + openPr.number : 'topic → develop の PR';
         // 全部 OK でマージを待っている（#2544）。board の releaseMerge は daemon が release-check の結果から載せる。
         // develop は人間の Approve が必須なので、autopilot はマージしない（#3259）。押すと daemon がトラッカー・PR を
         // 読み直して確かめ、通れば GitHub の PR を開く（ここでは出すかだけを決める）
-        const rm = it.releaseMerge;
         if (rm && rm.pr) {
             // 本番へ出す時間はデプロイの側で守るので、いつマージしてもよい（#3886・#4297）。リリースの分類は押したあとの確かめで添える
-            const note = '。エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る（リリースの分類は確かめのあとに出す）';
+            const note = '。エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る';
             const sha = typeof rm.head === 'string' && rm.head ? '（確かめる topic ' + rm.head.slice(0, 7) + '）' : '';
-            return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする',
-                'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
-                + 'Approve とマージは GitHub で人間が行う。マージされたら EPIC #' + it.issue + ' は autopilot が Close にする' + note,
-                'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。develop へ出してよければ GitHub で Approve してマージしてください（確認ページは ⋯ から）',
-                'merge-epic', it.releasePageUrl || null, [it.issue])), { mergePr: rm.pr, mergeHead: rm.head || null });
+            const merging = 'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
+                + 'Approve とマージは GitHub で人間が行う。マージされたら EPIC #' + it.issue + ' は autopilot が Close にする' + note;
+            const key = { mergePr: rm.pr, mergeHead: rm.head || null };
+            if (back) {
+                return Object.assign(phase('final-check', r('check', '確認の画面を開く', readPlan, back, 'review', null, [it.issue])), key, { planBack: back,
+                    secondary: { button: 'GitHub で Approve してマージする', act: 'merge-epic', targets: [it.issue], happens: merging } });
+            }
+            return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする', merging,
+                'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。本番に出してよければ、GitHub で Approve してマージしてください。まだ出さないときは、確認の画面で理由を書いてください',
+                'merge-epic', it.releasePageUrl || null, [it.issue])), key,
+                { secondary: view('モニターの中に「認める」の画面を開く。何を出すか・いつ本番に出るか・元に戻せるかを読んで、［GitHub を開く］か［まだ出さない］を選ぶ') });
         }
-        // 確認ページ（#2474）があれば、プレビュー・観点・決定待ちを 1 枚で見て答えを送る
-        // 答えを送ったあとの「AI に渡す」は、行の 2 つ目のボタン（secondary）にも出す（#3267。⋯ の項目と同じ 🙋 を外す操作）
+        // 見て答えるのは、モニターの中の確認の画面（#6075・#6076）。1 回送ると AI が動くので、行に「AI に渡す」は出さない。
+        // claude.ai の確認ページと、そこで送った答えを渡す口は ⋯ にある
         if (it.releasePageUrl) {
-            return Object.assign(phase('final-check', r('check', '確認ページを開く', 'プレビューと確認の観点・決定待ちを 1 枚で見て、答えを送る（別タブ）',
-                askedNote + kidsIn + '確認ページで ' + pr + ' のプレビューを確かめて答えてください',
-                'open', it.releasePageUrl)), {
-                secondary: { button: '答えを AI に渡す', act: 'delegate', targets: [it.issue],
-                    happens: '🙋 を外す。AI が確認ページで送った答えを読んで先へ進める（答えを送ってから押す）' },
-            });
+            return phase('final-check', r('check', '確かめる', 'モニターの中に確認の画面を開く。観点ごとに、合意した絵といまの画面を見比べる。［答えを送る］を 1 回押すと AI が動く',
+                askedNote + kidsIn + pr + ' の画面を見比べて、答えてください', 'review', null));
         }
         return phase('final-check', r('check', '確認ページを開く', 'プレビューと ' + pr + ' を開き、確認の結果を書く欄を出す。結果は「確認の結果を書く」か PR のレビューで AI に返す',
             askedNote + kidsIn + '確認ページで答えてください', 'release', it.previewUrl || prUrl));
@@ -531,7 +552,7 @@ function forYouModel(board, opts) {
     }
     // 🙋 の無い EPIC でも、設計の相談の答え待ち・止まっているかもしれない印（#6030）と、AI が動けないもの（#6071）は人間の番
     for (const it of items) {
-        const waiting = it.turn && (it.turn.state === 'asking' || it.turn.stale);
+        const waiting = (it.turn && (it.turn.state === 'asking' || it.turn.stale)) || (!it.hitl && it.releaseReply && it.releaseReply.stale);
         if (!(waiting || epicHalted(it)) || asked.indexOf(it.issue) >= 0 || rows.some((w) => w.issue === it.issue)) continue;
         const a = humanAction(it, { kids: kidsOf[it.issue] || [], kidsOf, running, questions: asked, repoUrl: o.repoUrl, now: o.now });
         if (a && (a.kind === 'check' || a.kind === 'answer')) rows.push(toRow(it, a));

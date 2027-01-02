@@ -53,7 +53,7 @@ function inboxModel(board, learnings) {
         const ai = it.aiStatus;
         const sub = it.subIssues || {};
         // 🧭 tracker は未分解の EPIC にも付いていることがあるので、それだけでは分解済みと見ない
-        const decomposed = (dg && dg.code === 'tracker') || ai === 'EPIC Decomposed' || sub.total > 0;
+        const decomposed = (dg && (dg.code === 'tracker' || dg.code === 'halted')) || ai === 'EPIC Decomposed' || sub.total > 0;
         // Kind=Task は 🙋 を外しても AI が進まない（#4642）。どの Status でも、止まった・レビュー・着手待ちなどの札にしない
         if (it.kind === 'Task') return { key: 'human', tag: 'work', label: '人間の作業' };
         if (s === 'Blocked') return { key: 'stop', tag: 'blocked', label: '止まった' };

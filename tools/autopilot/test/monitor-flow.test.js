@@ -109,3 +109,8 @@ test('D40: 作業机から外しても、EPIC のカードは人間の番のま�
     const later = [E(2), K(20, 2, { status: 'Backlog', hitl: true, lookDate: '2027-02-01' }), K(21, 2)];
     assert.strictEqual(at(flow(later, { aside: [20] }), 2).who, 'ai');
 });
+test('確認の画面で送った言葉に返事が残っているあいだは、確認の画面と同じ「AI が答えを読んでいます」（#6079・D18）', () => {
+    const card = (left) => at(flow([E(2, { hitl: false, releaseReply: { round: 5, left, fix: [], stale: false } })]), 2);
+    assert.deepStrictEqual([card(['R1']).who, card(['R1']).now], ['ai', 'AI が答えを読んでいます']);
+    assert.strictEqual(card([]).now, 'AI が作っています（1 / 4）');
+});

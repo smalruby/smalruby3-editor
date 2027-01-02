@@ -84,6 +84,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - 人間が「一緒に見たい」と言ったときだけ、1.〜2. の形（全体を伝える → 組ごとに予告 →「進めて」→ 確かめる → 結果）で進める。
   予告と結果には、その組の Rn の問いを使う（組に合わなければ足し引きしてよい）。
 - **コンテナでできるところまで確かめ、残りはホストの AI のセッションに引き継ぐ**（人間の決め・2027-01-01）。コンテナで完璧にしようとしない。
+  - **観点に関わる所を変えたら、変わった観点だけを新しい版で撮り直す**（#6078）。直しを push する前に、下の印を付ける（付けないと、
+    daemon が人間の番のあいだの変更と見て、autopilot の確かめ直しを始める）。どの観点に関わるかは
+    `tools/autopilot/bin/release-related between --body <観点のコメントの本文> --from <前の版> --to <いまの版>` で分かる。
   - コンテナの画面は **headless** で動かし（`tools/autopilot/bin/pw-check`・`tools/playwright-verify/on-preview.mjs`・Playwright MCP の
     `playwright`）、撮った画面を確認ページに載せる。画面だけで決められる観点は、人間がそれを見て判定する。
   - 画面だけでは決められない観点（本物のログイン・音・メッシュの 4 分割・触って確かめたいもの など）は、下の「ホストに引き継ぐ」。
@@ -110,7 +113,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 | 人間に頼む前・途中でやめる | `tools/autopilot/bin/epic-turn <EPIC> done` |
 
 - **`done` を付け忘れると、人間に答えるボタンが出ない。** 2 時間より長く続けるときは、同じ印を付け直す（付け直さないと「止まっているかもしれません」と出る）。
-- 全部 OK のあとで `fixing` を付けると、確かめ直すまでモニターからマージへ進めない。
+- 全部 OK のあとで `fixing` を付けると、確かめ直すまでモニターからマージへ進めない。付けずに直しを push すると、daemon が版の違いを見て、
+  関わる観点があれば受け入れ確認に戻す（無ければ、CI が通るまで［GitHub を開く］を押せない）。
 - autopilot の worker の AI の回では付けない（daemon が、動いている worker を知っている）。
 
 ### NG が出たら、その場で直す（人間の回）
@@ -288,7 +292,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
    `ok: true` を確かめてから、確認ページの db に `status: "submitted"` で書く（`db_write`・`ifVersion` は直前の `db_get` の版）。
 2. `comment` には「AI と人間がいっしょに確かめた答え」「作った Issue の番号（二重に作らないでください）」「topic に入れた直しの PR」を書く。
 3. 確かめているあいだに topic が進んだ（SHA が変わった）ときは、そのことと、変わった中身が確認に響くかを人間に伝える。
-4. **セッションの AI が daemon に「AI に渡す」を頼む**（モニターの行の「答えを AI に渡す」と同じ呼び先の `POST /delegate`）。
+4. **セッションの AI が daemon に「AI に渡す」を頼む**（モニターの行の ⋯ の「確認ページの答えを AI に渡す」と同じ呼び先の `POST /delegate`）。
    合言葉は daemon が書いたファイルから読んでヘッダに付け、**値を出力しない**（`echo` しない・ログに出さない）:
    ```bash
    PORT=8787
@@ -297,11 +301,11 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
    ```
    - HTTP 200 で返事が `ok: true`（`nextPhase` は `release-check`）なら渡せた。daemon が 🙋 を外し、release-check の worker が確認ページの答えを読む。
    - daemon が動いていない（合言葉のファイルが無い・つながらない）・断られた（`ok: false`・HTTP 4xx / 5xx）ときは、
-     これまでどおり人間に頼む: 「#<EPIC> の行の『答えを AI に渡す』（主ボタン『確認ページを開く』の右）を押してください」。
+     これまでどおり人間に頼む: 「#<EPIC> の行の ⋯ の『✨ 確認ページの答えを AI に渡す』を押してください」。
      断られた理由（`error` の文）を添える。
 5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
    全部 OK なら、release-check の worker が確かめ、daemon が topic → develop の PR の draft を外す。AI は結果のコメント
-   （`autopilot-release-result` の `allOk=1`）と、PR が draft でないことを確かめてから、人間に GitHub での Approve とマージを頼む
+   （`autopilot-release-result` の `allOk=1`）と、PR が draft でないことを確かめてから、人間に、モニターの確認の画面の「認める」から GitHub を開いて Approve とマージをするよう頼む
    （マージの時間は問わない。本番へ出す時間はデプロイの側が守る。頼むときはリリースの分類を添える・
    `.claude/rules/merge-and-release.md` の「リリースの分類」）。NG があれば、worker が直しの sub-issue を作るのを待つ。
    Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。
@@ -320,6 +324,16 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 3. **載せる**: `upload_asset` で確認ページに上げる（1 回に 25 枚まで）。返る `opaque_id` を `asset` に使う。
    ページが古いテンプレート（データに `shotsDoc` が無い）なら、画面は出ない。そのときは `node tools/autopilot/bin/release-page-render.js`
    で同じ観点からページを作り直し、同じ artifact に publish する（worker の手順の「確認ページ」と同じ。`lead` だけを足す）。
+   **モニターの確認の画面にも置く**（#6075。作業机の［確かめる］で、合意した絵の隣に並ぶ）。同じ画を、消す前に足す:
+   `tools/autopilot/bin/release-shots add --issue <EPIC> --round N --version <topic → develop の PR の headRefOid> --point R1 --caption "<何を見るか>" <画のパス>`。
+   置き場はコンテナの側（共有の checkout）なので、**ホストの AI は `bin/devc exec -- ` を前に付けて流し、画のパスは `/app/tmp/…` で渡す**
+   （ホスト用の clone でじかに流すと、その clone の中に置かれ、モニターに出ない）。
+   同じ版で撮り直したときは `--replace`。撮れない観点は `release-shots missing … --reason "<訳>"`。直したあとは、変わった観点だけを新しい版で撮って足す。
+   **人間の［気になる］と気づきには、セッションの AI も返事を書く**（#6079。確認の画面の、その観点の下に出る。全部に付くまで、画面は
+   「AI が答えを読んでいます」のまま）: `tools/autopilot/bin/release-reply add <EPIC> --round N --point R2 --kind fix|keep|later|answer|left …`。
+   種類と書き方は `tools/autopilot/prompts/parts/release-check-result.md` の 4.2。人間の番に戻す前に `release-reply check <EPIC> --round N` が
+   `"left":[]` になることを確かめ、直したものは新しい版で撮る。［気になる］だった観点は、直さないものも、**同じ題で**次の回にもう一度出す。
+   人間がこの絵に付けた印は、結果のコメントの `marks` に入る。読み方は `tools/autopilot/prompts/parts/release-check-result.md` の「絵の印」。
 4. **書く**: `shots/round-N` を `db_get` で読み、観点の画面を足して `db_write`（`ifVersion` は直前の版）。書く前に
    `normalizeReleaseShots(<文書>, N)` が `ok: true` になることを確かめる。
 

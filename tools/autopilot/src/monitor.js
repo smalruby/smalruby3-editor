@@ -58,6 +58,8 @@ const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
+const { TURN_CLIENT_FNS } = require('./release-turn');
+const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
 // 確かめが通ったマージの行の注意の印（#4529）
 const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
 
@@ -66,7 +68,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -746,7 +748,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${HOST_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -877,6 +879,7 @@ ${DESK_CSS}${HOST_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
   </div>
 </div></div>
 ${HOST_MODAL_HTML}
+${RELEASE_VIEW_HTML}
 <div id="relmodal" data-testid="release-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="reltitle">
   <div class="mbox-h"><h3 id="reltitle">確認の結果を書く</h3><button type="button" class="ibtn" id="relclose">✕ 閉じる</button></div>
   <div class="body">
@@ -1005,8 +1008,10 @@ function toast(msg, isErr, opts) {
 // モニターの POST はすべてここを通す（MONITOR_OPERATIONS と test/monitor-ops.test.js が漏れを見る）。
 // 失敗の本文の message（日本語の案内）を先に、無ければ error。状態と本文は呼び出し側の判断（409 など）に使う
 // fetch が応答を返さない（daemon が止まっている・通信が切れている）失敗にだけ印を付ける（#3027・markNoResponse）
+// 窓やタブを閉じても、書きかけを最後まで送る。keepalive は 64KB を超えるとブラウザが断るので、長いときは付けない
+function keepsAlive(path, body) { return path.startsWith('/release-check/draft') && JSON.stringify(body || {}).length < 20000; }
 async function opPost(path, body) {
-  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}), keepalive: keepsAlive(path, body) })
     .catch((e) => { throw markNoResponse(e); });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
@@ -1923,6 +1928,7 @@ async function assistAction(act, issue, t) {
 }
 ${DESK_SCRIPT}
 ${HOST_SCRIPT}
+${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
@@ -2361,22 +2367,19 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: p.kind, href: repoUrl + '/pull/' + p.number });
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
-  // 全部 OK で「GitHub で Approve してマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
-  if (it.releaseMerge && it.releasePageUrl && it.status !== 'Blocked') entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
-  // 確かめが通らなかった EPIC は、直ったあとにもう一度確かめる（#3259）
-  const mw = findForYou(issue);
-  if (mw && mw.act === 'merge-epic' && mergeCheckOf(mw) && !mergeCheckOf(mw).ok) {
-    entries.push(busyOps.has(opKey('release-check/merge-check', issue)) ? { label: '⏳ 確かめています', disabled: true }
-      : { label: '🔄 もう一度確かめる', note: 'GitHub で開く前の確かめ', act: () => checkMergeEpic(mw) });
-  }
+  const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
+  // 確認が始まっていれば、だれの番でも（AI が確かめ中・時間切れで区切ったあと・全部 OK のあとでも）画面と、claude.ai の確認ページを見られるようにする（#2544・#6075）
+  // 人間の番なら、claude.ai のページを作れなかった確認でも、画面は見られる
+  const checking = Boolean(wait && wait.release) || Boolean(it.aiStatus === 'Release Check' && it.releasePageUrl);
+  if (checking) entries.push({ label: '🖼 確認の画面を開く', act: () => openReleaseView(issue) });
+  if (checking && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
   // 分解案の確認待ちの EPIC（#2768）は、分解案のコメントのある Issue を開けるようにする
   const fyw = findForYou(issue);
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
   // 前の「AI に任せる」は、いつも使うものではないので ⋯ に残す（#2466）
-  const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
   // 設計の順番を待つ EPIC に、いままで作業机で出していたボタン（#6030・M11）。下に同じ項目が出るものは重ねない
   const kept = (lastDesk.kept || {})[issue];
-  if (kept && !(wait && wait.release && (kept.act === 'release' || kept.url === it.releasePageUrl))) {
+  if (kept && kept.act !== 'review' && !(wait && wait.release && kept.act === 'release')) {
     entries.push({ label: kept.button, note: kept.act === 'close-epic' ? 'マージ済み' : '設計の前の続き', act: () => {
       if (kept.act === 'merge-epic') { checkMergeEpic(kept, null, true); return; } // 作業机に行が無いので、結果はトーストで伝える
       doForYou(issue, null, kept);
@@ -2384,7 +2387,6 @@ function openRowMenu(anchor, issue) {
   }
   // 確認ページ（#2474）で答えを送ったあと、🙋 を外して AI に読ませる。ダイアログは確認ページが開けないときの予備
   if (wait && wait.release && it.releasePageUrl) {
-    entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
     entries.push({ label: '✨ 確認ページの答えを AI に渡す', note: '🙋 を外す', act: () => delegateIssue(issue) });
   }
   // 人間の回のリリース確認を、新しい決まりの AI の回からやり直す（#3944）。まだ送っていない確認ページの答えは使わない
@@ -2431,6 +2433,7 @@ async function doForYou(issue, btn, row) {
   if (!w) { rerender(); return; }
   const wurl = w.url ? safeHref(w.url) : '#'; // 作業机の行き先も https だけ（#2903）
   if (w.act === 'open' && wurl !== '#') window.open(wurl, '_blank', 'noopener');
+  else if (w.act === 'review') openReleaseView(issue);
   else if (w.act === 'release') { if (wurl !== '#') window.open(wurl, '_blank', 'noopener'); openRelease(issue); }
   else if (w.act === 'answer') { openQuestion = (w.targets && w.targets[0]) || issue; lastQuestionsHtml = ''; }
   else if (w.act === 'resolve') {
@@ -2439,10 +2442,9 @@ async function doForYou(issue, btn, row) {
     return;
   }
   else if (w.act === 'merge-epic') {
-    // 確かめが通ったときだけ開く（行の中の「PR を開く」）。Approve とマージは GitHub で人間が行う
-    const mc = mergeCheckOf(w);
-    const href = mc && mc.ok && mc.url ? safeHref(mc.url) : '#';
-    if (href !== '#') window.open(href, '_blank', 'noopener');
+    // 確かめが通ったときだけ、GitHub の PR が開く。Approve とマージは GitHub で人間が行う
+    await checkMergeEpic(w, btn);
+    return;
   }
   else if (w.act === 'undo-handover') { await undoHandover(issue, btn); return; }
   else if (w.act === 'close-epic') { await closeEpic(w, btn); return; }
@@ -2450,34 +2452,26 @@ async function doForYou(issue, btn, row) {
   else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
-// 「GitHub で Approve してマージする」（#2544・#3259）: develop は人間の Approve が必須なので、autopilot はマージしない。
-// 押すと daemon がトラッカー・PR を読み直して確かめ（POST /release-check/merge-check。読むだけ）、通れば行の中に
-// 「PR を開く」を出す（押したその場で開くので、ブラウザのポップアップの止めに当たらない）。通らなければボタンを押せなくして
-// 理由を出す（⋯ の「もう一度確かめる」でやり直す）。結果は EPIC ごとに、確かめた topic の SHA と組で覚える
-// （新しい全部 OK の結果で SHA が変わったら、覚えたものは使わない）。マージされたら daemon が次のボードの更新で EPIC を閉じる
+// 「GitHub で Approve してマージする」（#2544・#3259・#6080）: develop は人間の Approve が必須なので、autopilot はマージしない。
+// 押すと daemon がトラッカー・PR を読み直して確かめ、通れば GitHub の PR を新しいタブで開く。確認の画面の［GitHub を開く］と
+// 同じ道（monitor-release-view.js の openMergePr）を通る。通らなければ、理由を行に出す（押し直すと、もう一度確かめる）。
+// 結果は EPIC ごとに、確かめた topic の SHA と組で覚える（SHA が変わったら使わない）
 let mergeChecks = {};
 function mergeCheckOf(w) {
   const m = w ? mergeChecks[w.issue] : null;
   return m && m.head === (w.mergeHead || null) ? m : null;
 }
+function noteMergeCheck(issue, r) {
+  const it = findItem(issue) || {};
+  mergeChecks[issue] = { head: (it.releaseMerge && it.releaseMerge.head) || null, ok: Boolean(r.ok), pr: r.pr, sha: r.head || '', notes: r.notes || [], reason: r.message || '' };
+}
 async function checkMergeEpic(w, btn, quiet) {
   delete mergeChecks[w.issue];
   fyConfirm = null;
-  const head = w.mergeHead || null;
-  await runOp({ op: 'release-check/merge-check', issue: w.issue, btn, query: { issue: w.issue }, body: {},
-    ok: (j) => (quiet ? '確かめが通りました。⋯ の PR #' + j.pr + ' を開き、GitHub で Approve してマージしてください' : null),
-    onOk: (j) => {
-      mergeChecks[w.issue] = { head, ok: true, url: j.url || null, pr: j.pr, sha: j.head || '', notes: j.notes || [] };
-      fyConfirm = w.issue;
-    },
-    err: (m, e) => {
-      // 「いまはできない」（処理中など）は覚えない。待てば通るので、ボタンは押せるままにする
-      if (isNotNowError(e)) return 'EPIC #' + w.issue + ' はいま確かめられません: ' + m;
-      // 読み取りの失敗（502）・daemon につながらないなどは、確かめの断り（409）ではない。押せなくせず、もう一度押せるままにする
-      if (!(e && e.status === 409)) return 'EPIC #' + w.issue + ': GitHub で開く前の確かめができませんでした: ' + m;
-      mergeChecks[w.issue] = { head, ok: false, reason: m };
-      return 'EPIC #' + w.issue + ': GitHub で開く前の確かめが通りません: ' + m;
-    } });
+  const { result, blocked } = await openMergePr(w.issue, btn);
+  noteMergeCheck(w.issue, result);
+  if (blocked) toast('ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください', true, { list: false });
+  else if (quiet && !result.ok) toast('EPIC #' + w.issue + ' は、まだ GitHub を開けません: ' + result.message, true, { list: false });
   rerender();
 }
 // 「AI の回からやり直す」（#3944）: daemon がトラッカーに目印を書いて 🙋 を外す（POST /release-check/ai-redo）
@@ -2490,7 +2484,7 @@ async function redoReleaseAi(issue, btn) {
 // 「渡すのを取り消す」（#5614）: AI に渡した答えを、読み始める前に取り消す（POST /release-check/undo）
 async function undoHandover(issue, btn) {
   await runOp({ op: 'release-check/undo', issue, btn, query: { issue }, body: {},
-    ok: () => '#' + issue + ' の答えを渡すのを取り消しました。「答えを AI に渡す」からやり直せます',
+    ok: () => '#' + issue + ' の答えを渡すのを取り消しました。作業机の行からやり直せます',
     err: (m) => '#' + issue + ' の答えを渡すのを取り消せませんでした: ' + m });
   await refresh();
 }
@@ -2633,6 +2627,7 @@ async function sendFix() {
 // 「確認の結果を書く」（リリース確認・#2430）: 押したときだけ観点を取ってきて、観点ごとに OK / NG を選んで送る
 let relIssue = null;
 let relRound = null;
+let relVersion = null; // 観点を読んだときの版。送るまでに変わっていれば、受け口が断る
 let relVerdicts = {};
 async function openRelease(issue) {
   relIssue = issue; relRound = null; relVerdicts = {};
@@ -2654,6 +2649,7 @@ async function openRelease(issue) {
       return;
     }
     relRound = j.check.round;
+    relVersion = j.version || null;
     const link = j.check.previewUrl ? ' · <a href="' + esc(safeHref(j.check.previewUrl)) + '" target="_blank" rel="noopener noreferrer">プレビューを開く ↗</a>' : '';
     const cl = j.check.id ? ' · <a href="' + esc(repoUrl + '/issues/' + issue + '#issuecomment-' + j.check.id) + '" target="_blank" rel="noopener">Issue で見る</a>' : '';
     box.innerHTML = '<div class="fx-sum">round ' + j.check.round + ' · 観点 ' + j.check.points.length + ' 件' + link + cl
@@ -2699,7 +2695,7 @@ async function sendRelease() {
   const comment = [document.getElementById('relnote').value.trim()].concat(loose).filter(Boolean).join('\\n');
   const sentMessage = (j) => '#' + issue + ' の確認の結果を送りました（NG ' + (j.ng || 0) + ' 件）';
   await runOp({ op: 'release-check/review', issue, btn: document.getElementById('relsend'), background: true,
-    body: { issue, round: relRound, results, comment },
+    body: { issue, round: relRound, results, comment, version: relVersion || undefined },
     accepted: '#' + issue + ' の確認の結果を受け付けました', ok: sentMessage, done: sentMessage,
     err: (m) => '#' + issue + ' の結果を送れませんでした: ' + m,
     onOk: () => closeRelease(), onErr: () => updateRelSend() });
@@ -2857,6 +2853,7 @@ async function refresh() {
     renderFailures();
     renderTabs();
     renderFresh();
+    syncReleaseView(d);
     applyBusy();
   } catch (e) {
     // 前の中身は残し、いつの時点かを見出しに出す（#6028）
@@ -3080,10 +3077,9 @@ document.addEventListener('click', (ev) => {
   if (act === 'delegate') { delegateIssue(issue, t); return; }
   if (act === 'turn-answered') { turnAnswered(issue, t); return; }
   if (act === 'undo-handover') { undoHandover(issue, t); return; }
+  if (act === 'open-review') { openReleaseView(issue); return; }
+  if (act === 'merge-check') { const w = findForYou(issue); if (w) checkMergeEpic(w, t); return; }
   if (act === 'fy-ask') {
-    // 「GitHub で Approve してマージする」は、押すとまず daemon に確かめてもらう（#3259）
-    const fw = findForYou(issue);
-    if (fw && fw.act === 'merge-epic') { checkMergeEpic(fw, t); return; }
     fyConfirm = issue; rerender(); return;
   }
   if (act === 'fy-cancel') { fyConfirm = null; rerender(); return; }
@@ -3151,11 +3147,12 @@ function findFromHash() {
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 ${HOST_EVENTS}
+${RELEASE_VIEW_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）
