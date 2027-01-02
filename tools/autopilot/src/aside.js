@@ -51,7 +51,10 @@ function hitlNeeds(it, ctx) {
     if (epicHalted(it) || (it.aiStatus === 'Release Check' && it.status !== 'In Progress')) return [`check#${it.status}/${it.aiStatus || ''}`];
     if (it.aiStatus === 'Release Check') {
         // 確かめの回は、最後の印の時刻で見分ける。画面を見ていないあいだに AI が確かめ直した「次の回」に気づくため
-        return [it.releaseMerge && it.releaseMerge.pr ? `merge#${it.releaseMerge.pr}:${it.releaseMerge.round || ''}` : `release#${ctx.markAt || ''}`];
+        const m = it.releaseMerge;
+        if (!m || !m.pr) return [`release#${ctx.markAt || ''}`];
+        // 代わりの案が返ったのは、マージ待ちとは別の用（#6101）。分けておくと、版が変わって案が消えただけでは戻らない
+        return [`merge#${m.pr}:${m.round || ''}`, ...(m.plan ? [`plan#${m.round || ''}:${m.plan}`] : [])];
     }
     if (a.proposalUrl) return ['proposal'];
     if (it.aiStatus === 'Awaiting Continuation') return ['continue'];

@@ -49,7 +49,7 @@ const { stateDir } = require('./current-status-job');
 const { buildTimingRecord } = require('./release-timing');
 const { saveTimingRecord } = require('./release-timing-io');
 const { missingPoints } = require('./release-draft');
-const { approveWords } = require('./release-approve');
+const { approveWords, planBack } = require('./release-approve');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -708,14 +708,22 @@ function forgetEpicTopicPr(state, epic, deps = {}) {
 }
 
 /**
- * board の item に載せる材料（Release Check + 🙋 のときだけ）。
- * @param {object} state
+ * board の item に載せる材料（Release Check + 🙋 のときだけ）。いまの版への代わりの案が返っていれば、その番号を plan に足す（#6101）。
+ * 案は、板を読む 1 回の問い合わせに入っているコメントから見つけ、ほかのコメントに押し出されても分かるように覚えておく（GitHub の読み取りを増やさない）。
+ * @param {object} state releasePlans（見つけた案）を書く
  * @param {{issue:number, aiStatus?:string, hitlLabel?:boolean}} it Project の item
+ * @param {object[]} [comments] phases.js の normalizeBoardEnrichment の releaseComments
  * @returns {object|null}
  */
-function releaseMergeOf(state, it) {
+function releaseMergeOf(state, it, comments) {
     if (!it || it.aiStatus !== 'Release Check' || !it.hitlLabel) return null;
-    return (state.releaseMerges && state.releaseMerges[it.issue]) || null;
+    const merge = (state.releaseMerges && state.releaseMerges[it.issue]) || null;
+    if (!merge) return null;
+    if (!(state.releasePlans instanceof Map)) state.releasePlans = new Map();
+    const found = planBack(comments, merge);
+    if (found) state.releasePlans.set(it.issue, found);
+    const plan = state.releasePlans.get(it.issue);
+    return plan && plan.round === merge.round && sameVersion(plan.head, merge.head) ? { ...merge, plan: plan.n } : merge;
 }
 
 /** 答えを渡した記録（トラッカーのコメントの 1 行目）。`state` は sent（渡した）か undone（取り消した）。書くのは daemon だけ */

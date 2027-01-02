@@ -3936,7 +3936,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
                 releasePageUrl: releasePageUrl(state.releasePages, it.issue),
                 // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#3259）
-                releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
+                releaseMerge: releaseCheckHttp.releaseMergeOf(state, it, extra.releaseComments),
                 // 人間が渡した答えを AI が読むのを待っている EPIC（#5614）。「作業机」の「AI に渡した」に出す
                 releaseHandover: releaseCheckHttp.releaseHandoverOf(state, it),
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする

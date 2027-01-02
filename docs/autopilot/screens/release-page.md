@@ -125,6 +125,7 @@ AI がリリース確認を進めるのは、Status が In Progress の EPIC だ
 | Blocked・そのほかの Status で、AI が先へ進めない | 人間の番 |
 | Backlog・Icebox に置いてある | 止めています（Backlog で 🙋 が付いたまま確認を待っているものは、人間の番）。設計の順番を待つものは、「合意:」の行を書くと始められると出す |
 | ［まだ出さない］の理由を渡した | AI が案を考え中 |
+| 代わりの案が返った | 人間の番（作業机・EPIC の流れ・表は「代わりの案が返りました。確認の画面で読んでください」） |
 | 渡した答え・理由が 2 時間（`turnStaleMinutes`）読まれていない・返事が付かない | 人間の番（「止まっているかもしれません」） |
 
 送ったときの答え方（閉じているときは、どの経路でも何も書かず、理由を返す）:
@@ -244,7 +245,8 @@ AI がリリース確認を進めるのは、Status が In Progress の EPIC だ
 | 覚えておくもの | だれが・どこに書くか | だれが読むか | いつ消えるか |
 |---|---|---|---|
 | 理由 | daemon → Issue の `autopilot-release-notyet` | 段の決め方・worker・確認の画面 | 消えない（版が変わると画面には出さない） |
-| 代わりの案 | worker → Issue の `autopilot-release-plan`（`bin/release-plan`）。案で答えた PR のレビュー・コメントの目印（`autopilot-release-pr-seen`）も入る | 確認の画面・次の worker・マージの確かめ | 同じ |
+| 代わりの案 | worker → Issue の `autopilot-release-plan`（`bin/release-plan`）。案で答えた PR のレビュー・コメントの目印（`autopilot-release-pr-seen`）も入る | 確認の画面・次の worker・マージの確かめ・作業机と EPIC の流れと表（板の `releaseMerge.plan`） | 同じ |
+| 案が返っている | daemon のメモリ（板を読む 1 回の問い合わせに入っている、更新の新しい 10 件のコメントから見つける） | 板 | 版・回が変わったとき。daemon を起動し直したとき（次に板を読むと、また見つける） |
 | 受け入れ確認に戻した | daemon → Issue の `autopilot-release-reopen` | 段の決め方 | 消えない |
 | 確かめた版 | worker・daemon → Issue の `autopilot-release-result allOk=1` | 確かめ・画面・板 | 消えない（新しいものが効く） |
 | 案を考え中 | daemon → 状態の置き場の渡した記録（`plan`） | 番の判断・作業机の行 | 人間の番に戻ったとき |

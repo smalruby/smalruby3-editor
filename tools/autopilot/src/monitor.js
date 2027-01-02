@@ -3078,6 +3078,7 @@ document.addEventListener('click', (ev) => {
   if (act === 'turn-answered') { turnAnswered(issue, t); return; }
   if (act === 'undo-handover') { undoHandover(issue, t); return; }
   if (act === 'open-review') { openReleaseView(issue); return; }
+  if (act === 'merge-check') { const w = findForYou(issue); if (w) checkMergeEpic(w, t); return; }
   if (act === 'fy-ask') {
     fyConfirm = issue; rerender(); return;
   }
