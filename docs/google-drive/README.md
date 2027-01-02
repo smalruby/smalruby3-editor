@@ -167,6 +167,8 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 
 ![スマホで、ダイアログの上に出るアラート](screenshots/0103-open-failed-alert-844x390.png)
 
+![スマホで、自動保存がログイン切れで止まったときのアラート](screenshots/0104-sign-in-expired-alert-844x390.png)
+
 ### ログインのエラーの知らせ
 
 Google のエラーの種類で、知らせを変える（`src/lib/google-auth-error.js`）。`admin_policy_enforced` は案内の画面、ほかはアラート
