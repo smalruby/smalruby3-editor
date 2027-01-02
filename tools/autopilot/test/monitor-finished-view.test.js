@@ -7,7 +7,7 @@ const { MONITOR_HTML } = require('../src/monitor');
 const { scriptOf } = require('./helpers/page-script');
 
 const script = scriptOf(MONITOR_HTML);
-function page({ store = {}, visibility = 'visible', ok = true } = {}) {
+function page({ store = {}, visibility = 'visible', ok = true, edit = (s) => s } = {}) {
     const els = {};
     const posts = [];
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: { setProperty() {} }, contains: () => false,
@@ -24,7 +24,7 @@ function page({ store = {}, visibility = 'visible', ok = true } = {}) {
     ctx.window = ctx;
     ctx.addEventListener = () => {};
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
-    vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
+    vm.runInContext(edit(script.slice(0, script.indexOf('// ---- イベント ----')))
         + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); renderBoard(d); }, view: setRightView, folds: deskFolds, today: deskToday };', ctx);
     return { ...ctx.api, el, posts, flow: () => el('flow').innerHTML, desk: () => el('inbox-wait').innerHTML };
 }
@@ -47,7 +47,7 @@ test('流れ: リリースの待ちは開いて出し、前に済んだものは
     p.render(board([fin(1, { size: 'epic' }), fin(2, { size: 'epic', doneAt: Date.now() }), fin(3, { doneAt: Date.now() - 2 * DAY, seenOn: '2020-01-01' })]));
     assert.match(p.flow(), /data-issue="2" data-who="done"[\s\S]*>済み</);
     assert.match(p.flow(), /data-fold="flow3" data-testid="flow-wait" open>/);
-    assert.match(p.flow(), /data-testid="flow-past"><summary>前に済んだもの · 1</);
+    assert.match(p.flow(), /data-testid="flow-past"><summary>前に済んだもの · 1 </);
     assert.ok(!p.flow().includes('<img'));
 });
 
@@ -68,18 +68,47 @@ test('見た日: 見えている画面に出した済みだけを、1 回だけ�
     assert.deepStrictEqual([hidden.posts, table.posts, closed.posts], [[], [`/finished/seen?issues=2&date=${p.today()}`], []]);
 });
 
-test('M4（D76）: 板をまだ読めないあいだも、覚えているマージした EPIC をリリースの段に出す。出したものは、見たことにする（D3）', async () => {
-    const done = [fin(1, { size: 'epic', doneAt: Date.now() })];
+test('D76: 板をまだ読めていないあいだも、控えにあるマージしたものは流れに出し、見たことにする。ほかの段は出さない', async () => {
     const p = page();
-    p.render({ ...board(done), updatedAt: null });
+    p.render({ ...board([fin(1, { size: 'epic', doneAt: Date.now() }), fin(2, { size: 'epic', failed: [{ where: 'site', projects: [], url: 'https://x/run' }] })]), updatedAt: null });
     await new Promise(setImmediate);
-    assert.match(p.flow(), /GitHub を読んでいます/);
-    assert.match(p.flow(), /data-issue="1"/);
+    assert.match(p.flow(), /GitHub を読んでいます[\s\S]*data-issue="1" data-who="done"[\s\S]*止まっているかもしれません/);
     assert.deepStrictEqual(p.flow().match(/data-stage="\d"/g), ['data-stage="3"']);
+    assert.match(p.flow(), /<h3>リリース<span>—<\/span>/); // 板の EPIC は読めていないので、数を言い切らない
     assert.strictEqual(p.posts.length, 1);
     const none = page();
     none.render({ ...board([]), updatedAt: null });
-    assert.ok(!none.flow().includes('flow-stage'));
+    assert.ok(!none.flow().includes('data-stage'));
+});
+
+test('P1: 失敗の文の横に、run へのリンクが出る。行き先は HTML として効かない', () => {
+    const failed = [{ where: 'site', projects: [], url: 'https://github.com/o/r/actions/runs/1' }, { where: 'infra', projects: ['a'], url: '"><img src=x>' }];
+    const p = page();
+    p.render(board([fin(1, { size: 'epic', failed }), fin(2, { failed })]));
+    for (const html of [p.flow(), p.desk()]) {
+        assert.match(html, /止まっているかもしれません[\s\S]*<a[^>]*href="https:\/\/github\.com\/o\/r\/actions\/runs\/1"[^>]*target="_blank" rel="noopener"[^>]*>エディタのデプロイを見る<\/a>/);
+        assert.match(html, />サーバーのデプロイを見る<\/a>/);
+        assert.ok(!html.includes('<img'));
+    }
+});
+
+test('G1: 見出しと済みだけの日の文。日数を 1 か所で変えると、文も、消える日も変わる', () => {
+    const now = Date.now();
+    const done = [fin(1, { size: 'epic', doneAt: now }), fin(2, { doneAt: now })];
+    const past = (d) => fin(3, { doneAt: now - d * DAY, seenOn: '2020-01-01' });
+    const p = page();
+    p.render(board([...done, past(2)]));
+    assert.match(p.flow(), /前に済んだもの · 1[^]*?済んでから 7 日で消えます[^]*?<\/summary>/);
+    assert.ok(!/あしたから|きょうの終わりに/.test(p.flow() + p.desk()));
+    p.render(board(done));
+    for (const html of [p.flow(), p.desk()]) assert.match(html, /あしたからたたみ、済んでから 7 日で消えます/);
+    p.render(board([fin(4), fin(5, { size: 'epic' })]));
+    assert.ok(!/消えます/.test(p.flow() + p.desk()));
+    p.render(board([past(9)]));
+    assert.ok(!p.flow().includes('前に済んだもの'));
+    const ten = page({ edit: (s) => { const t = s.replace(/(function finishedDays\(\) \{\s*return )7;/, '$110;'); assert.notStrictEqual(t, s); return t; } });
+    ten.render(board([past(9)]));
+    assert.match(ten.flow(), /前に済んだもの · 1[^]*?済んでから 10 日で消えます/);
 });
 
 test('見た日: 開き直してもう一度済んだものは、同じ画面でも送り直す', async () => {

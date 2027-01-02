@@ -27,6 +27,9 @@ const FLOW_CSS = `
   .fl .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .fl-note { margin: 0 0 8px; padding: 6px 8px; font-size: var(--ap-font-sm); color: var(--ap-notice); background: var(--ap-notice-wash); border-radius: var(--ap-radius-sm); }
   .fl-note a { color: inherit; }
+  .fl-gone { margin: 0 0 8px; font-size: var(--ap-font-xs); color: var(--ap-muted); }
+  .fl-st summary .fl-gone { margin: 0; font-weight: 400; }
+  .fl-at { display: inline-block; margin-right: 8px; }
   @media (max-width: 899px) {
     .fl { grid-template-columns: minmax(0, 1fr); }
     .fl-st { border-left: 0; border-top: 1px solid var(--ap-line); }
@@ -50,35 +53,37 @@ function setRightView(next) {
 }
 const FLOW_STAGES = ['設計', '作る', '受け入れ確認', 'リリース'];
 const FLOW_WHO = { human: ['人間の番', 'c-human'], ai: ['AI の番', 'c-ai'], wait: ['待ち', 'c-idle'], done: ['済み', 'c-done'] };
+// 本番へのデプロイが失敗したときの、見に行く先（P1）。「小さなタスクのいま」でも使う
+const deployLinks = (c) => (c.links || []).map((l) => ' <a class="ilink fl-at" data-testid="deploy-link" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>').join('');
 function flowCard(c) {
   const who = FLOW_WHO[c.who];
   return '<div class="fl-cd' + (c.who === 'human' ? ' hum' : '') + '" data-testid="flow-card" data-issue="' + c.issue + '" data-who="' + c.who + '">'
     + '<div class="fl-hd"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(c.issue, c.url) + '</div>'
     + tipTitle('div', 'b:flow-' + c.issue, { issue: c.issue, title: c.title, status: c.status, note: '' }, shortTitle(c.title))
-    + '<div class="fl-now">' + lr(c.now) + '</div></div>';
+    + '<div class="fl-now">' + lr(c.now) + deployLinks(c) + '</div></div>';
 }
 function flowHtml(d) {
   const read = deskReadNote(d, deskOffline);
-  const blind = Boolean(read && read.blind);
   const m = flowModel({ board: d, desk: lastDesk, blocked: deskBlocked, today: deskToday() });
+  const blind = Boolean(read && read.blind);
+  const unread = blind ? '<div class="empty">' + esc(read.text) + '</div>' : '';
+  // 板をまだ読めていなくても、マージしたものは autopilot の控えにある（D76）。ほかの段は、空だと見えないように出さない
+  if (blind && !m.stages[3].count && !m.past.length) return unread;
   const o = d.designOrder;
   const known = o && Array.isArray(o.numbers);
   const note = o && m.orderUnknown ? '<div class="fl-note" role="status" data-testid="flow-order-note">' + (known ? '設計の順番を読めていません。前に読めた順で出しています' : '設計の順番を読めていません')
     + '（<a href="' + esc(o.url) + '" target="_blank" rel="noopener">GitHub のビュー</a>）</div>' : '';
-  // 板をまだ読めていないあいだは、daemon が覚えているマージしたものだけを、リリースの段に出す（D76・#6166）
-  const none = blind ? '<div class="empty">' + esc(read.text) + '</div>' : '';
-  if (blind && !m.stages[3].count && !m.past.length) return none;
-  return none + '<div class="fl">' + m.stages.map((s, i) => {
+  return unread + '<div class="fl">' + m.stages.map((s, i) => {
     if (blind && i !== 3) return '';
     const key = 'flow' + i;
     // 設計の順番は、次に何を設計するかを決める所。リリースの待ちは、マージしたものが本番へ出るのを見る所。どちらも、はじめから開いておく
     const open = deskFolds[key] == null ? i === 0 || i === 3 : deskFolds[key];
     const label = i === 0 ? '設計を待っている（' + (known ? 'ビューの順' : '番号の順') + '）' : '待っている';
-    return '<div class="fl-st" data-testid="flow-stage" data-stage="' + i + '"><h3>' + FLOW_STAGES[i] + '<span>' + s.count + '</span></h3>'
-      + s.on.map(flowCard).join('') + (i === 0 ? note : '')
+    return '<div class="fl-st" data-testid="flow-stage" data-stage="' + i + '"><h3>' + FLOW_STAGES[i] + '<span>' + (blind ? '—' : s.count) + '</span></h3>'
+      + s.on.map(flowCard).join('') + (i === 0 ? note : '') + (i === 3 && m.doneNote ? '<div class="fl-gone" data-testid="flow-gone">' + esc(m.doneNote) + '</div>' : '')
       + (s.wait.length ? '<details class="fy-fold" data-fold="' + key + '" data-testid="flow-wait"' + (open ? ' open' : '') + '><summary>' + label + ' · ' + s.wait.length + '</summary>'
         + s.wait.map(flowCard).join('') + '</details>' : '')
-      + (i === 3 && m.past.length ? '<details class="fy-fold" data-fold="past" data-testid="flow-past"' + (deskFolds.past ? ' open' : '') + '><summary>前に済んだもの · ' + m.past.length + '</summary>'
+      + (i === 3 && m.past.length ? '<details class="fy-fold" data-fold="past" data-testid="flow-past"' + (deskFolds.past ? ' open' : '') + '><summary>前に済んだもの · ' + m.past.length + ' <span class="fl-gone">済んでから ' + finishedDays() + ' 日で消えます</span></summary>'
         + m.past.map(flowCard).join('') + '</details>' : '') + '</div>';
   }).join('') + '</div>';
 }

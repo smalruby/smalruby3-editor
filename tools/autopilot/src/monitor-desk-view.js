@@ -38,6 +38,7 @@ const DESK_CSS = `
   .dk-empty b { display: block; font-size: var(--ap-font-lg); }
   .dk-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 16px; font-size: var(--ap-font-sm); border-bottom: 1px solid var(--ap-line-soft); }
   .dk-hint { padding: 0 16px 8px; font-size: var(--ap-font-xs); color: var(--ap-muted); }
+  .dk-row + .dk-hint { padding-top: 8px; }
   @media (max-width: 899px) {
     .dk-row .dk-title .tt { white-space: normal; overflow-wrap: anywhere; }
     .dk-next .dk-title .tt { -webkit-line-clamp: 6; }
@@ -227,16 +228,16 @@ function deskFold(key, testid, label, rows, hint) {
     + rows.map((r) => deskRow(r, false, true, key === 'aside')).join('') + '</details>' : '';
 }
 // 小さなタスクのいま（#6031・M14）。はじめから開いておく
-function deskSmall(rows) {
+function deskSmall(rows, gone) {
   const row = (r) => {
     const who = FLOW_WHO[r.who];
     return '<div class="dk-row" data-testid="desk-small-row" data-issue="' + r.issue + '" data-who="' + r.who + '"><div class="dk-title">'
       + tipTitle('span', 's:' + r.issue, { issue: r.issue, title: r.title, status: r.status, note: '' }, shortTitle(r.title)) + '</div>'
       + '<div class="dk-meta"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(r.issue, r.url) + busyBadge(r.issue)
-      + '<span class="dk-now">' + lr(r.now) + '</span>' + (r.active ? '<span class="acts-r">' + moreBtn(r.issue) + '</span>' : '') + '</div></div>';
+      + '<span class="dk-now">' + lr(r.now) + deployLinks(r) + '</span>' + (r.active ? '<span class="acts-r">' + moreBtn(r.issue) + '</span>' : '') + '</div></div>';
   };
   return rows.length ? '<details class="fy-fold" data-fold="small" data-testid="desk-small"' + (deskFolds.small === false ? '' : ' open') + '><summary>小さなタスクのいま · '
-    + rows.length + '</summary>' + rows.map(row).join('') + '</details>' : '';
+    + rows.length + '</summary>' + rows.map(row).join('') + (gone ? '<div class="dk-hint" data-testid="desk-small-gone">' + esc(gone) + '</div>' : '') + '</details>' : '';
 }
 function deskEmpty(m, items, note) {
   if (m.filtered) return '<div class="empty" data-testid="desk-empty">当たるものはありません</div>';
@@ -264,6 +265,7 @@ function renderInbox(d) {
   lastDeskAll = m.filtered ? deskModel(Object.assign({}, desk, { query: '' })) : m;
   const small = smallModel({ board: withLater, desk: m, blocked: deskBlocked, today: deskToday(), query: findQuery() });
   m.small = small.rows;
+  m.smallNote = small.note;
   m.idle = small.idle;
   lastDesk = m;
   const rows = deskRows(m);
@@ -303,7 +305,7 @@ function renderInbox(d) {
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
     // 人間が外したもの（#6033）。数に入れない
     + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')
-    + deskSmall(m.small)
+    + deskSmall(m.small, m.smallNote)
     + deskFold('notYet', 'desk-not-yet', 'まだ出さない作業', m.notYet, '日は、GitHub の Project の「次に見る日」で決めます')
     + deskFold('design', 'desk-design', '設計ずみで、まだ始めていない EPIC', m.design)
     + deskFold('idle', 'inbox-idle', '人間の番ではない', m.idle)
