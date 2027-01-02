@@ -6,7 +6,8 @@
  * | ファイル | 中身 |
  * |---|---|
  * | certs.json | もとの証明書と Mac の証明書（鍵も） |
- * | devices.json | QR コードの印に使う値と、覚えた iPhone の公開鍵・日付 |
+ * | devices.json | QR コードの印に使う値と、覚えた iPhone の公開鍵・日付。前に QR コードを読んだ鍵の番号 |
+ * | door.json | 家の Wi-Fi のルーターの番地と、人間・まちがいで閉じた時刻 |
  * | settings.json | 人間が書く設定（無くてよい） |
  *
  * License: MIT（tools/autopilot/LICENSE）
@@ -17,7 +18,7 @@ const path = require('node:path');
 
 /**
  * @param {string} dir 置き場
- * @returns {{load: Function, settings: Function, saveCerts: Function, saveDevices: Function}}
+ * @returns {{load: Function, settings: Function, saveCerts: Function, saveDevices: Function, saveDoor: Function}}
  */
 function createStore(dir) {
     const file = (name) => path.join(dir, name);
@@ -54,10 +55,14 @@ function createStore(dir) {
                 write('devices.json', kept);
             }
             if (!Array.isArray(kept.devices) || typeof kept.secret !== 'string') throw new Error('devices.json の形がちがう');
-            return { certs, secret: Buffer.from(kept.secret, 'base64'), devices: kept.devices };
+            const door = read('door.json') || { homes: [], human: 0, mistakes: 0 };
+            // 形がちがうまま進むと、閉じたはずの入口を開けてしまう
+            if (!Array.isArray(door.homes) || ![door.human, door.mistakes].every(Number.isFinite)) throw new Error('door.json の形がちがう');
+            return { certs, secret: Buffer.from(kept.secret, 'base64'), devices: kept.devices, past: kept.past || [], door };
         },
         saveCerts: (certs) => write('certs.json', certs),
-        saveDevices: (secret, devices) => write('devices.json', { secret: secret.toString('base64'), devices }),
+        saveDevices: (secret, devices, past) => write('devices.json', { secret: secret.toString('base64'), devices, past }),
+        saveDoor: (door) => write('door.json', door),
     };
 }
 

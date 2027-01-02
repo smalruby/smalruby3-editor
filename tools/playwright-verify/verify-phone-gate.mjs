@@ -16,6 +16,7 @@ const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
 const {createGate} = require('../autopilot/phone-gate/gate.js');
 const {createStore} = require('../autopilot/phone-gate/store.js');
+const {createMonitorLink} = require('../autopilot/phone-gate/monitor-link.js');
 const {lanAddress, limitsFrom} = require('../autopilot/phone-gate/rules.js');
 
 const NAME = 'example-mac.local';
@@ -28,6 +29,7 @@ fs.mkdirSync(out, {recursive: true});
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-gate-home-'));
 const address = lanAddress(os.networkInterfaces());
 assert.ok(address, '待つ番地がある');
+let router = 'a0:00:00:00:00:01';
 const ok = text => console.log(`ok  ${text}`);
 
 const gate = createGate({
@@ -38,6 +40,8 @@ const gate = createGate({
     now: Date.now,
     address: () => address,
     macName: () => NAME,
+    router: () => router,
+    link: createMonitorLink({port: 1, now: Date.now}), // モニターは動いていない
     log: () => {}
 });
 await gate.start();
@@ -89,6 +93,7 @@ try {
 
     await mac.getByText('スマホを覚えさせる').waitFor();
     assert.equal(await mac.locator('#approve').isDisabled(), true, '読むまでは押せない');
+    await mac.getByText('この Wi-Fi を家にします').waitFor();
     await shot(mac, 'mac-pair');
 
     const stranger = await plain.newPage();
@@ -197,6 +202,54 @@ try {
     );
     assert.equal(await mac.locator('#pair').isVisible(), false);
     ok('ほかのページからは、読めず・押せず・枠に入らない');
+
+    await mac.setViewportSize({width: 1000, height: 500});
+    router = 'a0:00:00:00:00:02';
+    await mac.getByText('家の Wi-Fi ではないので、自動で閉じました').waitFor();
+    await shot(mac, 'mac-away');
+    await again.reload().catch(() => {});
+    await mac.getByRole('button', {name: 'この Wi-Fi も家にする'}).click();
+    await mac.getByText('開いています').waitFor();
+    await mac.getByText('家の Wi-Fi の一覧').click();
+    await shot(mac, 'mac-homes');
+    router = 'a0:00:00:00:00:01';
+    await mac.getByRole('button', {name: /を家から外す/}).nth(1).click();
+    await mac.locator('#homes li').nth(1).waitFor({state: 'detached'});
+    await mac.getByText('家の Wi-Fi の一覧').click();
+    ok('ほかの Wi-Fi で閉じ、家に足すと開く。一覧から外せる');
+
+    await again.goto(`https://${NAME}:${GATE}/`);
+    await again.getByText('この iPhone は、覚えてあります').waitFor();
+    await mac.locator('#door .shut').click();
+    await mac.getByText('人間が閉じました。開くまで、家の Wi-Fi でも開きません。').waitFor();
+    await shot(mac, 'mac-shut');
+    await again.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await again.getByRole('link', {name: 'GitHub で答える'}).waitFor();
+    await shot(again, 'phone-off');
+    await mac.getByRole('button', {name: '入口を開く'}).click();
+    await mac.getByText('開いています').waitFor();
+    ok('1 回押すと閉じ、開いている途中の iPhone も止まる。押すと開く');
+
+    await other.goto(`https://${NAME}:${GATE}/#nise`);
+    for (let i = 0; i < 4; i++) {
+        await other.getByText('覚えていない iPhone です').waitFor();
+        await other.evaluate(() => { document.getElementById('note').textContent = ''; location.hash = 'nise'; });
+    }
+    await mac.getByText('まちがった QR コードや鍵で').waitFor();
+    await shot(mac, 'mac-mistakes');
+    await mac.getByRole('button', {name: '入口を開く'}).click();
+    await mac.getByText('開いています').waitFor();
+    ok('まちがいが続くと閉じて、わけが出る');
+
+    await again.getByRole('button', {name: 'もう一度つなぐ'}).click();
+    await again.getByText('この iPhone は、覚えてあります').waitFor();
+    await mac.getByRole('button', {name: /を忘れさせる/}).click();
+    await mac.getByText('忘れさせました').waitFor();
+    await shot(mac, 'mac-forgotten');
+    await again.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    // 1 台も覚えていないので、入口も閉じている
+    await again.getByText('入口が閉じています').waitFor();
+    ok('忘れさせると、開いている途中のスマホも開けなくなる');
     assert.deepEqual(errors, []);
     console.log(`撮った画面: ${out}`);
 } finally {

@@ -2,10 +2,10 @@
 /**
  * gate.js — スマホの入口の中継の本体（#6123）。待つ口は 2 つ:
  *   - Mac の 127.0.0.1（http）: 「スマホの入口」のページ。Mac の中だけで開く（D1）
- *   - 家の中の番地（https だけ）: iPhone の口。覚えた iPhone がいるか、QR コードを出しているあいだだけ開く（D48）
+ *   - 家の中の番地（https だけ）: iPhone の口。家の Wi-Fi で、人間が閉じていないあいだだけ開く（rules.js の gatePlan）
  *
  * 決まりは rules.js の純粋関数、署名は signed.js。ここは、それをつなぐ I/O だけを書く。
- * iPhone の口で通すものは PHONE_GET・PHONE_POST に書いたものだけ。モニターの画面・データは、まだ 1 つも通さない。
+ * iPhone の口で通すものは PHONE_GET・phonePost に書いたものだけ。モニターへ通すものは allow.js に書いたものだけ。
  * 記録（log）には、できごとだけを書く。QR コードの文字・4 けた・番地・Mac の名前・鍵を書かない（f11）。
  *
  * License: MIT（tools/autopilot/LICENSE）
@@ -19,10 +19,12 @@ const { checkHttpRequest } = require('../src/http-guard');
 const rules = require('./rules');
 const { createRoot, createLeaf } = require('./x509');
 const { keyIdOf, nonceBox, verifySigned } = require('./signed');
+const { planDoor, isHostAsk, shapeReply } = require('./allow');
 const { qrMatrix } = require('./qr');
 
 const WEB = path.join(__dirname, 'web');
 const MAX_BODY = 4096;
+const MAX_MONITOR_BODY = 512 * 1024; // 確認の書きかけ
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 /** 行き先 → web/ のファイル。ここに無いものは出さない */
@@ -47,14 +49,14 @@ const reply = (res, status, body, type = 'application/json; charset=utf-8', extr
 const sendFile = (res, name, edit = (t) => t) => reply(res, 200, edit(fs.readFileSync(path.join(WEB, name), 'utf8')), TYPES[path.extname(name)]);
 
 /** 本文を読む。大きすぎれば null */
-const readBody = (req) => new Promise((ok) => {
+const readBody = (req, max = MAX_BODY) => new Promise((ok) => {
     const parts = [];
     let size = 0;
     req.on('data', (d) => {
         size += d.length;
-        if (size <= MAX_BODY) parts.push(d);
+        if (size <= max) parts.push(d);
     });
-    req.on('end', () => ok(size > MAX_BODY ? null : Buffer.concat(parts).toString('utf8')));
+    req.on('end', () => ok(size > max ? null : Buffer.concat(parts).toString('utf8')));
     req.on('error', () => ok(null));
 });
 const parse = (text) => {
@@ -80,15 +82,19 @@ const labelOf = (agent) => (/iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent)
  * @param {number} deps.gatePort iPhone の口のポート
  * @param {() => number} deps.now 時計
  * @param {() => string} deps.address iPhone の口で待つ番地（無ければ空）
+ * @param {() => string} deps.router ルーターの機械の番地（分からなければ空）
+ * @param {{ask: Function, touch: Function}} deps.link createMonitorLink() の形
  * @param {() => string} deps.macName 「○○.local」（無ければ空）
  * @param {(text: string) => void} deps.log 記録
  * @returns {object} start / stop / settle / currentUrl
  */
-function createGate({ store, limits, adminPort, gatePort, now, address, macName, log }) {
+function createGate({ store, limits, adminPort, gatePort, now, address, router, macName, log, link }) {
     const kept = store.load();
     const { secret } = kept;
-    let { certs, devices } = kept;
+    let { certs, devices, past, door } = kept;
+    let mistakes = []; // まちがいの時刻
     let pairing = null; // 起動し直すと消える（D39）
+    let pairedOn = ''; // QR コードを出したときの番地とルーター
     let code = ''; // いま出している QR コードの文字
     let notice = '';
     let learnedAt = 0;
@@ -100,10 +106,44 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
     const nonces = nonceBox({ secret: crypto.randomBytes(32), limitMs: limits.nonceMs });
 
     const plan = () => rules.certPlan({ name: macName(), root: certs.root, leaf: certs.leaf, now: now(), limits });
-    const gatePlan = () => rules.gatePlan({ devices, pairing, cert: plan(), address: address() });
+    const gatePlan = () => rules.gatePlan({ devices, pairing, cert: plan(), address: address(), router: router(), door });
+    const network = () => `${address()} ${router()}`;
+    const SAVES = { 'door.json': () => store.saveDoor(door), 'devices.json': () => store.saveDevices(secret, devices, past) };
+    const unsaved = new Set();
     const setDevices = (next) => {
-        store.saveDevices(secret, next); // 書けなければ、覚えたことにしない
+        store.saveDevices(secret, next, past); // 書けなければ、覚えたことにしない
         devices = next;
+    };
+    const setPast = (keyId, forgotten) => {
+        const next = rules.rememberPast(past, keyId, forgotten);
+        if (next === past) return;
+        store.saveDevices(secret, devices, next);
+        past = next;
+    };
+    /** 守りの側に動かす変更は、書けなくても、いまの中継では効かせる。書けなかったことを Mac に出し、書けるまで settleNow がやり直す */
+    const saveLater = (name) => {
+        try {
+            SAVES[name]();
+            unsaved.delete(name);
+        } catch (e) {
+            if (!unsaved.has(name)) log(`${name} を書けなかった（${e.code || e.name}）`);
+            unsaved.add(name);
+            notice = 'not-saved';
+        }
+    };
+    /** 閉じる・開く・家を変える */
+    const setDoor = (change) => {
+        door = { ...door, ...change };
+        saveLater('door.json');
+    };
+    /** 忘れさせる・期限が切れた */
+    const dropDevices = (next, nextPast = past) => {
+        devices = next;
+        past = nextPast;
+        saveLater('devices.json');
+    };
+    const addHome = () => {
+        if (!rules.isHome(door, router())) setDoor({ homes: [...door.homes, { id: crypto.randomUUID(), router: router(), addedAt: now() }] });
     };
     const setCerts = (next) => {
         store.saveCerts(next);
@@ -161,7 +201,11 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
         if (pairing && !rules.currentPairing(pairing, now(), limits)) dropPairing(pairing.claim ? 'claim-expired' : 'qr-expired');
         if (notice === 'learned' && now() - learnedAt >= 60000) notice = '';
         const live = rules.liveDevices(devices, now(), limits);
-        if (live.length !== devices.length) setDevices(live);
+        if (live.length !== devices.length) dropDevices(live);
+        if (unsaved.size) {
+            for (const name of [...unsaved]) saveLater(name);
+            if (!unsaved.size && notice === 'not-saved') notice = '';
+        }
         if (plan().root === 'missing') {
             setCerts({ root: createRoot({ name: macName(), now: now(), days: limits.rootDays }), leaf: null });
             log('もとの証明書を作った');
@@ -172,8 +216,8 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
             log('Mac の証明書を作り直した');
         }
         const at = address();
-        if (pairing && open && open.at !== at) dropPairing('network-changed');
-        if (pairing && !plan().usable) dropPairing(''); // 入口が閉じるので、待ちも取り消す（D39）。わけは証明書の案内に出る
+        if (pairing && pairedOn !== network()) dropPairing('network-changed');
+        if (pairing && !gatePlan().open) dropPairing(''); // 入口が閉じるので、待ちも取り消す（D39）。わけは入口か証明書の案内に出る
         const want = gatePlan().open;
         if (open && (!want || open.at !== at)) await shut();
         if (want && !open) await listen(at);
@@ -209,7 +253,11 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
         return {
             now: t, open: Boolean(open), reason: open ? '' : gate.reason || listenError, notice, pairing: shown, trust,
             cert: { root: cert.root, daysLeft: cert.daysLeft, subject: certs.root ? certs.root.subject : '', seen: Boolean(certs.root && certs.root.seen) },
-            devices: devices.map(({ label, learnedAt, usedAt }) => ({ label, learnedAt, usedAt })),
+            devices: devices.map(({ keyId, label, learnedAt, usedAt }) => ({ id: keyId, label, learnedAt, usedAt })),
+            // 家は、足した日と、いまつないでいるかだけを出す（ルーターの番地は出さない）
+            homes: door.homes.map((h) => ({ id: h.id, addedAt: h.addedAt, here: h.router === router() })),
+            atHome: rules.isHome(door, router()), canAddHome: Boolean(address() && router() && (door.homes.length || devices.length)) && !rules.isHome(door, router()),
+            willBeHome: Boolean(pairing) && !door.homes.length, shutAt: door.human || door.mistakes,
             limits: { qrMinutes: limits.qrMs / 60000, rememberDays: limits.rememberMs / 86400000 },
         };
     }
@@ -217,9 +265,11 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
     const adminPost = {
         '/api/state': () => [200],
         '/api/qr/new': async () => {
-            if (!plan().usable || !address()) return [409];
+            // 閉じているわけが「まだ覚えていない・家が無い」だけなら、QR コードを出すと開く
+            if (!gatePlan().open && !['empty', 'nohome'].includes(gatePlan().reason)) return [409];
             code = rules.makeCode(secret, crypto.randomBytes(12));
             pairing = rules.newPairing({ id: crypto.randomUUID(), code, now: now() }); // 前の QR コードと待ちは消える（D35）
+            pairedOn = network();
             notice = '';
             return [200];
         },
@@ -230,10 +280,49 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
         '/api/qr/approve': (body) => {
             const r = rules.approvePairing({ pairing, devices, id: body.id, digits: body.digits, now: now(), limits });
             if (!r.ok) return [409];
+            const { keyId } = pairing.claim;
             setDevices(r.devices);
             dropPairing('learned');
             learnedAt = now();
             log('iPhone を覚えた');
+            if (!door.homes.length) addHome(); // はじめて覚えさせたときの Wi-Fi を、家とする（J13・D49）
+            setPast(keyId, false);
+            return [200];
+        },
+        '/api/device/forget': (body) => {
+            if (!devices.some((d) => d.keyId === body.id)) return [409];
+            notice = 'forgotten';
+            dropDevices(devices.filter((d) => d.keyId !== body.id), rules.rememberPast(past, body.id, true));
+            if (open) for (const s of open.sockets) s.destroy(); // 返事を待っている途中でも渡さない
+            log('iPhone を忘れた');
+            return [200];
+        },
+        '/api/door/shut': async () => {
+            notice = '';
+            setDoor({ human: now() });
+            log('人間が入口を閉じた');
+            return [200];
+        },
+        '/api/door/open': () => {
+            notice = '';
+            mistakes = [];
+            setDoor({ human: 0, mistakes: 0 });
+            log('人間が入口を開いた');
+            return [200];
+        },
+        '/api/home/add': () => {
+            if (!address() || !router()) return [409]; // Wi-Fi が切れているときは断る（D44）
+            notice = '';
+            addHome();
+            return [200];
+        },
+        '/api/home/remove': (body) => {
+            notice = '';
+            setDoor({ homes: door.homes.filter((h) => h.id !== body.id) });
+            return [200];
+        },
+        '/api/touch': () => {
+            link.touch(); // このページをさわったことも、モニターを「さわった」に数える（D11）
             return [200];
         },
         '/api/cert/renew': async () => {
@@ -284,25 +373,69 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
                 pairing, code: body.code, secret, keyId, publicKey: { kty: 'EC', crv: 'P-256', x: body.publicKey.x, y: body.publicKey.y },
                 label: labelOf(req.headers['user-agent'] || ''), digits: String(crypto.randomInt(10000)).padStart(4, '0'), now: now(), limits,
             });
+            if (r.mistake) return [403, { state: r.reason }, true];
+            if (!past.some((p) => p.keyId === keyId)) setPast(keyId, false);
             if (!r.ok) return [403, { state: r.reason }];
             pairing = r.pairing;
             return [200, { state: 'waiting', digits: pairing.claim.digits, learnedAt: rules.learnedAtOf(devices, keyId) }];
         },
         '/api/open': (req, body, keyId) => {
             const state = rules.phoneState({ devices, pairing, keyId, now: now(), limits });
-            if (state === 'unknown') return [401, { state }];
+            if (state === 'unknown') return stranger(keyId);
             const learnedAt = rules.learnedAtOf(devices, keyId);
             if (state === 'waiting') return [200, { state, digits: pairing.claim.digits, learnedAt }];
-            if (body.use === 'open') setDevices(rules.useDevice(devices, keyId, now(), true)); // 自動の読み直しでは延ばさない（D32）
+            used(body, keyId);
             return [200, { state, learnedAt }];
         },
+        '/api/monitor': async (req, body, keyId) => {
+            const isKnown = () => Boolean(open) && rules.phoneState({ devices, pairing, keyId, now: now(), limits }) === 'known';
+            if (!isKnown()) return stranger(keyId);
+            const want = planDoor(body);
+            if (!want.ok) return [403, { state: 'not-allowed' }];
+            used(body, keyId);
+            try {
+                if (want.notHost) {
+                    const board = await link.ask('GET', '/board');
+                    if (isHostAsk(JSON.parse(board.body.toString('utf8')), want.data.issue)) return [403, { state: 'host-only' }];
+                    if (!isKnown()) return stranger(keyId); // 聞いているあいだに、忘れさせた・閉じた
+                }
+                const out = shapeReply(want.door, await link.ask(want.method, want.path, want.data));
+                return !isKnown() ? stranger(keyId) : out ? [200, { state: 'ok', ...out }] : [502, { state: 'monitor-off' }];
+            } catch (e) {
+                log(`モニターにつながらない（${e.code || e.name}）`);
+                return [502, { state: 'monitor-off' }];
+            }
+        },
     };
+
+    /** 人間が使った。自動の読み直しでは、覚えている日数を延ばさず、「さわった」にも数えない（D11・D32） */
+    function used(body, keyId) {
+        if (body.use !== 'open' && body.use !== 'act') return;
+        setDevices(rules.useDevice(devices, keyId, now(), true));
+        link.touch();
+    }
+
+    /** 覚えていない鍵への返事。前に QR コードを読んだことのある鍵は、まちがいに数えない（D45） */
+    function stranger(keyId) {
+        const before = past.find((p) => p.keyId === keyId);
+        return [401, { state: 'unknown', ...(before && before.forgotten ? { wipe: true } : {}) }, !before];
+    }
+
+    /** まちがいを数え、続いていたら入口を閉じる（f9） */
+    function countMistake() {
+        const r = rules.addMistake(mistakes, now(), limits);
+        mistakes = r.list;
+        if (!r.shut || door.mistakes) return;
+        setDoor({ mistakes: now() });
+        log('まちがいが続いたので、入口を閉じた');
+    }
 
     async function onPhone(req, res) {
         const host = `${certs.root.name}:${gatePort}`;
         if (req.headers.host !== host) return reply(res, 403, { error: 'forbidden' });
         if (req.method !== 'GET' && req.headers.origin !== `https://${host}`) return reply(res, 403, { error: 'forbidden' });
         await settle();
+        if (!open) return res.destroy(); // いま閉じた
         trust = { kind: 'ok', at: now() };
         // この証明書を信じた iPhone が来た（作り直したあと、入れ直しの手順をいつまで出すか）
         if (!certs.root.seen) setCerts({ ...certs, root: { ...certs.root, seen: true } });
@@ -312,13 +445,17 @@ function createGate({ store, limits, adminPort, gatePort, now, address, macName,
             return reply(res, 404, { error: 'not found' });
         }
         if (req.method !== 'POST' || !Object.hasOwn(phonePost, req.url)) return reply(res, 404, { error: 'not found' });
-        const text = await readBody(req);
+        const text = await readBody(req, req.url === '/api/monitor' ? MAX_MONITOR_BODY : MAX_BODY);
         if (text === null) return reply(res, 413, { error: 'too large' });
         if (!nonces.fresh(req.headers['x-phone-nonce'], now())) return reply(res, 409, { state: 'retry' });
         const body = parse(text);
         const keyId = keyIdOf(body.publicKey);
-        if (!keyId || !signedBy(req, text, body.publicKey)) return reply(res, 401, { state: 'unknown' });
-        const [status, data] = phonePost[req.url](req, body, keyId);
+        const [status, data, mistake] = keyId && signedBy(req, text, body.publicKey)
+            ? await phonePost[req.url](req, body, keyId) : [401, { state: 'unknown' }, true];
+        if (mistake) {
+            countMistake();
+            res.on('close', () => settle().catch((e) => log(`見直しの失敗（${e.code || e.name}）`))); // 返事を書き終えてから閉じる
+        }
         return reply(res, status, data);
     }
 

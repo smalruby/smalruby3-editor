@@ -15,6 +15,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-board-priority-menu-dark.png` | 行の ⋯ の「優先度」。P0〜P3 の 4 つのボタンで、いまの値を押した形（#2934） |
 | `monitor-board-solo-priority.png` | Issues の並び。EPIC に属さない Issue は優先度ごとのまとまりにし、同じ優先度の EPIC の下に置く（P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC → EPIC に属さない · P3）（#2411） |
 | `phone-gate-pair.png`・`phone-gate-not-trusted.png`・`phone-gate-door.png`・`phone-gate-paired.png`（と `-dark.png`） | スマホの入口。Mac の QR コードと 4 けた・証明書を信じなかったとき・一覧・iPhone の覚えたあと。撮り方は `tools/playwright-verify/verify-phone-gate.mjs`（#6123） |
+| `phone-gate-away.png`・`phone-gate-shut.png`・`phone-gate-mistakes.png`・`phone-gate-off.png`（と `-dark.png`） | スマホの入口。ほかの Wi-Fi・人間が閉じた・まちがいが続いた・開いている途中の iPhone（#6125） |
+| `phone-gate-door-compare.png` | 入口の開け閉めの、合意した絵（左）と実装した画面（右）（#6125） |
 | `phone-gate-compare.png` | スマホの入口の、合意した絵（左）と実装した画面（右）（#6123） |
 | `monitor-flow-light.png` / `monitor-flow-dark.png` / `monitor-flow-phone.png` | 右の「EPIC の流れ」。4 つの段の列（1470×830・スマホの幅）（#6029） |
 | `monitor-flow-table.png` | ［表］に切りかえたとき（#6029） |
@@ -39,7 +41,7 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |
 | `monitor-aside-empty.png` | 全部を「いまはやらない」に外したとき |
 | `monitor-aside-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
-| `monitor-away-light.png` / `monitor-away-dark.png` / `monitor-away-phone.png` | 作業机の見出しの［お知らせ］を開いたところ。Mac の通知と、スマホへの知らせの切りかえ |
+| `monitor-away-light.png` / `monitor-away-dark.png` / `monitor-away-phone.png` | 作業机の見出しの［お知らせ］を開いたところ。Mac の通知と、スマホへの知らせの切りかえ、［スマホの入口］となくしたときの手順 |
 | `monitor-away-compare.png` | 合意した絵（左）と実装（右）を並べたもの。右の中段は、スマホに届く知らせのもとになる GitHub のコメント |
 | `monitor-merged-light.png` / `monitor-merged-dark.png` / `monitor-merged-phone.png` | マージから本番まで。流れのリリースの列の「済み」と「待ち」、作業机の「小さなタスクのいま」 |
 | `monitor-merged-past.png` | リリースの列の「前に済んだもの」を開いたところ |

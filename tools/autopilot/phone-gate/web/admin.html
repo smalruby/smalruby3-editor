@@ -22,15 +22,27 @@
             <div class="actions">
                 <button class="main" id="approve" type="button">この iPhone を覚える</button>
                 <button id="cancel" type="button">やめる</button>
+                <button class="shut" type="button">入口を閉じる</button>
             </div>
+            <p class="sub" id="will-home" hidden>この Wi-Fi を家にします。入口は、家の Wi-Fi につないでいるあいだだけ開きます。</p>
         </div>
     </section>
 
     <section class="card" id="door" aria-labelledby="door-title" hidden>
-        <h1 class="title" id="door-title"><span class="tag" id="tag"></span>スマホの入口</h1>
-        <p class="sub" id="reason"></p>
-        <ul class="phones" id="phones"></ul>
-        <div class="actions"><button id="add" type="button">スマホを足す</button></div>
+        <h1 class="title" id="door-title"><span class="tag" id="tag"></span><span id="door-name">スマホの入口</span></h1>
+        <p id="reason"></p>
+        <p class="sub" id="hint" hidden></p>
+        <div class="actions" id="fix">
+            <button class="main" id="open" type="button">入口を開く</button>
+            <button id="add-home" type="button">この Wi-Fi も家にする</button>
+        </div>
+        <ul class="rows" id="phones"></ul>
+        <div class="actions" id="tools">
+            <button id="add" type="button">スマホを足す</button>
+            <button class="shut" type="button">入口を閉じる</button>
+        </div>
+        <p class="sub" id="home-note"></p>
+        <details id="homes-box"><summary>家の Wi-Fi の一覧</summary><ul class="rows" id="homes"></ul></details>
     </section>
 
     <section class="card" id="cert" aria-labelledby="cert-title" hidden>

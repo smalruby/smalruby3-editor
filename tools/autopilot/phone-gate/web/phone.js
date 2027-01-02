@@ -21,7 +21,7 @@ const SCREENS = {
     cancelled: { title: 'autopilot', tone: 'warn', note: '取り消されました。Mac で新しい QR コードを出して、もう一度読んでください。' },
     expired: { title: 'autopilot', tone: 'warn', note: 'この QR コードは、もう使えません。Mac で新しい QR コードを出して、読んでください。' },
     used: { title: 'autopilot', tone: 'warn', note: 'この QR コードは、ほかのスマホが先に読みました。Mac で［やめる］を押して、新しい QR コードを読んでください。' },
-    off: { title: 'autopilot', tone: 'warn', note: 'Mac につながりません。Mac と同じ Wi-Fi につないでいるか、Mac で QR コードを出しているかを確かめてください。', again: true },
+    off: { title: 'autopilot', tone: 'warn', note: '開けません。家の外にいるか、入口が閉じています。家の Wi-Fi につないでいるかと、Mac の「スマホの入口」を確かめてください。', sub: '知らせは、外でも届きます。答えは GitHub で書けます。', again: true },
     nokey: { title: 'autopilot', tone: 'warn', note: 'この iPhone の中に鍵を作れませんでした。Safari のプライベートブラウズを切って、もう一度 QR コードを読んでください。' },
 };
 
@@ -36,6 +36,7 @@ function show(name, digits = '') {
     }
     $('go').hidden = !s.go;
     $('again').hidden = !s.again;
+    $('github').hidden = !s.again;
 }
 
 const done = (req) => new Promise((ok, ng) => { req.onsuccess = () => ok(req.result); req.onerror = () => ng(req.error); });

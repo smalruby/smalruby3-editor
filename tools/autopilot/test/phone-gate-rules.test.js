@@ -82,7 +82,8 @@ test('180 日: 前は使え、ちょうどで消える。人間が使うと延�
 });
 
 test('入口: 1 台も覚えていないあいだは、QR コードを出しているあいだだけ開く（D48）', () => {
-    const base = { devices: [], pairing: null, cert: { usable: true }, address: '192.0.2.1' };
+    const door = { homes: [{ router: 'a0:00:00:00:00:01' }], human: 0, mistakes: 0 };
+    const base = { devices: [], pairing: null, cert: { usable: true }, address: '192.0.2.1', router: 'a0:00:00:00:00:01', door };
     assert.deepEqual(r.gatePlan(base), { open: false, reason: 'empty' });
     assert.equal(r.gatePlan({ ...base, pairing: shown() }).open, true);
     assert.equal(r.gatePlan({ ...base, devices: [{}] }).open, true);
