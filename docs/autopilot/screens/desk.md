@@ -2,7 +2,7 @@
 
 人間がすることを 1 列に集めた左の欄。いちばん上に「次の 1 件」を 1 つだけ大きく出し、残りを「そのあと」に並べる。
 
-- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
+- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`monitor-design-queue.js`・`monitor-design-queue-view.js`・`design-order-io.js`（次に設計する EPIC）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は次の 1 件とそのあとの 1 列にする」
 - **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[ホストですること](host-guide.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
@@ -24,10 +24,11 @@
 | 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
 | することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数。全部を外したときは「いま出しているものはありません」と、外した件数 | `desk-empty` |
 | 「ホストで進めています」 | ホストの AI が引き取ったもの。数に入れない。［手順を見る］で案内を開ける | `desk-hosting`・`host-open` |
+| 「次に設計する EPIC」 | 板を読めたあと、いつも出す（たたまない）。数に入れない（下の「[次に設計する EPIC](#次に設計する-epic)」） | `design-queue` |
 | 「いまはやらない」 | 外したもの。たたんである。数に入れない。［戻す］で作業机に戻る | `desk-aside`・`desk-aside-back` |
 | 「小さなタスクのいま」 | AI の番・待ち・済みの小さなタスクがあるとき。はじめから開いてある（下の「[小さなタスクのいま](#小さなタスクのいま)」） | `desk-small`・行 `desk-small-row` |
 | 「まだ出さない作業」 | たたんである。いつ出るかを書く | `desk-not-yet` |
-| 「設計ずみで、まだ始めていない EPIC」 | たたんである。設計がまだの EPIC は、右の [EPIC の流れ](epic-flow.md) の設計の列に出す | `desk-design` |
+| 「設計ずみで、まだ始めていない EPIC」 | たたんである。設計がまだの EPIC は「次に設計する EPIC」に出す | `desk-design` |
 | 「人間の番ではない」 | たたんである | `inbox-idle` |
 | 「AI に始めてもらえる（Backlog）」 | たたんである | `inbox-backlog-start` |
 | 開け閉め・閉じた帯・仕切り | 下の「[「作業机」の開け閉めと仕切り](#作業机の開け閉めと仕切り)」 | `inbox-toggle`・`inbox-rail`・`desk-split` |
@@ -61,7 +62,7 @@
 | 人間の作業で、ほかの Issue を待っている | まだ出さない作業 | 「#N のあと」（リリースのあとにするものは「リリースのあと」） |
 | 定期のタスク（Kind=Task）で、次の回を待っている | まだ出さない作業 | 「1/4 に AI の用意ができたら出る」。見張りのタスク（組みこみ）は出さない |
 | 合意ずみで、まだ始めていない EPIC | 設計ずみで、まだ始めていない EPIC | — |
-| 設計がまだの EPIC（本文に `合意:` の行が無く、Status が Backlog。作り終わっていても同じ） | 右の EPIC の流れの「設計」 | 「設計の順番 N 番め」 |
+| 設計がまだの EPIC（本文に `合意:` の行が無く、Status が Backlog。作り終わっていても同じ） | 「[次に設計する EPIC](#次に設計する-epic)」と、右の EPIC の流れの「設計」 | 「上から N 番め」・「設計の順番 N 番め」 |
 | AI が確かめ中・直し中・設計中・答えを読んでいる EPIC（[印](epic-flow.md#印)） | 右の EPIC の流れ | 「AI が直し中（PR #N）」など |
 | 小さなタスクで、AI の番・ほかの Issue を待っている・マージした | 小さなタスクのいま | 「AI が作業中」「#N のあと」「本番へ出るのを待っています」など |
 | EPIC の子で、始めてよいかの返事が、ほかの Issue を待っている | 人間の番ではない | 何を待っているか |
@@ -93,6 +94,33 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 - 止まっている worker は外せない（枠を 1 つふさいでいるため）。
 - 押す直前に新しい用が来ていたら、隠さずに断る（画面で見ていた用を `needs` で送り、daemon がいまの用と比べる）。
 - `💤 later`（[あとでやる](issues.md)）とは別のもの。later は、順番を決めずに置く Issue を Issues の表から隠すラベルで、作業机には効かない。
+
+## 次に設計する EPIC
+
+（`monitor-design-queue.js` の `designQueue`・`designOrderNotes`。読み直しは `design-order-io.js`）
+
+設計を待つ EPIC を、GitHub のビュー「① 設計の順番」の順に並べる欄。違うと思ったら GitHub で並べかえて、［同期］ですぐ読み直す。
+
+| 出るもの | 押すと・出る条件 | data-testid |
+|---|---|---|
+| ［同期］ | ビューの順番をすぐ読み直す（`POST /design-order/sync`）。続けて押しても、5 秒のあいだは GitHub を読み直さない | `design-queue-sync` |
+| ［GitHub で並べかえる］ | 設定 `designView` のビューを新しいタブで開く | `design-queue-link` |
+| 「23:40 に読んだ順番」 | いま出している順番を読んだ時刻。きょうでなければ日付も付ける（「1/1 23:40」） | `design-queue-read` |
+| 読めていないこと | 「23:52 に、GitHub のビューを読めませんでした。前に読めた順番で出しています」・「ビューの順番は、まだ 1 度も読めていません。番号の順に出しています」・設定 `designView` が無いこと | `design-queue-problem` |
+| 空なこと | 「ビューの並びに、設計前の EPIC はありません。番号の順に出しています」・「いま、設計を待っている EPIC はありません」 | `design-queue-empty` |
+| 行 | 題名・`#番号`・「ビューのいちばん上」「上から 2 番め」「ビューに無い」 | `design-queue-row`（`data-issue`） |
+| 「このあと · N」 | 4 件めからをたたむ | `design-queue-rest` |
+
+- **並びと番号は、右の[設計の順番](epic-flow.md#設計の順番)と同じ**（`flowModel` の `design`）。何番めかは、設計を待つものの中で数える。
+- 出すのは、合意の行が無い EPIC の全部。Icebox・ほかの Issue を待つもの・「（#N）のフォローアップ」も入れる。閉じたものは出さない。
+  設計中・AI が作業中・答え待ち・止まったものは、並びではなく右の流れ（と作業机の行）に出す。子が人間の番なだけの EPIC は、並びにも残す。
+- 順番を読めた時刻は daemon が持つので、どのブラウザでも同じ。daemon を起動し直すと、次に読めるまで「まだ 1 度も読めていません」になる。
+- 探す欄で絞ると、当たった行だけを全部出す（何番めかは変わらない）。当たらなければ欄を出さない。
+
+![次に設計する EPIC（ライト）](../screenshots/monitor-design-queue-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-design-queue-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-design-queue-phone.png)
+![読めなかったとき](../screenshots/monitor-design-queue-error.png)
 
 ## 小さなタスクのいま
 

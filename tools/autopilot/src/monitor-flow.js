@@ -12,6 +12,7 @@
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { deskPriority, deskWaiters, deskBehind } = require('./monitor-desk');
 const { finishedRows } = require('./monitor-finished');
+const { designQueue } = require('./monitor-design-queue');
 
 /**
  * EPIC の段。設計がまだか（合意の行）を先に見る（D18）。本文を読めていない（agreed が null）ときだけ、分解済みかで決める。
@@ -55,8 +56,9 @@ function flowWords(r, kid) {
 /**
  * EPIC の流れの中身。
  * @param {object} o { board: GET /board, desk: deskModel の結果（探す欄で絞る前）, blocked: [{key, issue}]（止まっている worker）, today: 'YYYY-MM-DD' }
- * @returns {{stages: {on:object[], wait:object[], count:number}[], past:object[], total:number, orderUnknown:boolean}}
+ * @returns {{stages: {on:object[], wait:object[], count:number}[], past:object[], design:object[], total:number, orderUnknown:boolean}}
  *   on は人間・AI の番と済み、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait'|'done', now, priority }。
+ *   design は、設計を待つ EPIC の並び（designQueue・#6124）。wait の設計の列も、作業机の欄も、この順番と番号を使う。
  *   past は、前の日までに済んだ EPIC と小さなタスク（#6031・D10・D52。段の数には入れない）
  */
 function flowModel(o) {
@@ -91,9 +93,15 @@ function flowModel(o) {
         const own = rows.find((r) => r.issue === n);
         const kidStop = stopped.find((s) => under(s, n));
         const kidRow = rows.find((r) => under(r.issue, n));
+        // 送った言葉に返事がそろうまでは、worker が動いていても・終わっていても同じ言葉（確認の画面の answerTurn と同じ・#6079・#6089）
+        const marked = it.turn && !it.turn.stale && (it.turn.state === 'checking' || it.turn.state === 'fixing');
+        const handed = !it.hitl && it.status === 'In Progress' ? it.releaseHandover : null;
+        const replying = !it.hitl && ['Backlog', 'Icebox'].indexOf(it.status) < 0 && it.releaseReply && it.releaseReply.left.length;
+        // だれも EPIC 自身を進めていないか。子が人間の番なだけなら、設計を待つ並びから消さない（D30）。設計中・作業中は並びに出さない（D27）
+        const idle = !own && !it.turn && !handed && !replying && stopped.indexOf(n) < 0 && hosting.indexOf(n) < 0 && running.indexOf(n) < 0;
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
-            priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count,
+            priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && (who === 'wait' || idle),
         });
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
@@ -101,10 +109,6 @@ function flowModel(o) {
         if (kidStop != null) { say('human', '子の #' + kidStop + ' が 返事待ちで止まっています' + count); continue; }
         if (kidRow) { say('human', '子の #' + kidRow.issue + ' が ' + flowWords(kidRow, true) + count); continue; }
         if (hosting.indexOf(n) >= 0) { say('ai', 'ホストで進めています'); continue; }
-        // 送った言葉に返事がそろうまでは、worker が動いていても・終わっていても同じ言葉（確認の画面の answerTurn と同じ・#6079・#6089）
-        const marked = it.turn && !it.turn.stale && (it.turn.state === 'checking' || it.turn.state === 'fixing');
-        const handed = !it.hitl && it.status === 'In Progress' ? it.releaseHandover : null;
-        const replying = !it.hitl && ['Backlog', 'Icebox'].indexOf(it.status) < 0 && it.releaseReply && it.releaseReply.left.length;
         if (!marked && (handed || replying)) { say('ai', handed && handed.plan ? 'AI が案を考え中' : 'AI が答えを読んでいます'); continue; }
         if (running.indexOf(n) >= 0) { say('ai', stage === 0 ? 'AI が作業中' : stage === 1 ? 'AI が作っています' + count : 'AI が確かめています'); continue; }
         // 印（epic-turn.js・#6030）。止まったものと答え待ちは、上の作業机の行で人間の番になっている
@@ -135,23 +139,26 @@ function flowModel(o) {
         prs: [{ number: f.pr }], status: null, priority: f.priority || 'P2', behind: 0 });
     for (const f of finished) if (f.size === 'epic' && f.view.state !== 'past') cards.push(card(f));
     const past = finished.filter((f) => f.view.state === 'past').sort((a, b) => b.doneAt - a.doneAt || a.issue - b.issue).map(card);
-    const place = (c) => { const i = numbers ? numbers.indexOf(c.issue) : -1; return i < 0 ? Infinity : i; };
+    // ビューの並び → ビューに無いものは番号の順（D17・D30）
+    const design = designQueue(cards.filter((c) => c.queued), numbers);
+    const rankOf = {};
+    design.forEach((c, i) => { rankOf[c.issue] = i; });
     const byRank = (a, b) => (a.priority < b.priority ? -1 : a.priority > b.priority ? 1 : 0) || b.behind - a.behind || a.issue - b.issue;
     const stages = [0, 1, 2, 3].map((s) => {
         const list = cards.filter((c) => c.stage === s);
         const turn = { human: 0, ai: 1, done: 2 };
         const on = list.filter((c) => c.who !== 'wait').sort((a, b) => turn[a.who] - turn[b.who] || byRank(a, b));
         const waits = list.filter((c) => c.who === 'wait');
-        // ビューの並び → ビューに無いものは番号の順（D17）。Infinity どうしの引き算は NaN なので、先に同じかを見る
-        waits.sort(s === 0 ? (a, b) => (place(a) === place(b) ? a.issue - b.issue : place(a) - place(b)) : byRank);
+        waits.sort(s === 0 ? (a, b) => rankOf[a.issue] - rankOf[b.issue] : byRank);
         if (s === 0) {
-            waits.forEach((c, i) => {
-                c.now = !numbers ? '設計の順番待ち' : place(c) === Infinity ? '設計の順番待ち（ビューに無い）' : '設計の順番 ' + (i + 1) + ' 番め';
-            });
+            for (const c of waits) {
+                const r = design[rankOf[c.issue]];
+                c.now = !numbers ? '設計の順番待ち' : r.rank ? '設計の順番 ' + r.rank + ' 番め' : '設計の順番待ち（ビューに無い）';
+            }
         }
         return { on, wait: waits, count: list.length };
     });
-    return { stages, past, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
+    return { stages, past, design, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */

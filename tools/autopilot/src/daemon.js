@@ -188,6 +188,7 @@ const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
 const releaseApproveIo = require('./release-approve-io');
 const asideIo = require('./aside-io');
+const designOrderIo = require('./design-order-io');
 const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
@@ -3953,7 +3954,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const blocks = epicDesignGate.designBlocks(enriched);
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
         await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
-        await refreshDesignOrder(cfg, state, log, { ...deps, token });
+        await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
         state.boardError = null;
@@ -3963,28 +3964,6 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         rememberBoardError(cfg, state, 'github', e.message);
     } finally {
         state.boardRefreshing = false;
-    }
-}
-
-/**
- * 設計の順番（settings の designView のビューの並び）を読み直す（#6029・D17）。読めなければ、ほかの順に置きかえず、
- * 前に読めた並びと理由を残す（モニターが「読めていません」と出す）。
- * @param {object} cfg
- * @param {object} state designOrder を書く
- * @param {Function} log
- * @param {object} deps { token, getViewOrder }
- */
-async function refreshDesignOrder(cfg, state, log, deps) {
-    const view = cfg.settings && cfg.settings.designView;
-    if (!view) return;
-    const prev = state.designOrder && state.designOrder.view === view ? state.designOrder.numbers : null;
-    const url = `https://github.com/orgs/${cfg.owner}/projects/${cfg.project}/views/${view}`;
-    try {
-        const numbers = await (deps.getViewOrder || project.getViewOrder)(cfg.owner, cfg.project, view, deps.token);
-        state.designOrder = { view, url, numbers, error: null };
-    } catch (e) {
-        log(`design order failed: ${e.message}`);
-        state.designOrder = { view, url, numbers: prev, error: sanitizeForSurface(e.message || '', 200) };
     }
 }
 
@@ -4181,8 +4160,8 @@ function boardResponse(cfg, state) {
         updatedAt: state.board ? state.board.updatedAt : null,
         // ボードを読めなかったとき（#6028）。items は前に読めたもの
         boardError: state.boardError || null,
-        // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, error }。設定が無ければ null
-        designOrder: state.designOrder || null,
+        // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, at, error, failedAt }。設定が無ければ null
+        designOrder: designOrderIo.designOrderView(cfg, state),
         paused: state.paused,
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,
@@ -4434,6 +4413,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
+        // 設計の順番の［同期］（POST /design-order/sync・#6124）
+        if (designOrderIo.handleDesignOrderHttp(req, res, url, { cfg, state, log })) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
         if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
