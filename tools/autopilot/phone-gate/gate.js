@@ -1,0 +1,350 @@
+'use strict';
+/**
+ * gate.js — スマホの入口の中継の本体（#6123）。待つ口は 2 つ:
+ *   - Mac の 127.0.0.1（http）: 「スマホの入口」のページ。Mac の中だけで開く（D1）
+ *   - 家の中の番地（https だけ）: iPhone の口。覚えた iPhone がいるか、QR コードを出しているあいだだけ開く（D48）
+ *
+ * 決まりは rules.js の純粋関数、署名は signed.js。ここは、それをつなぐ I/O だけを書く。
+ * iPhone の口で通すものは PHONE_GET・PHONE_POST に書いたものだけ。モニターの画面・データは、まだ 1 つも通さない。
+ * 記録（log）には、できごとだけを書く。QR コードの文字・4 けた・番地・Mac の名前・鍵を書かない（f11）。
+ *
+ * License: MIT（tools/autopilot/LICENSE）
+ */
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const http = require('node:http');
+const https = require('node:https');
+const path = require('node:path');
+const { checkHttpRequest } = require('../src/http-guard');
+const rules = require('./rules');
+const { createRoot, createLeaf } = require('./x509');
+const { keyIdOf, nonceBox, verifySigned } = require('./signed');
+const { qrMatrix } = require('./qr');
+
+const WEB = path.join(__dirname, 'web');
+const MAX_BODY = 4096;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+
+/** 行き先 → web/ のファイル。ここに無いものは出さない */
+const ADMIN_GET = { '/': 'admin.html', '/admin.js': 'admin.js', '/gate.css': 'gate.css' };
+const PHONE_GET = { '/': 'phone.html', '/phone.js': 'phone.js', '/signed-text.js': 'signed-text.js', '/gate.css': 'gate.css' };
+
+const HEADERS = {
+    'cache-control': 'no-store',
+    'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+        + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'x-frame-options': 'DENY',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'cross-origin-opener-policy': 'same-origin',
+    'cross-origin-resource-policy': 'same-origin',
+};
+
+const reply = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
+    res.writeHead(status, { ...HEADERS, 'content-type': type, ...extra });
+    res.end(typeof body === 'string' ? body : JSON.stringify(body));
+};
+const sendFile = (res, name, edit = (t) => t) => reply(res, 200, edit(fs.readFileSync(path.join(WEB, name), 'utf8')), TYPES[path.extname(name)]);
+
+/** 本文を読む。大きすぎれば null */
+const readBody = (req) => new Promise((ok) => {
+    const parts = [];
+    let size = 0;
+    req.on('data', (d) => {
+        size += d.length;
+        if (size <= MAX_BODY) parts.push(d);
+    });
+    req.on('end', () => ok(size > MAX_BODY ? null : Buffer.concat(parts).toString('utf8')));
+    req.on('error', () => ok(null));
+});
+const parse = (text) => {
+    try {
+        const v = JSON.parse(text);
+        return v && typeof v === 'object' ? v : {};
+    } catch {
+        return {};
+    }
+};
+
+/** QR コードの黒い所を、SVG の path にする */
+const qrPath = (m) => m.flatMap((row, i) => [...row.join('').matchAll(/1+/g)].map((r) => `M${r.index} ${i}h${r[0].length}v1h-${r[0].length}z`)).join('');
+
+const labelOf = (agent) => (/iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent) ? 'iPad' : 'スマホ');
+
+/**
+ * 中継を作る。
+ * @param {object} deps
+ * @param {object} deps.store createStore() の形
+ * @param {object} deps.limits rules.limitsFrom() の形
+ * @param {number} deps.adminPort 「スマホの入口」のページのポート
+ * @param {number} deps.gatePort iPhone の口のポート
+ * @param {() => number} deps.now 時計
+ * @param {() => string} deps.address iPhone の口で待つ番地（無ければ空）
+ * @param {() => string} deps.macName 「○○.local」（無ければ空）
+ * @param {(text: string) => void} deps.log 記録
+ * @returns {object} start / stop / settle / currentUrl
+ */
+function createGate({ store, limits, adminPort, gatePort, now, address, macName, log }) {
+    const kept = store.load();
+    const { secret } = kept;
+    let { certs, devices } = kept;
+    let pairing = null; // 起動し直すと消える（D39）
+    let code = ''; // いま出している QR コードの文字
+    let notice = '';
+    let learnedAt = 0;
+    let trust = null; // 最後に来た iPhone が、証明書を信じたか（D50）
+    let listenError = '';
+    let open = null; // { server, sockets, at: 番地 }
+    let timer = null;
+    const token = crypto.randomBytes(32).toString('base64url');
+    const nonces = nonceBox({ secret: crypto.randomBytes(32), limitMs: limits.nonceMs });
+
+    const plan = () => rules.certPlan({ name: macName(), root: certs.root, leaf: certs.leaf, now: now(), limits });
+    const gatePlan = () => rules.gatePlan({ devices, pairing, cert: plan(), address: address() });
+    const setDevices = (next) => {
+        store.saveDevices(secret, next); // 書けなければ、覚えたことにしない
+        devices = next;
+    };
+    const setCerts = (next) => {
+        store.saveCerts(next);
+        certs = next;
+    };
+    const dropPairing = (why) => {
+        pairing = null;
+        code = '';
+        notice = why;
+    };
+    const currentUrl = () => `https://${certs.root.name}:${gatePort}/#${code}`;
+
+    async function shut() {
+        if (!open) return;
+        const { server, sockets } = open;
+        open = null;
+        const closed = new Promise((ok) => server.close(ok));
+        for (const s of sockets) s.destroy();
+        await closed;
+        log('iPhone の口を閉じた');
+    }
+
+    async function listen(at) {
+        const sockets = new Set();
+        const server = https.createServer({
+            key: certs.leaf.key, cert: certs.leaf.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10000,
+            headersTimeout: 10000, requestTimeout: 15000,
+        }, (req, res) => guarded(onPhone, req, res));
+        server.maxConnections = 50;
+        server.on('connection', (s) => {
+            sockets.add(s);
+            s.on('close', () => sockets.delete(s));
+        });
+        server.on('tlsClientError', (e) => {
+            if (!rules.isTrustRefusal(e.code)) return;
+            // 同じ Wi-Fi の人がくり返しつないでも、記録のファイルを増やし続けない
+            if (!trust || now() - trust.at >= 60000) log(`iPhone が証明書を信じずに切った（${e.code}）`);
+            trust = { kind: 'refused', at: now() };
+        });
+        listenError = await new Promise((ok) => {
+            server.once('error', (e) => ok(e.code || 'error'));
+            server.listen(gatePort, at, () => ok(''));
+        });
+        if (listenError) {
+            log(`iPhone の口を開けなかった（${listenError}）`);
+            return;
+        }
+        server.on('error', (e) => log(`iPhone の口の失敗（${e.code}）`));
+        open = { server, sockets, at };
+        log('iPhone の口を開いた');
+    }
+
+    /** 時刻・番地・証明書に合わせて、待ち・一覧・入口をいまの決まりの形にそろえる */
+    async function settleNow() {
+        if (pairing && !rules.currentPairing(pairing, now(), limits)) dropPairing(pairing.claim ? 'claim-expired' : 'qr-expired');
+        if (notice === 'learned' && now() - learnedAt >= 60000) notice = '';
+        const live = rules.liveDevices(devices, now(), limits);
+        if (live.length !== devices.length) setDevices(live);
+        if (plan().root === 'missing') {
+            setCerts({ root: createRoot({ name: macName(), now: now(), days: limits.rootDays }), leaf: null });
+            log('もとの証明書を作った');
+        }
+        if (plan().renewLeaf) {
+            setCerts({ ...certs, leaf: createLeaf({ root: certs.root, name: certs.root.name, now: now(), days: limits.leafDays }) });
+            if (open) open.server.setSecureContext({ key: certs.leaf.key, cert: certs.leaf.cert, minVersion: 'TLSv1.2' });
+            log('Mac の証明書を作り直した');
+        }
+        const at = address();
+        if (pairing && open && open.at !== at) dropPairing('network-changed');
+        if (pairing && !plan().usable) dropPairing(''); // 入口が閉じるので、待ちも取り消す（D39）。わけは証明書の案内に出る
+        const want = gatePlan().open;
+        if (open && (!want || open.at !== at)) await shut();
+        if (want && !open) await listen(at);
+    }
+    let queue = Promise.resolve();
+    const settle = () => {
+        const run = queue.then(settleNow);
+        queue = run.catch(() => {}); // 1 回の失敗で、あとの見直しを止めない
+        return run;
+    };
+
+    /** 1 つの要求の失敗で、中継を止めない。わけは記録に書き、相手には出さない */
+    function guarded(handler, req, res) {
+        handler(req, res).catch((e) => {
+            log(`要求の失敗（${e.code || e.name}）`);
+            if (!res.headersSent) reply(res, 500, { error: 'failed' });
+            else res.destroy();
+        });
+    }
+
+    function view() {
+        const t = now();
+        const cert = plan();
+        const gate = gatePlan();
+        let shown = null;
+        if (pairing) {
+            const m = qrMatrix(currentUrl());
+            shown = {
+                id: pairing.id, size: m.length, path: qrPath(m), leftMs: rules.pairingEndsAt(pairing, limits) - t,
+                digits: pairing.claim ? pairing.claim.digits : '', label: pairing.claim ? pairing.claim.label : '',
+            };
+        }
+        return {
+            now: t, open: Boolean(open), reason: open ? '' : gate.reason || listenError, notice, pairing: shown, trust,
+            cert: { root: cert.root, daysLeft: cert.daysLeft, subject: certs.root ? certs.root.subject : '', seen: Boolean(certs.root && certs.root.seen) },
+            devices: devices.map(({ label, learnedAt, usedAt }) => ({ label, learnedAt, usedAt })),
+            limits: { qrMinutes: limits.qrMs / 60000, rememberDays: limits.rememberMs / 86400000 },
+        };
+    }
+
+    const adminPost = {
+        '/api/state': () => [200],
+        '/api/qr/new': async () => {
+            if (!plan().usable || !address()) return [409];
+            code = rules.makeCode(secret, crypto.randomBytes(12));
+            pairing = rules.newPairing({ id: crypto.randomUUID(), code, now: now() }); // 前の QR コードと待ちは消える（D35）
+            notice = '';
+            return [200];
+        },
+        '/api/qr/cancel': (body) => {
+            if (pairing && body.id === pairing.id) dropPairing('');
+            return [200];
+        },
+        '/api/qr/approve': (body) => {
+            const r = rules.approvePairing({ pairing, devices, id: body.id, digits: body.digits, now: now(), limits });
+            if (!r.ok) return [409];
+            setDevices(r.devices);
+            dropPairing('learned');
+            learnedAt = now();
+            log('iPhone を覚えた');
+            return [200];
+        },
+        '/api/cert/renew': async () => {
+            if (!['soon', 'expired', 'name'].includes(plan().root)) return [409];
+            setCerts({ root: createRoot({ name: macName(), now: now(), days: limits.rootDays }), leaf: null });
+            dropPairing('');
+            trust = null;
+            await shut(); // 新しい証明書で開き直す
+            log('もとの証明書を作り直した');
+            return [200];
+        },
+    };
+
+    async function onAdmin(req, res) {
+        const ok = checkHttpRequest({ method: req.method, headers: req.headers, port: adminPort, token });
+        // Origin の無い書きこみも断る（ブラウザの POST には必ず付く）
+        if (!ok.ok || (req.method !== 'GET' && !req.headers.origin)) return reply(res, 403, { error: 'forbidden' });
+        if (req.method === 'GET') {
+            if (Object.hasOwn(ADMIN_GET, req.url)) return sendFile(res, ADMIN_GET[req.url], (t) => t.replace('__TOKEN__', token));
+            if (req.url === '/root.cer' && certs.root) {
+                res.writeHead(200, { ...HEADERS, 'content-type': 'application/x-x509-ca-cert', 'content-disposition': 'attachment; filename="autopilot-iphone.cer"' });
+                return res.end(new crypto.X509Certificate(certs.root.cert).raw);
+            }
+            return reply(res, 404, { error: 'not found' });
+        }
+        if (req.method !== 'POST' || !Object.hasOwn(adminPost, req.url)) return reply(res, 404, { error: 'not found' });
+        const text = await readBody(req);
+        if (text === null) return reply(res, 413, { error: 'too large' });
+        await settle();
+        const [status] = await adminPost[req.url](parse(text));
+        await settle();
+        return reply(res, status, view());
+    }
+
+    /** 署名の確かめ。通ったときだけ番号を使い切る */
+    function signedBy(req, text, publicKey) {
+        const nonce = req.headers['x-phone-nonce'];
+        const ok = verifySigned({
+            method: req.method, path: req.url, host: req.headers.host, nonce, body: text, sig: req.headers['x-phone-sign'], publicKey,
+        });
+        if (ok) nonces.spend(nonce, now());
+        return ok;
+    }
+
+    const phonePost = {
+        '/api/pair': (req, body, keyId) => {
+            const r = rules.claimPairing({
+                pairing, code: body.code, secret, keyId, publicKey: { kty: 'EC', crv: 'P-256', x: body.publicKey.x, y: body.publicKey.y },
+                label: labelOf(req.headers['user-agent'] || ''), digits: String(crypto.randomInt(10000)).padStart(4, '0'), now: now(), limits,
+            });
+            if (!r.ok) return [403, { state: r.reason }];
+            pairing = r.pairing;
+            return [200, { state: 'waiting', digits: pairing.claim.digits, learnedAt: rules.learnedAtOf(devices, keyId) }];
+        },
+        '/api/open': (req, body, keyId) => {
+            const state = rules.phoneState({ devices, pairing, keyId, now: now(), limits });
+            if (state === 'unknown') return [401, { state }];
+            const learnedAt = rules.learnedAtOf(devices, keyId);
+            if (state === 'waiting') return [200, { state, digits: pairing.claim.digits, learnedAt }];
+            if (body.use === 'open') setDevices(rules.useDevice(devices, keyId, now(), true)); // 自動の読み直しでは延ばさない（D32）
+            return [200, { state, learnedAt }];
+        },
+    };
+
+    async function onPhone(req, res) {
+        const host = `${certs.root.name}:${gatePort}`;
+        if (req.headers.host !== host) return reply(res, 403, { error: 'forbidden' });
+        if (req.method !== 'GET' && req.headers.origin !== `https://${host}`) return reply(res, 403, { error: 'forbidden' });
+        await settle();
+        trust = { kind: 'ok', at: now() };
+        // この証明書を信じた iPhone が来た（作り直したあと、入れ直しの手順をいつまで出すか）
+        if (!certs.root.seen) setCerts({ ...certs, root: { ...certs.root, seen: true } });
+        if (req.method === 'GET') {
+            if (Object.hasOwn(PHONE_GET, req.url)) return sendFile(res, PHONE_GET[req.url]);
+            if (req.url === '/api/nonce') return reply(res, 200, { nonce: nonces.issue(now(), crypto.randomBytes(16)) });
+            return reply(res, 404, { error: 'not found' });
+        }
+        if (req.method !== 'POST' || !Object.hasOwn(phonePost, req.url)) return reply(res, 404, { error: 'not found' });
+        const text = await readBody(req);
+        if (text === null) return reply(res, 413, { error: 'too large' });
+        if (!nonces.fresh(req.headers['x-phone-nonce'], now())) return reply(res, 409, { state: 'retry' });
+        const body = parse(text);
+        const keyId = keyIdOf(body.publicKey);
+        if (!keyId || !signedBy(req, text, body.publicKey)) return reply(res, 401, { state: 'unknown' });
+        const [status, data] = phonePost[req.url](req, body, keyId);
+        return reply(res, status, data);
+    }
+
+    const admin = http.createServer((req, res) => guarded(onAdmin, req, res));
+
+    return {
+        adminPort,
+        currentUrl,
+        settle,
+        async start() {
+            await new Promise((ok, ng) => {
+                admin.once('error', ng);
+                admin.listen(adminPort, '127.0.0.1', ok);
+            });
+            await settle();
+            timer = setInterval(() => settle().catch((e) => log(`見直しの失敗（${e.code || e.name}）`)), 2000);
+            timer.unref();
+        },
+        async stop() {
+            clearInterval(timer);
+            await queue;
+            await shut();
+            admin.closeAllConnections();
+            await new Promise((ok) => admin.close(ok));
+        },
+    };
+}
+
+module.exports = { createGate };

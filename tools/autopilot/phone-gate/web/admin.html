@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<title>スマホの入口 — autopilot</title>
+<link rel="stylesheet" href="/gate.css">
+<script src="/admin.js" defer></script>
+</head>
+<body>
+<main class="mac">
+    <p class="note warn" id="notice" role="status" hidden></p>
+
+    <section class="card pair" id="pair" aria-labelledby="pair-title" hidden>
+        <svg class="qr" id="qr" role="img" aria-label="iPhone のカメラで読む QR コード"><path fill="#111"></path></svg>
+        <div>
+            <h1 id="pair-title">スマホを覚えさせる</h1>
+            <p>iPhone のカメラで読んでください。<strong>1 台だけ・<span id="minutes">5</span> 分だけ</strong>使えます（あと <span id="left"></span>）。</p>
+            <p class="sub" id="before">読むと、iPhone にも Mac にも同じ 4 けたが出ます。同じなら、Mac で［この iPhone を覚える］を押します。</p>
+            <p class="sub" id="after" role="status" hidden>読んだ <span id="label">iPhone</span> にも Mac にも、同じ 4 けた「<strong class="digits" id="digits"></strong>」が出ています。同じなら、Mac で［この iPhone を覚える］を押します。</p>
+            <div class="actions">
+                <button class="main" id="approve" type="button">この iPhone を覚える</button>
+                <button id="cancel" type="button">やめる</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" id="door" aria-labelledby="door-title" hidden>
+        <h1 class="title" id="door-title"><span class="tag" id="tag"></span>スマホの入口</h1>
+        <p class="sub" id="reason"></p>
+        <ul class="phones" id="phones"></ul>
+        <div class="actions"><button id="add" type="button">スマホを足す</button></div>
+    </section>
+
+    <section class="card" id="cert" aria-labelledby="cert-title" hidden>
+        <h2 id="cert-title">はじめての iPhone は、先に証明書を入れます</h2>
+        <p class="note warn" id="cert-note" role="status" hidden></p>
+        <ol class="steps" id="steps">
+            <li><a class="btn" id="cer" href="/root.cer">証明書を保存する</a><br>保存したファイルを、Finder の［共有］→［AirDrop］で iPhone へ送ります。</li>
+            <li>iPhone の［設定］に出る［プロファイルがダウンロード済み］を押して、［インストール］します（出ないときは［一般］→［VPN とデバイス管理］）。</li>
+            <li>iPhone の［設定］→［一般］→［情報］→［証明書信頼設定］で、「<span id="subject"></span>」を<strong>入</strong>にします。</li>
+            <li>もう一度、QR コードを読みます。</li>
+        </ol>
+        <p class="sub" id="trust"></p>
+        <div class="actions" id="renew-box" hidden><button id="renew" type="button">証明書を作り直す</button></div>
+    </section>
+
+    <p class="sub">スマホの画面では、パスワードや秘密の値を聞きません。聞かれたら、にせものです。何も書かずに閉じてください。</p>
+</main>
+</body>
+</html>
