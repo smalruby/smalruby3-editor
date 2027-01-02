@@ -2,17 +2,24 @@
  * お知らせセンター (notification center, EPIC #1111).
  *
  * クラス管理タイトルバー右上、アバターの左に置く**白一色のベル**ボタン
- * （+ 未読バッジ）。クリックでドロップダウンパネルを開き、**先頭 5 件**の
+ * （+ 未読バッジ）。クリックでドロップダウンパネルを開き、見出しごとに**合わせて 5 件**の
  * お知らせを表示。ヘッダーの ⋮ メニューから「すべて既読にする」「お知らせを
  * 開く（全件一覧ページ）」を選べる（件数に関係なく一覧へ行ける・レビュー指摘）。
+ * 1 件を押すと、パネルの中で説明が開く。説明の青いボタンで行き先へ移る。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
+import { panelSections } from '../../lib/teacher-notifications.js';
 import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
-import styles from './classroom-teacher-modal.css';
-
-const PANEL_PREVIEW_COUNT = 5;
+import TeacherNotificationDetail, { targetShape } from './teacher-notification-detail.jsx';
+import TeacherNotificationSections, {
+    findNotificationItem,
+    notificationShape,
+    NotificationsFailed,
+    NotificationsLoading,
+} from './teacher-notification-sections.jsx';
+import styles from './teacher-notifications.css';
 
 const messages = defineMessages({
     buttonLabel: {
@@ -27,14 +34,6 @@ const messages = defineMessages({
     },
 });
 
-// ローカルタイムで表示する（ISO の slice だと UTC のまま出て日本では 9 時間
-// ずれる）。兄弟コンポーネントの toLocaleString 慣行に合わせる。
-const formatDateTime = (iso) => {
-    if (!iso) return '';
-    const date = new Date(iso);
-    return isNaN(date.getTime()) ? '' : date.toLocaleString();
-};
-
 // 白一色のベル SVG（絵文字 🔔 は主張が強いのでやめる — レビュー指摘）。
 const BellIcon = () => (
     <svg aria-hidden="true" className={styles.bellIcon} viewBox="0 0 24 24" width="20" height="20">
@@ -44,49 +43,6 @@ const BellIcon = () => (
         />
     </svg>
 );
-
-const NotificationItem = ({ disabled, notification, onOpenLink }) => {
-    const handleClick = useCallback(() => {
-        onOpenLink(notification.link);
-    }, [onOpenLink, notification.link]);
-
-    return (
-        <li>
-            <button
-                className={styles.notificationItem}
-                data-testid={`classroom-notification-item-${notification.notificationId}`}
-                disabled={disabled}
-                type="button"
-                onClick={handleClick}
-            >
-                <span className={styles.notificationTitle}>
-                    {!notification.readAt && (
-                        <span
-                            className={styles.notificationUnreadDot}
-                            data-testid="classroom-notification-unread-dot"
-                        />
-                    )}
-                    {notification.title}
-                </span>
-                {notification.body ? <span className={styles.notificationBody}>{notification.body}</span> : null}
-                <span className={styles.notificationDate}>{formatDateTime(notification.createdAt)}</span>
-            </button>
-        </li>
-    );
-};
-
-NotificationItem.propTypes = {
-    disabled: PropTypes.bool,
-    notification: PropTypes.shape({
-        notificationId: PropTypes.string.isRequired,
-        title: PropTypes.string,
-        body: PropTypes.string,
-        link: PropTypes.object,
-        readAt: PropTypes.string,
-        createdAt: PropTypes.string,
-    }).isRequired,
-    onOpenLink: PropTypes.func.isRequired,
-};
 
 // パネルヘッダーの ⋮ メニュー（すべて既読にする / お知らせを開く）。
 const PanelMenu = ({ disabled, unreadCount, onMarkAllRead, onShowAll }) => {
@@ -172,22 +128,55 @@ PanelMenu.propTypes = {
 
 const TeacherNotifications = ({
     disabled = false,
+    failed = false,
+    going = false,
     isOpen,
+    loading = false,
     notifications,
+    opened = null,
+    openerRef = null,
+    target = null,
     unreadCount,
+    onBackToList,
     onClose,
+    onGo,
     onMarkAllRead,
-    onOpenLink,
+    onOpenNotification,
     onShowAll,
     onToggle,
 }) => {
     const intl = useIntl();
-    const preview = notifications.slice(0, PANEL_PREVIEW_COUNT);
     // 外側を押すと閉じる（開いたままだと、名前のメニューがパネルの下に隠れる）。Esc はパネルを閉じ、
-    // フォーカスをベルへ戻す（#3484）。⋮ のメニューが開いていれば、先にそちらを閉じる。
+    // フォーカスをベルへ戻す（#3484）。⋮ のメニューか説明が開いていれば、先にそちらを閉じる。
+    // 帯のボタンから開いたときは、そのボタンへ戻す（もう無ければベル）。
     const wrapperRef = useRef(null);
     const bellRef = useRef(null);
-    useDismissMenu(isOpen, onClose, wrapperRef, { opener: bellRef });
+    const findPanelOpener = useCallback(() => {
+        const opener = openerRef && openerRef.current;
+        return opener && opener.isConnected ? opener : bellRef.current;
+    }, [openerRef]);
+    useDismissMenu(isOpen, onClose, wrapperRef, { opener: findPanelOpener });
+    const handleCloseDetail = useCallback(() => {
+        onClose();
+        const opener = findPanelOpener();
+        if (opener) opener.focus();
+    }, [onClose, findPanelOpener]);
+    // 帯から一覧を開くと、帯のボタンはパネルの下に隠れる。フォーカスを残さず、一覧の見出しへ移す（説明は自分で題へ移す）。
+    const headingRef = useRef(null);
+    const isListOpen = isOpen && !opened;
+    useEffect(() => {
+        const opener = openerRef && openerRef.current;
+        if (isListOpen && opener && document.activeElement === opener)
+            headingRef.current.focus({ preventScroll: true });
+    }, [isListOpen, openerRef]);
+    const openedId = opened && opened.notificationId;
+    // 5 件の外へ出ていれば（取り直して並びが変わった）、⋮ へ戻す。
+    const findOpener = useCallback(
+        () =>
+            findNotificationItem(wrapperRef.current, openedId) ||
+            (wrapperRef.current && wrapperRef.current.querySelector('[aria-haspopup]')),
+        [openedId],
+    );
 
     return (
         <div className={styles.notificationsWrapper} ref={wrapperRef}>
@@ -208,40 +197,63 @@ const TeacherNotifications = ({
             </button>
             {isOpen && (
                 <div className={styles.notificationsPanel} data-testid="classroom-notifications-panel">
-                    <div className={styles.notificationsHeader}>
-                        <span>
-                            <FormattedMessage
-                                defaultMessage="Notifications"
-                                description="Heading of the notification center panel"
-                                id="gui.classroom.notifications.title"
-                            />
-                        </span>
-                        <PanelMenu
+                    {opened ? (
+                        <TeacherNotificationDetail
+                            key={opened.notificationId}
                             disabled={disabled}
-                            unreadCount={unreadCount}
-                            onMarkAllRead={onMarkAllRead}
-                            onShowAll={onShowAll}
+                            findOpener={findOpener}
+                            going={going}
+                            notification={opened}
+                            target={target}
+                            onBack={onBackToList}
+                            onClose={handleCloseDetail}
+                            onGo={onGo}
                         />
-                    </div>
-                    {notifications.length === 0 ? (
-                        <div className={styles.notificationsEmpty} data-testid="classroom-notifications-empty">
-                            <FormattedMessage
-                                defaultMessage="No notifications yet"
-                                description="Shown when the teacher has no notifications"
-                                id="gui.classroom.notifications.empty"
-                            />
-                        </div>
                     ) : (
-                        <ul className={styles.notificationsList}>
-                            {preview.map((notification) => (
-                                <NotificationItem
-                                    key={notification.notificationId}
+                        <React.Fragment>
+                            <div className={styles.notificationsHeader}>
+                                <span
+                                    className={styles.notificationsHeading}
+                                    data-testid="classroom-notifications-heading"
+                                    ref={headingRef}
+                                    tabIndex={-1}
+                                >
+                                    <FormattedMessage
+                                        defaultMessage="Notifications"
+                                        description="Heading of the notification center panel"
+                                        id="gui.classroom.notifications.title"
+                                    />
+                                </span>
+                                <PanelMenu
                                     disabled={disabled}
-                                    notification={notification}
-                                    onOpenLink={onOpenLink}
+                                    unreadCount={unreadCount}
+                                    onMarkAllRead={onMarkAllRead}
+                                    onShowAll={onShowAll}
                                 />
-                            ))}
-                        </ul>
+                            </div>
+                            <div className={styles.notificationsScroll} data-testid="classroom-notifications-scroll">
+                                {failed && <NotificationsFailed />}
+                                {loading && notifications.length === 0 && <NotificationsLoading />}
+                                {!failed && !loading && notifications.length === 0 && (
+                                    <div
+                                        className={styles.notificationsEmpty}
+                                        data-testid="classroom-notifications-empty"
+                                    >
+                                        <FormattedMessage
+                                            defaultMessage="No notifications yet"
+                                            description="Shown when the teacher has no notifications"
+                                            id="gui.classroom.notifications.empty"
+                                        />
+                                    </div>
+                                )}
+                                <TeacherNotificationSections
+                                    itemClassName={styles.notificationItem}
+                                    sections={panelSections(notifications)}
+                                    testIdPrefix="classroom-notification-item-"
+                                    onOpenNotification={onOpenNotification}
+                                />
+                            </div>
+                        </React.Fragment>
                     )}
                 </div>
             )}
@@ -250,14 +262,26 @@ const TeacherNotifications = ({
 };
 
 TeacherNotifications.propTypes = {
-    /** What moves to another screen (each notification, the whole list) cannot be pressed now (#5912). */
+    /** What moves to another screen (the blue button, the whole list) cannot be pressed now (#5912). */
     disabled: PropTypes.bool,
+    /** お知らせ（の一部）を一度も読めていない。 */
+    failed: PropTypes.bool,
+    /** 青いボタンを押して、行き先を確かめているあいだ。 */
+    going: PropTypes.bool,
     isOpen: PropTypes.bool.isRequired,
-    notifications: PropTypes.arrayOf(PropTypes.object).isRequired,
+    loading: PropTypes.bool,
+    notifications: PropTypes.arrayOf(notificationShape).isRequired,
+    /** 説明を開いているお知らせ。一覧のときは null。 */
+    opened: notificationShape,
+    /** パネルを開いた帯のボタン。ベルから開いたときは、中が null。 */
+    openerRef: PropTypes.shape({ current: PropTypes.object }),
+    target: targetShape,
     unreadCount: PropTypes.number.isRequired,
+    onBackToList: PropTypes.func.isRequired,
     onClose: PropTypes.func.isRequired,
+    onGo: PropTypes.func.isRequired,
     onMarkAllRead: PropTypes.func.isRequired,
-    onOpenLink: PropTypes.func.isRequired,
+    onOpenNotification: PropTypes.func.isRequired,
     onShowAll: PropTypes.func.isRequired,
     onToggle: PropTypes.func.isRequired,
 };

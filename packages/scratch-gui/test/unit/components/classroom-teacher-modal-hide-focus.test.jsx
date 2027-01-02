@@ -132,7 +132,7 @@ describe('ClassroomTeacherModal — the focus after「← エディタに戻る�
             unreadCount: 0,
             handleCloseNotifications,
             handleMarkAllRead: jest.fn(),
-            handleOpenLink: jest.fn(),
+            handleGo: jest.fn(),
             handleShowAll: jest.fn(),
             handleToggleNotifications: jest.fn(),
         };

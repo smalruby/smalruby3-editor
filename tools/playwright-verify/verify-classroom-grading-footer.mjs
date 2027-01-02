@@ -27,6 +27,7 @@
  *
  *   node tools/playwright-verify/verify-classroom-grading-footer.mjs
  *   PARTS=replaced LOCALES=ja node tools/playwright-verify/verify-classroom-grading-footer.mjs（場面・言語・課題名（NAMES）を絞る）
+ *   BAND=1 PARTS=steps NAMES=short node tools/playwright-verify/verify-classroom-grading-footer.mjs（大事なお知らせの帯を出して）
  *   BASE=http://localhost:8624 LABEL=before node tools/playwright-verify/verify-classroom-grading-footer.mjs
  */
 import { createRequire } from 'node:module';
@@ -137,10 +138,25 @@ const grading = {
     confirmedAt: null,
 };
 
+// BAND=1: 大事なお知らせの帯（#5982）が出ているときも、下の行が隠れないかを見る。題は 40 字（いちばん長い形）。
+const notice = {
+    notificationId: 'stop',
+    category: 'important',
+    title: '1月10日（日）夜22時から23時まで、点検のためクラス管理が止まります。ご注意',
+    body: '点検のため止まります。',
+    link: null,
+    startsAt: '2026-01-01T00:00:00.000Z',
+    endsAt: '2099-01-01T00:00:00.000Z',
+    readAt: null,
+    dismissedAt: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+};
+const broadcasts = process.env.BAND ? [notice, { ...notice, notificationId: 'stop2' }] : [];
+
 const stub = async (page, holdProjects, assignmentName, lesson = null, returning = null) => {
     const classroom = classroomOf(assignmentName, Boolean(lesson));
     const json = (pattern, body) => page.route(pattern, (route) => route.fulfill({ json: body }));
-    await json('**/notifications', { notifications: [], unreadCount: 0 });
+    await json('**/notifications', { notifications: [], unreadCount: 0, broadcasts });
     await json('**/kick-requests/pending**', { requests: [], activeAssignmentCount: 1 });
     await json('**/teacher/evaluation-quota', { quota: { limit: 200, used: 30, remaining: 170 } });
     await json('**/classroom-groups', {
@@ -361,7 +377,20 @@ const judge = async (page, locale, [width, height], state, long) => {
             record(m.progress.oneLine && m.progress.endSeen, `${name}: 処理中の帯が 1 行で、文の終わりまで見える`, m.progress.text);
         }
         if (/^confirmed/.test(state)) {
-            record(m.badge && m.badge.whole && m.badge.sameLine, `${name}: 札［確定］が切れずに見える`);
+            // 大事なお知らせの帯があると、採点の画面の中を送る形になる（#5982）。送った位置のままでは札が上に隠れるので、
+            // いちばん上へ送って読めるかを見て、元の位置へ戻す。
+            // scroll のイベントは次の描画で届き、そのとき開いている課題名の吹き出しを閉じる。届くまで待ってから次へ進む。
+            const scrollTo = (top) => page.evaluate(async (to) => {
+                const screen = document.querySelector('[class*="evaluation-screen"]');
+                const before = screen.scrollTop;
+                screen.scrollTop = to;
+                for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+                return before;
+            }, top);
+            const before = process.env.BAND ? await scrollTo(0) : null;
+            const { badge } = before ? await measure(page) : m;
+            if (before) await scrollTo(before);
+            record(badge && badge.whole && badge.sameLine, `${name}: 札［確定］が切れずに見える${before ? '（上へ送って）' : ''}`);
         }
     }
     record(!m.outside.length, `${name}: 下の行のボタンが全部画面の中にある`, m.outside.join(' '));

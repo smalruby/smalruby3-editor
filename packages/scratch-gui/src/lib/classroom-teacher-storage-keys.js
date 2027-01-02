@@ -8,7 +8,7 @@
 /** 先生の浮かぶパネル（lib/classroom-teacher-panel.js）の位置。 */
 const TEACHER_PANEL_POSITION_STORAGE_KEY = 'smalruby:classroomTeacherPanelPosition';
 
-/** お知らせセンター（containers/use-teacher-notifications.js）の日次の控え。 */
+/** お知らせセンター（lib/teacher-notifications-store.js）の控え。 */
 const TEACHER_NOTIFICATIONS_STORAGE_KEY = 'smalruby:classroomNotifications';
 
 /** 総合評価の設定（containers/use-overall-grade-settings.js）。後ろにクラスの groupId が付く。 */

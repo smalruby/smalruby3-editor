@@ -64,6 +64,14 @@ const renderInClass = async (showError = jest.fn()) => {
     return result;
 };
 
+const goFromNotification = async (result, link) => {
+    const notification = { notificationId: 'n1', type: 'admin_message', category: 'personal', link };
+    const center = () => result.current.notificationsCenter;
+    await act(async () => center().handleToggleNotifications());
+    await act(async () => center().handleOpenNotification(notification));
+    await act(async () => center().handleGo(notification, 'panel'));
+};
+
 /**
  * @param {object} result - the hook's result
  * @returns {Array<string>} what covers or comes over the screen of the class
@@ -98,16 +106,14 @@ describe('useTeacherClassroom — opening a class shows the screen of the class 
         const result = await renderInClass();
         await act(async () => open(result.current.shared));
         expect(over(result)).toEqual([key]);
-        await act(async () =>
-            result.current.notificationsCenter.handleOpenLink({ kind: 'classroom', classroomId: 'c2' }),
-        );
+        await goFromNotification(result, { kind: 'classroom', classroomId: 'c2' });
         expect(result.current.selectedGroup).toEqual(g2);
         expect(over(result)).toEqual([]);
     });
 
     test('the catalog and the share step still open together with their class', async () => {
         const result = await renderInClass();
-        await act(async () => result.current.notificationsCenter.handleOpenLink({ kind: 'shared-mine' }));
+        await goFromNotification(result, { kind: 'shared-mine' });
         expect(over(result)).toEqual(['showCatalog']);
         // The share suggestion of the assignment detail opens the class, then the step.
         await act(async () => {

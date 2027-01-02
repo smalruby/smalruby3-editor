@@ -16,7 +16,6 @@ import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherModal from '../../../src/containers/classroom-teacher-modal.jsx';
 import alertsReducer, { showStandardAlert } from '../../../src/reducers/alerts.js';
 import classroomReducer, {
-    setTeacherUnreadCount,
     requestTeacherNavigation,
     setTeacherLastSelection,
 } from '../../../src/reducers/classroom.js';
@@ -52,6 +51,11 @@ jest.mock('../../../src/components/classroom-teacher-modal/classroom-teacher-mod
     },
 }));
 
+jest.mock('../../../src/containers/alerts.jsx', () => ({
+    __esModule: true,
+    default: () => 'mock-alerts',
+}));
+
 const makeTeacher = () => ({
     idToken: 'cached-token',
     authProvider: 'google',
@@ -61,7 +65,7 @@ const makeTeacher = () => ({
     groupsLoaded: true,
     selectedClassroom: null,
     selectedGroup: null,
-    notificationsCenter: { unreadCount: 0, handleShowAll: jest.fn(), handleOpenLink: jest.fn() },
+    notificationsCenter: { unreadCount: 0, handleShowAll: jest.fn(), handleGo: jest.fn() },
     evaluation: { hasUnsavedWork: true, handleRequestLeave: jest.fn() },
     handleSelectGroup: jest.fn(),
     handleSelectClassroom: jest.fn(() => Promise.resolve()),
@@ -225,24 +229,31 @@ describe('ClassroomTeacherModal — leaving an assignment with changes not saved
         expect(props().leaveQuestionId).toBeNull();
     });
 
-    test.each(['handleShowAll', 'handleOpenLink'])('the notifications (%s) ask, and their panel closes', (name) => {
+    test('[Open notifications] asks, and the panel closes', () => {
         openDetail();
-        const link = { notificationId: 'n1' };
-        act(() => props().notificationsCenter[name](link));
-        expect(mockTeacher.notificationsCenter[name]).not.toHaveBeenCalled();
+        act(() => props().notificationsCenter.handleShowAll());
+        expect(mockTeacher.notificationsCenter.handleShowAll).not.toHaveBeenCalled();
         expect(mockTeacher.notificationsCenter.handleCloseNotifications).toHaveBeenCalled();
         act(() => props().onConfirmLeave());
-        expect(mockTeacher.notificationsCenter[name]).toHaveBeenCalledWith(link);
+        expect(mockTeacher.notificationsCenter.handleShowAll).toHaveBeenCalledTimes(1);
     });
 
-    test('a notification that goes nowhere (no link, a deleted assignment) does not ask', () => {
+    test('the blue button of a notification asks when it is about to move; the same notification opens next (#5981)', () => {
         openDetail();
-        const link = { kind: 'classroom', classroomId: 'gone' };
-        mockTeacher.notificationsCenter.linkLeaves = jest.fn(() => false);
-        act(() => props().notificationsCenter.handleOpenLink(link));
-        expect(mockTeacher.notificationsCenter.linkLeaves).toHaveBeenCalledWith(link);
-        expect(mockTeacher.notificationsCenter.handleOpenLink).toHaveBeenCalledWith(link);
+        const notification = { notificationId: 'n1' };
+        const move = jest.fn();
+        mockTeacher.notificationsCenter.handleGo = jest.fn();
+        act(() => props().notificationsCenter.handleGo(notification, 'panel'));
+        // Where it goes is checked first: nothing is asked yet.
         expect(props().leaveQuestionId).toBeNull();
+        const [item, where, leave] = mockTeacher.notificationsCenter.handleGo.mock.calls[0];
+        expect([item, where]).toEqual([notification, 'panel']);
+        act(() => leave(move));
+        expect(props().leaveQuestionId).not.toBeNull();
+        expect(mockTeacher.notificationsCenter.handleCloseNotifications).toHaveBeenCalledWith({ resume: true });
+        expect(move).not.toHaveBeenCalled();
+        act(() => props().onConfirmLeave());
+        expect(move).toHaveBeenCalledTimes(1);
     });
 
     test('the menu bar asks, and [Discard] makes the jump', async () => {
@@ -269,7 +280,8 @@ describe('ClassroomTeacherModal — leaving an assignment with changes not saved
 
     test('the changes were saved while asked: the question goes away and does not come back', () => {
         const store = openDetail();
-        const rerender = () => act(() => store.dispatch(setTeacherUnreadCount(Math.random())));
+        const rerender = () =>
+            act(() => store.dispatch(setTeacherLastSelection({ classroomId: `c-${Math.random()}`, groupId: 'g' })));
         act(() => props().onRequestLeave(jest.fn()));
         mockTeacher.assignmentHasUnsavedChanges = false;
         rerender();
@@ -417,7 +429,7 @@ describe('ClassroomTeacherModal — the login expires (#1990 M1)', () => {
         mockTeacher.idToken = token;
         // A 401 the silent re-login could not fix forgets the cached token too.
         mockCachedToken = token;
-        act(() => store.dispatch(setTeacherUnreadCount(Math.random())));
+        act(() => store.dispatch(setTeacherLastSelection({ classroomId: `c-${Math.random()}`, groupId: 'g' })));
     };
 
     beforeEach(() => {
@@ -494,5 +506,38 @@ describe('ClassroomTeacherModal — the login expires (#1990 M1)', () => {
         act(() => mockSetPhase('teacher-login'));
         rerenderWith(store, jwt('a@example.com'));
         expect(mockComponentProps.containerProps.phase).toBe('teacher-login');
+    });
+});
+
+describe('ClassroomTeacherModal — the important notice in the band (#5982)', () => {
+    const notice = { notificationId: 'b1', category: 'important', title: 'Stops at 22:00', dismissedAt: null };
+    const renderInBand = () => {
+        mockTeacher = makeTeacher();
+        mockTeacher.notificationsCenter = { ...mockTeacher.notificationsCenter, notifications: [notice], band: {} };
+        const store = renderModal();
+        return () => {
+            const { container } = render(
+                <Provider store={store}>
+                    <IntlProvider locale="en">{mockComponentProps.band}</IntlProvider>
+                </Provider>,
+            );
+            return container.textContent;
+        };
+    };
+
+    test.each([['teacher-class-list'], ['teacher-dashboard'], ['teacher-class-detail'], ['teacher-evaluation']])(
+        'is under the alerts of the editor: %s',
+        (phase) => {
+            const bandText = renderInBand();
+            act(() => mockSetPhase(phase));
+            const text = bandText();
+            expect(text).toMatch(/^mock-alerts.*Stops at 22:00/);
+        },
+    );
+
+    test('is not on the login screen', () => {
+        const bandText = renderInBand();
+        act(() => mockSetPhase('teacher-login'));
+        expect(bandText()).toBe('mock-alerts');
     });
 });

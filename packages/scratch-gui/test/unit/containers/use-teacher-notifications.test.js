@@ -1,230 +1,242 @@
 /* eslint-env jest */
 /**
- * お知らせセンター hook (EPIC #1111) — 1 日 1 回取得（コスト削減）、
- * localStorage キャッシュ、開封で既読化、リセット。
+ * ベルのお知らせの画面の状態（#5981）: いつ取りに行くか・一覧と説明の行き来・既読・［キャンセル］のあとの開き直し。
+ * 取得と既読そのものは test/unit/lib/teacher-notifications-store.test.js。
  */
-import { act, renderHook, waitFor } from '@testing-library/react';
-import useTeacherNotifications, {
-    loadDailyNotifications,
-} from '../../../src/containers/use-teacher-notifications.js';
+import { act, renderHook } from '@testing-library/react';
+import useTeacherNotifications from '../../../src/containers/use-teacher-notifications.js';
 import { clearTeacherSession } from '../../../src/lib/classroom-teacher-session.js';
 
-const mockListNotifications = jest.fn();
-const mockMarkNotificationsRead = jest.fn();
+const mockList = jest.fn();
+const mockMarkRead = jest.fn();
+const mockMarkBroadcasts = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: {
-        listNotifications: (...args) => mockListNotifications(...args),
-        markNotificationsRead: (...args) => mockMarkNotificationsRead(...args),
+        listNotifications: (...args) => mockList(...args),
+        markNotificationsRead: (...args) => mockMarkRead(...args),
+        markBroadcasts: (...args) => mockMarkBroadcasts(...args),
     },
 }));
 
-const TEACHER_EMAIL = 'teacher@example.com';
-const TEACHER_ID = 'sub-1';
-const TOKEN = `h.${btoa(JSON.stringify({ sub: TEACHER_ID, email: TEACHER_EMAIL }))}.s`;
-// dev-bypass のトークンは JWT ではなく、だれのものか分からない。
-const OPAQUE_TOKEN = 'tok';
-const STORAGE_KEY = 'smalruby:classroomNotifications';
-const todayStr = () => {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
-
+const TOKEN = `h.${btoa(JSON.stringify({ sub: 'sub-1' }))}.s`;
 const notice = (id, over = {}) => ({
     notificationId: id,
-    type: 'admin_message',
-    title: 'お知らせ',
+    title: id,
     body: '本文',
     link: null,
     readAt: null,
-    createdAt: '2026-07-26T00:00:00.000Z',
+    createdAt: '2027-01-01T00:00:00.000Z',
     ...over,
 });
-
 const handleTeacher401 = jest.fn();
 
-describe('useTeacherNotifications (EPIC #1111 / 日次取得)', () => {
-    beforeEach(() => {
-        window.localStorage.clear();
-        mockListNotifications.mockReset().mockResolvedValue({ notifications: [], unreadCount: 0 });
-        mockMarkNotificationsRead.mockReset().mockResolvedValue({ updated: 0 });
+const open = async (initialProps = {}) => {
+    const hook = renderHook((props) => useTeacherNotifications({ handleTeacher401, idToken: TOKEN, ...props }), {
+        initialProps,
+    });
+    await act(async () => {});
+    return hook;
+};
+const pass = (ms) => jest.setSystemTime(Date.now() + ms);
+
+beforeEach(() => {
+    jest.useFakeTimers();
+    clearTeacherSession();
+    handleTeacher401.mockReset();
+    mockList
+        .mockReset()
+        .mockResolvedValue({ notifications: [notice('n2'), notice('n1')], unreadCount: 2, broadcasts: [] });
+    mockMarkRead.mockReset().mockResolvedValue({ updated: 1 });
+    mockMarkBroadcasts.mockReset().mockResolvedValue({ updated: 1 });
+});
+afterEach(() => jest.useRealTimers());
+
+describe('いつ取りに行くか', () => {
+    test('ログインしていなければ取らない。ログインしただけで取る', async () => {
+        const { rerender, result } = await open({ idToken: null });
+        expect(mockList).not.toHaveBeenCalled();
+        rerender({ idToken: TOKEN });
+        await act(async () => {});
+        expect(mockList).toHaveBeenCalledTimes(1);
+        expect(result.current.unreadCount).toBe(2);
     });
 
-    test('idToken が無ければ取得しない', () => {
-        renderHook(() => useTeacherNotifications({ idToken: null, handleTeacher401 }));
-        expect(mockListNotifications).not.toHaveBeenCalled();
+    test('ベルを開いたときは取る（1 分以内は前の結果）。閉じるために押したときは取らない', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleToggleNotifications());
+        expect(mockList).toHaveBeenCalledTimes(1);
+        pass(61000);
+        await act(async () => result.current.handleToggleNotifications());
+        expect(result.current.isOpen).toBe(false);
+        expect(mockList).toHaveBeenCalledTimes(1);
+        await act(async () => result.current.handleToggleNotifications());
+        expect(mockList).toHaveBeenCalledTimes(2);
     });
 
-    test('その日はじめてのオープンで 1 回だけ取得しキャッシュする', async () => {
-        mockListNotifications.mockResolvedValue({ notifications: [notice('n1')], unreadCount: 1 });
-        const { result } = renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-        await waitFor(() => expect(result.current.unreadCount).toBe(1));
-        expect(mockListNotifications).toHaveBeenCalledTimes(1);
-        const cache = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
-        expect(cache.date).toBe(todayStr());
-        expect(cache.teacherId).toBe(TEACHER_ID);
-        expect(cache.unreadCount).toBe(1);
-        expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain(TEACHER_EMAIL);
+    test('クラス管理をもう一度出したときと、全件のページを開いたときも取る', async () => {
+        const { rerender, result } = await open({ visible: true });
+        pass(61000);
+        rerender({ visible: false });
+        await act(async () => {});
+        expect(mockList).toHaveBeenCalledTimes(1);
+        rerender({ visible: true });
+        await act(async () => {});
+        expect(mockList).toHaveBeenCalledTimes(2);
+        pass(61000);
+        await act(async () => result.current.handleOpenPage());
+        expect(mockList).toHaveBeenCalledTimes(3);
     });
 
-    test('同じ日の再オープンは API を叩かずキャッシュから復元する（コスト削減）', async () => {
-        window.localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-                date: todayStr(),
-                teacherId: TEACHER_ID,
-                notifications: [notice('n1')],
-                unreadCount: 1,
-            }),
-        );
-        const { result } = renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-        await waitFor(() => expect(result.current.unreadCount).toBe(1));
-        expect(mockListNotifications).not.toHaveBeenCalled();
-        expect(result.current.notifications).toHaveLength(1);
+    test('ログイン切れ（401）だけは、ログインし直しにつなぐ', async () => {
+        mockList.mockRejectedValue(Object.assign(new Error('x'), { status: 500 }));
+        const { result } = await open();
+        expect(handleTeacher401).not.toHaveBeenCalled();
+        expect(result.current.failed).toBe(true);
+        mockList.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
+        await act(async () => result.current.handleToggleNotifications());
+        expect(handleTeacher401).toHaveBeenCalledTimes(1);
     });
+});
 
-    test('別日のキャッシュなら取り直す', async () => {
-        window.localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-                date: '2000-01-01',
-                teacherId: TEACHER_ID,
-                notifications: [],
-                unreadCount: 0,
-            }),
-        );
-        mockListNotifications.mockResolvedValue({ notifications: [notice('n1')], unreadCount: 1 });
-        renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-        await waitFor(() => expect(mockListNotifications).toHaveBeenCalledTimes(1));
-    });
-
-    test('だれのものか分からないトークンならキャッシュを使わず毎回取得する（共有PC取り違え防止）', async () => {
-        window.localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({ date: todayStr(), teacherId: null, notifications: [notice('x')], unreadCount: 9 }),
-        );
-        mockListNotifications.mockResolvedValue({ notifications: [notice('n1')], unreadCount: 1 });
-        const { result } = renderHook(() => useTeacherNotifications({ idToken: OPAQUE_TOKEN, handleTeacher401 }));
-        // API 呼び出しは state 反映より先に観測できるので、呼び出し回数ではなく
-        // 反映後の state を待つ（呼び出しで待つと CI で state 反映前に進んで落ちる）。
-        await waitFor(() => expect(result.current.unreadCount).toBe(1));
-        expect(mockListNotifications).toHaveBeenCalledTimes(1);
-        // キャッシュを書かない（ほかの、分からない先生と共有されないように）。前のものも残さない。
-        expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
-    });
-
-    test('ポーリングしない（時間が経っても再取得されない）', async () => {
-        jest.useFakeTimers();
-        try {
-            mockListNotifications.mockResolvedValue({ notifications: [], unreadCount: 0 });
-            renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-            await waitFor(() => expect(mockListNotifications).toHaveBeenCalledTimes(1));
-            await act(async () => {
-                jest.advanceTimersByTime(10 * 60 * 1000);
-            });
-            expect(mockListNotifications).toHaveBeenCalledTimes(1);
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
-    test('開くだけでは既読にしない（自動既読を廃止・レビュー指摘）', async () => {
-        mockListNotifications.mockResolvedValue({ notifications: [notice('n1')], unreadCount: 1 });
-        const { result } = renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-        await waitFor(() => expect(result.current.unreadCount).toBe(1));
-
-        act(() => result.current.handleToggleNotifications());
-        expect(result.current.isOpen).toBe(true);
-        // バッジは残る。API も呼ばない。
+describe('一覧と説明', () => {
+    test('開くだけでは既読にしない。押した 1 件だけ既読になり、説明が開く', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleToggleNotifications());
+        expect(result.current.unreadCount).toBe(2);
+        await act(async () => result.current.handleOpenNotification(result.current.notifications[0]));
+        expect(result.current.opened.notificationId).toBe('n2');
         expect(result.current.unreadCount).toBe(1);
-        expect(mockMarkNotificationsRead).not.toHaveBeenCalled();
+        expect(mockMarkRead).toHaveBeenCalledWith(TOKEN, ['n2']);
+        act(() => result.current.handleBackToList());
+        expect([result.current.isOpen, result.current.opened]).toEqual([true, null]);
     });
 
-    test('handleMarkAllRead でバッジを消し既読を永続化。キャッシュとドットも既読に', async () => {
-        mockListNotifications.mockResolvedValue({ notifications: [notice('n1')], unreadCount: 1 });
-        const { result } = renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-        await waitFor(() => expect(result.current.unreadCount).toBe(1));
-
-        act(() => result.current.handleMarkAllRead());
-        expect(result.current.unreadCount).toBe(0);
-        expect(result.current.notifications[0].readAt).toBeTruthy();
-        expect(mockMarkNotificationsRead).toHaveBeenCalledWith(TOKEN);
-        const cache = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
-        expect(cache.unreadCount).toBe(0);
-        expect(cache.notifications[0].readAt).toBeTruthy();
-
-        // 既読 0 件で再度呼んでも API を再送しない。
-        act(() => result.current.handleMarkAllRead());
-        expect(mockMarkNotificationsRead).toHaveBeenCalledTimes(1);
-    });
-
-    test('取得時 401 はサイレント再認証へ', async () => {
-        const err = new Error('expired');
-        err.status = 401;
-        mockListNotifications.mockRejectedValue(err);
-        const on401 = jest.fn();
-        renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401: on401 }));
-        await waitFor(() => expect(on401).toHaveBeenCalled());
-    });
-
-    test('resetNotifications は in-memory を消すがキャッシュは残す', async () => {
-        mockListNotifications.mockResolvedValue({ notifications: [notice('n1')], unreadCount: 1 });
-        const { result } = renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-        await waitFor(() => expect(result.current.unreadCount).toBe(1));
-        act(() => result.current.resetNotifications());
+    test('読んでいるあいだに取り消されても、開いている本文は消えない', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleToggleNotifications());
+        await act(async () => result.current.handleOpenNotification(result.current.notifications[0]));
+        pass(61000);
+        mockList.mockResolvedValue({ notifications: [], unreadCount: 0, broadcasts: [] });
+        await act(async () => result.current.handleOpenPage());
         expect(result.current.notifications).toEqual([]);
-        expect(result.current.unreadCount).toBe(0);
-        expect(window.localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+        expect(result.current.opened).toMatchObject({ notificationId: 'n2', body: '本文' });
     });
 
-    describe('端末に、前の先生のものを残さない（#5461）', () => {
-        const ofToday = (over) =>
-            window.localStorage.setItem(
-                STORAGE_KEY,
-                JSON.stringify({ date: todayStr(), notifications: [notice('old')], unreadCount: 9, ...over }),
-            );
-        const pending = () => {
-            let answer;
-            mockListNotifications.mockReturnValueOnce(
-                new Promise((resolve) => {
-                    answer = resolve;
-                }),
-            );
-            return (data) => answer(data);
-        };
+    test('ふつうに閉じたら、次は一覧から', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleToggleNotifications());
+        await act(async () => result.current.handleOpenNotification(result.current.notifications[0]));
+        act(() => result.current.handleCloseNotifications());
+        await act(async () => result.current.handleToggleNotifications());
+        expect([result.current.isOpen, result.current.opened]).toEqual([true, null]);
+    });
 
-        test.each([
-            ['メールアドレス入りの前の形', { teacher: TEACHER_EMAIL }],
-            ['別の先生の', { teacherId: 'sub-2' }],
-        ])('%s控えは、返事を待たずに消し、取り直す', async (_name, over) => {
-            ofToday(over);
-            const answer = pending();
-            const loading = loadDailyNotifications(TOKEN);
-            expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
-            answer({ notifications: [notice('n1')], unreadCount: 1 });
-            expect((await loading).unreadCount).toBe(1);
-            expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).teacherId).toBe(TEACHER_ID);
-        });
+    test('確認のために閉じたら、次は同じ説明から（1 回だけ）', async () => {
+        const { result } = await open({ place: 'a' });
+        await act(async () => result.current.handleToggleNotifications());
+        await act(async () => result.current.handleOpenNotification(result.current.notifications[0]));
+        act(() => result.current.handleCloseNotifications({ resume: true }));
+        expect(result.current.isOpen).toBe(false);
+        await act(async () => result.current.handleToggleNotifications());
+        expect(result.current.opened.notificationId).toBe('n2');
+        act(() => result.current.handleCloseNotifications());
+        await act(async () => result.current.handleToggleNotifications());
+        expect(result.current.opened).toBeNull();
+    });
 
-        test('ログアウトの前に頼んだ返事があとから届いても、控えを書かない', async () => {
-            const answer = pending();
-            const loading = loadDailyNotifications(TOKEN);
-            clearTeacherSession();
-            answer({ notifications: [notice('n1')], unreadCount: 1 });
-            await loading;
-            expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
-        });
+    test('確認のために閉じたあと、ほかの画面へ移ったら忘れる', async () => {
+        const { rerender, result } = await open({ place: 'a' });
+        await act(async () => result.current.handleToggleNotifications());
+        await act(async () => result.current.handleOpenNotification(result.current.notifications[0]));
+        act(() => result.current.handleCloseNotifications({ resume: true }));
+        rerender({ place: 'b' });
+        rerender({ place: 'a' });
+        await act(async () => result.current.handleToggleNotifications());
+        expect(result.current.opened).toBeNull();
+    });
 
-        test('［すべて既読にする］のあとにログアウトすると、控えは消え、返事が来ても戻らない', async () => {
-            mockListNotifications.mockResolvedValue({ notifications: [notice('n1')], unreadCount: 1 });
-            const { result } = renderHook(() => useTeacherNotifications({ idToken: TOKEN, handleTeacher401 }));
-            await waitFor(() => expect(result.current.unreadCount).toBe(1));
-            act(() => result.current.handleMarkAllRead());
-            expect(window.localStorage.getItem(STORAGE_KEY)).not.toBeNull();
-            clearTeacherSession();
-            await act(async () => {});
-            expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+    test('すべて既読は、この端末が受け取っている分だけを送る', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleMarkAllRead());
+        expect(result.current.unreadCount).toBe(0);
+        expect(mockMarkRead).toHaveBeenCalledWith(TOKEN, ['n2', 'n1']);
+    });
+});
+
+describe('全件のページ', () => {
+    test('説明から戻ると同じページ。開き直すと最初のページ', async () => {
+        const { result } = await open();
+        act(() => result.current.handlePageChange(1));
+        await act(async () => result.current.handleOpenOnPage(result.current.notifications[1]));
+        expect(result.current.pageOpened.notificationId).toBe('n1');
+        expect(mockMarkRead).toHaveBeenCalledWith(TOKEN, ['n1']);
+        act(() => result.current.handleBackToPage());
+        expect([result.current.page, result.current.pageOpened]).toEqual([1, null]);
+        await act(async () => result.current.handleOpenPage());
+        expect(result.current.page).toBe(0);
+    });
+
+    test('resetNotifications で、開いていたものを忘れる', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleToggleNotifications());
+        await act(async () => result.current.handleOpenNotification(result.current.notifications[0]));
+        await act(async () => result.current.handleOpenOnPage(result.current.notifications[0]));
+        act(() => result.current.resetNotifications());
+        expect(result.current).toMatchObject({ isOpen: false, opened: null, pageOpened: null, page: 0 });
+    });
+});
+
+describe('大事なお知らせの帯から (#5982)', () => {
+    const important = (id) => ({ ...notice(id), category: 'important', startsAt: notice(id).createdAt });
+    beforeEach(() => {
+        mockList.mockResolvedValue({
+            notifications: [],
+            unreadCount: 0,
+            broadcasts: [important('b2'), important('b1')],
         });
+    });
+    const button = document.createElement('button');
+
+    test('［くわしく］は説明を開いて既読にする。閉じた印は付けない', async () => {
+        const { result } = await open();
+        const [first] = result.current.notifications;
+        await act(async () => result.current.handleOpenFromBand(button, first));
+        expect(result.current).toMatchObject({ isOpen: true, unreadCount: 1 });
+        expect(result.current.opened.notificationId).toBe(first.notificationId);
+        expect(result.current.openerRef.current).toBe(button);
+        expect(result.current.notifications[0].dismissedAt).toBeFalsy();
+        expect(mockMarkBroadcasts).toHaveBeenCalledWith(TOKEN, [first.notificationId], { read: true });
+    });
+
+    test('「ほか N 件」は一覧を開き、ベルと同じく取りに行く。開いていても閉じない', async () => {
+        const { result } = await open();
+        pass(61000);
+        await act(async () => result.current.handleOpenFromBand(button));
+        expect([result.current.isOpen, result.current.opened]).toEqual([true, null]);
+        expect(mockList).toHaveBeenCalledTimes(2);
+        await act(async () => result.current.handleOpenFromBand(button));
+        expect(result.current.isOpen).toBe(true);
+        expect(result.current.unreadCount).toBe(2);
+    });
+
+    test('ベルで開くと、帯から開いたことを忘れる', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleOpenFromBand(button));
+        act(() => result.current.handleCloseNotifications());
+        await act(async () => result.current.handleToggleNotifications());
+        expect(result.current.openerRef.current).toBeNull();
+    });
+
+    test('× は 1 件だけを閉じて既読にし、一覧には残す。すべて既読にしても閉じない', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleDismiss('b2'));
+        expect(mockMarkBroadcasts).toHaveBeenCalledWith(TOKEN, ['b2'], { read: true, dismissed: true });
+        await act(async () => result.current.handleMarkAllRead());
+        const states = result.current.notifications.map((n) => [n.notificationId, !!n.readAt, !!n.dismissedAt]);
+        expect(states).toEqual([
+            ['b2', true, true],
+            ['b1', true, false],
+        ]);
     });
 });

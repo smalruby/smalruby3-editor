@@ -51,7 +51,9 @@ module.exports = {
         // Rewrite unknown paths (including the slashless /admin) to the SPA
         // index, which lives under publicPath — GitHub Pages does the
         // trailing-slash redirect in production, the dev server does not.
-        historyApiFallback: {index: '/admin/'}
+        historyApiFallback: {index: '/admin/'},
+        // お知らせの行き先の確かめ（src/lib/guide-page.js）。取り次がないと、上の書きかえで、無いページも 200 になる。
+        proxy: [{context: ['/guide'], target: 'https://smalruby.app', changeOrigin: true}]
     },
     devtool: process.env.NODE_ENV === 'production' ? false : 'cheap-module-source-map'
 };

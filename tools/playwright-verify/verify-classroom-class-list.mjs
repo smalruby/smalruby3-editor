@@ -331,11 +331,12 @@ try {
     state.notifications = [
         { notificationId: 'n1', title: 'おすすめに選ばれました', body: '', createdAt: iso(now), link: { kind: 'shared-mine' } },
     ];
-    // The notifications are read once a day.
+    // The notifications just read are used for a minute.
     await page.evaluate(() => localStorage.clear());
     await openList({ groups: eight, classrooms: withCounts(makeClassrooms(eight)) });
     await page.locator(tid('classroom-notifications-button')).click();
     await page.locator(tid('classroom-notification-item-n1')).click();
+    await page.locator(tid('classroom-notification-go')).click();
     await page.waitForTimeout(500);
     const waiting = { loading: await has('classroom-class-list-loading-whole'), error: await has('classroom-error') };
     await shot('waiting');

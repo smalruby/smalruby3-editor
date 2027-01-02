@@ -1,6 +1,10 @@
 // Smalruby Admin SPA (EPIC #1073) regression:
 // login gate -> devlogin bypass -> section nav -> shared-assignments queue ->
-// classrooms search -> restore tab -> bug-reports list (read-only).
+// classrooms search -> restore tab -> bug-reports list (read-only) ->
+// broadcasts: write -> check -> send -> resend without a reply -> cancel.
+//
+// The broadcasts start in the far future (no teacher on stg sees them) and every
+// one this script sent is canceled at the end. It refuses to run on the prod API.
 //
 // Requires the stg AdminStack + bug-report stack (with ADMIN_GOOGLE_CLIENT_ID
 // audience patch) deployed, and the dev bypass identity dev-admin@example.com
@@ -13,7 +17,7 @@
 //   REUSE_SERVER=1 node verify-admin.mjs
 //
 // Env: HEADLESS / CHANNEL / SLOWMO / KEEP_OPEN / BASE_URL / ADMIN_API /
-// BUG_REPORT_API / REUSE_SERVER
+// BUG_REPORT_API / REUSE_SERVER / ONLY=broadcasts (skip the other sections)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -32,6 +36,9 @@ const DEV_TOKEN = tokenMatch ? tokenMatch[1].trim().replace(/^"|"$/g, '') : null
 if (!DEV_TOKEN) throw new Error('DEV_BYPASS_TOKEN missing in .env');
 
 const ADMIN_API = process.env.ADMIN_API || 'https://stg.admin.api.smalruby.app';
+if (!new URL(ADMIN_API).hostname.startsWith('stg.')) {
+    throw new Error('this script sends broadcasts to every teacher: run it on stg only');
+}
 const BUG_REPORT_API = process.env.BUG_REPORT_API || 'https://stg.bug-report.api.smalruby.app';
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8602';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,22 +112,126 @@ const shot = async (name) => {
     log('screenshot:', p);
 };
 
-let ok = false;
-try {
-    // --- 1. login gate (no token → sign-in screen, no dashboard) ---
-    await page.goto(`${BASE_URL}/admin/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector(tid('admin-login'), { timeout: 30000 });
-    assert(!(await page.$(tid('admin-dashboard'))), 'without a token only the login screen renders');
-    await shot('login');
-
-    // --- 2. devlogin bypass → dashboard ---
-    await page.goto(`${BASE_URL}/admin/?devlogin=${encodeURIComponent(DEV_TOKEN)}`, {
-        waitUntil: 'domcontentloaded',
+// --- broadcasts (#5983) ---
+const BROADCASTS = `${ADMIN_API}/admin/notifications/broadcasts`;
+const RUN = `確認用 ${Date.now()}`;
+const callApi = async (method, url, body) => {
+    const res = await fetch(url, {
+        method,
+        headers: { Authorization: `Bearer ${DEV_TOKEN}`, 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    await page.waitForSelector(tid('admin-dashboard'), { timeout: 30000 });
-    const email = await page.textContent(tid('admin-me-email'));
-    assert(email.includes('dev-admin@example.com'), `dashboard shows the operator email (${email})`);
+    if (!res.ok) throw new Error(`${method} ${url}: ${res.status}`);
+    return res.json();
+};
+const sentByThisRun = async () =>
+    (await callApi('GET', BROADCASTS)).broadcasts.filter((b) => b.title.startsWith(RUN));
+const cancelLeftovers = async () => {
+    for (const b of await sentByThisRun()) {
+        if (b.state === 'scheduled' || b.state === 'active') {
+            await callApi('POST', `${BROADCASTS}/cancel`, { notificationId: b.notificationId });
+        }
+    }
+};
+const focused = () => page.evaluate(() => document.activeElement?.dataset.testid);
 
+const verifyBroadcasts = async () => {
+    // The guide pages are on smalruby.app (not reachable from the container).
+    await page.route('**/guide/**', (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === '/guide/unreachable/') return route.abort();
+        return route.fulfill({ status: pathname === '/guide/first-screen/' ? 200 : 404, body: '' });
+    });
+    // 'lost' = the API gets the request but the reply never comes back.
+    let reply = 'ok';
+    await page.route(BROADCASTS, async (route) => {
+        if (route.request().method() !== 'POST' || reply === 'ok') return route.continue();
+        await callApi('POST', BROADCASTS, route.request().postDataJSON());
+        return route.abort();
+    });
+
+    const fill = async (title, message, guide = '') => {
+        await page.fill(tid('broadcast-title'), title);
+        await page.fill(tid('broadcast-message'), message);
+        await page.fill(tid('broadcast-start'), '2098-01-10');
+        await page.fill(tid('broadcast-end'), '2098-01-11');
+        await page.fill(tid('broadcast-guide'), guide);
+    };
+    const check = async () => {
+        await page.click(tid('broadcast-check'));
+        await page.waitForSelector(tid('broadcast-confirm'));
+    };
+    const send = async (result) => {
+        await check();
+        await page.click(tid('broadcast-send'));
+        await page.waitForSelector(tid(result));
+        return page.textContent(tid(result));
+    };
+
+    await page.click(tid('admin-nav-broadcasts'));
+    await page.waitForSelector(tid('broadcast-list'), { timeout: 20000 });
+
+    for (const [name, reason] of [
+        ['nothing', 'ページがありません'],
+        ['unreachable', '確かめられませんでした'],
+    ]) {
+        await fill(`${RUN} A`, '本文', `/guide/${name}/`);
+        await page.click(tid('broadcast-check'));
+        const error = await page.textContent(tid('broadcast-error-guide'));
+        assert(error.includes(reason), `the guide page "${name}" stops the sending (${error})`);
+        assert(!(await page.$(tid('broadcast-confirm'))), 'no way to send is shown');
+    }
+
+    await fill(`${RUN} A`, '直す前の本文', 'https://smalruby.app/guide/first-screen/');
+    await check();
+    assert((await focused()) === 'broadcast-confirm', 'the focus moves to the confirmation');
+    await shot('broadcast-confirm');
+    await page.click(tid('broadcast-back'));
+    assert((await focused()) === 'broadcast-check', 'the focus comes back to the button');
+
+    reply = 'lost';
+    const unsure = await send('broadcast-send-error');
+    assert(unsure.includes('送れたか分かりません'), 'a lost reply is told as unknown');
+    await page.waitForSelector(`text=${RUN} A`);
+    reply = 'ok';
+    await page.fill(tid('broadcast-message'), '直した本文');
+    const stopped = await send('broadcast-send-error');
+    assert(stopped.includes('もう送ってあります'), 'an edited resend is stopped');
+    let sent = await sentByThisRun();
+    assert(sent.length === 1 && sent[0].body === '直す前の本文', 'one broadcast, as first sent');
+    await shot('broadcast-already-sent');
+
+    await fill(`${RUN} B`, '本文');
+    reply = 'lost';
+    await send('broadcast-send-error');
+    reply = 'ok';
+    await send('broadcast-sent');
+    sent = await sentByThisRun();
+    assert(sent.length === 2, 'the same resend stays one broadcast');
+
+    await fill(`${RUN} C`, '本文');
+    await check();
+    await page.dblclick(tid('broadcast-send'), { noWaitAfter: true }).catch(() => {});
+    await page.waitForSelector(tid('broadcast-sent'));
+    sent = await sentByThisRun();
+    assert(sent.length === 3, 'two presses send one broadcast');
+
+    for (const { notificationId } of sent) {
+        const item = page.locator(tid(`broadcast-row-${notificationId}`));
+        await item.getByText('取り消す', { exact: true }).click();
+        assert((await focused()) === 'broadcast-cancel-confirm', 'the focus moves to the cancel box');
+        await item.locator(tid('broadcast-cancel-yes')).click();
+        await item.getByText('取り消した', { exact: true }).waitFor();
+    }
+    sent = await sentByThisRun();
+    assert(
+        sent.every((b) => b.state === 'canceled'),
+        'every broadcast is canceled on the server',
+    );
+    await shot('broadcast-canceled');
+};
+
+const verifyOtherSections = async () => {
     // --- 3. みんなの課題 (default section): queue or empty state loads ---
     await page.waitForSelector(tid('shared-admin-view'), { timeout: 20000 });
     await page.waitForSelector(
@@ -132,7 +243,7 @@ try {
 
     // --- 4. クラス・課題: list loads, restore tab needs a query ---
     await page.click(tid('admin-nav-classrooms'));
-    await page.waitForSelector(tid('classroom-admin-view'), { timeout: 20000 });
+    await page.click(tid('classroom-admin-tab-live'), { timeout: 20000 });
     await page.waitForSelector(
         `${tid('classroom-admin-list')}, ${tid('classroom-admin-empty')}`,
         { timeout: 20000 },
@@ -174,12 +285,40 @@ try {
         assert(true, 'bug-report list is empty (nothing to open)');
     }
     await shot('bug-reports');
+};
+
+let ok = false;
+try {
+    // --- 1. login gate (no token → sign-in screen, no dashboard) ---
+    await page.goto(`${BASE_URL}/admin/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(tid('admin-login'), { timeout: 30000 });
+    assert(!(await page.$(tid('admin-dashboard'))), 'without a token only the login screen renders');
+    await shot('login');
+
+    // --- 2. devlogin bypass → dashboard ---
+    await page.goto(`${BASE_URL}/admin/?devlogin=${encodeURIComponent(DEV_TOKEN)}`, {
+        waitUntil: 'domcontentloaded',
+    });
+    await page.waitForSelector(tid('admin-dashboard'), { timeout: 30000 });
+    await page.click(tid('admin-avatar-button'));
+    const email = await page.textContent(tid('admin-avatar-email'), { timeout: 5000 });
+    await page.keyboard.press('Escape');
+    assert(email.includes('dev-admin@example.com'), `dashboard shows the operator email (${email})`);
+
+    if (process.env.ONLY !== 'broadcasts') await verifyOtherSections();
+
+    // --- 6. お知らせを送る ---
+    await verifyBroadcasts();
 
     ok = true;
 } catch (e) {
     log('ERROR:', e.message);
     await shot('failure').catch(() => {});
 } finally {
+    await cancelLeftovers().catch((e) => {
+        ok = false;
+        log('ERROR: cancel the broadcasts by hand:', RUN, e.message);
+    });
     log(ok ? 'PASS' : 'FAIL');
     if (process.env.KEEP_OPEN === '1') {
         log('KEEP_OPEN=1 — leaving browser open. Ctrl+C to exit.');

@@ -349,6 +349,7 @@ src/containers/*
 !src/containers/use-standard-source.js
 !src/containers/use-class-work.js
 !src/containers/use-teacher-notifications.js
+!src/containers/use-notification-target.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
 !src/containers/google-drive-loader-hoc.jsx
@@ -490,6 +491,9 @@ src/lib/*
 !src/lib/classroom-retention.js
 !src/lib/classroom-stream.js
 !src/lib/classroom-teacher-session.js
+!src/lib/share-suggestion-group.js
+!src/lib/teacher-notifications.js
+!src/lib/teacher-notifications-store.js
 !src/lib/microsoft-verified-email.js
 !src/lib/classroom-teacher-escape.js
 !src/lib/classroom-escape-layers.js
@@ -819,6 +823,7 @@ test/unit/*
 !test/unit/seo-pages.test.js
 !test/unit/mesh-self-sensor-page.test.js
 !test/unit/editor-head.test.js
+!test/unit/admin-broadcast-preview-labels.test.js
 
 # Level 3: test/unit/components/*
 test/unit/components/*
@@ -928,6 +933,7 @@ test/unit/components/*
 !test/unit/components/student-peer-view-button.test.jsx
 !test/unit/components/classroom-status-icon.test.jsx
 !test/unit/components/teacher-notifications.test.jsx
+!test/unit/components/teacher-important-band.test.jsx
 !test/unit/components/teacher-avatar-menu.test.jsx
 !test/unit/components/google-sign-in-slot.test.jsx
 !test/unit/components/sign-in-button.test.jsx
@@ -1105,7 +1111,7 @@ test/unit/containers/*
 !test/unit/components/teacher-projection-view-mesh.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
-!test/unit/containers/use-teacher-classroom-notification-link.test.js
+!test/unit/containers/use-teacher-classroom-notification-target.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js
 !test/unit/containers/use-teacher-evaluation-stale-runs.test.js
@@ -1204,6 +1210,8 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-menu-submit.test.js
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
+!test/unit/lib/teacher-notifications.test.js
+!test/unit/lib/teacher-notifications-store.test.js
 !test/unit/lib/classroom-teacher-words.test.js
 !test/unit/lib/microsoft-verified-email.test.js
 !test/unit/lib/microsoft-auth-clear.test.js

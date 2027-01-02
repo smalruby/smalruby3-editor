@@ -16,6 +16,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
             'listKickRequests',
             'listNotifications',
             'listSharedAssignments',
+            'markNotificationsRead',
             'migrateGroups',
         ].map((name) => [name, jest.fn()]),
     ),
@@ -53,8 +54,13 @@ const render = async (phase = 'teacher-class-list') => {
     return { result: hook.result, props, rerender };
 };
 
-const pressMine = (result) =>
-    act(async () => result.current.notificationsCenter.handleOpenLink({ kind: 'shared-mine' }));
+// お知らせの説明を開いて、青いボタン［自分の投稿を開く］を押す。
+const pressMine = async (result) => {
+    const mine = { notificationId: 'mine', title: 't', link: { kind: 'shared-mine' } };
+    await act(async () => result.current.notificationsCenter.handleToggleNotifications());
+    await act(async () => result.current.notificationsCenter.handleOpenNotification(mine));
+    await act(async () => result.current.notificationsCenter.handleGo(mine, 'panel'));
+};
 
 beforeEach(() => {
     window.localStorage.clear();
@@ -119,7 +125,11 @@ describe('useTeacherClassroom — a notification that needs the classes (#5483)'
 
     test.each([
         ['went to another screen', (result) => result.current.handleShowGoogleCourses()],
-        ['pressed another notification', (result) => result.current.notificationsCenter.handleOpenLink(null)],
+        [
+            'opened another notification',
+            (result) =>
+                result.current.notificationsCenter.handleOpenNotification({ notificationId: 'x', title: 't' }),
+        ],
         ['opened every notification', (result) => result.current.notificationsCenter.handleShowAll()],
         ['logged out', (result) => result.current.handleTeacherLogout()],
     ])('does not jump when the teacher %s meanwhile', async (_name, leave) => {

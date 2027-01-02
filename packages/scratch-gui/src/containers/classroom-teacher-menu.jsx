@@ -1,14 +1,18 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import ClassroomTeacherMenuComponent from '../components/classroom-teacher-menu/classroom-teacher-menu.jsx';
 import {
     clearTeacherSession,
     decideTeacherRestore,
     loadTeacherSession,
-    teacherLoginsEnded,
     teacherMenuItems,
 } from '../lib/classroom-teacher-session.js';
+import {
+    getTeacherNotifications,
+    refreshTeacherNotifications,
+    subscribeTeacherNotifications,
+} from '../lib/teacher-notifications-store.js';
 import { getUrlParams } from '../lib/url-params.js';
 import {
     clearTeacherSelection,
@@ -19,7 +23,6 @@ import {
     requestTeacherNavigation,
     setTeacherLastSelection,
     setTeacherLoggedIn,
-    setTeacherUnreadCount,
     teacherLoggedOut,
 } from '../reducers/classroom.js';
 import {
@@ -28,7 +31,6 @@ import {
     restoreTeacherLogin,
     setCachedTeacherIdToken,
 } from './use-teacher-auth.js';
-import { loadDailyNotifications } from './use-teacher-notifications.js';
 
 /**
  * Teacher "クラス管理" menu for the menu bar (#1199).
@@ -48,7 +50,8 @@ import { loadDailyNotifications } from './use-teacher-notifications.js';
 const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place }) => {
     const dispatch = useDispatch();
     const loggedIn = useSelector((state) => state.scratchGui.classroom.teacherLoggedIn);
-    const unreadCount = useSelector((state) => state.scratchGui.classroom.teacherUnreadCount);
+    // The same notifications as the bell of class management: read there, the badge here goes too.
+    const { unreadCount } = useSyncExternalStore(subscribeTeacherNotifications, getTeacherNotifications);
     const lastSelection = useSelector((state) => state.scratchGui.classroom.teacherLastSelection);
     const kickRequestCount = useSelector((state) => (state.scratchGui.classroom.teacherKickRequests || []).length);
     const hasUnsavedWork = useSelector((state) => !!state.scratchGui.classroom.teacherHasUnsavedWork);
@@ -87,13 +90,8 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
                 return;
             }
             dispatch(setTeacherLoggedIn(true));
-            const ended = teacherLoginsEnded();
-            try {
-                const { unreadCount: unread } = await loadDailyNotifications(token);
-                if (!cancelled && ended === teacherLoginsEnded()) dispatch(setTeacherUnreadCount(unread));
-            } catch {
-                // The badge is a hint only; the modal fetches again when opened.
-            }
+            // The badge is a hint only: a failure is left to class management, which reads again when opened.
+            refreshTeacherNotifications(token);
         })();
         return () => {
             cancelled = true;

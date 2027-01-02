@@ -7,6 +7,7 @@ import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherMenu from '../../../src/containers/classroom-teacher-menu.jsx';
 import { clearTeacherSession } from '../../../src/lib/classroom-teacher-session.js';
+import { markNotificationsAsRead } from '../../../src/lib/teacher-notifications-store.js';
 import classroomReducer, {
     closeTeacherModal,
     openTeacherModal,
@@ -27,10 +28,21 @@ jest.mock('../../../src/containers/use-teacher-auth.js', () => ({
     logoutCachedTeacher: () => mockLogout(),
 }));
 
-const mockLoadDaily = jest.fn();
-jest.mock('../../../src/containers/use-teacher-notifications.js', () => ({
-    loadDailyNotifications: (...args) => mockLoadDaily(...args),
+const mockList = jest.fn();
+jest.mock('../../../src/lib/classroom-api.js', () => ({
+    __esModule: true,
+    default: {
+        listNotifications: (...args) => mockList(...args),
+        markNotificationsRead: jest.fn(() => Promise.resolve({})),
+    },
 }));
+const unread = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+        notificationId: `n${i}`,
+        title: 't',
+        readAt: null,
+        createdAt: '2027-01-01T00:00:00.000Z',
+    }));
 
 let mockUrlParams = {};
 jest.mock('../../../src/lib/url-params.js', () => ({
@@ -58,7 +70,8 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         mockUrlParams = {};
         mockRestore.mockReset();
         mockLogout.mockReset();
-        mockLoadDaily.mockReset().mockResolvedValue({ notifications: [], unreadCount: 0 });
+        clearTeacherSession();
+        mockList.mockReset().mockResolvedValue({ notifications: [], unreadCount: 0, broadcasts: [] });
     });
 
     test('renders nothing and restores nothing without a persisted login', async () => {
@@ -89,12 +102,23 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
     test('restores a persisted login silently and shows the menu', async () => {
         window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'microsoft' }));
         mockRestore.mockResolvedValue('restored-token');
-        mockLoadDaily.mockResolvedValue({ notifications: [], unreadCount: 2 });
-        const store = renderMenu();
+        mockList.mockResolvedValue({ notifications: unread(2), unreadCount: 2, broadcasts: [] });
+        renderMenu();
         await waitFor(() => expect(screen.getByTestId('classroom-teacher-menu-button')).toBeInTheDocument());
         expect(mockRestore).toHaveBeenCalledWith('microsoft');
-        await waitFor(() => expect(store.getState().scratchGui.classroom.teacherUnreadCount).toBe(2));
-        expect(screen.getByTestId('classroom-teacher-menu-badge')).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByTestId('classroom-teacher-menu-badge')).toBeInTheDocument());
+    });
+
+    test('the badge comes from the same notifications as the bell: read there, it goes here (#5981)', async () => {
+        mockCachedToken = null;
+        window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'google' }));
+        mockRestore.mockResolvedValue('restored-token');
+        mockList.mockResolvedValue({ notifications: unread(1), unreadCount: 1, broadcasts: [] });
+        renderMenu();
+        await waitFor(() => expect(screen.getByTestId('classroom-teacher-menu-badge')).toBeInTheDocument());
+        act(() => markNotificationsAsRead('restored-token', ['n0']));
+        expect(screen.queryByTestId('classroom-teacher-menu-badge')).not.toBeInTheDocument();
+        expect(mockList).toHaveBeenCalledTimes(1);
     });
 
     test('stays logged out when silent re-auth fails (no error shown)', async () => {
@@ -123,7 +147,7 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         await waitFor(() => expect(screen.getByTestId('classroom-teacher-menu-button')).toBeInTheDocument());
         expect(mockRestore).not.toHaveBeenCalled();
         expect(mockCachedToken).toBe('dev-secret');
-        expect(mockLoadDaily).toHaveBeenCalledWith('dev-secret');
+        expect(mockList).toHaveBeenCalledWith('dev-secret');
     });
 
     test('an answer that comes after the logout does not show its unread count to the next teacher (#5461)', async () => {
@@ -131,17 +155,21 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         mockRestore.mockResolvedValue('restored-token');
         mockLogout.mockImplementation(() => clearTeacherSession());
         let answer;
-        mockLoadDaily.mockReturnValue(
+        mockList.mockReturnValue(
             new Promise((resolve) => {
                 answer = resolve;
             }),
         );
         const store = renderMenu();
-        await waitFor(() => expect(mockLoadDaily).toHaveBeenCalled());
+        await waitFor(() => expect(mockList).toHaveBeenCalled());
         fireEvent.click(screen.getByTestId('classroom-teacher-menu-button'));
         fireEvent.click(screen.getByTestId('classroom-teacher-menu-logout'));
-        await act(async () => answer({ notifications: [], unreadCount: 3 }));
-        expect(store.getState().scratchGui.classroom.teacherUnreadCount).toBe(0);
+        await act(async () => answer({ notifications: unread(3), unreadCount: 3, broadcasts: [] }));
+        act(() => {
+            store.dispatch(setTeacherLoggedIn(true));
+        });
+        expect(screen.getByTestId('classroom-teacher-menu-button')).toBeInTheDocument();
+        expect(screen.queryByTestId('classroom-teacher-menu-badge')).not.toBeInTheDocument();
     });
 
     test('menu items request a jump in the teacher modal', async () => {

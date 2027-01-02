@@ -623,9 +623,10 @@ class ClassroomAPI {
 
     /**
      * お知らせ (notification center #1111): list the teacher's notices,
-     * newest first, with the server-computed unread count.
+     * newest first, and the notices to every teacher. `null` for a part the
+     * server could not read.
      * @param {string} idToken - Teacher ID token
-     * @returns {Promise<object>} {notifications, unreadCount}
+     * @returns {Promise<object>} {notifications, unreadCount, broadcasts}
      */
     async listNotifications(idToken) {
         return this._request('GET', '/notifications', null, idToken);
@@ -633,7 +634,7 @@ class ClassroomAPI {
 
     /**
      * Mark notices as read. Omit notificationIds to mark everything
-     * currently unread (used when the notification panel opens).
+     * currently unread.
      * @param {string} idToken - Teacher ID token
      * @param {Array<string>} [notificationIds] - specific ids (optional)
      * @returns {Promise<object>} {updated}
@@ -641,6 +642,18 @@ class ClassroomAPI {
     async markNotificationsRead(idToken, notificationIds) {
         const body = notificationIds ? { notificationIds } : {};
         return this._request('POST', '/notifications/mark-read', body, idToken);
+    }
+
+    /**
+     * Mark notices to every teacher as read and / or closed (the ✕ of the band), for this teacher.
+     * The server skips the ones taken back or ended.
+     * @param {string} idToken - Teacher ID token
+     * @param {Array<string>} notificationIds - 1 to 50 ids
+     * @param {object} marks - `{read: true}`, `{dismissed: true}` or both
+     * @returns {Promise<object>} {updated}
+     */
+    async markBroadcasts(idToken, notificationIds, marks) {
+        return this._request('POST', '/notifications/broadcasts/mark', { notificationIds, ...marks }, idToken);
     }
 
     /**

@@ -674,7 +674,7 @@ erDiagram
 
 - **単一ライター**: お知らせの本体を書くのは admin スタック（`POST /admin/notifications` など。名前規約で import し、書く権限と、全員へのお知らせを読む権限だけを持つ）のみ。classroom API は一覧と、既読・閉じた印だけを提供するので、エディタ側からお知らせを偽造できない
 - 宛先の `teacherSub` は admin SPA に出さず、admin API が classroomId から解決する
-- 行き先（`link`）は、admin API が決めた種類だけを通す（`infra/smalruby-admin/lambda/notification-lib.ts` の `normalizeLink`）。エディタは未知の `kind` を無視する（前方互換）。いまエディタが開くのは `classroom` と `shared-mine` だけで、`guide` はまだ開かない
+- 行き先（`link`）は、admin API が決めた種類だけを通す（`infra/smalruby-admin/lambda/notification-lib.ts` の `normalizeLink`）。エディタは未知の `kind` を無視する（前方互換）。`guide` は新しいタブで開く
 
   | `kind` | ほかの項目 | 開くもの | 全員へのお知らせ |
   |---|---|---|---|
@@ -748,10 +748,10 @@ erDiagram
 | admin `putNotification` | — | — | 書く（持ち主と共同の先生） |
 | admin `handleSendBroadcast` / `handleCancelBroadcast` | 書く | — | — |
 | admin `handleListBroadcasts` | 読む（終わった・取り消したものも） | — | — |
-| GUI `use-teacher-notifications.js` | — | — | API から読み、その日の分を localStorage に置く |
+| GUI `lib/teacher-notifications-store.js` | API から読む | API で付ける（先に画面へ付け、送れなければ送り直す） | API から読み、API で既読を付ける。本体・印とも localStorage に控えを置く |
 
 - **受信箱に混ぜない理由**: 受信箱の Query は件数の上限つきで新しい順に読む。印や全員へのお知らせを同じパーティションに置くと、個別のお知らせが押し出される。
-- **いまのエディタ**: まだ `broadcasts` を読まない（全員へのお知らせは画面に出ない）
+- **エディタ**: ベルの「大事なお知らせ」「新しいこと」に出す（決まりは [お知らせセンター](../classroom-notification-center/README.md#決まり)）。未読の数は `unreadCount` を使わず、`broadcasts` と合わせて数える
 - **古い画面**: `broadcasts` を読まない画面のために、`notifications` と `unreadCount` の意味は変えない。`POST /notifications/mark-read`（すべて既読）も、全員へのお知らせには印を付けない。
 - **先生は本体を書けない**: 印のキーはサーバーが先生の sub から作る。`UpdateItem` は行が無いと作るので、`broadcast#all` への `UpdateItem` は IAM でも Deny する。
 - **印が消えるとき**: `ttl` で消える。取り消したお知らせの印は残るが、本体を返さないので見えない。`readAt`・`dismissedAt` は最初の日時を残し、外す API は無い。
@@ -766,7 +766,7 @@ erDiagram
 - GUI 全体で 1 つだけ動かす（モーダルの外）。タブが非表示の間は止め、表示に戻ったとき・ログインしたときはすぐに 1 回問い合わせる。
 - エラーが続くと間隔を倍々に伸ばす（上限 5 分）。有効な課題が 1 件も無い（`activeAssignmentCount: 0`）間は 6 倍（60 秒）に落とす。
 - サーバーは先生に見える課題のうち、有効（active）で**直近に触れた 50 件まで**（更新・作成・授業日の新しい順。まだ来ていない授業日は数えない。学期の分をまとめて用意しても、今日の課題が外れないように）を対象に、課題ごとに `ClassroomKickRequests` をキー Query する（Scan しない・インデックス追加なし）。期限（TTL）切れの行は除外する。
-- お知らせ（🔔、1 日 1 回取得・admin が書く）とは**別の流れ**。退室依頼は数秒で処理されるべきものなので日次キャッシュに載せない。
+- お知らせ（🔔、画面を開いたときに取得・admin が書く）とは**別の流れ**。退室依頼は数秒で処理されるべきものなので、1 分のあいだ前の結果を使うお知らせには載せない。
 
 ### ClassroomSubmissions テーブル
 

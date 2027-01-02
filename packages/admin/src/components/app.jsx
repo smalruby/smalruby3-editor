@@ -6,6 +6,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {fetchMe, setIdToken} from '../lib/admin-api.js';
 import {getDevLoginToken, initGoogleSignIn} from '../lib/google-auth.js';
 import AvatarMenu from './avatar-menu.jsx';
+import BroadcastsView from './broadcasts-view.jsx';
 import BugReportsView from './bug-reports-view.jsx';
 import ClassroomsView from './classrooms-view.jsx';
 import SharedAssignmentsView from './shared-assignments-view.jsx';
@@ -14,7 +15,8 @@ import './app.css';
 const SECTIONS = [
     {key: 'shared', label: 'みんなの課題'},
     {key: 'classrooms', label: 'クラス・課題'},
-    {key: 'bug-reports', label: 'バグ報告'}
+    {key: 'bug-reports', label: 'バグ報告'},
+    {key: 'broadcasts', label: 'お知らせを送る'}
 ];
 
 // The current section lives in the URL hash (#/classrooms) so a full reload
@@ -121,6 +123,7 @@ const App = () => {
                     {section === 'shared' && <SharedAssignmentsView />}
                     {section === 'classrooms' && <ClassroomsView />}
                     {section === 'bug-reports' && <BugReportsView stage={me.stage} />}
+                    {section === 'broadcasts' && <BroadcastsView />}
                 </main>
                 {sessionExpired && (
                     <div

@@ -18,6 +18,7 @@ import {
     leaveFocus,
     rememberFocus,
 } from '../../lib/classroom-teacher-escape.js';
+import { pickShareSuggestionGroup } from '../../lib/share-suggestion-group.js';
 import useMediaQuery from '../../lib/use-media-query.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
 import classroomStyles from '../classroom-modal/classroom-modal.css';
@@ -66,11 +67,13 @@ const messages = { title: breadcrumbMessages.top };
 // Below this width the class tabs do not fit in the header: they are a row above the screen (#5832).
 const NARROW_TABS_QUERY = '(max-width: 1023px)';
 
-// Buttons that move to another screen and are gone there (the focus goes to main).
+// Buttons that are gone once pressed: they move to another screen, or close the last important notice (the focus
+// goes to main).
 const MOVE_TEST_IDS = [
     'classroom-breadcrumb-assignment-detail',
     'classroom-board-class-settings',
     'classroom-close-row-discard',
+    'classroom-important-band-close',
 ];
 
 const PHASES_OUTSIDE_CLASS = [
@@ -95,20 +98,6 @@ const classScreenOf = ({ evaluation, phase, selectedClassroom }) => {
     if (phase === 'teacher-post-assignment') return 'assignment';
     return phase === 'teacher-class-detail' && selectedClassroom ? 'assignment' : 'board';
 };
-
-/**
- * 共有ステップ (#1106 バナー CTA) を載せるボードのグループを選ぶ。
- * 優先順: この課題の所属グループ → 現在選択中 → 先頭のアクティブグループ。
- * @param {object} selectedClassroom - 対象の課題 (classroom summary)
- * @param {object|null} selectedGroup - 現在選択中のグループ
- * @param {Array<object>} groups - 先生の全グループ
- * @returns {object|null} 選ばれたグループ (無ければ null)
- */
-export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, groups) =>
-    (groups || []).find((g) => g.groupId === selectedClassroom?.groupId) ||
-    selectedGroup ||
-    (groups || []).find((g) => g.status !== 'archived') ||
-    null;
 
 const ClassroomTeacherModal = ({
     band = null,
@@ -503,6 +492,28 @@ const ClassroomTeacherModal = ({
         }, 0);
     }, []);
 
+    // The blue button of a notification: once it has moved, the button is gone with its panel or page. Put the
+    // focus on the new screen, unless that screen (or the question before leaving) took it.
+    const goToNotificationTarget = useCallback(
+        async (notification, where) => {
+            await notificationsCenter.handleGo(notification, where);
+            setTimeout(() => {
+                if (document.activeElement === document.body && mainRef.current) {
+                    mainRef.current.focus({ preventScroll: true });
+                }
+            }, 0);
+        },
+        [notificationsCenter],
+    );
+    const handleGoFromPanel = useCallback(
+        (notification) => goToNotificationTarget(notification, 'panel'),
+        [goToNotificationTarget],
+    );
+    const handleGoFromPage = useCallback(
+        (notification) => goToNotificationTarget(notification, 'page'),
+        [goToNotificationTarget],
+    );
+
     // Hiding class management (#3220) remembers where the focus
     // was; showing it again from the teacher menu's「クラス管理に戻る」puts the focus
     // back there, or on the screen (main) when that element is gone (a dialog that
@@ -592,9 +603,19 @@ const ClassroomTeacherModal = ({
                         ]}
                     />
                     <TeacherNotificationsList
+                        disabled={!!classWork.running}
+                        failed={notificationsCenter.failed}
+                        going={notificationsCenter.going}
+                        loading={notificationsCenter.loading}
                         notifications={notificationsCenter.notifications}
+                        opened={notificationsCenter.pageOpened}
+                        page={notificationsCenter.page}
+                        target={notificationsCenter.pageTarget}
                         onBack={onShowClassList}
-                        onOpenLink={notificationsCenter.handleOpenLink}
+                        onBackToList={notificationsCenter.handleBackToPage}
+                        onGo={handleGoFromPage}
+                        onOpenNotification={notificationsCenter.handleOpenOnPage}
+                        onPageChange={notificationsCenter.handlePageChange}
                     />
                 </div>
             );
@@ -976,12 +997,20 @@ const ClassroomTeacherModal = ({
                         {phase !== 'teacher-login' && notificationsCenter && (
                             <TeacherNotifications
                                 disabled={!!classWork.running}
+                                failed={notificationsCenter.failed}
+                                going={notificationsCenter.going}
                                 isOpen={notificationsCenter.isOpen}
+                                loading={notificationsCenter.loading}
                                 notifications={notificationsCenter.notifications}
+                                opened={notificationsCenter.opened}
+                                openerRef={notificationsCenter.openerRef}
+                                target={notificationsCenter.target}
                                 unreadCount={notificationsCenter.unreadCount}
+                                onBackToList={notificationsCenter.handleBackToList}
                                 onClose={notificationsCenter.handleCloseNotifications}
+                                onGo={handleGoFromPanel}
                                 onMarkAllRead={notificationsCenter.handleMarkAllRead}
-                                onOpenLink={notificationsCenter.handleOpenLink}
+                                onOpenNotification={notificationsCenter.handleOpenNotification}
                                 onShowAll={notificationsCenter.handleShowAll}
                                 onToggle={notificationsCenter.handleToggleNotifications}
                             />

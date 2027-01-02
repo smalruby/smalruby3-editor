@@ -4320,6 +4320,7 @@ $seat-tile-min: 36px;
     width: 100%;
     min-width: 0;
     max-width: 100%;
+    scroll-padding-bottom: var(--important-band-frame, auto);
 }
 
 .teacher-view.evaluation-screen > * {
@@ -4328,6 +4329,7 @@ $seat-tile-min: 36px;
 
 .teacher-view.evaluation-screen > .eval-workspace {
     flex: 1 1 auto;
+    min-height: var(--important-band-frame, 0);
 }
 
 /* 採点簿の表（左）と選んだ席の詳細（右・#1962）。高さは残り全部で、表の枠と右の列がそれぞれ
@@ -5775,11 +5777,12 @@ $seat-tile-min: 36px;
 /* クラスの画面は高さいっぱいの縦並び。件数で長さが変わる課題の一覧だけが
    枠の中でスクロールし、タブと［＋ 作成 ▾］は常に見える（R6 の例外・#1301）。
    作成・再利用などのサブ画面が長いときは画面ごとスクロールする。 */
+/* --important-band-*: 低い画面で大事なお知らせの帯が出ているあいだだけ、値が入る（teacher-notifications.css・#5982）。 */
 .board-screen {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    height: 100%;
+    height: calc(100% + var(--important-band-room, 0px));
     padding: $teacher-screen-padding-top 2rem 1.25rem;
     overflow-y: auto;
 }
@@ -5794,7 +5797,7 @@ $seat-tile-min: 36px;
    scrolls by it. Otherwise its list is squeezed under its buttons (#5832). */
 @media (max-height: 500px) {
     .board-screen-under-tabs {
-        height: calc(100% + 3.4375rem);
+        height: calc(100% + 3.4375rem + var(--important-band-room, 0px));
     }
 }
 
@@ -8379,6 +8382,8 @@ $seat-tile-min: 36px;
 /* 採点簿は表の枠の中だけでスクロールする（40 人 × 課題・R6）。 */
 .teacher-view.evaluation-screen > .gradebook-area {
     flex: 1 1 auto;
+    /* 表の下の凡例のぶん、採点の枠より高くする。 */
+    min-height: calc(var(--important-band-frame, 0px) * 4 / 3);
 }
 
 .gradebook-area {
@@ -8842,6 +8847,11 @@ $seat-tile-min: 36px;
         margin-bottom: -0.75rem;
         padding-bottom: 0.75rem;
         background-color: $color-surface;
+    }
+
+    /* 離れる確認のあいだは、開いたままのお知らせのパネル（ヘッダーの --modal-header-layer）より上にする（#5981） */
+    .teacher-view.evaluation-screen.evaluation-leaving > .eval-workspace ~ .button-row {
+        z-index: 5;
     }
 
     .eval-pane > * {

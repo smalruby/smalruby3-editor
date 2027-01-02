@@ -87,7 +87,13 @@ describe('useTeacherClassroom — another teacher logs in', () => {
 
     test.each([
         ['logs out', (r) => r.handleTeacherLogout()],
-        ['is followed by another one after the login expired', (r) => r.forgetTeacher()],
+        [
+            'is followed by another one after the login expired',
+            (r) => {
+                r.setIdToken(A);
+                r.forgetTeacher();
+            },
+        ],
     ])('everything B had on the screen is forgotten when B %s', async (_name, leave) => {
         classroomAPI.listClassrooms.mockResolvedValue({
             classrooms: [ofB, { classroomId: 'b2', status: 'archived' }],
