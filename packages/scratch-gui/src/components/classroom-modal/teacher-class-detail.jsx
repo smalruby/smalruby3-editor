@@ -31,6 +31,7 @@ import { seatChallengeDetails } from '../../lib/classroom-lesson-summary.js';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { standardTeacherFiles } from '../../lib/classroom-standard-assignments.js';
+import { TODAY_POST, isPostedToGoogle } from '../../lib/classroom-today-post.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 import Spinner from '../spinner/spinner.jsx';
@@ -231,10 +232,10 @@ const TeacherClassDetail = ({
     const handleDescUseFile = descEditor.onUseFile;
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const deleteConfirmRef = useRef(null);
-    // The［⛶ 映す］screen (#1961): drawn over the page while this detail stays
+    // The projector screen (#1961): drawn over the page while this detail stays
     // mounted, so the members refresh keeps changing its seats. `projection` is
     // where it was opened from, which is where closing goes back to: 'detail'
-    // (［⛶ 映す］/［⛶ 全画面］here) or 'stream' (the stream's［⛶ 全画面で映す］opens the
+    // (［⛶ 全画面で映す］here) or 'stream' (the stream's［⛶ 全画面で映す］opens the
     // detail with detailEntry.project, used once — see the entry effect).
     const [projection, setProjection] = useState(null); // null | 'detail' | 'stream'
     // The button that opened it here, to give the focus back on close.
@@ -375,10 +376,13 @@ const TeacherClassDetail = ({
     // Only meaningful where the share button itself is: a class linked to a GC
     // course whose assignment has not been posted yet. Once posted the button
     // becomes an "open it" link, and telling the teacher to ask someone to
-    // share what is already shared would just confuse them.
+    // share what is already shared would just confuse them. While the answer to
+    // posting it as today's assignment is awaited, it is not "not posted" either.
+    const postEntry = today.posts[selectedClassroom.classroomId];
     const gcShareAvailable = Boolean(
         (selectedClassroom.googleClassroomCourseId || (group && group.googleClassroomCourseId)) &&
-        !selectedClassroom.googleClassroomAlternateLink,
+        !isPostedToGoogle(selectedClassroom) &&
+        !(postEntry && postEntry.status === TODAY_POST.POSTING),
     );
     const gcVerdict = googleShareVerdict(googleCourseAccess, group);
     const gcShareBlocked = gcShareAvailable && isGoogleShareBlocked(googleCourseAccess, group);

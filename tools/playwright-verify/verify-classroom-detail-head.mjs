@@ -213,6 +213,11 @@ try {
             await page.locator(tid('classroom-detail-assignment-name')).focus();
             await page.waitForTimeout(200);
             await check(`${locale} ${width} 長い名前を直している`, wide);
+            const note = await page.evaluate(() => {
+                const at = (id) => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+                return { bottom: at('classroom-detail-assignment-name-save-hint').bottom, top: at('classroom-detail-notices').top };
+            });
+            record(`${locale} ${width} 課題名の下の注記が、下の段に重ならない`, note.bottom <= note.top + 0.5, JSON.stringify(note));
             await shot(`${locale}-${width}-long-editing`);
             await page.keyboard.press('Escape');
             await page.click(tid('classroom-tab-description'), { timeout: 5000 });

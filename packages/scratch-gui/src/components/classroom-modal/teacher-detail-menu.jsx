@@ -33,10 +33,18 @@ const messages = defineMessages({
         description: 'Confirmation after copying invite link',
         id: 'gui.classroom.codeDisplay.copied',
     },
+    copyFailed: {
+        defaultMessage: "Couldn't copy",
+        description: '⋮ menu of the assignment detail: the invite link or the join code could not be copied',
+        id: 'gui.classroom.codeDisplay.copyFailed',
+    },
 });
 
+const RESULT_MESSAGES = { copied: messages.copied, failed: messages.copyFailed };
+
 /**
- * コピーの項目。押しても ⋮ を閉じず、その場で「コピーしました」と出す（閉じると、できたか分からない）。
+ * コピーの項目。押しても ⋮ を閉じず、その場で「コピーしました」か「コピーできませんでした」と出す
+ * （閉じると、できたか分からない）。
  * @param {object} props - props
  * @param {object} props.message - 項目の文言
  * @param {Function} props.onCopy - コピーする。できなかったら false を返す（Promise でもよい）
@@ -44,7 +52,7 @@ const messages = defineMessages({
  * @returns {React.ReactElement} 項目
  */
 const CopyItem = ({ message, onCopy, testId }) => {
-    const [copied, setCopied] = useState(false);
+    const [result, setResult] = useState(null); // null | 'copied' | 'failed'
     const timerRef = useRef(null);
     const mountedRef = useRef(true);
     useEffect(() => {
@@ -55,12 +63,11 @@ const CopyItem = ({ message, onCopy, testId }) => {
         };
     }, []);
     const handleClick = useCallback(async () => {
-        const result = onCopy();
-        if (result && typeof result.then === 'function' ? (await result) === false : result === false) return;
+        const ok = (await onCopy()) !== false;
         if (!mountedRef.current) return;
-        setCopied(true);
+        setResult(ok ? 'copied' : 'failed');
         clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => setCopied(false), COPIED_SHOWN_MS);
+        timerRef.current = setTimeout(() => setResult(null), COPIED_SHOWN_MS);
     }, [onCopy]);
     return (
         <button
@@ -71,8 +78,8 @@ const CopyItem = ({ message, onCopy, testId }) => {
             onClick={handleClick}
         >
             <span aria-live="polite">
-                {copied ? '✓ ' : ''}
-                <FormattedMessage {...(copied ? messages.copied : message)} />
+                {result === 'copied' ? '✓ ' : ''}
+                <FormattedMessage {...(RESULT_MESSAGES[result] || message)} />
             </span>
         </button>
     );
@@ -103,9 +110,7 @@ const TeacherDetailMenu = ({
     const intl = useIntl();
     const { onMakeToday } = today;
     const handleMakeToday = useCallback(() => onMakeToday(classroom), [onMakeToday, classroom]);
-    const handleCopyLink = useCallback(() => {
-        onCopyInviteLink(classroom);
-    }, [onCopyInviteLink, classroom]);
+    const handleCopyLink = useCallback(() => onCopyInviteLink(classroom), [onCopyInviteLink, classroom]);
     const handleCopyCode = useCallback(async () => {
         try {
             await navigator.clipboard.writeText(classroom.joinCode.toLowerCase());
@@ -288,6 +293,7 @@ TeacherDetailMenu.propTypes = {
     showTodayPost: PropTypes.bool.isRequired,
     today: todayShape.isRequired,
     onArchive: PropTypes.func.isRequired,
+    /** (classroom) => a promise; resolves false when it was not copied. */
     onCopyInviteLink: PropTypes.func.isRequired,
     onDownloadAll: PropTypes.func.isRequired,
     /** ［進み具合］のタブで、表が読めているときだけ。 */

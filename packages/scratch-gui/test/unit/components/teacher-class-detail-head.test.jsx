@@ -255,6 +255,22 @@ describe('下の 1 段（C2・D11・D18）', () => {
         expect(shownNotices()).toEqual(['postProblem', 'post']);
     });
 
+    test('配信の返事を待つあいだは、「まだ配信していません」も［課題を配信］も出さない', () => {
+        renderDetail({
+            group: linkedGroup({ todayAssignmentId: 'c1' }),
+            today: today({ posts: { c1: { status: 'posting' } } }),
+        });
+        expect(q('classroom-detail-notices')).toBeNull();
+    });
+
+    test('配信ずみで、開くリンクだけが無い課題にも「まだ配信していません」と出さない', () => {
+        renderDetail({
+            selectedClassroom: classroom({ googleClassroomCourseWorkId: 'w1', googlePostedAt: inDays(-1) }),
+            group: linkedGroup(),
+        });
+        expect(q('classroom-detail-notices')).toBeNull();
+    });
+
     describe('幅が足りないとき', () => {
         let original;
         let rowWidth;
@@ -262,7 +278,8 @@ describe('下の 1 段（C2・D11・D18）', () => {
             rowWidth = 700;
             original = Element.prototype.getBoundingClientRect;
             Element.prototype.getBoundingClientRect = function () {
-                if (this.dataset && this.dataset.testid === 'classroom-detail-notices-row') return { width: rowWidth };
+                if (this.dataset && this.dataset.testid === 'classroom-detail-notices-row')
+                    return { width: rowWidth };
                 if (this.dataset && this.dataset.notice) return { width: 250 };
                 return original.call(this);
             };
@@ -328,10 +345,11 @@ describe('⋮ の中', () => {
         expect(menu()).not.toContainElement(q('classroom-detail-expires-at'));
     });
 
-    test('招待リンクをコピーすると、⋮ を開いたまま「コピーしました」と出る', () => {
+    test('招待リンクをコピーすると、⋮ を開いたまま「コピーしました」と出る', async () => {
         const { props } = renderDetail();
         openMenu();
         fireEvent.click(q('classroom-detail-copy-link'));
+        await flush();
         expect(props.onCopyInviteLink).toHaveBeenCalledWith(props.selectedClassroom);
         expect(q('classroom-detail-copy-link')).toHaveTextContent('Copied');
     });
@@ -349,6 +367,19 @@ describe('⋮ の中', () => {
         } finally {
             delete navigator.clipboard;
         }
+    });
+
+    test.each([
+        ['招待リンク', 'classroom-detail-copy-link'],
+        ['参加コード', 'classroom-detail-copy-code'],
+    ])('%sをコピーできなかったら、「コピーしました」と出さずに知らせる', async (_, testId) => {
+        // この環境には navigator.clipboard が無いので、参加コードのコピーは失敗する。
+        renderDetail({ onCopyInviteLink: jest.fn(() => Promise.resolve(false)) });
+        openMenu();
+        fireEvent.click(q(testId));
+        await flush();
+        expect(q(testId)).toHaveTextContent("Couldn't copy");
+        expect(q(testId)).not.toHaveTextContent('Copied');
     });
 
     test.each([

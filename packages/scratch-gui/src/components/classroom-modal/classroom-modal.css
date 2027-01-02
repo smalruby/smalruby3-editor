@@ -8528,11 +8528,11 @@ $seat-tile-min: 36px;
     box-shadow: 0 0 0 1px $color-action;
 }
 
-/* 行の線の下のすき間に重ねる（行の高さも、下の段の場所も変わらない）。 */
+/* 欄と下の段のあいだ（13px）に収めて重ねる（行の高さも、下の段の場所も変わらず、下の文字を隠さない）。 */
 .detail-name-note {
     pointer-events: none; /* 狭い画面で下のタブに重なっても、押すじゃまをしない */
     position: absolute;
-    top: calc(100% + $space-small + 1px);
+    top: calc(100% + 1px);
     left: 0;
     z-index: 2;
     display: flex;
@@ -8540,7 +8540,7 @@ $seat-tile-min: 36px;
     padding: 0 0.375rem;
     background: $color-surface;
     font-size: $font-size-small;
-    line-height: 1rem;
+    line-height: 0.75rem;
     white-space: nowrap;
 }
 
@@ -8888,10 +8888,6 @@ $seat-tile-min: 36px;
 
     .detail-layout > .close-row .detail-tabs ~ button.primary-button {
         order: 2;
-    }
-
-    .detail-name-note {
-        top: 100%;
     }
 }
 

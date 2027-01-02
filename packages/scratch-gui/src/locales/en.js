@@ -1263,6 +1263,7 @@ export default {
     'gui.classroom.teacherDetail.moreNotices': '{count} more',
     'gui.classroom.teacherDetail.readAllNotice': 'Read all',
     'gui.classroom.teacherDetail.copyCode': 'Copy the join code',
+    'gui.classroom.codeDisplay.copyFailed': "Couldn't copy",
     'gui.classroom.teacherDetail.seatColorJoined': 'Joined',
     'gui.classroom.teacherDetail.seatColorNotJoined': 'Empty',
     'gui.classroom.teacherDetail.previewEmpty': 'Write a page and it shows up here',

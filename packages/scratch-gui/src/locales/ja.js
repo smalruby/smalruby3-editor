@@ -1323,6 +1323,7 @@ export default {
     'gui.classroom.teacherDetail.moreNotices': 'ほか {count} 件',
     'gui.classroom.teacherDetail.readAllNotice': '全部読む',
     'gui.classroom.teacherDetail.copyCode': '参加コードをコピー',
+    'gui.classroom.codeDisplay.copyFailed': 'コピーできませんでした',
     'gui.classroom.teacherDetail.seatColorJoined': '参加済み',
     'gui.classroom.teacherDetail.seatColorNotJoined': '空席',
     'gui.classroom.teacherDetail.previewEmpty': 'ページを書くとここに出ます',
