@@ -53,6 +53,7 @@ let relDrafts = {};      // まだ daemon に保存していない書きかけ�
 let relSaving = Promise.resolve(true); // 保存の順番
 let relTimer = null;
 let relSaveError = '書きかけを保存できません。'; // 書きかけを保存できなかった訳（送らなかった理由に書く）
+let relSaveLost = false; // 保存できなかったのは、つながらなかったからか
 let relPageTurn = null;  // 中の画面に出ている番
 let relSending = false;
 let relDraftRound = null; // 中の画面の回（開いたときに届く）
@@ -63,12 +64,19 @@ function replySeen(d, issue) { const it = ((d && d.items) || []).find((x) => x &
 function tellReleaseView(m) { const w = document.getElementById('relviewframe').contentWindow; if (relViewIssue != null && w) w.postMessage(m, '*'); }
 function mergeReleaseDraft(a, b) {
   if (!a || a.round !== b.round) return b;
-  return Object.assign({}, a, b, { results: Object.assign({}, a.results, b.results), decisions: Object.assign({}, a.decisions, b.decisions) });
+  return Object.assign({}, a, b, { results: Object.assign({}, a.results, b.results), decisions: Object.assign({}, a.decisions, b.decisions), wrote: Object.assign({}, a.wrote, b.wrote) });
+}
+// 欄ごとに、いつ書いたかを付ける。2 つの画面で違えば、daemon が新しいほうを残す（#6129・D27）
+function stampRelease(patch) {
+  const wrote = {};
+  Object.keys(patch.results || {}).concat(Object.keys(patch.decisions || {})).forEach((id) => { wrote[id] = Date.now(); });
+  ['comment', 'notYet'].forEach((k) => { if (patch[k] != null) wrote[k] = Date.now(); });
+  return Object.assign({}, patch, { wrote: wrote });
 }
 // 長すぎて断られた欄だけを持ち続ける（ほかは保存できている。もう一度送ると、別の画面の新しい答えを上書きしてしまう）
 function keepLong(patch, long) {
   const only = (m) => Object.fromEntries(Object.entries(m || {}).filter(([id]) => long.indexOf(id) >= 0));
-  const out = { round: patch.round, results: only(patch.results), decisions: only(patch.decisions) };
+  const out = { round: patch.round, results: only(patch.results), decisions: only(patch.decisions), wrote: patch.wrote };
   ['comment', 'notYet'].forEach((k) => { if (long.indexOf(k) >= 0) out[k] = patch[k]; });
   return out;
 }
@@ -83,10 +91,12 @@ async function saveReleaseDraft(issue) {
   if (!patch) return true;
   delete relDrafts[issue];
   let ok = false;
+  const ages = {};
+  Object.keys(patch.wrote || {}).forEach((id) => { ages[id] = Math.max(0, Date.now() - patch.wrote[id]); });
   // 前の回の言葉が残っていることがあるので、いま開いている回も渡す（書きかけが無いと、受け口には回が変わったと分からない）
   const current = relViewIssue === issue && relDraftRound ? { current: relDraftRound } : {};
-  await runOp({ op: 'release-check/draft', issue, body: Object.assign({}, patch, { issue }, current), ok: () => '', err: () => null,
-    onOk: (j) => { ok = true; if (relViewIssue === issue) { if (!relDrafts[issue]) tellReleaseView({ type: 'autopilot:saved', ok: true }); if (j.turn && !j.turn.open) showReleaseTurn(j.turn); } },
+  await runOp({ op: 'release-check/draft', issue, body: Object.assign({}, patch, { issue, wrote: undefined }, Object.keys(ages).length ? { ages } : {}, current), ok: () => '', err: () => null,
+    onOk: (j) => { ok = true; if (relViewIssue === issue) { if (!relDrafts[issue]) tellReleaseView({ type: 'autopilot:saved', ok: true }); if (j.turn && !j.turn.open) showReleaseTurn(j.turn); else if (j.kept && !relDrafts[issue]) loadReleaseView(issue); } },
     onErr: (e) => {
       // 回が変わった・板に無いものは、送り直しても通らない（回が変わった言葉は daemon が残している）。
       // 断られた言葉（400）は持ち続ける。捨てると、次の保存が通って、送ったときに欄から消える
@@ -96,23 +106,26 @@ async function saveReleaseDraft(issue) {
       if (!giveUp) relDrafts[issue] = relDrafts[issue] ? mergeReleaseDraft(rest, relDrafts[issue]) : rest;
       // 前の回の言葉が、気づきの欄に移った。もう新しい回の画面を開いているので、読み直して見せる（そのまま書くと、移った言葉を上書きする）
       if (e && e.body && e.body.code === 'stale-round' && current.current && current.current !== patch.round) { if (relViewIssue === issue) loadReleaseView(issue); return; }
+      relSaveLost = !(e && e.status);
       relSaveError = e && e.status ? e.message : 'autopilot とつながりません。書いたものはこの画面に残っています。';
       if (relViewIssue === issue) tellReleaseView({ type: 'autopilot:saved', ok: false, message: relSaveError });
     } });
+  keepRelease(issue);
   return ok;
 }
 async function sendReleaseView(issue, m) {
   if (relSending) return;
   relSending = true;
+  const body = releaseBody(issue, m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen });
   let answered = false;
   const reply = (r) => { answered = true; if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:sent' }, r)); } };
   try {
     // ［続きを送る］は、もう届いている答えで進むので、保存できない言葉があっても止めない
-    if (!(await flushReleaseDraft(issue)) && m.type !== 'autopilot:resume') { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
-    await runOp({ op: 'release-check/review', issue, body: m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen },
+    if (!(await flushReleaseDraft(issue)) && m.type !== 'autopilot:resume') { reply({ ok: false, message: releaseOutcome(issue, body, relSaveLost ? { status: 0 } : { status: 400, message: relSaveError }) || '送りませんでした。' + relSaveError }); return; }
+    await runOp({ op: 'release-check/review', issue, body,
       ok: () => '#' + issue + ' の答えが AI に届きました', err: () => null,
-      onOk: (j) => reply({ ok: true, turn: j.turn }),
-      onErr: (e) => { const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
+      onOk: (j) => { releaseOutcome(issue, body, null); reply({ ok: true, turn: j.turn }); },
+      onErr: (e) => { const b = (e && e.body) || {}; const kept = releaseOutcome(issue, body, e || {}); reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: kept || (e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。') }); } });
   } finally {
     relSending = false;
     if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });
@@ -143,13 +156,14 @@ function tellApprove(issue, r, blocked) {
 }
 async function sendNotYet(issue, m) {
   const reply = (r) => { if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:notyet-sent' }, r)); } };
+  const body = releaseBody(issue, { issue, round: m.round, notYet: { reason: m.reason, version: m.version } });
   // 止めるのは、理由を保存できないときだけ。「認める」には観点の言葉を直す欄が無いので、そちらで止めると送る道が無くなる（D41）
-  if (!(await flushReleaseDraft(issue)) && (relDrafts[issue] || {}).notYet != null) { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
+  if (!(await flushReleaseDraft(issue)) && (relDrafts[issue] || {}).notYet != null) { reply({ ok: false, message: releaseOutcome(issue, body, relSaveLost ? { status: 0 } : { status: 400, message: relSaveError }) || '送りませんでした。' + relSaveError }); return; }
   let answered = false;
-  await runOp({ op: 'release-check/review', issue, body: { issue, round: m.round, notYet: { reason: m.reason, version: m.version } },
+  await runOp({ op: 'release-check/review', issue, body,
     ok: () => '#' + issue + ' の理由が AI に届きました', err: () => null,
-    onOk: (j) => { answered = true; reply({ ok: true, turn: j.turn }); },
-    onErr: (e) => { answered = true; const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, version: b.version, message: e && e.status ? b.message || e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
+    onOk: (j) => { answered = true; releaseOutcome(issue, body, null); reply({ ok: true, turn: j.turn }); },
+    onErr: (e) => { answered = true; const b = (e && e.body) || {}; const kept = releaseOutcome(issue, body, e || {}); reply({ ok: false, turn: b.turn, version: b.version, message: kept || (e && e.status ? b.message || e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。') }); } });
   if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });
   refresh();
 }
@@ -239,7 +253,8 @@ function releaseViewMessage(ev) {
     if (relDrafts[issue]) { tellReleaseView({ type: 'autopilot:pending', patch: relDrafts[issue] }); flushReleaseDraft(issue); }
   } else if (m.type === 'autopilot:draft' && m.patch) {
     relDraftRound = m.patch.round;
-    relDrafts[issue] = mergeReleaseDraft(relDrafts[issue], m.patch);
+    relDrafts[issue] = mergeReleaseDraft(relDrafts[issue], stampRelease(m.patch));
+    keepRelease(issue, m.patch);
     clearTimeout(relTimer);
     relTimer = setTimeout(() => flushReleaseDraft(issue), 500);
   } else if (m.type === 'autopilot:check') checkReleaseApprove(issue);
@@ -251,6 +266,10 @@ function releaseViewMessage(ev) {
 
 /** モニターだけの部分: 中の画面を daemon からじかに開く・版と CI を確かめてから GitHub の PR を開く */
 const RELEASE_VIEW_SCRIPT = RELEASE_VIEW_CORE + String.raw`
+// 手元に残す・つながったら送り直すのは、iPhone のページだけ（phone-gate/web/desk.js・#6129）。モニターは daemon と同じ Mac で開く
+const keepRelease = () => {};
+const releaseBody = (issue, body) => body;
+const releaseOutcome = () => '';
 function loadReleaseView(issue) {
   // 手で固定した色だけを渡す。ふだんは、中の画面も OS の色に従う
   const theme = (document.documentElement.dataset || {}).theme;

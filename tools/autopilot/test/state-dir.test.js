@@ -24,7 +24,7 @@ test('migrateStateDir: 前の置き場の記録を写し、質問がそのまま
         .setQuestions(5213, { round: 1, questions: [{ id: 'q1', text: 't', options: [] }] });
     fs.writeFileSync(path.join(from, 'human-pause-8787.json'), '{}');
     fs.writeFileSync(path.join(from, 'settings.json'), '{}');
-    assert.deepEqual(migrateStateDir({ from, to }).sort(), ['human-pause-8787.json', 'monitor-answers.json']);
+    assert.deepEqual(migrateStateDir({ from, to }).sort(), ['human-pause-8787.json', 'monitor-answers-delivered.json', 'monitor-answers.json']);
     assert.deepEqual(createAnswerStore({ file: path.join(to, 'monitor-answers.json') }).issues(), [5213]);
     assert.ok(!fs.existsSync(path.join(to, 'settings.json')));
     assert.ok(fs.existsSync(path.join(from, 'monitor-answers.json'))); // 前の置き場は消さない

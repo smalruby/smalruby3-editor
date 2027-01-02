@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
+const { DEFAULT_KEEP_DELIVERED_DAYS } = require('./answer-draft');
 const { memorySettings } = require('./worker-memory');
 const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
 
@@ -122,6 +123,8 @@ const DEFAULT_SETTINGS = {
      * モニターから一時的に変えた値は再起動で消える（ずっと変えるならここを書く）。
      */
     scheduler: { ...DEFAULT_SCHEDULER_LIMITS },
+    /** 届いた答えの番号を覚えておく日数（同じ答えを 2 度届けない・#6129）。解釈は answer-draft.js の keepDeliveredMs */
+    answers: { keepDeliveredDays: DEFAULT_KEEP_DELIVERED_DAYS },
 };
 
 /**
@@ -167,6 +170,9 @@ function mergeSettings(base, override) {
     }
     if (base.scheduler || (override && override.scheduler)) {
         out.scheduler = { ...(base.scheduler || {}), ...((override && override.scheduler) || {}) };
+    }
+    if (base.answers || (override && override.answers)) {
+        out.answers = { ...(base.answers || {}), ...((override && override.answers) || {}) };
     }
     if (base.usagePause || (override && override.usagePause)) {
         out.usagePause = { ...(base.usagePause || {}), ...((override && override.usagePause) || {}) };

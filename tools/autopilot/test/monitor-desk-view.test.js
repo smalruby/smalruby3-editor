@@ -19,6 +19,7 @@ function page({ store = {}, visible = true, blocked, fetch = async () => { throw
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, contains: () => false,
         classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
     const ctx = vm.createContext({
+        crypto: { randomUUID: () => 'id' },
         console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
         document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null,
             visibilityState: visible ? 'visible' : 'hidden', documentElement: el('html'), body: el('body') },

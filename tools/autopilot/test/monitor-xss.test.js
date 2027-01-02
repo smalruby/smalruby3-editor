@@ -154,7 +154,7 @@ test('止まっている worker の欄: onclick の中の key は JSON にして
 });
 
 test('questionCard: 前の決めを質問の下に出し、HTML として描かない', () => {
-    const stub = 'const qPick = {}, qNote = {}; const seedAnswers = (e) => { qPick[e.issue] = {}; qNote[e.issue] = {}; };\n'
+    const stub = 'const qPick = {}, qNote = {}; const seedAnswers = (e) => { qPick[e.issue] = {}; qNote[e.issue] = {}; }, renewedQ = () => false;\n'
         + 'const findItem = () => null, tipTitle = () => "", ilink = () => "", goBtn = () => "", optionMark = () => "A";\n'
         + 'const recommendedAnswers = () => ({ ok: false }), chosenAnswers = () => ({ ok: false, answers: [], missing: [] }), recommendedSummary = () => "";';
     const { questionCard } = client(['questionCard'], stub);

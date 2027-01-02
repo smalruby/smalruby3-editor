@@ -167,6 +167,8 @@ async function notYetOnce(ctx, body, deps = {}) {
         // 理由を書いたあと、🙋 を外す所で落ちた回は、続きから進める。取り消した・版が変わって始めからにした理由は、書き直す（段が plan にならない）
         const again = a.pendingAsk(comments, round) && last.reason === req.reason && sameVersion(last.head, head);
         if (!again) {
+            // 自動の送り直しで届いた、時間のたった理由。送ってよいかを画面で聞く（#6129・D22）
+            if (body.late === true) return refuse('late', '時間がたった理由なので、まだ送っていません。よければ、もう一度押してください。');
             try { await io.postIssueComment(cfg.repo, issue, a.askComment({ round, head, n: (last ? last.n : 0) + 1, reason: req.reason }), await io.botToken()); } catch (e) {
                 return broken(e, '理由を GitHub に書けませんでした。書いた理由は残っています。もう一度押してください。');
             }

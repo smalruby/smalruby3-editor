@@ -1,4 +1,4 @@
-// iPhone の、人間の番の一覧・質問・画面を確かめる（#6127）を、中継を通した形で終わりまで通す。
+// iPhone の、人間の番の一覧・質問・画面を確かめる（#6127）と、切れても消えず 1 回だけ届く答え（#6129）を、中継を通した形で終わりまで通す。
 //   node tools/playwright-verify/verify-phone-turns.mjs [撮った画面を置くフォルダ]
 // 中継は本物。モニターは、本物の守り（http-guard.js）と、本物の答えの受け口・確認の画面・書きかけの部品で組み立てる（GitHub だけを差しかえる）。
 import assert from 'node:assert/strict';
@@ -20,6 +20,7 @@ const {createAnswerStore, handleAnswerHttp} = src('monitor-answers');
 const {handleReleaseViewHttp} = src('release-view-http');
 const {draftOnce, draftOf} = src('release-draft-io');
 const {humanWaitRows} = src('phases');
+const {MONITOR_HTML} = src('monitor');
 const shots = src('release-shots-io');
 const rc = src('release-check');
 
@@ -80,6 +81,8 @@ store.setQuestions(6030, {phase: 'implement', round: 1, assist: {kind: 'host', w
 const token = crypto.randomBytes(16).toString('hex');
 const got = []; // モニターに届いた書きこみ
 let down = false;
+let loseReply = false; // 届いたのに、返事だけが戻らない
+const proceeded = []; // 先へ進んだ答え（1 回だけのはず）
 const ctx = {
     cfg: {repo: 'smalruby/smalruby3-editor', repoRoot}, state, log: () => {}, now: Date.now, env,
     deps: {
@@ -98,14 +101,18 @@ const monitor = http.createServer((req, res) => {
     if (!checkHttpRequest({method: req.method, headers: req.headers, port: monitor.address().port, token}).ok) { send(403, {error: 'forbidden'}); return; }
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'POST') got.push(url.pathname);
-    if (url.pathname === '/') { send(200, `<meta name="autopilot-token" content="${token}">`, 'text/html'); return; }
+    if (loseReply && url.pathname === '/answer') {
+        loseReply = false;
+        res.end = () => { down = true; req.socket.destroy(); return res; };
+    }
+    if (url.pathname === '/') { send(200, MONITOR_HTML.replace('name="autopilot-token" content=""', `name="autopilot-token" content="${token}"`), 'text/html'); return; }
     if (url.pathname === '/board') {
         const questions = store.list();
         const asked = questions.filter(q => q.status === 'open').map(q => q.issue);
-        send(200, {...state.board, monitorQuestions: questions, running: [], aside: [], humanWait: humanWaitRows(state.board.items, {running: [], questionIssues: asked}), desk: {learn: null, tasks: {issues: []}, blocked: []}});
+        send(200, {...state.board, monitorQuestions: questions, deliveredAnswers: store.deliveredView(), running: [], aside: [], humanWait: humanWaitRows(state.board.items, {running: [], questionIssues: asked}), desk: {learn: null, tasks: {issues: []}, blocked: []}});
         return;
     }
-    if (handleAnswerHttp(req, res, url, {store, onProceed: async n => { Object.assign(state.board.items.find(x => x.issue === n), {hitl: false, status: 'In Progress'}); return {status: 200, body: {released: true}}; }})) return;
+    if (handleAnswerHttp(req, res, url, {store, onProceed: async (n, entry, plan) => { proceeded.push([n, entry.round, plan.records.map(x => [x.key, x.note])]); Object.assign(state.board.items.find(x => x.issue === n), {hitl: false, status: 'In Progress'}); return {status: 200, body: {released: true}}; }})) return;
     if (handleReleaseViewHttp(req, res, url, ctx)) return;
     const parts = [];
     req.on('data', d => parts.push(d)).on('end', () => {
@@ -143,10 +150,14 @@ try {
     });
     browsers.push(trusting);
     const mine = await trusting.newContext({viewport: {width: 390, height: 760}, userAgent: IPHONE, deviceScaleFactor: 2, hasTouch: true, isMobile: true});
-    const phone = await mine.newPage();
-    phone.setDefaultTimeout(10000);
     const errors = [];
-    phone.on('pageerror', e => errors.push(e.message));
+    const newPhone = async () => {
+        const p = await mine.newPage();
+        p.setDefaultTimeout(10000);
+        p.on('pageerror', e => errors.push(e.message));
+        return p;
+    };
+    let phone = await newPhone();
     const shot = async (name, fullPage = true) => {
         for (const colorScheme of ['light', 'dark']) {
             await phone.emulateMedia({colorScheme});
@@ -200,17 +211,172 @@ try {
     await phone.getByRole('button', {name: '課題の画面に残る（AI のおすすめ）'}).tap();
     for (const b of await phone.locator('#desk button').all()) await fits(b);
     await shot('ask-picked');
-    down = true;
-    await go.tap();
-    await phone.getByText('届いたか分かりません').waitFor();
-    assert.equal(await phone.getByLabel('ひとこと（任意）').inputValue(), '残るほうが、次に書き直しやすい');
+    const NOTE = '残るほうが、次に書き直しやすい';
+    const note = () => phone.getByLabel('ひとこと（任意）');
+    const send = () => phone.getByRole('button', {name: '答えて、先へ進める'});
+    const look = () => phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const openAsk = () => row(5786).getByRole('button', {name: '答える'}).tap();
+    const until = async (what, check) => {
+        for (let i = 0; i < 100; i++) {
+            if (check()) return;
+            await new Promise(done => setTimeout(done, 100));
+        }
+        assert.fail(`待っても起きない: ${what}`);
+    };
+    const ask = (round, question) => {
+        store.take(5786);
+        store.setQuestions(5786, {phase: 'implement', round, questions: [question]});
+        Object.assign(state.board.items.find(x => x.issue === 5786), {hitl: true, status: 'Blocked'});
+    };
+    const BACK = store.list().find(q => q.issue === 5786).questions[0];
+    const WORDS = {
+        id: 'q1', text: '提出のあとに出す文は、どちらがよいですか（見本）', recommended: 'a',
+        options: [{key: 'a', label: '「提出しました」だけ'}, {key: 'b', label: '出した時刻も付ける'}]
+    };
+    const answerOf = () => (store.list().find(q => q.issue === 5786).answers || []).map(x => [x.key, x.note]);
+
+    // ---- Mac のモニターにも、同じ書きかけが出る（J7・D27） ----
+    await until('書きかけが Mac に写る', () => JSON.stringify(answerOf()) === JSON.stringify([['a', NOTE]]));
+    const desk = await plain.newPage({viewport: {width: 1280, height: 900}});
+    desk.on('pageerror', e => errors.push(`monitor: ${e.message}`));
+    await desk.goto(`http://localhost:${monitor.address().port}/#5786`);
+    const macNote = desk.locator('[data-act="note"][data-issue="5786"]').first();
+    if (!(await macNote.isVisible().catch(() => false))) await desk.getByRole('button', {name: /答える|答えを選ぶ|開く/}).first().click();
+    await macNote.waitFor();
+    assert.equal(await macNote.inputValue(), NOTE);
+    await macNote.fill('Mac で書き直した言葉');
+    await until('Mac の書きかけが写る', () => answerOf()[0][1] === 'Mac で書き直した言葉');
+    await send().tap();
+    await phone.locator('#ask-why', {hasText: '書き直されていました'}).waitFor();
+    assert.equal(proceeded.length, 0, '見ていない言葉があれば、送らない');
+    assert.equal(await note().inputValue(), 'Mac で書き直した言葉');
+    await desk.close();
+    await note().fill(NOTE);
+    await phone.locator('#ask-why').waitFor({state: 'hidden'});
+    ok('2 画面: 同じ書きかけが出る。送る直前に違っていたら、送らずに新しいほうを見せる');
+
+    // ---- 切る・閉じる・開き直す・つなぎ直す（J7・J8） ----
+    await mine.setOffline(true);
+    await phone.locator('#ask-off').waitFor();
+    await shot('off');
+    await send().tap();
+    await phone.getByText('まだ送れていません').first().waitFor();
+    await shot('wait');
+    for (const b of await phone.locator('#desk button, #desk a').all()) await fits(b);
+    await phone.close();
+    phone = await newPhone();
+    await assert.rejects(phone.goto(gate.currentUrl()), '切れたままでは、画面は出ない（D28）');
+    await mine.setOffline(false);
+    const open = async () => {
+        await phone.goto('about:blank'); // # だけの移動では、読み直しにならない
+        await phone.goto(gate.currentUrl());
+        await phone.locator('#desk, #turns').first().waitFor({state: 'attached'});
+        const list = phone.getByRole('button', {name: '人間の番を見る'});
+        if (await list.isVisible().catch(() => false)) await list.tap();
+    };
+    await open();
+    await until('つながったら届く', () => proceeded.length === 1);
+    await phone.reload();
+    await look();
+    await phone.waitForTimeout(1500);
+    assert.deepEqual(proceeded, [[5786, 1, [['a', NOTE]]]]);
+    const kept = () => phone.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('autopilot:answer:')));
+    assert.deepEqual(await kept(), [], '届いたと分かったので、スマホから消えた');
+    ok('切る → 送る → 閉じる → 開き直す → つなぐ: 言葉は残り、1 回だけ届いて、届いたら消える');
+
+    // ---- 質問が替わる（D20） ----
+    ask(2, BACK);
+    await open();
+    await openAsk();
+    await phone.getByRole('button', {name: /課題の画面に残る/}).tap();
+    await note().fill(NOTE);
+    ask(3, WORDS);
+    await look();
+    await phone.locator('#ask-new').waitFor();
+    assert.deepEqual([await note().inputValue(), await send().isDisabled()], [NOTE, true]);
+    await shot('stale');
+    // 届いたのに、返事だけが戻らない（D26）
+    await phone.getByRole('button', {name: /出した時刻も付ける/}).tap();
+    loseReply = true;
+    await send().tap();
+    await phone.getByText('まだ送れていません').first().waitFor();
+    assert.equal(proceeded.length, 2);
     down = false;
-    await go.tap();
+    await look();
+    await phone.getByText('答えを受け取りました').or(row(6021)).first().waitFor();
+    await phone.waitForTimeout(1000);
+    assert.deepEqual([proceeded.length, proceeded[1], await kept()], [2, [5786, 3, [['b', NOTE]]], []]);
+    ok('質問が替わったら、前の答えは当てず、言葉は残る。返事だけ戻らなくても 1 回だけ届く');
+
+    // ---- 10 分より前の答え・ほかで答えずみ（D22〜D25・D17） ----
+    const late = async round => {
+        ask(round, BACK);
+        await open();
+        await openAsk();
+        await phone.getByRole('button', {name: /課題の画面に残る/}).tap();
+        await note().fill(NOTE);
+        await mine.setOffline(true);
+        await send().tap();
+        await phone.getByText('まだ送れていません').first().waitFor();
+    };
+    await late(4);
+    await phone.evaluate(() => {
+        const key = 'autopilot:answer:5786';
+        const d = JSON.parse(localStorage.getItem(key));
+        for (const q of Object.keys(d.items)) d.items[q].wrote -= 11 * 60000;
+        localStorage.setItem(key, JSON.stringify(d));
+    });
+    await mine.setOffline(false);
+    await open();
+    await phone.getByText('送ってよいですか').first().waitFor();
+    assert.equal(proceeded.length, 2, '聞くまで送らない');
+    await shot('kept-list');
+    await phone.locator('[data-testid="phone-kept"]').getByRole('button', {name: '見る'}).tap();
+    await phone.getByRole('button', {name: '送る', exact: true}).waitFor();
+    await shot('confirm');
+    await phone.getByRole('button', {name: 'いいえ'}).tap();
+    await look();
+    await phone.waitForTimeout(1000);
+    assert.equal(proceeded.length, 2, '「いいえ」のあとは、送らず、もう聞かない');
+    await send().tap();
+    await phone.getByText('答えを受け取りました').waitFor();
+    assert.equal(proceeded.length, 3);
+    await late(5);
+    const entry = store.list().find(q => q.issue === 5786);
+    const r5 = await fetch(`http://localhost:${monitor.address().port}/answer`, {
+        method: 'POST', headers: {'content-type': 'application/json', 'x-autopilot-token': token},
+        body: JSON.stringify({issue: 5786, round: entry.round, id: 'from-mac', proceed: true, answers: [{q: 'q1', key: 'b', note: NOTE, at: entry.answers[0]?.at || 0}]})
+    });
+    assert.equal(r5.status, 200, await r5.text());
+    await mine.setOffline(false);
+    await look();
+    await phone.getByText('ほかで答えずみです').first().waitFor();
+    await shot('elsewhere');
+    assert.equal(proceeded.length, 4, 'スマホの答えは送っていない');
+    await phone.getByRole('button', {name: '消す'}).tap();
+    await row(6021).waitFor();
+    assert.deepEqual(await kept(), []);
+    ok('11 分たった答えは、送ってよいかを聞く。ほかで答えずみなら、言葉を写せるように残す');
+
+    // ---- つながらない一覧（J9） ----
+    down = true;
+    await look();
+    await phone.getByText('の様子です').waitFor();
+    await shot('offlist');
+    down = false;
+    await phone.getByRole('button', {name: 'もう一度つなぐ'}).tap();
+    await phone.getByText('の様子です').waitFor({state: 'detached'});
+
+    // ---- 送ったあと ----
+    ask(6, BACK);
+    await look();
+    await openAsk();
+    await phone.getByRole('button', {name: /課題の画面に残る/}).tap();
+    await send().tap();
     await phone.getByText('答えを受け取りました').waitFor();
     await phone.getByRole('button', {name: '次の番へ（あと 4 件）'}).waitFor();
     await shot('done');
-    assert.deepEqual(store.get(5786).records.map(r => [r.key, r.note]), [['a', '残るほうが、次に書き直しやすい']]);
-    ok('質問: 選ぶまで送れない。つながらなくても言葉は残り、押し直すと届く');
+    ok('質問: 選ぶまで送れない。答えると、次の番へ進める');
 
     // ---- 画面を確かめる ----
     await phone.getByRole('button', {name: /次の番へ/}).tap();
@@ -270,20 +436,24 @@ try {
     await uncut();
     down = true;
     await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await phone.getByText('Mac のモニターにつながりません').waitFor();
+    await phone.getByText('の様子です').waitFor();
     await phone.getByRole('link', {name: 'GitHub で答える'}).waitFor();
     down = false;
     await phone.getByRole('button', {name: 'もう一度つなぐ'}).tap();
-    await phone.getByText('Mac のモニターにつながりません').waitFor({state: 'detached'});
+    await phone.getByText('の様子です').waitFor({state: 'detached'});
     await mac.getByRole('button', {name: /を忘れさせる/}).click();
     await mac.getByText('忘れさせました').waitFor();
     await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await phone.getByText('入口が閉じています').waitFor();
-    assert.equal(await phone.locator('#desk').isVisible(), false, '忘れさせたあと、番を見せない');
-    ok('幅 320 でもはみ出さない。つながらない・忘れさせたときは、そう出る');
+    // 1 台も無くなると入口が閉じる。見えている画面は、次につながるまで消せない（D30）。開き直すと、もう出ない
+    await phone.getByText('の様子です').waitFor();
+    await assert.rejects(phone.reload(), '忘れさせたあとは、開き直せない');
+    ok('幅 320 でもはみ出さない。つながらないときは、いつの様子かを出す。忘れさせたあとは開き直せない');
     assert.deepEqual([...new Set(got.filter(x => typeof x === 'string'))].sort(), ['/answer', '/away', '/release-check/draft', '/release-check/review']);
     assert.deepEqual(errors, []);
     console.log(`撮った画面: ${out}`);
+} catch (e) {
+    for (const b of browsers) for (const c of b.contexts()) for (const [i, p] of c.pages().entries()) await p.screenshot({path: path.join(out, `failed-${browsers.indexOf(b)}-${i}.png`)}).catch(() => {});
+    throw e;
 } finally {
     for (const b of browsers) await b.close();
     await gate.stop();

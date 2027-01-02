@@ -13,7 +13,9 @@ const { ASSIST_CLIENT_FNS } = require('../src/monitor-assist');
 const { HOST_CLIENT_FNS } = require('../src/monitor-host');
 const { HUMAN_ACTION_CLIENT_FNS, forYouModel } = require('../src/human-action');
 const { DESK_CLIENT_FNS, deskModel } = require('../src/monitor-desk');
+const { DEFAULT_LIMITS } = require('./rules');
 const { TURN_CLIENT_FNS } = require('../src/release-turn');
+const { ANSWER_CLIENT_FNS } = require('../src/answer-draft');
 const { RELEASE_VIEW_CORE } = require('../src/monitor-release-view');
 
 /**
@@ -118,9 +120,9 @@ function phoneAnswer(entry, picks, notes) {
 const PHONE_CLIENT_FNS = [phoneMergeLink, phoneRow, phoneTurns, phoneAnswer];
 
 /** iPhone のページに渡すスクリプト（`/shared.js`）。モニターと同じ判断の関数と、確認の画面の窓の共通の部分 */
-function sharedScript() {
-    return [...INBOX_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...DESK_CLIENT_FNS, ...TURN_CLIENT_FNS, ...PHONE_CLIENT_FNS]
-        .map(String).concat(RELEASE_VIEW_CORE).join('\n');
+function sharedScript(limits = DEFAULT_LIMITS) {
+    return [...INBOX_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...DESK_CLIENT_FNS, ...TURN_CLIENT_FNS, ...ANSWER_CLIENT_FNS, ...PHONE_CLIENT_FNS]
+        .map(String).concat(`const ASK_AGAIN_MS = ${Number(limits.askAgainMs)};`, RELEASE_VIEW_CORE).join('\n');
 }
 
 module.exports = { phoneTurns, phoneRow, phoneAnswer, phoneMergeLink, sharedScript };

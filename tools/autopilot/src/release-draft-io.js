@@ -82,19 +82,27 @@ function draftOnce(ctx, body) {
     if (!p.ok) return { status: 400, body: { error: p.error, message: '書きかけの形が正しくないので、保存できませんでした。' } };
     const turn = turnFor(ctx.state, p.issue);
     // 書きかけが無いまま前の回の言葉を受けると、前の回の書きかけができて、いまの回の答えを断り続ける
-    const late = Number.isInteger(body.current) && body.current > p.round;
-    const was = draftOf(ctx.state, p.issue) || (late ? { round: body.current, results: {}, decisions: {}, comment: '', events: [] } : null);
+    // スマホは、窓を開かずに写す（current が無い）ので、確認の版の覚えからも、いまの回を知る
+    const seen = (ctx.state.releaseVersions || {})[p.issue] || {};
+    const current = Math.max(Number.isInteger(body.current) ? body.current : 0, seen.round || 0);
+    const was = draftOf(ctx.state, p.issue) || (current > p.round ? { round: current, results: {}, decisions: {}, comment: '', events: [] } : null);
     if (turn.key === 'closed' && !was && !((ctx.state.board || {}).items || []).some((x) => x && x.issue === p.issue)) {
         return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue: p.issue, message: `#${p.issue} は、モニターの一覧にありません。` } };
     }
     const stale = Boolean(was && was.round !== p.round);
     let next;
+    let kept = [];
     if (stale) {
         // 古い回の画面で書いた言葉。番号が合わないので、気づきの欄に移す
         const words = Object.values(p.results).filter((r) => r.verdict !== 'ok').map(d.wordsOf).filter(Boolean)
             .concat([p.comment, p.notYet].filter((t) => t && t.trim()).map((t) => t.trim())).filter((t) => !was.comment.includes(t));
         next = words.length ? { ...was, comment: [was.comment, ...words].filter(Boolean).join('\n'), updatedAt: now } : was;
-    } else next = d.settleDraft(d.applyPatch(was, d.withoutLong(p), { now, shut: !turn.open }), turn.at);
+    } else {
+        const old = d.beforeMove(d.withoutLong(p), seen.round === p.round ? seen.moved : null, now);
+        const n = d.newerOnly(was, old.patch, now);
+        kept = [...new Set([...n.kept, ...old.ids])];
+        next = { ...d.settleDraft(d.applyPatch(was, n.patch, { now, shut: !turn.open }), turn.at), times: n.times };
+    }
     try { putDraft(ctx, p.issue, next); } catch (e) {
         ctx.log(`#${p.issue}: release draft not saved: ${e.message}`);
         return { status: 500, body: { error: 'draft not saved', issue: p.issue, message: '書きかけを保存できませんでした。窓を閉じずに、もう一度書いてください。' } };
@@ -106,7 +114,7 @@ function draftOnce(ctx, body) {
     if (p.long.length) {
         return { status: 400, body: { error: 'too long to keep', code: 'too-long', notNow: true, issue: p.issue, long: [...new Set(p.long.map((x) => x.id))], message: d.longText(p.long), turn } };
     }
-    return { status: 200, body: { ok: true, issue: p.issue, turn } };
+    return { status: 200, body: { ok: true, issue: p.issue, turn, ...(kept.length ? { kept } : {}) } };
 }
 
 /** 板を読み直したあとに呼ぶ。AI の番に変わったあとに選んだ答えを消し、閉じて 30 日たった書きかけを片づける。読めなかったときは何もしない */
