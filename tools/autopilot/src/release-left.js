@@ -20,7 +20,7 @@ const LEFT_RE = /^<!-- autopilot-release-left items=([A-Za-z0-9:,]*) -->/;
  * 残った気になる所。人間がいちばん最近に送った答えの［気になる］と気づきのうち、直さない・あとで直すと返していないものと、
  * まだ案を返していない［まだ出さない］の理由。
  * @param {object[]} comments Issue の会話（古い順）
- * @returns {Array<{id:string, round:number, title:string, text:string, issue:(number|null)}>} issue は、直しの Issue（あれば）
+ * @returns {Array<{id:string, round:number, title:string, text:string, issue:(number|null), pr:(number|null)}>} issue・pr は、直しの Issue と PR（あれば）
  */
 function leftConcerns(comments) {
     const out = [];
@@ -33,14 +33,14 @@ function leftConcerns(comments) {
         const titleOf = (id) => (points.find((p) => p.id === id) || {}).title || '';
         const add = (id, text) => {
             const r = replies.find((x) => x.id === id && x.kind !== 'left');
-            if (r ? r.kind === 'fix' : review.reply) out.push({ id, round, title: id === 'C' ? '' : titleOf(id), text, issue: r ? r.issue : null });
+            if (r ? r.kind === 'fix' : review.reply) out.push({ id, round, title: id === 'C' ? '' : titleOf(id), text, issue: r ? r.issue : null, pr: r ? r.pr : null });
         };
         for (const r of review.results || []) if (r.verdict === 'ng') add(r.id, [r.note, ...marksLines(r.marks || [])].filter(Boolean).join('\n'));
         if (String(review.comment || '').trim()) add('C', review.comment.trim());
     }
     const { result } = releaseCheckRounds(comments);
     const ask = result ? pendingAsk(comments, result) : null;
-    if (ask) out.push({ id: `A${ask.n}`, round: result, title: '', text: approveTalk(comments, result).pop().reason, issue: null });
+    if (ask) out.push({ id: `A${ask.n}`, round: result, title: '', text: approveTalk(comments, result).pop().reason, issue: null, pr: null });
     return out;
 }
 
@@ -67,7 +67,7 @@ function leftIssue(x, epic, title) {
  * 残った気になる所を、フォローアップの EPIC の子にする。
  * @param {{cfg:object, state:object, log:Function, enrollFollowUps?:Function}} ctx enrollFollowUps は Project に入れる（daemon の applyFollowUpEnroll。単一ライター）
  * @param {object} item EPIC の板の行
- * @param {object} io listIssueComments・getIssueMeta・createIssue・postIssueComment・addFollowUps(epic, issues, cfg)・enrollFollowUps(result)・readToken・botToken
+ * @param {object} io listIssueComments・getIssueMeta・getPrInfo・createIssue・postIssueComment・addFollowUps(epic, issues, cfg)・enrollFollowUps(result)・readToken・botToken
  * @returns {Promise<string|null>} 失敗した理由（閉じるのを待って、やり直す）。null なら、閉じてよい
  */
 async function keepLeft({ cfg, state, log, enrollFollowUps }, item, io) {
@@ -81,8 +81,9 @@ async function keepLeft({ cfg, state, log, enrollFollowUps }, item, io) {
         const todo = leftConcerns(comments).filter((x) => !kept.has(keyOf(x)));
         const moved = [];
         for (const x of todo) {
-            // 直しの Issue が閉じていれば、もう直って topic に入っている
+            // 直しの Issue が閉じているか PR がマージ済みなら、もう直って topic に入っている
             if (x.issue && (await io.getIssueMeta(cfg.repo, x.issue, read)).state === 'CLOSED') continue;
+            if (x.pr && (await io.getPrInfo(cfg.repo, x.pr, read)).merged) continue;
             const n = x.issue || made[keyOf(x)] || await io.createIssue(cfg.repo, leftIssue(x, epic, item.title), await io.botToken());
             if (!x.issue) made[keyOf(x)] = n;
             moved.push({ ...x, issue: n });

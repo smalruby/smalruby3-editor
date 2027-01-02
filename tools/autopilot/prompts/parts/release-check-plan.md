@@ -21,9 +21,12 @@ round は進めない。観点・確認ページ・「全部 OK」の目印に�
    押せないボタンや、コマンドの手順を書かない。個人の名前・秘密・手元のパスを書かない（公開のコメントになる）。
 
    ```bash
-   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-plan add "$N" --round "<round>" --n "<n>" --text-file tmp/release-plan-$N.txt   # B なら --issue <番号,番号>
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-plan add "$N" --round "<round>" --n "<n>" --text-file tmp/release-plan-$N.txt   # B なら --issue <番号,番号>。PR のレビュー・コメントに答えたら --seen <ref,ref>
    ```
 
+   - **PR のまだ受けていないレビュー・コメントのうち、直しを作らずこの案で答えたもの**は、`--seen` に ref（0. で書いた
+     `tmp/release-check-pr-feedback-$N.json` の `ref`）を並べる。
+     付けないと、［GitHub を開く］がそのレビューで止まり続け、人間が先へ進めない。直しが要るものは B にして、`--seen` に入れない。
    - 終了コード 3（`{"stale":true}`）は、考えているあいだに PR の版が変わった。案は書かれていない。**案を書き直さず**、4. の A の形で返す
      （daemon が、いまの版で「認める」を始めからやり直すか、受け入れ確認に戻す）。
    - 終了コード 2 は、引数か GitHub の読み書きの失敗。文を読んで直す。書けないまま終えない（人間の画面が「考え中」のままになる）。

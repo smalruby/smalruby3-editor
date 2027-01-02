@@ -29,7 +29,8 @@ const settling = new Map();
  * @param {string} head topic → develop の PR の、いまの先頭の commit（40 桁）
  * @param {object[]} comments いまの会話
  * @param {object} [deps]
- * @returns {Promise<{state:('same'|'kept'|'reopened'), message?:string}>} 読めない・書けないときは投げる（次に読み直したときに続きから進む）
+ * @returns {Promise<{state:('same'|'kept'|'reopened'), head:string, message?:string}>} head は合わせた版（ほかの経路が先に始めていれば、
+ *   渡した版より古いことがある）。読めない・書けないときは投げる（次に読み直したときに続きから進む）
  */
 function settleApproval(ctx, issue, head, comments, deps = {}) {
     const running = settling.get(issue);
@@ -41,26 +42,33 @@ function settleApproval(ctx, issue, head, comments, deps = {}) {
 
 async function settle(ctx, issue, head, comments, deps) {
     const { cfg, state, log } = ctx;
-    const rounds = releaseCheckRounds(comments);
-    const ok = rounds.resultComment ? parseReleaseResultMarker(rounds.resultComment.body) : null;
-    if (!ok || !ok.allOk || !ok.head || !shortVersion(head)) return { state: 'same' };
+    const okOf = (list) => { const { resultComment } = releaseCheckRounds(list); return resultComment ? parseReleaseResultMarker(resultComment.body) : null; };
+    const io = { botToken: project.botToken, readToken: project.readToken, listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment, ...deps };
+    let ok = okOf(comments);
+    // 渡された会話を読んだあとで、ほかの経路がもう合わせていることがある。書く前に読み直す（目印を 2 つ書かない）
+    if (ok && ok.head && !sameVersion(ok.head, head)) {
+        comments = await io.listIssueComments(cfg.repo, issue, await io.readToken());
+        ok = okOf(comments);
+    }
+    if (!ok || !ok.allOk || !ok.head || !shortVersion(head)) return { state: 'same', head };
     const hold = () => {
         const cur = state.releaseMerges && state.releaseMerges[issue];
         if (cur && !sameVersion(cur.head, head)) http.setReleaseMerge(state, issue, { ...cur, head }, log, { env: ctx.env, ...deps });
     };
-    if (sameVersion(ok.head, head)) { hold(); return { state: 'same' }; }
+    if (sameVersion(ok.head, head)) { hold(); return { state: 'same', head }; }
     const view = releaseCheckView(comments);
     const points = ((view.check && view.check.points) || []).map((p) => ({ id: p.id, files: pointFiles(p.body) }));
     const ids = touchedPoints(points, await (deps.changeBetween || changeBetween)(cfg.repoRoot, ok.head, head)).ids;
-    const io = { botToken: project.botToken, postIssueComment: project.postIssueComment, ...deps };
     const span = `${shortVersion(ok.head)} → ${shortVersion(head)}`;
     if (!ids.length) {
         await io.postIssueComment(cfg.repo, issue, [releaseResultMarker(ok.round, { allOk: true, pr: ok.pr, head }),
             `🔁 マージを待っているあいだに、版が変わりました（${span}）。どの観点にも関わらない変更なので、全部 OK のままにします。CI が通ると、いまの版でマージへ進めます。`].join('\n'), await io.botToken());
         hold();
         log(`#${issue}: approval kept for ${span}: no point touched`);
-        return { state: 'kept' };
+        return { state: 'kept', head };
     }
+    const now = turnFor(state, issue);
+    if (now.tone === 'ai') return { state: 'reopened', head, message: now.note }; // もう AI に渡っている。🙋 を 2 回外さない
     if (!comments.some((c) => a.isReopen(c, ok.round, head))) {
         await io.postIssueComment(cfg.repo, issue, a.reopenComment({ round: ok.round, from: ok.head, to: head, points: ids }), await io.botToken());
     }
@@ -70,7 +78,7 @@ async function settle(ctx, issue, head, comments, deps) {
     http.setReleaseMerge(state, issue, null, log, { env: ctx.env, ...deps });
     log(`#${issue}: approval reopened for ${span} (${ids.join(',')}) -> 🙋 released`);
     if (ctx.afterRelease) ctx.afterRelease(issue);
-    return { state: 'reopened', message: `版が変わりました（${span}）。${ids.join('・')} に関わるので、受け入れ確認に戻しました。AI が確かめてから、もう一度見てもらいます。` };
+    return { state: 'reopened', head, message: `版が変わりました（${span}）。${ids.join('・')} に関わるので、受け入れ確認に戻しました。AI が確かめてから、もう一度見てもらいます。` };
 }
 
 /**
@@ -119,6 +127,9 @@ async function notYetOnce(ctx, body, deps = {}) {
         return { status: 502, body: { error, issue, message, turn } };
     };
     if (!req.ok) return refuse('incomplete', req.message);
+    // 自動の確かめの途中なら、終わるのを待って進む（D41）。待ったあとの番で決めるので、続けて押した 2 つ目は下で断る（D23）
+    while (http.checking.has(issue)) await http.checking.get(issue).catch(() => {});
+    turn = turnFor(state, issue);
     if (turn.key !== 'approve') return shut();
     if (http.inFlight.has(issue)) return refuse('in-flight', 'いま、ほかの操作を送っています。終わるまで待ってください。書いた理由は残っています。');
     http.inFlight.add(issue);
@@ -146,13 +157,14 @@ async function notYetOnce(ctx, body, deps = {}) {
             const s = await settleApproval(ctx, issue, head, comments, deps);
             turn = turnFor(state, issue);
             if (s.state === 'reopened') return refuse('version-changed', `送りませんでした。${s.message}書いた理由は残っています。`, { version: shortVersion(head) });
+            if (!sameVersion(s.head, head)) return refuse('version-changed', '送りませんでした。版が続けて変わっています。少し待ってから、もう一度押してください。書いた理由は残っています。', { version: shortVersion(s.head) });
         } catch (e) { return broken(e, 'いまの版を確かめられないので、送りませんでした。書いた理由は残っています。少し待ってから、もう一度押してください。'); }
         if (req.version && !sameVersion(req.version, head)) {
             return refuse('version-changed', `送りませんでした。版が変わりました（${req.version} → ${shortVersion(head)}）。観点に関わる所は変わっていません。よければ、もう一度押してください。`, { version: shortVersion(head) });
         }
         const last = a.approveTalk(comments, round).pop();
-        // 理由を書いたあと、🙋 を外す所で落ちた回は、続きから進める
-        const again = last && !last.plan && last.reason === req.reason && sameVersion(last.head, head);
+        // 理由を書いたあと、🙋 を外す所で落ちた回は、続きから進める。取り消した・版が変わって始めからにした理由は、書き直す（段が plan にならない）
+        const again = a.pendingAsk(comments, round) && last.reason === req.reason && sameVersion(last.head, head);
         if (!again) {
             try { await io.postIssueComment(cfg.repo, issue, a.askComment({ round, head, n: (last ? last.n : 0) + 1, reason: req.reason }), await io.botToken()); } catch (e) {
                 return broken(e, '理由を GitHub に書けませんでした。書いた理由は残っています。もう一度押してください。');

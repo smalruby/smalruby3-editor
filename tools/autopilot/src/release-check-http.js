@@ -58,7 +58,7 @@ function defaultIo() {
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
         getEpicMergeFacts: project.getEpicMergeFacts, listPrFeedbackSources: project.listPrFeedbackSources,
         listSubIssueBodies: project.listSubIssueBodies,
-        getIssueMeta: project.getIssueMeta, createIssue: project.createIssue,
+        createIssue: project.createIssue,
         addFollowUps: (epic, issues, cfg) => require('./deferral').addToFollowUpEpic(epic, issues, cfg, { next: false }),
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
         resolvePermissions: project.resolvePermissions, setPrDraft: project.setPrDraft,
@@ -68,6 +68,8 @@ function defaultIo() {
 
 /** 同じトラッカーに結果を重ねて送らない */
 const inFlight = new Set();
+/** 走っている「認める」の確かめ（Issue → Promise）。［まだ出さない］は、断らずに終わるのを待つ（D41） */
+const checking = new Map();
 
 /**
  * 子が全部済んだトラッカーをリリース確認に入れる。1 件の失敗はほかを止めない。
@@ -351,7 +353,16 @@ function epicCloseOfferOf(state, it) {
  * @param {object} [deps] I/O の差し替え
  * @returns {Promise<{status:number, body:object}>}
  */
-async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
+function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
+    const issue = Number(issueRaw);
+    const running = checking.get(issue);
+    if (running) return running; // ほかの窓と重なったら、同じ結果を返す
+    const p = mergeCheck(ctx, issueRaw, deps).finally(() => checking.delete(issue));
+    checking.set(issue, p);
+    return p;
+}
+
+async function mergeCheck(ctx, issueRaw, deps) {
     const issue = /^\d+$/.test(String(issueRaw || '')) ? Number(issueRaw) : null;
     if (!issue) return { status: 400, body: { error: 'issue (positive integer) required' } };
     const { cfg, state, log } = ctx;
@@ -414,7 +425,8 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
             if (readiness.ready && pr && pr.state === 'OPEN' && pr.number === readiness.pr && shortVersion(pr.headRefOid)) {
                 const s = await require('./release-approve-io').settleApproval(ctx, issue, pr.headRefOid, comments, deps);
                 if (s.state === 'reopened') return no('version-changed', s.message);
-                readiness.head = pr.headRefOid;
+                // 合わせた版だけを、確かめたことにする（合わせているあいだに進んだ版は、planReleaseMerge が head-changed で断る）
+                readiness.head = s.head;
             }
             if (pr && readiness.head) {
                 version = shortVersion(readiness.head);
@@ -774,6 +786,8 @@ async function releaseUndoOnce(ctx, issueRaw, deps = {}) {
         setReleaseHandover(state, issue, null, log, deps);
         item.hitl = true;
         item.hitlLabel = true;
+        // 🙋 が無いあいだに板を読み直すと消えている。［まだ出さない］の取り消しは「認める」に戻す（#6080）
+        item.releaseMerge = releaseMergeOf(state, item);
         if (Array.isArray(item.labels) && !item.labels.includes(HITL_LABEL)) item.labels = [...item.labels, HITL_LABEL];
         log(`#${issue}: release handover undone -> 🙋`);
         // 記録が書けなくても、取り消しは済んでいる
@@ -973,7 +987,7 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
 }
 
 module.exports = {
-    defaultIo, inFlight, recordReleaseDrafts, recordReleaseTiming, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
+    defaultIo, inFlight, checking, recordReleaseDrafts, recordReleaseTiming, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, releaseAiRedoOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,

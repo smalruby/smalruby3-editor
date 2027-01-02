@@ -136,7 +136,7 @@ topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く�
   （`approveWords`。行の注意は `releaseCategoryNote`）。名前は `scripts/release-gate-pr.mjs` に合わせる。
 - 人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
   `.github/workflows` などのファイルを含む（差分を読んでから Approve）・ファイルの一覧を全部読めなかった・PR が draft（人間の回が全部 OK なら daemon が外す〔`readyReleasePr`。確かめた版のままのときだけ〕。残っていたら、GitHub で「Ready for review」にしてから）。
-- 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
+- 確かめが重なったら（二重押し・ほかの窓の自動の確かめ）、走っている確かめと同じ結果を返す。ほかの操作を送っている途中・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
 - **マージを待っているあいだに版が変わったとき**（`settleApproval`。板の読み直し・確かめ・［まだ出さない］の前が同じものを通る）:
   関わる観点があれば `autopilot-release-reopen` を書き、🙋 を外して受け入れ確認に戻す（段は `collect`。関わらない観点の「よい」は引き継ぐ）。
   無ければ、いまの版で「全部 OK」の目印を書き直し、CI が通るまで押せないままにする（AI の worker は起こさない）。

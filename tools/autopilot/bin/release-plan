@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 'use strict';
 // ［まだ出さない］に人間が書いた理由へ、代わりの案を返す（#6080）。release-check の worker が段 plan で使う。
-//   release-plan add <EPIC> --round N --n 1 --text "…" [--issue 123,124]
+//   release-plan add <EPIC> --round N --n 1 --text "…" [--issue 123,124] [--seen review-1,comment-2]
 // --round と --n は releaseCheckMode の出力のもの。長い文は --text-file <ファイル>。--issue は、理由に沿って作った直しの Issue。
+// --seen は、この案で答えた PR のレビュー・コメント（直しを作らないもの）の ref。次の確かめで「まだ受けていない」と止めない。
 // 同じ n にもう一度書くと置きかわる。考えているあいだに PR の版が変わっていたら書かず、{"stale":true} と終了コード 3 を返す（D32）。
 // 案は Issue の Bot のコメントになり、公開される。個人の名前・秘密・手元のパスを書かない。gh はいつも bin/bot-gh で呼ぶ。
 const fs = require('fs');
@@ -12,11 +13,12 @@ const { execFileSync } = require('child_process');
 const { parseReleaseResultMarker, releaseCheckRounds } = require('../src/release-check');
 const { REASON_MAX, approveTalk, planComment, isPlan } = require('../src/release-approve');
 const { shortVersion, sameVersion } = require('../src/release-version');
+const { sanitizeForSurface } = require('../src/phases');
 
 const USAGE = '使い方は、このファイルの頭（add）';
 const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
 const callGh = (args, input) => execFileSync(botGh, args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
-const KEYS = ['round', 'n', 'text', 'text-file', 'issue'];
+const KEYS = ['round', 'n', 'text', 'text-file', 'issue', 'seen'];
 const isNumber = (s) => /^[1-9]\d{0,8}$/.test(s || '');
 
 /**
@@ -35,6 +37,8 @@ async function run([command, epic, ...rest], { gh, repo }) {
     if (!isNumber(o.round) || !isNumber(o.n)) throw new Error(`--round と --n が要ります。${USAGE}`);
     const issues = o.issue ? o.issue.split(',') : [];
     if (!issues.every(isNumber)) throw new Error('--issue は Issue の番号を , で並べます');
+    const seen = o.seen ? o.seen.split(',') : [];
+    if (!seen.every((r) => /^(?:review|review-comment|comment)-\d+$/.test(r))) throw new Error('--seen は review-1・review-comment-2・comment-3 の形の ref を , で並べます');
     const text = (o['text-file'] ? fs.readFileSync(o['text-file'], 'utf8') : o.text || '').trim();
     if (!text || text.length > REASON_MAX) throw new Error(`案の文が要ります（${REASON_MAX} 字まで）`);
     const [round, n] = [Number(o.round), Number(o.n)];
@@ -49,7 +53,7 @@ async function run([command, epic, ...rest], { gh, repo }) {
     if (!pr) throw new Error('全部 OK の結果に PR の番号がありません');
     const head = gh(['api', `repos/${repo}/pulls/${pr}`, '--jq', '.head.sha']).trim();
     if (!sameVersion(head, ask.head)) return { stale: true, from: ask.head, to: shortVersion(head), exitCode: 3 };
-    const input = JSON.stringify({ body: planComment({ round, head: ask.head, n, text, issues: issues.map(Number) }) });
+    const input = JSON.stringify({ body: planComment({ round, head: ask.head, n, text: sanitizeForSurface(text, REASON_MAX), issues: issues.map(Number), seen }) });
     const old = comments.filter((c) => isPlan(c, round, n)).pop();
     if (old) gh(['api', '-X', 'PATCH', `${base}/comments/${old.id}`, '--input', '-'], input);
     else gh(['api', '-X', 'POST', `${base}/${epic}/comments`, '--input', '-'], input);

@@ -55,3 +55,14 @@ test('版が変わって「認める」を始めからやり直したら、前�
     assert.strictEqual(a.pendingAsk(all, 5), null);
     assert.strictEqual(a.pendingAsk([...all, said(ask(2, V2), 9)], 5).n, 2);
 });
+test('案の文の秘密は伏せる。答えた PR のレビュー・コメントは --seen で目印に残り、次の確かめで止まらない', async () => {
+    const g = github([ok(V1), ask(1)]);
+    const secret = `ghp_${'x'.repeat(36)}`;
+    await g.go('add', '7', '--round', '5', '--n', '1', '--text', `来週に ${secret}`, '--seen', 'review-3,comment-4');
+    const body = g.wrote[0][2];
+    assert.doesNotMatch(body, /ghp_/);
+    assert.match(body, /来週に/);
+    const handled = rc.handledPrFeedbackRefs({ epic: 7, existingBodies: [], comments: [said(body, 9)] });
+    assert.deepStrictEqual([...handled].sort(), ['comment-4', 'review-3']);
+    await assert.rejects(g.go('add', '7', '--round', '5', '--n', '1', '--text', 'x', '--seen', 'abc'), /--seen/);
+});

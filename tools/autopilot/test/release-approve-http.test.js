@@ -11,7 +11,9 @@ const http = require('../src/release-check-http');
 const { releaseReviewOnce } = require('../src/release-review-http');
 const { releaseViewOnce } = require('../src/release-view-http');
 const { draftOnce, loadDrafts } = require('../src/release-draft-io');
-const { watchApprovals } = require('../src/release-approve-io');
+const { watchApprovals, settleApproval } = require('../src/release-approve-io');
+const { addReply } = require('../src/release-reply');
+const { leftConcerns } = require('../src/release-left');
 const { turnFor } = require('../src/release-draft-io');
 const { HITL_LABEL } = require('../src/phases');
 
@@ -201,4 +203,81 @@ test('GitHub でじかにマージ: 残った気になる所をフォローア�
 test('確かめた版を短い SHA で覚えた結果でも、版が変わっていなければ通る', async () => {
     const w = world(); w.comments[2].body = rc.releaseResultMarker(5, { allOk: true, pr: 9, head: V1.slice(0, 7) });
     assert.deepStrictEqual([(await w.check()).status, w.posted.length], [200, 0]);
+});
+test('［まだ出さない］: 自動の確かめの途中でも、終わるのを待って届く。続けて押した 2 つ目は断る（D23・D41）', async () => {
+    const w = world();
+    const checking = w.check();
+    const [x, y] = await Promise.all([w.ask(), w.ask('別の理由')]);
+    assert.deepStrictEqual([(await checking).status, x.status, y.status, w.posted.length, w.released], [200, 200, 409, 1, 1]);
+    // 確かめているあいだに受け入れ確認へ戻ったら、送らずに知らせる
+    const v = world(); v.change = own('src/sound/a.js'); v.to(V2);
+    const c = v.check();
+    const r = await v.ask();
+    assert.deepStrictEqual([(await c).status, r.status, v.turn(), v.posted.length, v.released], [409, 409, 'checking', 1, 1]);
+});
+test('案を待つのを取り消すと、板が読み直されていても「認める」に戻る。取り消した理由に案を求めず、フォローアップにも残さない', async () => {
+    const w = world();
+    await w.ask();
+    w.item.releaseMerge = null; // 🙋 が無いあいだに板を読み直した
+    assert.strictEqual((await http.releaseUndoOnce(w.ctx, 7, w.deps)).status, 200);
+    assert.strictEqual(w.turn(), 'approve');
+    assert.strictEqual(a.pendingAsk(w.comments, 5), null);
+    assert.deepStrictEqual(leftConcerns(w.comments), []);
+    // 同じ理由をもう一度送ると、新しい理由として届く
+    w.meta = { ...w.meta, labels: [HITL_LABEL] };
+    assert.strictEqual((await w.ask()).status, 200);
+    assert.deepStrictEqual(rc.releaseCheckMode(w.comments), { mode: 'plan', round: 5, n: 2, head: V1.slice(0, 7) });
+});
+test('版が変わって元に戻ったあとに同じ理由を送っても、案を考える段に入る', async () => {
+    const w = world();
+    const again = (head) => w.comments.push({ id: 50 + w.comments.length, body: rc.releaseResultMarker(5, { allOk: true, pr: 9, head }), user: bot });
+    w.comments.push({ id: 4, body: a.askComment({ round: 5, head: V1, n: 1, reason: 'まだ早い' }), user: bot });
+    again(V2); again(V1);
+    assert.strictEqual((await w.ask()).status, 200);
+    assert.deepStrictEqual(rc.releaseCheckMode(w.comments), { mode: 'plan', round: 5, n: 2, head: V1.slice(0, 7) });
+});
+test('版を合わせているあいだに、もう 1 つ版が進んだら、確かめていない版を通さない', async () => {
+    const V3 = 'c'.repeat(40);
+    for (const route of ['check', 'ask']) {
+        const w = world(); w.to(V2);
+        let go; const gate = new Promise((r) => { go = r; });
+        w.deps.changeBetween = async (root, from, to) => { w.calls.push([from, to]); await gate; return own('docs/a.md'); };
+        const watching = w.watch();
+        while (!w.calls.length) await new Promise(setImmediate);
+        w.to(V3);
+        const pressed = route === 'check' ? w.check() : w.ask('まだ', V3.slice(0, 7));
+        for (let i = 0; i < 20; i++) await new Promise(setImmediate);
+        go();
+        await watching;
+        const r = await pressed;
+        assert.deepStrictEqual([r.status, w.released, w.state.releaseMerges[7].head], [409, 0, V2], route);
+        assert.strictEqual((await w.check()).status, 200, `${route}: 次の確かめで、新しい版に合わせて通る`);
+    }
+});
+test('古い会話を持ったまま版を合わせても、目印を 2 つ書かず、2 回戻さない', async () => {
+    for (const [file, posted, released] of [['src/sound/a.js', 1, 1], ['docs/a.md', 1, 0]]) {
+        const w = world(); w.change = own(file); w.to(V2);
+        const old = [...w.comments];
+        await w.watch();
+        await settleApproval(w.ctx, 7, V2, old, w.deps);
+        assert.deepStrictEqual([w.posted.length, w.released], [posted, released], file);
+    }
+});
+test('「直す」と PR の番号だけで返した気になる所は、その PR がマージ済みならフォローアップに移さない', async () => {
+    const ng = rc.renderReleaseReviewComment({ round: 5, results: [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: '鳴らない' }], comment: '', source: 'monitor', shownDecisions: [], reply: true });
+    for (const merged of [true, false]) {
+        const w = world(); w.facts.state = 'MERGED';
+        const reply = addReply([w.comments[0], { id: 2, body: ng, user: bot }], 5, { id: 'R2', kind: 'fix', text: '直す', pr: 12 }, 1).body;
+        w.comments = [w.comments[0], { id: 2, body: ng, user: bot }, { id: 3, body: reply, user: bot }];
+        w.deps.getPrInfo = async (repo, n) => ({ merged: n === 12 && merged });
+        await http.applyReleaseMergedEpics(w.state.board.items, w.ctx.cfg, w.state, () => {}, w.deps);
+        assert.deepStrictEqual([w.created.length, w.closed], [merged ? 0 : 1, [7]]);
+    }
+});
+test('2 つの窓の確かめが重なっても、断らずに同じ結果を返す。GitHub は 1 回分だけ読む', async () => {
+    const w = world();
+    const [x, y] = await Promise.all([w.check(), w.check()]);
+    assert.deepStrictEqual([x.status, y.status, w.reads.filter((k) => k === 'facts').length], [200, 200, 1]);
+    assert.strictEqual((await w.check()).status, 200);
+    assert.strictEqual(w.reads.filter((k) => k === 'facts').length, 2, '終わったあとは、もう一度読む');
 });

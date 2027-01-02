@@ -34,11 +34,12 @@ function askComment(p) {
         '人間がモニターで書いた理由です（autopilot が代わりに投稿しています）。AI が読んで、代わりの案を返します。', '', ...quote(p.reason)]);
 }
 
-/** 代わりの案のコメント。issues は、理由に沿って作った直しの Issue（無ければ空） */
+/** 代わりの案のコメント。issues は、理由に沿って作った直しの Issue（無ければ空）。seen は、案で答えた PR のレビュー・コメントの ref（次の確かめで待たせない） */
 function planComment(p) {
     const issues = p.issues || [];
+    const seen = require('./release-check').releasePrSeenMarker(p.seen);
     return comment('plan', p, { text: p.text, issues }, [`### 💬 代わりの案（round ${p.round}・${p.n} 回目の理由へ）`, '', ...quote(p.text),
-        ...(issues.length ? ['', `直しの Issue: ${issues.map((n) => `#${n}`).join('・')}`] : [])]);
+        ...(issues.length ? ['', `直しの Issue: ${issues.map((n) => `#${n}`).join('・')}`] : []), ...(seen ? ['', seen] : [])]);
 }
 
 /** 受け入れ確認に戻すコメント */
@@ -86,7 +87,8 @@ function isNewVersion(c, { round, head }) {
 const isPlan = (c, round, n) => { const x = parseOne(c); return Boolean(x && x.kind === 'plan' && x.round === round && x.n === n); };
 
 /**
- * まだ案を返していない理由。そのあとで受け入れ確認に戻したもの・版が変わって始めからにしたものには、案を書かない（D32）。
+ * まだ案を返していない理由。そのあとで受け入れ確認に戻したもの・版が変わって始めからにしたもの（D32）・人間が渡すのを取り消したものには、
+ * 案を書かない。
  * @param {object[]} comments
  * @param {number} round
  * @returns {{round:number, n:number, head:string}|null}
@@ -95,14 +97,17 @@ function pendingAsk(comments, round) {
     const last = approveTalk(comments, round).pop();
     if (!last || last.plan) return null;
     let asked = false;
-    let reopened = false;
+    let dropped = false;
     for (const c of comments) {
         const x = parseOne(c);
-        if (x && x.kind === 'notyet' && x.round === round && x.n === last.n) { asked = true; reopened = false; }
-        if (asked && (isReopen(c, round) || isNewVersion(c, { round, head: last.head }))) reopened = true;
+        if (x && x.kind === 'notyet' && x.round === round && x.n === last.n) { asked = true; dropped = false; }
+        if (asked && (isReopen(c, round) || isNewVersion(c, { round, head: last.head }) || isUndone(c))) dropped = true;
     }
-    return reopened ? null : { round, n: last.n, head: last.head };
+    return dropped ? null : { round, n: last.n, head: last.head };
 }
+
+/** 渡すのを取り消した記録か（release-check-http.js の releaseHandoverMarker） */
+const isUndone = (c) => isAutopilotMarkerComment(c) && String(c.body || '').startsWith('<!-- autopilot-release-handover state=undone -->');
 
 /** 受け入れ確認に戻すコメントか。to を渡せば、その版へのものだけ */
 function isReopen(c, round, to) {
