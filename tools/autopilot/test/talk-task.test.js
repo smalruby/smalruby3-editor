@@ -11,6 +11,7 @@ const T = require('../src/talk');
 const TI = require('../src/task-issues');
 const io = require('../src/talk-io');
 const { openTaskPage, linkTaskTalk } = require('../src/talk-task-io');
+const { draftTaskIssue } = require('../src/task-issues-io');
 
 const jst = (s) => Date.parse(`${s.replace(' ', 'T')}:00+09:00`);
 const NOW = jst('2027-01-02 12:00');
@@ -59,6 +60,22 @@ test('画面が見せる文と、作成の画面に入る文は同じ。話し�
             assert.ok(!TI.taskWhatText(made.body).text.includes('autopilot-talk-task'), '見えない印は、ゴーサインの文に出さない');
         }
     }
+});
+
+test('最後にすることが番号で始まっても、長い言葉の切れ目に絵文字があっても、作る画面を開ける', () => {
+    const t = talk();
+    for (const what of ['#12 の結果を見て決める', '　#12 を見る', '＃12 を見る']) {
+        t.reply = { ...t.reply, last: { who: 'human', what } };
+        const made = TI.taskIssueFromInput(K.talkTaskInput(t));
+        assert.deepStrictEqual(made.errors, [], what);
+        assert.match(TI.parseTaskDirectives(made.body).task.last.what, /12/);
+        assert.strictEqual(K.talkTaskPublic(t).body, made.body);
+    }
+    const cfg = { repo: 'o/r' };
+    const noReply = talk({ text: `${'あ'.repeat(59)}😀です`, reply: null, picked: { kind: 'task', form: null, at: 1 }, fields: { from: '2027-01-08 17:00', every: '毎週金曜', what: '数を読む' } });
+    assert.strictEqual(draftTaskIssue(K.talkTaskInput(noReply), cfg).status, 200);
+    const long = talk({ reply: { ...talk().reply, title: '😀'.repeat(150) } });
+    assert.strictEqual(draftTaskIssue(K.talkTaskInput(long), cfg).status, 200, '画面が切る長さと、断る長さの数え方をそろえる');
 });
 
 test('「いつから」より前の回は行わない', () => {

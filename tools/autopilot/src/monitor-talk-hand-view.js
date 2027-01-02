@@ -79,7 +79,7 @@ async function talkHandAction(act, b) {
     renderTalk();
     return;
   }
-  if (act === 'tk-handed') await talkOp((o) => runOp({ op: 'talks/handed', ...o }), id, {}, { ok: () => '渡したことにしました。「前に話したこと」から、もう一度コピーできます' });
+  if (act === 'tk-handed') await talkOp((o) => runOp({ op: 'talks/handed', ...o }), id, {}, { ok: (j) => '渡したことにしました。「前に話したこと」から、もう一度コピーできます' + (j.talk.adding ? '。#' + j.talk.adding + ' に足した文か、選んだ画像が、GitHub に残っているかもしれません' : '') });
 }
 `;
 

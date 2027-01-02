@@ -32,11 +32,11 @@ const TASK_LAST_SCRIPT = String.raw`
 let tlOpen = null;         // 窓を開いている Issue
 let tlCopied = {};         // コピーした「Issue:回」
 let tlHtml = '';
+let tlShown = null;        // 描いた中身。押したときは、届いていてもまだ描いていない用意ではなく、これを使う
 let tlBack = null;
 const taskLastRow = (issue) => ((lastTasks && lastTasks.issues) || []).find((r) => r.issue === issue);
 const taskLastOf = (issue) => taskLastView(taskLastRow(issue));
-function taskLastHtml(issue) {
-  const v = taskLastOf(issue);
+function taskLastHtml(issue, v) {
   const close = '<button type="button" class="ibtn" data-act="tl-close" data-testid="task-last-close">' + (v ? 'あとで' : '閉じる') + '</button>';
   if (!v) return '<h3 id="tasklasttitle" tabindex="-1">もう、することはありません</h3><p>済ませたか、タスクが終わっています。</p><div class="tl-acts">' + close + '</div>';
   const host = v.who === 'host';
@@ -57,7 +57,8 @@ function taskLastHtml(issue) {
 }
 function renderTaskLast() {
   if (tlOpen == null) return;
-  const html = taskLastHtml(tlOpen);
+  tlShown = taskLastOf(tlOpen);
+  const html = taskLastHtml(tlOpen, tlShown);
   if (html === tlHtml) return;
   const el = document.getElementById('tasklastbody');
   const a = document.activeElement;
@@ -71,7 +72,7 @@ function renderTaskLast() {
 function closeTaskLast() {
   if (tlOpen == null) return;
   const back = document.querySelector('#inbox-wait [data-act="tl-open"][data-issue="' + tlOpen + '"]') || tlBack;
-  tlOpen = null; tlHtml = '';
+  tlOpen = null; tlHtml = ''; tlShown = null;
   document.getElementById('tasklastmodal').classList.remove('open');
   if (back && back.focus) back.focus();
 }
@@ -84,7 +85,7 @@ async function taskLastAction(act, issue, t) {
     document.getElementById('tasklasttitle').focus();
     return;
   }
-  const v = taskLastOf(issue);
+  const v = issue === tlOpen ? tlShown : null;
   if (!v) { renderTaskLast(); return; }
   if (act === 'tl-copy') {
     if (!await copyText(v.paste)) return;
@@ -93,7 +94,7 @@ async function taskLastAction(act, issue, t) {
     renderTaskLast();
     return;
   }
-  // 描いたあとに次の用意ができていることがある。見えていた回までを送る
+  // 描いたあとに次の用意が届いていることがある。見えていた回までを送る
   const r = await runOp({ op: 'tasks/last-done', issue, btn: t, key: opKey('tasks/last-done', issue), body: { issue, run: v.run },
     ok: (j) => '#' + issue + ' の番を済みにしました' + (j.closed ? '。Issue も閉じました' : ''), err: (m) => m });
   if (r) closeTaskLast();

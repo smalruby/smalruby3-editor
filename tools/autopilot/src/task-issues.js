@@ -54,6 +54,13 @@ const TASK_STATES = Object.freeze(['waiting', 'running', 'done', 'asked', 'faile
 
 /** 最後にすることの文の長さ */
 const LAST_WHAT_MAX = 500;
+const LAST_WHAT_CUT = '…（続きは Issue の本文）';
+
+/** 長ければ切り、切ったと分かるようにする。絵文字の途中で切ると、目印（encodeURIComponent）を書けない */
+function cutLastWhat(what) {
+    if (what.length <= LAST_WHAT_MAX) return what;
+    return what.slice(0, LAST_WHAT_MAX - LAST_WHAT_CUT.length).replace(/[\ud800-\udbff]$/, '') + LAST_WHAT_CUT;
+}
 
 const TASK_MARKER_PREFIX = '<!-- autopilot-task ';
 const TIME_PATTERN = '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}\\+09:00';
@@ -188,7 +195,7 @@ function parseTaskDirectives(body) {
     if (values.last) {
         const m = /^(human|host)[ \t]+(\S.*)$/.exec(values.last);
         if (!m) errors.push(`\`autopilot-task-last:\` の${quoteValue(values.last)}を読めません。\`human 結果を読んで決める\` のように、だれが（human / host）と、することを書いてください。`);
-        else last = { who: m[1], what: m[2].slice(0, LAST_WHAT_MAX) };
+        else last = { who: m[1], what: cutLastWhat(m[2]) };
         if ('builtin' in values) errors.push('`autopilot-task-builtin:`（組みこみ）と `autopilot-task-last:` は一緒に書けません。');
     }
     for (const [name, allowed] of [['where', TASK_WHERES], ['weight', TASK_WEIGHTS], ['builtin', BUILTIN_TASKS]]) {
@@ -891,7 +898,7 @@ function taskIssueFromInput(input) {
     const prompt = text(i.prompt);
     const errors = [];
     if (!title) errors.push('題を書いてください。');
-    if (title.length > TITLE_MAX) errors.push(`題は ${TITLE_MAX} 字までです。`);
+    if (Array.from(title).length > TITLE_MAX) errors.push(`題は ${TITLE_MAX} 字までです。`);
     if (!prompt) errors.push('AI にさせることを書いてください。');
     if (prompt.length > PROMPT_MAX) errors.push(`させることは ${PROMPT_MAX} 字までです。`);
     // builtin は受けない（組みこみのタスクは決まったコードを動かすもの）

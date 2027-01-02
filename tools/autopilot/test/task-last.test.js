@@ -44,6 +44,15 @@ test('ゴーサインの前に、最後にすることが見える。組みこ�
     assert.strictEqual(T.parseTaskDirectives('autopilot-task-cron: 0 9 * * 1\nautopilot-task-last: human x\nautopilot-task-builtin: seo-monthly').ok, false);
 });
 
+test('長い「最後にすること」は、切ったと分かる形にする。切れ目に絵文字があっても、結果のコメントを書いて読み戻せる', () => {
+    for (const n of [470, 479, 480, 499, 500]) {
+        const { task } = T.parseTaskDirectives(`autopilot-task-cron: 0 9 * * 1\nautopilot-task-last: host ${'あ'.repeat(n)}${'😀'.repeat(20)}\n\nx`);
+        const { rows } = T.taskLasts([result(1, '用意', task.last)]);
+        assert.strictEqual(rows[0].what, task.last.what);
+        assert.match(task.last.what, /続きは Issue の本文/);
+    }
+});
+
 test('worker には、用意までをして、最後のことを自分でしないと伝える', () => {
     const p = T.taskPromptText({ issue: 5, run: 1, body: 'x', comments: [], task: { last: LAST } });
     assert.match(p, /最後に人間がすること/);

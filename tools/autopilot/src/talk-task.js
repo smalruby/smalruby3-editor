@@ -132,8 +132,8 @@ function talkTaskInput(t) {
     const swap = (s) => talkSwap(s, t.marks);
     const when = talkWhen(value('from'), value('every'));
     const last = talkLast(t);
-    // 予定の行は 1 行で、` #` から後ろは説明として捨てられる。HTML と @ の知らせが効かない文字にする
-    const line = (s) => s.replace(/\s+/g, ' ').replace(/ #/g, '#').replace(/</g, '＜').replace(/>/g, '＞').replace(/@/g, '＠').replace(/`/g, "'").trim();
+    // 予定の行は 1 行で、` #` から後ろは説明として捨てられる（する人のすぐ後ろに来る、頭の # も）。HTML と @ の知らせが効かない文字にする
+    const line = (s) => s.replace(/\s+/g, ' ').replace(/ #/g, '#').replace(/</g, '＜').replace(/>/g, '＞').replace(/@/g, '＠').replace(/`/g, "'").trim().replace(/^#/, '＃');
     const input = { title: talkName(t), prompt: '<' + '!-- autopilot-talk-task id=' + t.id + ' -->\n\n## 何をする\n\n' + talkQuote(swap(value('what')).trim()) };
     if (when.at) input.at = when.at;
     if (when.cron) input.cron = when.cron;

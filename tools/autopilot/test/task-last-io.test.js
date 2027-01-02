@@ -25,7 +25,7 @@ function setup(body) {
     const cfg = { repoRoot: root, repo: 'o/r', assignee: 'alice', now: () => c.now, watchdog: {} };
     const io = {
         readToken: async () => 'r', botToken: async () => 'b',
-        getIssueMeta: async () => { ops.push('meta'); return { body: gh.body, labels: [...gh.labels], state: gh.state, createdAt: '2027-01-02T00:00:00Z' }; },
+        getIssueMeta: async () => { ops.push('meta'); if (c.onMeta) await c.onMeta(); return { body: gh.body, labels: [...gh.labels], state: gh.state, createdAt: '2027-01-02T00:00:00Z' }; },
         listIssueComments: async () => { ops.push('comments'); return gh.comments.map((x) => ({ ...x })); },
         editLabels: async (_r, _n, _t, d) => { ops.push('labels'); if (d.add) gh.labels = [HITL]; },
         getHitlEvents: async () => [{ type: 'unlabeled', label: HITL, login: 'alice', actor: 'alice', human: true, write: true }],
@@ -76,6 +76,27 @@ test('押すあいだに次の用意ができたら、見ていない用意は�
     await c.go('2027-01-11T09:01');
     assert.deepStrictEqual(c.runs(), [2]);
     assert.strictEqual((await c.finish(1)).status, 409);
+});
+
+test('daemon が読みなおしているあいだに済ませても、番は戻らない', async () => {
+    const c = await start(WEEKLY);
+    await c.go('2027-01-04T09:01');
+    assert.deepStrictEqual(c.runs(), [1]);
+    c.onMeta = async () => { c.onMeta = null; assert.strictEqual((await c.finish(1)).status, 200); };
+    await c.tick();
+    assert.deepStrictEqual(c.runs(), []);
+    await c.tick();
+    assert.deepStrictEqual(c.runs(), []);
+});
+
+test('本文が変わって聞き直しているあいだに済ませても、番は戻らない', async () => {
+    const c = await start(WEEKLY);
+    await c.go('2027-01-04T09:01');
+    c.gh.body = WEEKLY.replace('数を読む', '数を全部読む');
+    const post = c.io.postIssueComment;
+    c.io.postIssueComment = async (...a) => { c.io.postIssueComment = post; await post(...a); assert.strictEqual((await c.finish(1)).status, 200); };
+    await c.tick();
+    assert.deepStrictEqual([c.runs(), c.row().state], [[], 'waiting']);
 });
 
 test('1 回だけのタスクは、済ませたときに閉じる。書けなければ番が残り、もう一度押すと、コメントを重ねずに閉じる', async () => {

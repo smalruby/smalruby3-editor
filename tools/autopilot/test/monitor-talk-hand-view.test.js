@@ -133,3 +133,28 @@ test('窓: する人・すること・用意できたもの（新しい順）が
     assert.match(body(), /済ませた/);
     assert.ok(!body().includes('tl-copy'));
 });
+
+test('描いたあとに次の用意が届いても、見えていた文をコピーし、見えていた回までを済みにする', async () => {
+    const sent = [];
+    const p = page({ fetch: async (u, o) => { sent.push([String(u), o && o.body && JSON.parse(o.body)]); return res({ ok: true }); } });
+    p.tasks({ issues: [row([1])] });
+    await p.last('tl-open', 5, null);
+    p.tasks({ issues: [row([1, 2])] }); // 読み終えたが、まだ描いていない
+    await p.last('tl-copy', 5, null);
+    assert.ok(!p.copied[0].includes('用意 2'));
+    p.desk(BOARD([item]));
+    p.tasks({ issues: [row([1, 2, 3])] });
+    await p.last('tl-done', 5, null);
+    assert.deepStrictEqual(sent.find((x) => x[0].includes('tasks/last-done'))[1], { issue: 5, run: 2 });
+});
+
+test('EPIC に足しかけて止まったものを渡したときは、GitHub に残っているかもしれないと伝える', async () => {
+    for (const adding of [null, 9]) {
+        const t = host({ adding });
+        const p = page({ fetch: async () => res({ ok: true, talk: { ...t, rev: 9, seq: 9, state: 'done', phase: 'done', result: { kind: 'host' } } }) });
+        p.set([t]);
+        p.open(ID);
+        await p.act('tk-handed', { dataset: { talk: ID } });
+        assert.strictEqual(p.toasts.some((m) => /#9.*残っているかもしれません/.test(m)), Boolean(adding));
+    }
+});

@@ -50,7 +50,7 @@ function talkQuote(text) {
 
 /** 題の中身（頭の `feat: ` などは付けない）。題の案が無いのは、AI を待たずに種類を選んだとき */
 function talkName(t) {
-    const name = talkSwap((t.reply && t.reply.title) || '', t.marks) || talkSwap(talkText(t), t.marks).trim().split(/[\r\n\u2028\u2029]/)[0].slice(0, 60);
+    const name = talkSwap((t.reply && t.reply.title) || '', t.marks) || Array.from(talkSwap(talkText(t), t.marks).trim().split(/[\r\n\u2028\u2029]/)[0]).slice(0, 60).join('');
     // GitHub の題は 256 字まで
     return Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
 }
