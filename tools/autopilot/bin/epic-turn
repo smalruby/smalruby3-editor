@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// EPIC の「だれの番か」の印を書きかえる（#6030）。モニターの作業机と「EPIC の流れ」が、この印を読む。
+// セッションの AI が、確かめ・直し・設計の始まりと終わりに使う（autopilot の worker は使わない。daemon が実行中の一覧で分かる）。
+//   tools/autopilot/bin/epic-turn <EPIC> checking|fixing [--pr <PR>] [--note <短い文>]   確かめ・直しを始めた
+//   tools/autopilot/bin/epic-turn <EPIC> designing [--note <短い文>]                     設計を始めた・相談の答えを読んだ
+//   tools/autopilot/bin/epic-turn <EPIC> asking --url <相談のページ>                      設計の相談を出した（人間の番）
+//   tools/autopilot/bin/epic-turn <EPIC> done                                            終わった
+// 2 時間より長く続けるときは、同じ印をもう一度付ける（付け直さないと「止まっているかもしれません」になる）。
+// gh はいつも bin/bot-gh で呼ぶ。EPIC の Issue の Bot のコメント 1 つを書きかえる。公開されるので、個人の名前や秘密を --note に書かない。
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { normalizeTurnInput, TURN_MARKER } = require('../src/epic-turn');
+const { writeTurnMark } = require('../src/epic-turn-http');
+
+const USAGE = '使い方: epic-turn <EPIC> <checking|fixing|designing|asking|done> [--pr N] [--url <相談のページ>] [--note <短い文>]';
+const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+const callGh = (args, input) => execFileSync(botGh, args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+
+/** 引数を読む。知らない引数・値の無い引数は断る（打ちまちがいを黙って捨てない） */
+function parseArgs(argv) {
+    const [issue, state, ...rest] = argv;
+    const p = { issue, state };
+    for (let i = 0; i < rest.length; i += 2) {
+        const key = { '--pr': 'pr', '--url': 'url', '--note': 'note' }[rest[i]];
+        if (!key || rest[i + 1] === undefined) throw new Error(`${rest[i]} を読めません。${USAGE}`);
+        p[key] = rest[i + 1];
+    }
+    return p;
+}
+
+/**
+ * @param {string[]} argv
+ * @param {{gh:function(string[], string=):string, now:number, repo:string}} io
+ * @returns {Promise<object>} 書いた印
+ */
+async function run(argv, { gh, now, repo }) {
+    const n = normalizeTurnInput(parseArgs(argv));
+    if (!n.ok) throw new Error(`${n.error}。${USAGE}`);
+    const base = `repos/${repo}/issues`;
+    const applyCommentPlans = async (_repo, issue, plan) => {
+        // Bot の印のコメントだけを読む（ほかの人の文は、この道具に入れない）
+        const out = gh(['api', '--paginate', `${base}/${issue}/comments?per_page=100`, '--jq',
+            `.[] | select(.user.type == "Bot" and (.body | startswith("${TURN_MARKER}"))) | {id, body, user: {login: .user.login, type: .user.type, id: .user.id}} | tojson`]);
+        for (const p of plan(out.split('\n').filter(Boolean).map((l) => JSON.parse(l)))) {
+            const input = JSON.stringify({ body: p.body });
+            if (p.action === 'post') gh(['api', '-X', 'POST', `${base}/${issue}/comments`, '--input', '-'], input);
+            if (p.action === 'patch') gh(['api', '-X', 'PATCH', `${base}/comments/${p.keepId}`, '--input', '-'], input);
+            for (const id of p.deleteIds || []) gh(['api', '-X', 'DELETE', `${base}/comments/${id}`]);
+        }
+    };
+    return writeTurnMark(repo, n.issue, n.change, now, null, { applyCommentPlans });
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+    run(process.argv.slice(2), { gh: callGh, now: Date.now(), repo: process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor' })
+        .then((m) => process.stdout.write(`${JSON.stringify({ state: m.state, at: new Date(m.at).toISOString() })}\n`))
+        .catch((e) => { process.stderr.write(`epic-turn: ${e.message}\n`); process.exit(1); });
+}

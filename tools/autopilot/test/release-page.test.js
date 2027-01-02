@@ -10,6 +10,7 @@ const vm = require('node:vm');
 const rp = require('../src/release-page');
 const rc = require('../src/release-check');
 const { renderEpicDecisionsComment, normalizeDecision } = require('../src/epic-flow');
+const { scriptsOf } = require('./helpers/page-script');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 
@@ -108,7 +109,7 @@ test('renderReleasePageHtml: テンプレートに埋め込み、テンプレー
     const m = html.match(/const DATA = (.*);\n/);
     assert.deepEqual(JSON.parse(m[1]), data);
     // テンプレートの script が構文として正しい
-    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((x) => x[1]);
+    const scripts = scriptsOf(html);
     assert.ok(scripts.length >= 1);
     for (const s of scripts) new vm.Script(s);
     assert.throws(() => rp.renderReleasePageHtml('<html></html>', data), /data token/);

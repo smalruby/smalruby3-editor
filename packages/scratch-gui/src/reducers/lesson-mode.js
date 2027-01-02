@@ -51,6 +51,8 @@ const FOCUS_LESSONS_LIBRARY_START = 'scratch-gui/lesson-mode/FOCUS_LESSONS_LIBRA
 const CLEAR_LESSONS_LIBRARY_FOCUS = 'scratch-gui/lesson-mode/CLEAR_LESSONS_LIBRARY_FOCUS';
 const SET_LIBRARY_ASSIGNMENT_ONLY = 'scratch-gui/lesson-mode/SET_LIBRARY_ASSIGNMENT_ONLY';
 const SET_ROLE = 'scratch-gui/lesson-mode/SET_ROLE';
+const SET_TASK_PARTS_DONE = 'scratch-gui/lesson-mode/SET_TASK_PARTS_DONE';
+const OFFER_NOT_YET = 'scratch-gui/lesson-mode/OFFER_NOT_YET';
 const SET_MESH_CONNECTED = 'scratch-gui/lesson-mode/SET_MESH_CONNECTED';
 const SOLVE_PART_QUIZ = 'scratch-gui/lesson-mode/SOLVE_PART_QUIZ';
 const MISS_PART_QUIZ = 'scratch-gui/lesson-mode/MISS_PART_QUIZ';
@@ -91,6 +93,14 @@ const hintPageCount = (found) => found.challenge.steps.length + (hasLastResort(f
  */
 const autoOpensHint = (found) => hintPageCount(found) > 0 && !found.challenge.answerProblem;
 
+// 課題バーの［どこがまだ？］（#5858）。チャレンジを開く・閉じる・役を変えるたびに最初にもどす。
+// taskPartsDone = 課題の文の言葉ごとの「できた」（チャレンジの taskParts の順。組が無い・まだ判定していないあいだは null）
+// notYetOffered = 動かしたのに「できた！」が出なかったので、ボタンを出しているか（「できた！」が出るまで残す）
+const notYetClosedState = {
+    taskPartsDone: null,
+    notYetOffered: false,
+};
+
 const closedState = {
     courseId: null,
     lessonId: null,
@@ -106,6 +116,7 @@ const closedState = {
     pendingFromReview: false,
     fromReview: false,
     ...hintClosedState,
+    ...notYetClosedState,
     // はじめて開いたチャレンジか（spotlight のヒントで周りを暗くする。開いたときに決める）
     hintSpotlight: false,
     // 「できた！」を出しているチャレンジ id（閉じる・別のチャレンジを開くと null）
@@ -306,6 +317,7 @@ const reducer = function (state, action) {
                 openedJapaneseCourseId:
                     found.course.language === LANGUAGES.DNCL ? found.course.id : state.openedJapaneseCourseId || null,
                 ...hintState,
+                ...notYetClosedState,
                 hintSession: (state.hintSession || 0) + 1,
                 hintSpotlight,
                 justCompletedId: null,
@@ -385,6 +397,14 @@ const reducer = function (state, action) {
             return moveHint(state, nextHintPage);
         case PREV_HINT:
             return moveHint(state, prevHintPage);
+        case SET_TASK_PARTS_DONE:
+            return state.challengeId === null || state.challengeId !== action.challengeId
+                ? state
+                : { ...state, taskPartsDone: action.done };
+        case OFFER_NOT_YET:
+            return state.challengeId === null || state.challengeId !== action.challengeId || state.notYetOffered
+                ? state
+                : { ...state, notYetOffered: true };
         case SET_MESH_CONNECTED:
             return state.meshConnected === action.connected ? state : { ...state, meshConnected: action.connected };
         case MARK_CHALLENGE_COMPLETED: {
@@ -413,6 +433,7 @@ const reducer = function (state, action) {
             const hintVisible = action.challengeId === state.challengeId ? false : state.hintVisible;
             // 小さくした札も消す（できたあとはヒントの役目が終わる）
             const hintMinimized = action.challengeId === state.challengeId ? false : state.hintMinimized;
+            const notYetOffered = action.challengeId === state.challengeId ? false : state.notYetOffered;
             const justCompletedNew =
                 justCompletedId === action.challengeId ? progress !== latest : state.justCompletedNew;
             // 「できた！」を出し直すときは、隠していたのを解く
@@ -423,6 +444,7 @@ const reducer = function (state, action) {
                 justCompletedId === state.justCompletedId &&
                 hintVisible === state.hintVisible &&
                 hintMinimized === state.hintMinimized &&
+                notYetOffered === state.notYetOffered &&
                 justCompletedNew === state.justCompletedNew &&
                 completedHidden === state.completedHidden
             ) {
@@ -435,6 +457,7 @@ const reducer = function (state, action) {
                 justCompletedId,
                 hintVisible,
                 hintMinimized,
+                notYetOffered,
                 justCompletedNew,
                 completedHidden,
             };
@@ -481,7 +504,9 @@ const reducer = function (state, action) {
             if (state.role === action.role && state.roleSource === roleSource && state.rolePair === rolePair) {
                 return state;
             }
-            return { ...state, role: action.role, roleSource, rolePair };
+            // 役が変わると見張りを付け直すので、［どこがまだ？］も最初にもどす
+            const notYetState = state.role === action.role ? {} : notYetClosedState;
+            return { ...state, ...notYetState, role: action.role, roleSource, rolePair };
         }
         case SET_LIBRARY_ASSIGNMENT_ONLY:
             return state.libraryAssignmentOnly === Boolean(action.assignmentOnly)
@@ -590,6 +615,21 @@ const setLessonRole = (role, { roleSource = null, rolePair } = {}) => ({
  * @returns {object} action。
  */
 const setMeshConnected = (connected) => ({ type: SET_MESH_CONNECTED, connected: Boolean(connected) });
+
+/**
+ * 課題の文の言葉ごとの「できた」が変わった（見張りが知らせる・#5858）。いまのチャレンジでなければ何もしない。
+ * @param {string} challengeId - チャレンジ id。
+ * @param {Array<boolean>} done - 言葉ごとの「できた」（taskParts の順）。
+ * @returns {object} action。
+ */
+const setTaskPartsDone = (challengeId, done) => ({ type: SET_TASK_PARTS_DONE, challengeId, done });
+
+/**
+ * 動かしたのに「できた！」が出なかったので、課題バーに［どこがまだ？］を出す（#5858）。
+ * @param {string} challengeId - チャレンジ id。
+ * @returns {object} action。
+ */
+const offerNotYet = (challengeId) => ({ type: OFFER_NOT_YET, challengeId });
 
 const closeLesson = () => ({ type: CLOSE_LESSON });
 
@@ -854,6 +894,8 @@ export {
     getCurrentRole,
     setLessonRole,
     setMeshConnected,
+    setTaskPartsDone,
+    offerNotYet,
     getLessonAllowedBlocks,
     getLessonDnclModeAllowed,
     getCurrentHint,

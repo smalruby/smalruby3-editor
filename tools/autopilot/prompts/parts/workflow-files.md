@@ -8,7 +8,7 @@ workflow のファイルは repo の secrets を使って CI で動く。worker 
 人間かセッションの AI が中身を読んでから入れる。
 
 1. push・PR 作成をせずに止まる（コミットは worktree に残してよい）。
-2. Issue に、変えたい差分を Bot でコメントする（冪等: 同じ内容のコメントが既にあれば書かない）。
+2. Issue に、変えたい差分を Bot でコメントする（冪等: 同じ内容のコメントが既にあれば書かない。ただし、そのあとに 🙋 が外れていれば、もう一度書く。モニターは、🙋 が外れる前の差分を済んだものとみなす）。
    - 1 行目にマーカー `<!-- autopilot-protected-diff -->`。
    - 何のために変えたいか（1〜3 行）と、該当ファイルの一覧（`bin/autopilot-push` の `protected=` の値）。
    - 差分は `git diff "$(git merge-base "origin/${AUTOPILOT_BASE_BRANCH:-develop}" HEAD)" HEAD -- .github/workflows .github/actions`

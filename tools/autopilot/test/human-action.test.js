@@ -195,7 +195,7 @@ test('EPIC: #2103（🙋 の子が 5 件）は「任せる前」で「この EPI
     assert.strictEqual(e.button, 'この EPIC を AI に任せる');
     assert.strictEqual(e.act, 'delegate');
     assert.deepStrictEqual(e.targets, [2109, 2110, 2111, 2112, 2113]);
-    assert.match(e.state, /子 5 件があなたのゴーサイン待ち（6\/11 済み）。任せると最後の確認まで AI が進めます/);
+    assert.match(e.state, /子 5 件があなたの返事待ち（6\/11 済み）。任せると最後の確認まで AI が進めます/);
     assert.ok(!allRows(m).some((w) => w.issue >= 2109 && w.issue <= 2113));
 });
 
@@ -408,7 +408,7 @@ test('リリース確認の段階の EPIC の子に質問があると、「作�
     const m = forYouModel(board, { repoUrl: REPO });
     const e = allRows(m).find((w) => w.issue === 1731);
     assert.deepStrictEqual([e.epicPhase, e.kind, e.button], ['final-check', 'check', '確認ページを開く']);
-    assert.match(e.state, /子 #2552・#2555 に答え待ちの質問があります（「答えが要る」の欄で答えてください）/);
+    assert.match(e.state, /子 #2552・#2555 に答え待ちの質問があります（その行で答えてください）/);
     assert.ok(!allRows(m).some((w) => w.issue === 2552 || w.issue === 2555));
 });
 
@@ -422,7 +422,7 @@ test('自律で進行中・任せる前の EPIC でも、質問のある子は�
     const a = humanAction(epic, { kids, questions: [12] });
     assert.deepStrictEqual([a.epicPhase, a.kind, a.targets], ['before-delegate', 'go', [11]]);
     // 任せる前の行でも、質問のある子を一文で指す（子の質問は「答えが要る」の欄に出る）
-    assert.match(a.state, /^子 #12 に答え待ちの質問があります（「答えが要る」の欄で答えてください）。/);
+    assert.match(a.state, /^子 #12 に答え待ちの質問があります（その行で答えてください）。/);
     const b = humanAction(epic, { kids: [kids[1]], questions: [12] });
     assert.deepStrictEqual([b.epicPhase, b.kind, b.act, b.targets], ['consult', 'answer', 'answer', [12]]);
 });
@@ -657,7 +657,7 @@ test('humanAction: 入れ子の EPIC の人間の番が孫から決まるとき�
     assert.strictEqual(humanAction(nested, { kids: grandkids, kidsOf, repoUrl: REPO }).kind, 'go');
     const r = humanAction(epic, { kids: [nested], kidsOf, repoUrl: REPO });
     assert.deepStrictEqual([r.kind, r.epicPhase], ['idle', 'autonomous']);
-    assert.match(r.state, /#2011（入れ子の EPIC）のゴーサイン/);
+    assert.match(r.state, /#2011（入れ子の EPIC）の始めてよいかの返事/);
     assert.doesNotMatch(r.state, /AI が進めています/);
 });
 
@@ -677,7 +677,7 @@ test('forYouModel: 入れ子の EPIC の孫も渡し、親の EPIC の行が入�
     assert.strictEqual(nestedRow.kind, 'go');
     const parentRow = rows.find((w) => w.issue === 1931);
     assert.strictEqual(parentRow.kind, 'idle');
-    assert.match(parentRow.state, /#2011（入れ子の EPIC）のゴーサイン/);
+    assert.match(parentRow.state, /#2011（入れ子の EPIC）の始めてよいかの返事/);
     assert.doesNotMatch(parentRow.state, /AI が進めています/);
 });
 

@@ -107,7 +107,7 @@ const URL_ERRORS = {
     adultOnly: messages.urlAdultOnly,
 };
 
-const UnsavedMark = ({ testId }) => (
+export const UnsavedMark = ({ testId }) => (
     <span className={styles.unsaved} data-testid={testId}>
         <FormattedMessage
             defaultMessage="Not saved"

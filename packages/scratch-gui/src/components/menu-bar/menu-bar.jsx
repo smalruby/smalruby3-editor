@@ -169,7 +169,7 @@ import {
 } from '../../reducers/studuino-mode';
 // === Smalruby: End of studuino mode menu ===
 // === Smalruby: Start of classroom button ===
-import {openClassroomModal} from '../../reducers/classroom';
+import {openClassroomModal, openPlayShareModal, selectPlaySource} from '../../reducers/classroom';
 import {isClassroomConfigured} from '../../lib/classroom-api';
 import {isClassHours} from '../../lib/class-hours.js'; // === Smalruby: textbook layout ===
 import ClassroomMenuStatus from '../classroom-modal/classroom-menu-status.jsx';
@@ -1204,6 +1204,23 @@ class MenuBar extends React.Component {
                                         </MenuItem>
                                     </MenuSection>
                                     {/* === Smalruby: End of google drive and scratch url loading === */}
+                                    {/* === Smalruby: Start of play share menu === */}
+                                    {this.props.playShareAvailable && (
+                                        <MenuSection>
+                                            <MenuItem
+                                                analyticsId="file_show_on_phone"
+                                                data-testid="file-menu-play-share"
+                                                onClick={this.props.onOpenPlayShare}
+                                            >
+                                                <FormattedMessage
+                                                    defaultMessage="Show your work on a phone…"
+                                                    description="Menu bar item that shows a QR code to open the work"
+                                                    id="gui.menuBar.playShare"
+                                                />
+                                            </MenuItem>
+                                        </MenuSection>
+                                    )}
+                                    {/* === Smalruby: End of play share menu === */}
                                 </MenuBarMenu>
                             </div>
                         )}
@@ -2199,6 +2216,8 @@ MenuBar.propTypes = {
     onRequestCloseMeshV2: PropTypes.func,
     onRequestCloseSmalrubotS1: PropTypes.func, // === Smalruby: smalrubot firmware menu ===
     onOpenClassroomModal: PropTypes.func, // === Smalruby: classroom button ===
+    onOpenPlayShare: PropTypes.func, // === Smalruby: play share menu ===
+    playShareAvailable: PropTypes.bool, // === Smalruby: play share menu ===
     // === Smalruby: End of extension menus ===
     onRequestCloseMode: PropTypes.func,
     onRequestCloseSettings: PropTypes.func,
@@ -2286,6 +2305,7 @@ const mapStateToProps = (state, ownProps) => {
         classroomTeacherLoggedIn: state.scratchGui.classroom ? !!state.scratchGui.classroom.teacherLoggedIn : false,
         classroomUsed: state.scratchGui.textbookLayout ? !!state.scratchGui.textbookLayout.classroomUsed : false,
         // === Smalruby: End of classroom button ===
+        playShareAvailable: Boolean(selectPlaySource(state)), // === Smalruby: play share menu ===
         extensionLoadCounter: state.scratchGui.koshienFile.extensionLoadCounter,
         aiSaveStatus: state.scratchGui.koshienFile.aiSaveStatus,
         googleDriveFile: state.scratchGui.googleDriveFile,
@@ -2387,6 +2407,7 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
     // === Smalruby: End of studuino mode menu ===
     // === Smalruby: Start of classroom button ===
     onOpenClassroomModal: () => dispatch(openClassroomModal()),
+    onOpenPlayShare: () => dispatch(openPlayShareModal()), // === Smalruby: play share menu ===
     // === Smalruby: End of classroom button ===
     // === Smalruby: Start of welcome tooltip ===
     onShowWelcomeModal: () => dispatch(openWelcomeModal()),

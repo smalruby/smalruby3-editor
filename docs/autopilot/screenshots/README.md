@@ -8,13 +8,19 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | --- | --- |
 | `monitor-version-footer.png` | フッターに稼働バージョン `branch @ shortCommit` を常時表示。更新があるときは `⬆️ 更新あり（N 件）` バッジを表示（#885） |
 | `monitor-update-modal.png` | 更新バッジ押下で開く更新手順モーダル。`update autopilot` 指示のコピー、手動更新手順、`tools/autopilot` の差分コミット一覧（#885） |
-| `monitor-d-wide-light.png` / `monitor-d-wide-dark.png` | 並べ方 D「作業机＋表」（1440×900）。左に答えが要る質問と、することごとの欄、右に EPIC ごとの Issues（#2404） |
+| `monitor-d-wide-light.png` / `monitor-d-wide-dark.png` | 並べ方 D「作業机＋表」（1440×900）。左に作業机（いまの形は `monitor-desk-empty.png`・`monitor-for-you-light.png`）、右に EPIC ごとの Issues（#2404） |
 | `monitor-board-narrow-1470-light.png` / `monitor-board-narrow-1470-dark.png` | Issues の欄（画面 1470px・欄 約 520px）。優先度の帯・開閉・Issue（PR の印）・題名（EPIC の 19/25 と進みの線）・いま・⋯ の 6 列で、横に動かさずに全部見える（#2934） |
 | `monitor-board-narrow-1280-light.png` / `monitor-board-narrow-1280-dark.png` | 同じく画面 1280px・欄 約 460px（#2934） |
 | `monitor-board-two-line-light.png` | 欄が約 440px より狭いとき。「いま」を題名の下の 2 行目に回す（#2934） |
 | `monitor-board-priority-menu-dark.png` | 行の ⋯ の「優先度」。P0〜P3 の 4 つのボタンで、いまの値を押した形（#2934） |
 | `monitor-board-solo-priority.png` | Issues の並び。EPIC に属さない Issue は優先度ごとのまとまりにし、同じ優先度の EPIC の下に置く（P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC → EPIC に属さない · P3）（#2411） |
+| `monitor-flow-light.png` / `monitor-flow-dark.png` / `monitor-flow-phone.png` | 右の「EPIC の流れ」。4 つの段の列（1470×830・スマホの幅）（#6029） |
+| `monitor-flow-table.png` | ［表］に切りかえたとき（#6029） |
+| `monitor-flow-compare.png` | 合意した絵（左）と実装した画面（右）。上から PC・ダーク・スマホ（#6029） |
 | `monitor-d-phone.png` | 幅 400px のとき。欄をタブに切りかえる（#2404） |
+| `monitor-for-you-light.png` / `monitor-for-you-dark.png` / `monitor-for-you-phone.png` | 作業机。「次の 1 件」と「そのあと」の 1 列（#6028） |
+| `monitor-desk-empty.png` | 作業机に、人間がすることが無いとき（#6028） |
+| `monitor-desk-blocked.png` | 返事を待って止まっている worker が「次の 1 件」の上に出たとき（#6028） |
 | `monitor-fix-instruction-light.png` / `monitor-fix-instruction-dark.png` | 「AI に直してもらう」のダイアログ。PR のいちばん新しい round の bot の指摘を整形して見せ、下のコメント欄に直してほしいことを書いて送る（空では送れない）（#2415） |
 | `monitor-release-check-row-light.png` / `monitor-release-check-row-dark.png` | 「作業机」のリリース確認の行。札「リリース確認」、プレビューへのリンク、「確認の結果を書く」ボタン（#2430） |
 | `monitor-release-check-dialog-light.png` / `monitor-release-check-dialog-dark.png` | 「確認の結果を書く」のダイアログ。観点（R1, R2, …）ごとに OK / NG とメモ、全体のコメントを書いて送る（#2430） |
@@ -25,9 +31,20 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-global-menu-closed.png` | 上の行の「⋯」から「tick を 1 回走らせる」を選んだ直後。メニューはすぐ閉じ、「tick を頼みました」のトーストが出る（#2525） |
 | `monitor-heading-icon.png` | 上の行の見出しのアイコン（虹色の ∞ + A・ダーク・3 倍に拡大）（#2413） |
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |
+| `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |
+| `monitor-aside-empty.png` | 全部を「いまはやらない」に外したとき |
+| `monitor-aside-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
+| `monitor-merged-light.png` / `monitor-merged-dark.png` / `monitor-merged-phone.png` | マージから本番まで。流れのリリースの列の「済み」と「待ち」、作業机の「小さなタスクのいま」 |
+| `monitor-merged-past.png` | リリースの列の「前に済んだもの」を開いたところ |
+| `monitor-merged-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
+| `monitor-host-guide-light.png` / `monitor-host-guide-dark.png` / `monitor-host-guide-phone.png` | ホストですることの手順の案内（1470×830・スマホの幅） |
+| `monitor-host-guide-done.png` | してほしいことを送ったあと。済んだ手順に印が付き、貼る 1 行が押せる |
+| `monitor-host-guide-ask.png` | ホストへの頼みの案内（2 つの手順） |
+| `monitor-host-working.png` | 作業机の「ホストで進めています」 |
+| `monitor-host-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
 | `monitor-desk-split-light.png` | 左「作業机」と右「Issues」の見出し（机・行の並びのアイコン）。Issues が interval の 2 倍より古いときの「HH:MM 時点（古い）」（注意の色）（#2681） |
 | `monitor-desk-fresh-dark.png` | ダーク。tick 中・ボードの取り直し中に、両方の見出しに回る印と「更新中…」（#2681） |
 | `monitor-desk-dragging.png` | 仕切りをドラッグしているところ。仕切りが AI の色になり、下に「684px · 49%」（#2681） |
 | `monitor-desk-closed.png` | 仕切りを左端まで引いて閉じたところ。机のアイコンと件数の帯（#2681） |
 | `monitor-desk-phone.png` | スマホの幅（390px）。仕切りは出さず、タブは「作業机」「Issues」のアイコンつき（#2681） |
-| `monitor-question-marks-wide.png` / `monitor-question-marks-narrow.png` | 「答えが要る」の質問（幅 1400・800）。選択肢の頭は key ではなく並び順の印（A・B…）。「AI に任せる」は推奨を「Q1: B・Q2: A」で言う（#2808） |
+| `monitor-question-marks-wide.png` / `monitor-question-marks-narrow.png` | 質問の行（幅 1400・800）。選択肢の頭は key ではなく並び順の印（A・B…）。「AI に任せる」は推奨を「Q1: B・Q2: A」で言う（#2808） |

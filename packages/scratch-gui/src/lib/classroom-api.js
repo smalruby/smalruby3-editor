@@ -823,6 +823,39 @@ class ClassroomAPI {
     }
 
     /**
+     * Start showing a work on phones for a short time (EPIC #5707). What the same person showed before cannot be
+     * opened any more from here on.
+     * @param {string} token - Student session token or teacher ID token
+     * @param {string} classroomId - The assignment
+     * @param {{projectName: string, size: number}} work - The name and the size in bytes (up to 10MB)
+     * @returns {Promise<{shareId: string, uploadUrl: string}>} Where to upload the project
+     */
+    async createPlayShare(token, classroomId, { projectName, size }) {
+        return this._request('POST', `/classrooms/${classroomId}/play-share`, { projectName, size }, token);
+    }
+
+    /**
+     * The project was uploaded: make it possible to open it.
+     * @param {string} token - Student session token or teacher ID token
+     * @param {string} classroomId - The assignment
+     * @param {string} shareId - From createPlayShare
+     * @returns {Promise<{shareId: string, code: string, projectName: string, expiresAt: string}>} What to show
+     */
+    async completePlayShare(token, classroomId, shareId) {
+        return this._request('POST', `/classrooms/${classroomId}/play-share/${shareId}/complete`, null, token);
+    }
+
+    /**
+     * Stop showing the work.
+     * @param {string} token - Student session token or teacher ID token
+     * @param {string} classroomId - The assignment
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async stopPlayShare(token, classroomId) {
+        return this._request('DELETE', `/classrooms/${classroomId}/play-share`, null, token);
+    }
+
+    /**
      * Upload data to a presigned URL.
      * A failure is flagged `isUploadError` so the screen shows a translated sentence instead of the
      * English one (#4366). The storage's status goes in `uploadStatus`, not `status`: `status` is the
@@ -831,15 +864,17 @@ class ClassroomAPI {
      * @param {string} url - Presigned URL
      * @param {ArrayBuffer|Blob|string} data - Data to upload
      * @param {string} contentType - MIME type
+     * @param {AbortSignal} [signal] - Stops the upload; it then rejects with an AbortError
      * @returns {Promise<void>}
      */
-    async uploadToPresignedUrl(url, data, contentType) {
+    async uploadToPresignedUrl(url, data, contentType, signal) {
         let response;
         try {
             response = await fetch(url, {
                 method: 'PUT',
                 headers: { 'Content-Type': contentType },
                 body: data,
+                signal,
             });
         } catch (err) {
             if (err instanceof TypeError) {
