@@ -1326,8 +1326,8 @@ async function closeIssue(repo, issueNumber, token, deps = {}) {
  * @param {string} repo `owner/name`
  * @param {number[]} issueNumbers
  * @param {string} token
- * @param {{gh?:Function, bodyOf?:number[], topicPrOf?:Object<number, number>}} [deps] topicPrOf は EPIC の番号 → topic → develop の PR の番号。
- *   EPIC を閉じない PR なので連携 PR に出ない。同じ問い合わせに足して読み、結果の `topicPr` に入れる（#6142）。bodyOf は本文と、更新の新しいコメント 10 件も頼む番号（EPIC の合意の行・#6029 と、印・#6030 を見るため。問い合わせの回数は増えない）
+ * @param {{gh?:Function, bodyOf?:number[], topicPrs?:Object<number, number>}} [deps] bodyOf は本文と、更新の新しいコメント 10 件も頼む番号（EPIC の合意の行・#6029 と、印・#6030 を見るため。問い合わせの回数は増えない）。
+ *   topicPrs は EPIC の番号 → topic → develop の PR の番号。EPIC を閉じない PR で連携 PR に出ないので、同じ問い合わせに足して読み、結果の `topicPr` に入れる（#6142）
  * @returns {Promise<object>} issue 番号 → normalizeBoardEnrichment の結果
  */
 async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
@@ -1336,7 +1336,7 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const out = {};
     const nums = [...new Set(issueNumbers)].filter((n) => Number.isInteger(n));
     const bodyOf = new Set(deps.bodyOf || []);
-    const topicPrOf = deps.topicPrOf || {};
+    const topicPrs = deps.topicPrs || {};
     const prFields = 'number state isDraft mergeable headRefName headRefOid baseRefName';
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
@@ -1345,7 +1345,7 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
                 ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{' + prFields + '}} }' +
-            (Number.isInteger(topicPrOf[n]) ? ` t${n}: pullRequest(number:${topicPrOf[n]}){ ${prFields} }` : ''),
+            (Number.isInteger(topicPrs[n]) ? ` t${n}: pullRequest(number:${topicPrs[n]}){ ${prFields} }` : ''),
         ).join(' ');
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(

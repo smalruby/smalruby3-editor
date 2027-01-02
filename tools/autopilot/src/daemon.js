@@ -3864,7 +3864,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         try {
             // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
             enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
-                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), topicPrOf: topicPrs });
+                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), topicPrs });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
