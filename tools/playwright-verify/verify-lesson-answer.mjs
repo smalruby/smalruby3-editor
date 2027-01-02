@@ -11,7 +11,7 @@
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
 // end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる（ルビーとブロックで動かした表示と変数の値・くり返しの重なりも見る） / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
 // wrapped: 書きかえで、はじめからある配列をかっこの中で改行したもの（正解・直書き・数を変えたもの）。
-// baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
+// baseline [usual|answers]: 変える前と後でくらべるために、ほかのコース・ふだんの日本語タブと、コース 1〜4 で同じ操作をして撮る。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -1899,9 +1899,17 @@ const wrapped = async () => {
     await shot('wrapped-changed');
 };
 
-// ほかのコース・コース 1 と 2・ふだんの画面（あとで、この画像とくらべる）
+// ほかのコース・コース 1〜4・ふだんの画面で、同じ操作をして撮る（変える前と後の画像をくらべる）。baseline usual・baseline answers に分けられる
 const baseline = async () => {
-    for (const [name, query] of [
+    const both = async (name) => {
+        for (const [width, height] of [[1024, 600], [1366, 650]]) {
+            await page.setViewportSize({ width, height });
+            await page.mouse.move(0, height - 1);
+            await page.waitForTimeout(500);
+            await shot(`baseline-${name}-${width}`);
+        }
+    };
+    const usual = [
         ['code', 'tab=code'],
         ['ruby', 'tab=ruby&ruby_version=2'],
         ['japanese', 'tab=japanese'],
@@ -1910,15 +1918,32 @@ const baseline = async () => {
         ['lesson-ruby', 'lesson=kyou-kara-programmer-ruby/ruby1-l1/ruby1-l1-read'],
         ['lesson-koshien', 'lesson=koshien-ni-chousen/koshien-l1/koshien-l1-connect'],
         ['lesson-chat', 'lesson=chat-wo-tsukurou/chat-l1/chat-l1-ask-answer'],
-        ...['trace-table-l1-table', 'trace-table-l2-blank', 'array-index-l1-table', 'array-index-l3-edit'].map((problem) => [problem, `lesson=${pathOf(problem)}`]),
-    ]) {
-        for (const [width, height] of [[1366, 650], [1024, 600]]) {
-            await page.setViewportSize({ width, height });
-            await goto(query);
-            await page.waitForSelector('[role="tab"]', { timeout: 60000 });
-            await page.waitForTimeout(3000);
-            await shot(`baseline-${name}-${width}`);
-        }
+    ];
+    for (const [name, query] of process.argv[3] === 'answers' ? [] : usual) {
+        await goto(query);
+        await page.waitForSelector('[role="tab"]', { timeout: 60000 });
+        await page.waitForTimeout(3000);
+        await both(name);
+        if (name !== 'japanese') continue;
+        // ふだんの日本語タブ: 書いて、▶ で動かす
+        await write('a = 3\ni を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    a = a + i\n表示する(a)');
+        await page.click(RUN);
+        await page.waitForTimeout(2500);
+        const printed = await page.locator(byId('smalruby-console-line')).allTextContents();
+        check('ふだんの日本語タブ: 書いて ▶ で動く', printed.join() === '9', printed);
+        await both('japanese-run');
+    }
+    const answers = ['trace-table-l1-table', 'trace-table-l1-count', 'trace-table-l2-blank', 'array-index-l3-edit', 'nested-loops-l4-count', 'time-model-l1-table'];
+    for (const problem of process.argv[3] === 'usual' ? [] : answers) {
+        await open(problem);
+        await page.waitForTimeout(700);
+        await both(problem);
+        await page.click(id('reveal'));
+        await page.waitForTimeout(1500);
+        await both(`${problem}-seen`);
+        await page.click(byId('lesson-task-bar-end'));
+        await page.waitForTimeout(1200);
+        await both(`${problem}-end`);
     }
 };
 

@@ -97,6 +97,34 @@ beforeEach(() => {
     analytics.event.mockClear();
 });
 
+// キーボードで解く人のために、画面が替わるたびに右の列へフォーカスを移し、その枠を見せる
+test('the focus is on the right column, with its frame, in every screen; the editor does not take it', async () => {
+    const onColumn = (name) => {
+        const panel = screen.getByTestId(name);
+        expect(panel).toHaveFocus();
+        expect(panel).toHaveAttribute('data-shows-focus', 'true');
+        expect(getLessonProgram().keepsFocus).toBe(true);
+    };
+    const opened = await setup();
+    onColumn('lesson-practice-start');
+    press('timed');
+    await screen.findByTestId('lesson-answer-field-キ');
+    onColumn('lesson-practice-panel');
+    await goTo(opened, 3, 'blank-サ');
+    onColumn('lesson-practice-panel');
+    wait(0);
+    await finish();
+    expect(at('notice')).toHaveFocus();
+    wait(1100);
+    await finish();
+    onColumn('lesson-practice-result');
+    wait(1100);
+    press('review-2');
+    opened.openPending();
+    await screen.findByTestId('lesson-answer-check');
+    onColumn('lesson-answer-panel');
+});
+
 describe('choosing how to solve', () => {
     test.each([TABLE.id, BLANK.id, EXTEND.id])(
         'comes first from %s, with only the story in the editor',

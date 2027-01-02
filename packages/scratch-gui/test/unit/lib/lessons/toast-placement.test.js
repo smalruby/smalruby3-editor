@@ -92,4 +92,20 @@ describe('measureToastPlacement', () => {
             window.innerWidth = width;
         }
     });
+
+    // 点と［もう一度解く］が、「課題クリア！」の下に隠れない（通し練習を、1 回分だけの課題で解き終えたとき）
+    test('keeps clear of the result of the full practice', () => {
+        document.body.innerHTML = '<section data-testid="lesson-practice-result"></section>';
+        const result = document.querySelector('section');
+        result.getBoundingClientRect = () => ({ left: 810, right: 1292, top: 116, bottom: 592 });
+        const width = window.innerWidth;
+        window.innerWidth = 1300;
+        try {
+            const { left, maxWidth } = measureToastPlacement();
+            expect(left + maxWidth / 2).toBeLessThanOrEqual(802);
+            expect(maxWidth).toBe(560);
+        } finally {
+            window.innerWidth = width;
+        }
+    });
 });

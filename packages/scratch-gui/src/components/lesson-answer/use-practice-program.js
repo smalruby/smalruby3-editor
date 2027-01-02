@@ -47,6 +47,7 @@ export const usePracticeProgram = ({
             id,
             isEditable: false,
             isLocked,
+            keepsFocus: true,
             limits: limitsOf(course, step),
             markedLine: null,
             onBlank,

@@ -183,6 +183,8 @@ const keyboard = async () => {
         await page.waitForSelector(id('notice'));
         await landed('答えていない所の知らせ', ['lesson-practice-notice']);
         if (round === 1) await shot('keyboard-notice');
+        // 知らせが出てから 1 秒は、次のボタンを受けない
+        await page.waitForTimeout(600);
         const fields = page.locator(`${id('panel')} [data-field]`);
         const nameOf = async (index) => (await fields.nth(index).getAttribute('data-testid')) || fields.nth(index).getAttribute('data-field');
         await tabTo(await nameOf(1), { back: true });

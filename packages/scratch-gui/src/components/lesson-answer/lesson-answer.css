@@ -597,6 +597,12 @@
     outline: none;
 }
 
+/* 通し練習は、画面が替わるたびに右の列へフォーカスが移る。キーボードで解く人に、いまの場所を見せる（マウスで押したときは出ない） */
+.panel[data-shows-focus='true']:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: -2px;
+}
+
 .practice-score {
     display: flex;
     flex-wrap: wrap;

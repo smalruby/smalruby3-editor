@@ -63,8 +63,8 @@ const writtenRows = ({ given, rows }, values) =>
     );
 
 // 右の列の箱。開いたときにフォーカスを置くので、`label` を読み上げの名前にする。
-// `isScored`（点の付く問題）は、低い画面で余白をもう少し詰める目印
-export const AnswerPanel = ({ children, isScored = false, label, testId }) => {
+// `isScored`（点の付く問題）は、低い画面で余白をもう少し詰める目印。`showsFocus` は、箱にフォーカスがあるときに枠を見せるか
+export const AnswerPanel = ({ children, isScored = false, label, showsFocus = false, testId }) => {
     const ref = useRef(null);
     useEffect(() => ref.current.focus({ preventScroll: true }), []);
     // エディタは keyup の既定の動きを止める（lib/vm-listener-hoc.jsx）。この画面のボタンは Space でも押せるように届けない
@@ -74,6 +74,7 @@ export const AnswerPanel = ({ children, isScored = false, label, testId }) => {
             aria-label={label}
             className={styles.panel}
             data-scored={isScored}
+            data-shows-focus={showsFocus}
             data-testid={testId}
             ref={ref}
             style={{ width: `calc(${COLUMN_WIDTH}px + ${STAGE_BORDERS})` }}
@@ -89,6 +90,7 @@ AnswerPanel.propTypes = {
     children: PropTypes.node,
     isScored: PropTypes.bool,
     label: PropTypes.string.isRequired,
+    showsFocus: PropTypes.bool,
     testId: PropTypes.string.isRequired,
 };
 

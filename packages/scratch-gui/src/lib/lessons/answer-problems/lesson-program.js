@@ -17,6 +17,13 @@ const subscribe = (listener) => {
 export const getLessonProgram = () => shown;
 
 /**
+ * 日本語タブが見えたときに、フォーカスをエディタへ移さず、右の列に残すか。次の問題を始めると、新しい作品を作るあいだに
+ * コードタブをいちど通るので、そのたびにエディタがフォーカスを取ると、右の列の問題文・時計・答えの欄の外に出てしまう。
+ * @returns {boolean} 右の列に残すか。
+ */
+export const isFocusKeptByLesson = () => Boolean(shown && shown.keepsFocus);
+
+/**
  * 見せるプログラムを替える。null でおわる。
  * @param {?object} program - プログラム。
  */

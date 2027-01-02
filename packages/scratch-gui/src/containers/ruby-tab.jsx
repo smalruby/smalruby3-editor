@@ -88,6 +88,7 @@ import { markJapaneseUsable, noteJapaneseProjectLoaded } from '../lib/japanese-t
 import { clearVariables } from '../lib/lessons/answer-problems/fresh-variables';
 import {
     getLessonProgram,
+    isFocusKeptByLesson,
     setLessonPutter,
     setLessonRunner,
     useKeptLessonProgram,
@@ -3064,7 +3065,7 @@ const RubyTab = (props) => {
                                     }
                                     if (isVisible && !prev.isVisible) {
                                         if (editorRef.current) {
-                                            editorRef.current.focus();
+                                            if (!isFocusKeptByLesson()) editorRef.current.focus();
                                             editorRef.current.layout();
                                         }
                                     }
@@ -3163,7 +3164,7 @@ const RubyTab = (props) => {
 
         if (isVisible && !prev.isVisible) {
             if (editorRef.current) {
-                editorRef.current.focus();
+                if (!isFocusKeptByLesson()) editorRef.current.focus();
                 editorRef.current.layout();
             }
             onMarkRubyTabUsed();

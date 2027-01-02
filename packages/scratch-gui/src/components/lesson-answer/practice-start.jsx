@@ -14,7 +14,7 @@ const PracticeStart = ({ canKeep, course, lesson, onOpen, onTimed }) => {
     const points = lesson.steps.flatMap((step) => Object.values(step.points)).reduce((sum, point) => sum + point, 0);
     const { about, minutes } = course.practice;
     return (
-        <AnswerPanel label={t('startTask')} testId="lesson-practice-start">
+        <AnswerPanel showsFocus label={t('startTask')} testId="lesson-practice-start">
             <p className={styles.text}>
                 {t('about', { count: lesson.steps.length, minutes, points })}
                 {about}
