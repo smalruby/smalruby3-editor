@@ -51,8 +51,11 @@ function talkLimits(settings) {
 /** めやすの分。`waiting` は、AI の返事を待っているほかのものの数（自分は入れない・D82） */
 const etaMinutes = (waiting, limits) => Math.min(limits.maxMinutes, limits.baseMinutes + limits.perWaitingMinutes * waiting);
 
+/** AI の返事を待っているか。読めなかったもの・人間が行き先を選んだものには、もう返事が来ない（使わない） */
+const awaitsReply = (t) => t.state === 'reading' && !t.error && !t.picked;
+
 /** AI の返事を待っているものの数 */
-const waitingCount = (talks) => talks.filter((t) => t.state === 'reading').length;
+const waitingCount = (talks) => talks.filter(awaitsReply).length;
 
 /**
  * 人間が渡したものの形を確かめる。画像の中身は置く側（talk-io.js）が確かめる。
@@ -139,7 +142,7 @@ const runKey = (t) => `${t.id}#${t.try}`;
 function nextReads(talks, running, limits) {
     const keys = new Set(running);
     const busy = new Set([...keys].map((k) => k.split('#')[0]));
-    const wait = talks.filter((t) => t.state === 'reading' && !t.error && !t.picked && !keys.has(runKey(t))).sort((a, b) => a.askedAt - b.askedAt);
+    const wait = talks.filter((t) => awaitsReply(t) && !keys.has(runKey(t))).sort((a, b) => a.askedAt - b.askedAt);
     const again = wait.filter((t) => busy.has(t.id));
     return [...again, ...wait.filter((t) => !busy.has(t.id)).slice(0, Math.max(0, limits.maxWorkers - busy.size))];
 }
@@ -158,10 +161,10 @@ function checkReply(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['reply must be an object'], reply: null };
     for (const k of Object.keys(raw)) if (!REPLY_KEYS.includes(k)) errors.push(`${k} は知らない欄`);
     const given = (v) => v !== undefined && v !== null;
-    const isLine = (v) => typeof v === 'string' && Boolean(v.trim()) && v.length <= LINE_MAX;
-    const line = (v, name) => {
-        if (!isLine(v)) errors.push(`${name} は ${LINE_MAX} 字までの文`);
-        return isLine(v) ? v.trim() : null;
+    const isLine = (v, max = LINE_MAX) => typeof v === 'string' && Boolean(v.trim()) && v.length <= max;
+    const line = (v, name, max = LINE_MAX) => {
+        if (!isLine(v, max)) errors.push(`${name} は ${max} 字までの文`);
+        return isLine(v, max) ? v.trim() : null;
     };
     const maybe = (k) => (given(raw[k]) ? line(raw[k], k) : null);
     const rows = (v, name, one) => {
@@ -203,7 +206,8 @@ function checkReply(raw) {
     const parts = rows(raw.parts, 'parts', (x, n) => {
         const i = Number(n.slice(6, -1));
         if (given(x.after) && !(Number.isInteger(x.after) && x.after >= 1 && x.after <= i)) errors.push(`${n}.after は、それより前の順番（1 から）`);
-        return { text: line(x.text, `${n}.text`), title: line(x.title, `${n}.title`), kind: oneOf(x.kind, PLACE_KINDS, `${n}.kind`), after: given(x.after) ? x.after : null };
+        // 人間の言葉そのものなので、渡せる長さまで受け取る（短く切らせない）
+        return { text: line(x.text, `${n}.text`, TEXT_MAX), title: line(x.title, `${n}.title`), kind: oneOf(x.kind, PLACE_KINDS, `${n}.kind`), after: given(x.after) ? x.after : null };
     });
     if (kind === 'split' ? parts.length < 2 : parts.length) errors.push('parts は、split のときだけ 2 つ以上');
     if (kind === 'which' && !given(raw.ask)) errors.push('which のときは ask（聞くこと）が要る');
@@ -270,18 +274,19 @@ function looksSimilar(a, b) {
 
 /**
  * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ。
- * まだ読んでいないもの（公開しない言葉があるか分からない）と、印の残ったものは渡さない。
+ * まだ読んでいないもの（公開しない言葉があるか分からない）と、印の残ったものは渡さない。すぐ前の 1 つがそれなら、もっと前の話で代えない
+ * （「本件」を、ちがう話に当ててしまう）。
  * @param {object} me いま読むもの
  * @param {object[]} talks 全部（消したものは、もう入っていない）
  */
 function relatedTalks(me, talks) {
-    const usable = talks.filter((t) => t.id !== me.id && t.reply && !openMarks(t).length && t.at <= me.at).sort((a, b) => b.at - a.at);
-    const because = (t, i) => {
+    const earlier = talks.filter((t) => t.id !== me.id && t.at <= me.at).sort((a, b) => b.at - a.at);
+    const because = (t) => {
         if (me.issue && t.issue === me.issue) return 'same-issue';
         if (looksSimilar(me.text, t.text)) return 'similar';
-        return i === 0 && POINTING.test(me.text.trim()) ? 'just-before' : null;
+        return t === earlier[0] && POINTING.test(me.text.trim()) ? 'just-before' : null;
     };
-    return usable.map((t, i) => ({ t, why: because(t, i) })).filter((x) => x.why).slice(0, RELATED_MAX)
+    return earlier.filter((t) => t.reply && !openMarks(t).length).map((t) => ({ t, why: because(t) })).filter((x) => x.why).slice(0, RELATED_MAX)
         .sort((a, b) => a.t.at - b.t.at)
         .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title, text: t.text.slice(0, LINE_MAX) }));
 }

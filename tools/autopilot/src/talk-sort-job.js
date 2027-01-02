@@ -10,6 +10,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const apiLedgerIo = require('./api-ledger-io');
+const { stateDir } = require('./current-status-job');
 const { buildClaudeCommand } = require('./settings');
 const { TRACKING_LABEL, AUTOPILOT_LABEL, sanitizeForSurface } = require('./phases');
 const { userFromGhJson } = require('./outside-text');
@@ -54,7 +56,7 @@ async function readGithubMaterial(cfg, state, deps) {
 
 /** 読ませないもの。読めるのは checkout と作業場所だけだが、その中にも秘密とほかの話がある */
 const deniedFiles = (root) => ['**/.env*', '.git/**', 'notes/**', 'tmp/autopilot-state/**', 'tmp/to-ai-files/**', 'tmp/from-ai-files/**', '.autopilot-worktrees/**']
-    .map((p) => `Read(/${path.join(root, p)})`);
+    .map((p) => path.join(root, p)).concat(path.join(stateDir(), '**')).map((p) => `Read(/${p})`);
 
 /** 1 件を読ませて、返事（形を確かめたもの）を返す */
 async function askWorker(cfg, state, t, log, deps) {
@@ -149,7 +151,7 @@ function startTalkReads(cfg, state, log, deps = {}) {
         const key = T.runKey(t);
         state.talkRuns.add(key);
         log(`talk ${t.id}: sorting (try ${t.try})`);
-        return runOne(cfg, state, t, log, io).finally(() => {
+        return apiLedgerIo.withApiScope(TALK_SORT_PHASE, () => runOne(cfg, state, t, log, io)).finally(() => {
             state.talkRuns.delete(key);
             if (deps.onDone) deps.onDone();
         });

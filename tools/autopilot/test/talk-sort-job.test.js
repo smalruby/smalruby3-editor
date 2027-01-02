@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createTalkStore } = require('../src/talk-io');
 const job = require('../src/talk-sort-job');
+const { stateDir } = require('../src/current-status-job');
 const T = require('../src/talk');
 const { DEFAULT_SETTINGS } = require('../src/settings');
 
@@ -120,6 +121,7 @@ test('起動の形: 道具は Read・Grep・Glob と関所だけ。コマンド�
     assert.doesNotMatch(command, /\bBash\b|\bWrite\b|WebFetch|--permission-mode auto/);
     assert.match(command, /--disallowedTools \S*mcp__claude-artifacts/);
     for (const p of ['.env', 'autopilot-state', '.git/', 'notes/']) assert.ok(command.includes(p), p);
+    assert.ok(command.includes(`Read(/${path.join(stateDir(), '**')})`), '置き場を変えていても、ほかの話を読ませない');
     assert.ok(!fs.existsSync(env.SMALRUBY_BOT_DIR) && !fs.existsSync(env.SMALRUBY_BOT_CACHE), 'bin/bot-token が鍵を見つけない');
     assert.ok(!Object.keys(env).some((k) => /TOKEN/.test(k)));
 });

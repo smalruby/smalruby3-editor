@@ -30,6 +30,12 @@ test('めやすは渡したときに決め、あとで待ちが減っても増�
     assert.equal(b.etaAt, 15 * MIN);
 });
 
+test('めやす: 読めなかったもの・人間が行き先を選んだものは、返事が来ないので待ちに数えない（D82）', () => {
+    const failed = T.failTry(talk({ id: 'f' }), { no: 1, error: 'x' });
+    const picked = { ...talk({ id: 'p' }), picked: { kind: 'small', at: 1 } };
+    assert.equal(T.waitingCount([failed, picked, talk({ id: 'a' })]), 1);
+});
+
 test('様子: ちょうどの時刻はまだ過ぎていない。過ぎたら late。返事が来れば read に戻る（D9・D15）', () => {
     const t = talk();
     assert.equal(T.talkPhase(t, 10 * MIN), 'reading');
@@ -152,6 +158,10 @@ test('返事: 案は 2〜3 個で、作れる種類だけ（D78）。分ける�
     bad({ kind: 'split', parts: [pt('a', 'small')] }, /parts/);
     bad({ kind: 'split', parts: [pt('a', 'small', { after: 1 }), pt('b', 'epic')] }, /after/);
     bad({ kind: 'split', parts: [pt('a', 'split'), pt('b', 'epic')] }, /kind/);
+    // 分けた言葉は人間の言葉そのもの。短く切らせない
+    const long = 'あ'.repeat(T.TEXT_MAX);
+    assert.equal(ok({ kind: 'split', parts: [{ ...pt('a', 'small'), text: long }, pt('b', 'host')] }).parts[0].text, long);
+    bad({ kind: 'split', parts: [{ ...pt('a', 'small'), text: `${long}あ` }, pt('b', 'host')] }, /parts\[0\]\.text/);
     bad({ kind: 'which' }, /ask/);
     assert.equal(ok({ kind: 'which', ask: 'どの画面のことですか' }).ask, 'どの画面のことですか');
 });
@@ -193,6 +203,13 @@ test('前に話したこと: 「これ」「本件」で始まる続きの言葉
     const all = [readTalk('old', '検索の画面', { at: 1 }), readTalk('prev', '毎週の投稿', { at: 5 })];
     assert.deepEqual(T.relatedTalks(talk({ id: 'me', text: '本件、進めて' }, { now: 50 }), all).map((x) => [x.id, x.because]), [['prev', 'just-before']]);
     assert.deepEqual(T.relatedTalks(talk({ id: 'me', text: '進めて' }, { now: 50 }), all), []);
+});
+
+test('前に話したこと: すぐ前の話を渡せないときは、もっと前の話を「すぐ前」として渡さない', () => {
+    const old = readTalk('old', '検索の画面', { at: 1 });
+    const me = talk({ id: 'me', text: '本件、進めて' }, { now: 50 });
+    const marked = readTalk('prev', '山田さんの件', { at: 5, reply: { secret: [{ words: '山田', why: '名前' }] } });
+    for (const prev of [talk({ id: 'prev', text: '毎週の投稿' }, { now: 5 }), marked]) assert.deepEqual(T.relatedTalks(me, [old, prev, me]), []);
 });
 
 test('いま進んでいる作業: 済み・はじめていないもの・タスクは除き、題・様子・動いている段を渡す', () => {
