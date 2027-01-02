@@ -11,7 +11,7 @@ const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = requi
 const { isWebpackServerProcess } = require('./dev-server');
 const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
 const { latestTurn } = require('./epic-turn');
-const { epicHalted } = require('./human-action');
+const { epicHalted, epicUnsplit } = require('./human-action');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -2984,8 +2984,9 @@ function labelActions(item, currentLabels, opts = {}) {
     // 🧭 tracking は **分解済み**（sub-issue を持つ）Kind=EPIC にだけ担保する。未分解の EPIC に
     // 付けると phaseForItem（hasTrackingLabel）が decompose の前に作業対象から除外してしまい、
     // 分解が永久に走らないデッドロックになる（#680/#681 が着手できなかった原因）。
+    // 子の数だけで決めない: 分解の前に作った Issue が先に子に付いていると、同じデッドロックになる（#5553）。
     // 自動では外さない（人間が手動で付けたトラッカー指定を潰さない）。
-    const decomposed = Boolean(item && item.subIssues && item.subIssues.total > 0);
+    const decomposed = Boolean(item && item.subIssues && item.subIssues.total > 0) && !epicUnsplit(item);
     if (item && item.kind === 'EPIC' && decomposed && !cur.includes(TRACKING_LABEL)) add.push(TRACKING_LABEL);
     // 🔬 spike は状態から毎回導出して付け外しする（#1315）。PR 面には付けない（skipSpike）。
     if (!opts.skipSpike) {
@@ -3379,6 +3380,8 @@ const TRACKER_STICKY_MARKER = '<!-- autopilot-tracker-status -->';
 function needsTrackerSticky(item) {
     if (!item || !item.tracker) return false;
     if (TERMINAL_STATUSES.has(item.status)) return false;
+    // 分解の前に付いた子だけの EPIC に「分解済み」「全部済んだ」と書かない（#5553）
+    if (epicUnsplit(item)) return false;
     return Boolean(item.subIssues && item.subIssues.total > 0);
 }
 

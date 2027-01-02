@@ -11,6 +11,7 @@
  */
 
 const { isArtifactUrl } = require('./current-status');
+const { epicUnsplit } = require('./human-action');
 
 /** 印の状態 → コメントに書く、人間が読む 1 行。reading は人間がモニターで「答えた」を押したときに daemon が書く */
 const TURN_TEXT = {
@@ -108,10 +109,10 @@ function latestTurn(comments, isBot) {
     return (comments || []).filter((c) => c && isBot(c.user || c.author)).map((c) => parseTurnComment(c.body)).reduce(newerTurn, null);
 }
 
-/** 受け入れ確認まで来ているか。確かめの印は、ここまで来た EPIC のものだけを使う（D23） */
+/** 受け入れ確認まで来ているか。確かめの印は、ここまで来た EPIC のものだけを使う（D23）。分解の前に付いた子は数えない（#5553） */
 function isConfirming(it) {
     const sub = it.subIssues || {};
-    return it.aiStatus === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total);
+    return it.aiStatus === 'Release Check' || (sub.total > 0 && !epicUnsplit(it) && sub.completed >= sub.total);
 }
 
 /** 「AI が確かめ中・直し中」の印か */

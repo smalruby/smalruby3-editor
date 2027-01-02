@@ -3,13 +3,16 @@
  * monitor-inbox.js — モニター D「作業机＋表」（#2404）の判断の純粋関数。
  *
  * monitor.js がブラウザへ `fn.toString()` で埋め込むので、どの関数も**モジュールの外を参照しない**
- * （ほかの関数も呼ばない・定数も中に持つ）。I/O・`Date.now()` は持ち込まない（時刻は引数で受ける）。
+ * （定数も中に持つ。呼んでよいのは、一緒に埋め込む `epicUnsplit` だけ）。I/O・`Date.now()` は持ち込まない（時刻は引数で受ける）。
  * - 作業机の材料（質問・頼み・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
  * - Issues の行（EPIC と sub-issue）の絞り込みと並び
  * - 質問の答え（AI の推奨 / 選んだ答え）の組み立て
  * - 数字キー 1〜4 の行き先
  * - 作業机のタイトルのツールチップ（開く・閉じるの判定、置き場所、中身）
  */
+
+// ブラウザでは、同じ名前の関数が並べて埋め込まれている
+const { epicUnsplit } = require('./human-action');
 
 /**
  * 作業机の中身。答えが要る質問（まだ答えていないもの）・確かめてほしい学び・人間待ち。
@@ -52,8 +55,8 @@ function inboxModel(board, learnings) {
         const s = it.status;
         const ai = it.aiStatus;
         const sub = it.subIssues || {};
-        // 🧭 tracker は未分解の EPIC にも付いていることがあるので、それだけでは分解済みと見ない
-        const decomposed = (dg && (dg.code === 'tracker' || dg.code === 'halted')) || ai === 'EPIC Decomposed' || sub.total > 0;
+        // 🧭 tracker は未分解の EPIC にも付いていることがあるので、それだけでは分解済みと見ない。分解の前に付いた子も同じ（#5553）
+        const decomposed = (dg && (dg.code === 'tracker' || dg.code === 'halted')) || ai === 'EPIC Decomposed' || (sub.total > 0 && !epicUnsplit(it));
         // Kind=Task は 🙋 を外しても AI が進まない（#4642）。どの Status でも、止まった・レビュー・着手待ちなどの札にしない
         if (it.kind === 'Task') return { key: 'human', tag: 'work', label: '人間の作業' };
         if (s === 'Blocked') return { key: 'stop', tag: 'blocked', label: '止まった' };
