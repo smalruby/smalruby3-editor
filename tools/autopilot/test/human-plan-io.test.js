@@ -133,6 +133,16 @@ test('D58: 予定の日を「次に見る日」へ写す。人間が替えた日
     assert.deepStrictEqual([w.gh.look, w.gh.writes.length, w.view().show], ['2027-02-01', 0, false]);
 });
 
+test('D88: 予定を書く前に人間が決めていた早い日は、その日が来ても、予定の日で上書きしない', async () => {
+    const w = world({ gh: { body: '人間がすること: 2027-03-20 人間 a', look: '2027-01-10' } });
+    await w.refresh(); await w.reconcile();
+    assert.strictEqual(w.gh.look, '2027-01-10');
+    w.now = Date.parse('2027-01-10T03:00:00Z');
+    await w.refresh(); await w.reconcile();
+    assert.strictEqual(w.gh.look, '2027-01-10');
+    assert.strictEqual(P.humanPlanView(w.state.board.items[0], '2027-01-10').show, true);
+});
+
 test('D58: ほかの担当の Issue・認証の停止中は、日を書かない', async () => {
     const w = world();
     await w.refresh();
@@ -207,6 +217,39 @@ test('D93: 30 分たっても案が来なければ、頼む前に戻す。遅れ
     assert.strictEqual(w.view().state, 'empty');
     done(); await Promise.all(jobs);
     assert.strictEqual(w.view().state, 'empty');
+});
+
+test('D93: 時間切れのあとは前の worker を止め、頼み直した worker と端末を取り合わない', async () => {
+    const runs = [];
+    const w = world({ gh: { body: '本文' }, worker: (p) => new Promise((ok) => { runs.push({ p, ok }); }) });
+    const tick = () => new Promise((r) => setTimeout(r, 5));
+    await w.refresh(); await w.act('draft'); await tick();
+    assert.strictEqual(runs[0].p.shouldStop(), false);
+    w.timer();
+    assert.strictEqual(runs[0].p.shouldStop(), true);
+    await w.act('draft'); await tick();
+    assert.deepStrictEqual([runs.length, runs[1].p.shouldStop(), runs[0].p.session === runs[1].p.session], [2, false, false]);
+    runs[0].ok({ ok: false }); runs[1].ok(good(runs[1].p));
+    await settle(w);
+    assert.strictEqual(w.view().state, 'draft');
+});
+
+test('W5: AI が「足りないこと」や「あやしい文」を返したら、その文を行に出す', async () => {
+    for (const r of [{ signal: 'error', summary: 's', error: '日が書いてありません' }, { signal: 'hitl', hitl: true, summary: 's', reason: '日が書いてありません' }]) {
+        const w = world({ gh: { body: '本文' }, worker: (p) => { fs.writeFileSync(p.resultFile, JSON.stringify({ issue: 0, phase: 'human-plan', hitl: false, ...r })); return { ok: true }; } });
+        await w.refresh(); await w.act('draft'); await settle(w);
+        assert.strictEqual(w.state.board.items[0].humanPlan.draftWhy, '日が書いてありません');
+    }
+});
+
+test('GitHub の失敗の文に、gh のコマンド行を出さない。上限なら戻る時刻を出す', async () => {
+    const w = world({ gh: { body: '本文' } });
+    await w.refresh();
+    w.deps.getBoardEnrichment = async () => { throw new Error('Command failed: gh api --method PATCH -f body=本文'); };
+    const r = await w.act('draft');
+    assert.deepStrictEqual([r.status, /Command failed|body=/.test(r.body.error)], [502, false]);
+    w.deps.getBoardEnrichment = async () => { throw new Error('gh: API rate limit exceeded for installation ID 1'); };
+    assert.match((await w.act('draft')).body.error, /上限に達しました/);
 });
 
 test('W5: AI が書けなかったら、頼む前に戻して、そう出す', async () => {

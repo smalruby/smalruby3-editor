@@ -137,7 +137,7 @@ function planParts(r) {
     return { btn: '<button type="button" class="vbtn a-hand" data-act="hg-open" data-issue="' + r.issue + '" data-testid="host-open">手順を見て進める</button>' + done, below: '' };
   }
   if (p.state === 'empty') {
-    return { btn: planBtn('draft', 'AI に書いてもらう', r, null, true) + open(), below: hp.draftFailed ? '<div class="fy-state">AI は案を書けませんでした。もう一度頼むか、Issue の本文に自分で書いてください</div>' : '' };
+    return { btn: planBtn('draft', 'AI に書いてもらう', r, null, true) + open(), below: hp.draftFailed ? '<div class="fy-state" data-testid="desk-plan-failed">AI は案を書けませんでした' + (hp.draftWhy ? '（' + lr(hp.draftWhy) + '）' : '') + '。もう一度頼むか、Issue の本文に自分で書いてください</div>' : '' };
   }
   if (p.state === 'draft') {
     return { btn: planBtn('accept', 'これでよい', r, hp.draftId, true) + planBtn('reject', '違う', r, hp.draftId) + open(),
@@ -341,7 +341,7 @@ function renderInbox(d) {
     // 人間が外したもの（#6033）。数に入れない
     + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')
     + deskSmall(m.small)
-    + deskFold('notYet', 'desk-not-yet', 'まだ出さない作業', m.notYet, '日は、GitHub の Project の「次に見る日」で決めます')
+    + deskFold('notYet', 'desk-not-yet', 'まだ出さない作業', m.notYet, '日は、Issue の本文の「人間がすること」か、GitHub の Project の「次に見る日」で決めます')
     + deskFold('design', 'desk-design', '設計ずみで、まだ始めていない EPIC', m.design)
     + deskFold('idle', 'inbox-idle', '人間の番ではない', m.idle)
     // 🙋 なしの Backlog の Issue（#3167）。人間の番ではないので数えず、たたんでおく。始めてよければ AI に渡す

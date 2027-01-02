@@ -259,7 +259,7 @@ function deskModel(o) {
             // 本文の予定（#6182）。読めていないあいだは、「次に見る日」だけで決める
             const p = humanPlanView(it, today);
             if (p) {
-                const row = { plan: p, now: p.now, button: p.button };
+                const row = { plan: p, now: p.now, button: p.button, w: Object.assign({}, w, { happens: p.happens }) };
                 if (p.show) rows.push(wait(w, Object.assign(row, p.host ? { tag: { key: 'hand', label: '🖥 ホストですること' } } : {})));
                 else out.notYet.push(wait(w, Object.assign(row, { when: p.date ? deskDateLabel(p.date, today) + ' になったら出る' : '日を決めていない', sort: p.date || 'z', undated: !p.date })));
             } else if (d && d <= today) rows.push(wait(w, { now: '人間が行う作業' }));

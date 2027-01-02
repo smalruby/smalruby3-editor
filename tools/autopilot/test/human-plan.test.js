@@ -103,6 +103,40 @@ test('D58: 控えが無いとき、先の日は人間の決めとして守り、
     assert.strictEqual(P.humanPlanView(item(1, p, { lookDate: '2027-04-01' }), TODAY).date, '2027-04-01');
 });
 
+test('D58・D88: 控えが無いうちに人間が早い日へ替えていたら、控えを作り、その日が来ても人間の日として出す', () => {
+    const body = line('2027-03-20', '人間', 'x');
+    const change = P.planLookChange(plan(body), '2027-01-10', TODAY);
+    assert.deepStrictEqual(change, { at: null, record: true, rec: { look: '2027-03-20', was: null } });
+    const v = P.humanPlanView(item(1, plan(body, change.rec), { lookDate: '2027-01-10' }), '2027-01-10');
+    assert.deepStrictEqual([v.show, v.why], [true, '1 月 10 日に見る予定でした']);
+    assert.strictEqual(P.planLookChange(plan(body, change.rec), '2027-01-10', '2027-01-10'), null);
+});
+
+test('D58: 予定を書きかえて日を写したあとに、人間が前の予定の日へ戻しても、その日を守る', () => {
+    const body = line('2027-03-25', '人間', 'x');
+    const moved = P.planLookChange(plan(body, { look: '2027-03-20' }), '2027-03-20', TODAY);
+    assert.deepStrictEqual(moved, { at: '2027-03-25', record: true, rec: { look: '2027-03-25', was: '2027-03-20' } });
+    // 写し終えたら、前の日を忘れる
+    const settled = P.planLookChange(plan(body, moved.rec), '2027-03-25', TODAY);
+    assert.deepStrictEqual(settled, { at: '2027-03-25', record: true, rec: { look: '2027-03-25', was: null } });
+    const p = plan(body, settled.rec);
+    assert.deepStrictEqual([P.planLookChange(p, '2027-03-25', TODAY), P.planLookChange(p, '2027-03-20', TODAY)], [null, null]);
+    assert.strictEqual(P.humanPlanView(item(1, p, { lookDate: '2027-03-20' }), TODAY).date, '2027-03-20');
+});
+
+test('W4: 予定のある行の「押すと」に、「済んだら GitHub で閉じる」と出さない。閉じるのは、全部済んだときだけ', () => {
+    const happens = (p, o) => rowsOf(desk([item(1, p, { lookDate: '2027-01-01', ...o })]))[0].w.happens;
+    assert.match(happens(plan(line('2027-01-01', '人間', 'a'))), /今回の分は済んだ.*Issue は閉じない/);
+    assert.match(happens(plan(line('2027-01-01', 'ホスト', 'a'))), /貼る 1 行/);
+    for (const p of [plan('本文'), plan('本文', { draft: [{ at: '2027-01-01', who: 'human', what: 'a' }] })]) assert.doesNotMatch(happens(p), /閉じる/);
+    assert.match(happens(plan(line('2027-01-01', '人間', 'a'), { done: [idOf('2027-01-01', 'a')], was: '2027-01-01' })), /GitHub で閉じる/);
+});
+
+test('D57: 1 行に収まった ``` は、コードの囲みの始まりとみなさない', () => {
+    const body = ['```npm test``` を流す', line('2027-01-01', '人間', 'a'), '```', '```js', line('2027-01-02', '人間', 'x'), '```', line('2027-01-03', '人間', 'b')].join('\n');
+    assert.deepStrictEqual(P.parsePlanLines(body).map((e) => e.what), ['a', 'b']);
+});
+
 test('D88: 済んだら、次の予定のもとの日に戻す', () => {
     const p = plan(BODY, { look: '2027-01-01' });
     const r = P.recordDone(p, idOf('2027-01-01', '12 月分を測る'), '2027-01-05');

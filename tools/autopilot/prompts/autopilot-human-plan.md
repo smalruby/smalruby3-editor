@@ -32,10 +32,11 @@
    - `who`: ホストの Claude ができるもの（ホストでのコマンド・ブラウザでの読み取り・デプロイなど）は `host`、人間にしかできないもの（判断・契約・人に会う など）は `human`。
    - `what`: その日にする 1 つのこと。1 行・60 字くらいまで。何を・どこに残すかが分かるように書く。
    - 済んだと書いてあるものは入れない。材料に無いことを足さない。
-3. 結果を書く。案を書けたら `done`。何をすればよいかが材料から分からないときは `error`（`summary` に足りないことを 1 文。案のファイルは書かない）。
+3. 結果を書く。案を書けたら `done`。何をすればよいかが材料から分からないときは `error`（`error` に足りないことを 1 文。モニターの行にそのまま出る。案のファイルは書かない）。
 
 ```json
 { "issue": 0, "phase": "human-plan", "signal": "done", "summary": "3 日分の案を書いた", "hitl": false }
+{ "issue": 0, "phase": "human-plan", "signal": "error", "summary": "案を書けなかった", "error": "いつまでにするかが、本文にもコメントにもありません", "hitl": false }
 ```
 
 書いたら、pane に `AUTOPILOT_DONE`（`error` なら `AUTOPILOT_ERROR`、`hitl` なら `AUTOPILOT_HITL`）を出して終わる。

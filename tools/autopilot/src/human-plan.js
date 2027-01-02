@@ -38,11 +38,10 @@ function parsePlanLines(body) {
     const out = [];
     let fence = null;
     for (const l of String(body || '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?(?:-->|$)/g, '').split('\n')) {
-        const f = /^\s*(`{3,}|~{3,})/.exec(l);
-        if (f) {
-            if (!fence) fence = f[1]; else if (f[1][0] === fence[0] && f[1].length >= fence.length) fence = null;
-            continue;
-        }
+        // 1 行に収まった ```…``` は囲みの始まりではなく、言葉の付いた ```js は囲みの終わりではない
+        const f = /^\s*(`{3,}|~{3,})(.*)$/.exec(l);
+        if (f && !fence && !(f[1][0] === '`' && f[2].includes('`'))) { fence = f[1]; continue; }
+        if (f && fence && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) { fence = null; continue; }
         const m = fence ? null : LINE_RE.exec(l);
         if (!m || !isValidDateKey(m[1])) continue;
         const e = { id: planId(m[1], m[3]), at: m[1], who: WHO[m[2]], what: oneLine(m[3]) };
@@ -109,14 +108,22 @@ function recordDone(plan, id, lookDate) {
 }
 
 /**
- * 「次に見る日」へ写すもの。人間が替えた日（D58）なら null。
- * @returns {{at:string, record:boolean}|null} record は、控えも書きかえるか
+ * 「次に見る日」へ写すもの。人間が替えた日（D58）は写さない。
+ * @returns {{at:(string|null), record:boolean, rec:{look:string, was:(string|null)}}|null} at は「次に見る日」に書く日（書かないなら null）、
+ *   record は控えも書きかえるか、rec はその中身
  */
 function planLookChange(plan, lookDate, today) {
     const next = plan && humanPlanNext(plan);
-    if (!next || humanPlanMoved(plan, lookDate, today)) return null;
-    const record = plan.look !== next.at;
-    return record || lookDate !== next.at ? { at: next.at, record } : null;
+    if (!next) return null;
+    if (humanPlanMoved(plan, lookDate, today)) {
+        // 控えが無いままだと、替えた日が来たときに、予定を書く前からの古い日と見分けられない（D88）。控えだけを先に作る
+        return plan.look || plan.was ? null : { at: null, record: true, rec: { look: next.at, was: null } };
+    }
+    if (lookDate !== next.at || plan.look !== next.at) {
+        return { at: next.at, record: plan.look !== next.at, rec: { look: next.at, was: lookDate && lookDate !== next.at ? lookDate : null } };
+    }
+    // 写し終えたら、先の日の was は忘れる。残すと、人間があとでその日に替えても、前の日のままだと取りちがえる（D58）
+    return plan.was && plan.was > today ? { at: next.at, record: true, rec: { look: next.at, was: null } } : null;
 }
 
 /** AI の案を確かめて整える。1 つでも形が違えば null（一部だけを案として見せない） */
@@ -179,13 +186,16 @@ function planDateWords(at, today) {
  * @param {object} it 板の item
  * @param {string} today YYYY-MM-DD
  * @returns {{state:('due'|'done'|'empty'|'draft'|'drafting'), show:boolean, date:(string|null), entry:(object|null), now:string, why:string,
- *   button:(string|null), host:boolean, hostDue:object[], draft:object[]}|null} 予定を読めていなければ null。date は出る日（決まっていなければ null）
+ *   button:(string|null), happens:string, host:boolean, hostDue:object[], draft:object[]}|null} 予定を読めていなければ null。date は出る日（決まっていなければ null）
  */
 function humanPlanView(it, today) {
     const p = it && it.humanPlan;
     if (!p) return null;
     const look = it.lookDate || null;
-    const r = (state, show, date, now, button, more) => Object.assign({ state, show, date, now, button, entry: null, host: false, hostDue: [], draft: [],
+    // ボタンと題名の「押すと: …」。全部済むまで「閉じる」と書かない（閉じると残りの予定が消える）
+    const happens = { empty: 'AI が予定の案を書く。［これでよい］を押すまで予定にならない', draft: 'AI の案を Issue の本文に書き、予定にする', drafting: '',
+        done: 'Issue を開く。GitHub で閉じる', due: 'Issue を開く。済んだら［今回の分は済んだ］を押す（Issue は閉じない）' };
+    const r = (state, show, date, now, button, more) => Object.assign({ state, show, date, now, button, happens: happens[state], entry: null, host: false, hostDue: [], draft: [],
         why: show && date ? planDateWords(date, today) + 'に見る予定でした' : '' }, more);
     if (!p.entries.length) {
         // 頼んだ・案が来たものは、日を決めていなくても出す。人間が先の日にしたものは、その日まで出さない
@@ -204,6 +214,7 @@ function humanPlanView(it, today) {
     const show = date <= today;
     const host = next.who === 'host';
     return r('due', show, date, next.what, host ? '手順を見て進める' : 'Issue を開く', { entry: next, host,
+        happens: host ? 'ホストの Claude に貼る 1 行と、人間がすることを見せる（Issue は閉じない）' : happens.due,
         hostDue: show ? p.entries.filter((e) => !e.done && e.who === 'host' && (e.at <= today || e === next)) : [] });
 }
 

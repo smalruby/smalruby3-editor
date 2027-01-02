@@ -72,6 +72,16 @@ test('W5: 書いていない・案・書いている途中の見た目。案は�
     assert.ok(!d.includes('hp-draft'));
 });
 
+test('W5: 書けなかったときは、AI が書いた理由も出す。文はそのまま HTML にしない', () => {
+    const h = page([item(1, { ...plan('x'), draftFailed: true, draftWhy: `日がありません${EVIL}` }, { lookDate: TODAY })]).html();
+    assert.match(h, /data-testid="desk-plan-failed">AI は案を書けませんでした（日がありません/);
+    assert.ok(!h.includes('<img'));
+});
+
+test('W4: 予定のある行のツールチップに「済んだら GitHub で閉じる」と出さない', () => {
+    assert.doesNotMatch(page([item(1, plan(line('人間', 'a'))), item(2, plan(line('ホスト', 'b')))]).html(), /済んだら GitHub で閉じる/);
+});
+
 test('D85: 送るのは、その行に出ている予定の印', async () => {
     const p = page([item(1, plan(line('人間', 'a')))]);
     await p.act('done', 1, { dataset: { id: 'abc' } });

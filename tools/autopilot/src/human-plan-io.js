@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const project = require('./project');
-const { sanitizeForSurface, stickyUpsertPlan } = require('./phases');
+const { rateLimitSurfaceMessage, sanitizeForSurface, stickyUpsertPlan } = require('./phases');
 const { jstDateKey } = require('./recheck');
 const { buildClaudeCommand } = require('./settings');
 const { readResultFile } = require('./contract');
@@ -26,16 +26,17 @@ const DRAFT_LIMIT_MS = 30 * 60_000;
 const ioOf = (deps = {}) => ({
     getBoardEnrichment: project.getBoardEnrichment, resolvePermissions: project.resolvePermissions, applyCommentPlans: project.applyCommentPlans,
     setDateField: project.setDateField, updateIssueBody: project.updateIssueBody, listIssueComments: project.listIssueComments,
-    botToken: project.botToken, readToken: project.readToken, boardToken: project.boardToken, setTimer: setTimeout, clearTimer: clearTimeout, ...deps,
+    botToken: project.botToken, readToken: project.readToken, readExhaustion: project.getReadExhaustion, setTimer: setTimeout, clearTimer: clearTimeout, ...deps,
 });
 const jobsOf = (state) => { if (!(state.humanPlanJobs instanceof Map)) state.humanPlanJobs = new Map(); return state.humanPlanJobs; };
-const failedOf = (state) => { if (!(state.humanPlanFailed instanceof Set)) state.humanPlanFailed = new Set(); return state.humanPlanFailed; };
+/** 案を書けなかったもの。番号 → 人間に見せる理由（worker が書いた「足りないこと」など。無ければ空） */
+const failedOf = (state) => { if (!(state.humanPlanFailed instanceof Map)) state.humanPlanFailed = new Map(); return state.humanPlanFailed; };
 const rowOf = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
 const refuse = (error, code) => ({ status: 409, body: { error, code, notNow: true } });
 const authStopped = (state) => state.pausedBy === 'auth' || Boolean(state.authError) || Boolean(state.booting);
 
 /** 予定に、案を作っている様子を足す */
-const withJob = (state, issue, plan) => plan && { ...plan, drafting: jobsOf(state).has(issue), draftFailed: failedOf(state).has(issue) };
+const withJob = (state, issue, plan) => plan && { ...plan, drafting: jobsOf(state).has(issue), draftFailed: failedOf(state).has(issue), draftWhy: failedOf(state).get(issue) || '' };
 
 /** いまの板の行に映す（書いているあいだに板が読み直されていることがあるので、行は毎回引き直す） */
 function show(state, issue, plan, lookDate) {
@@ -112,7 +113,7 @@ async function reconcileLook(cfg, state, log, deps = {}) {
         inFlight.add(x.issue);
         try {
             if (c.record) {
-                const rec = await writeRecord(cfg, x.issue, (r) => ({ ...r, look: c.at, was: x.lookDate || null }), io);
+                const rec = await writeRecord(cfg, x.issue, (r) => ({ ...r, ...c.rec }), io);
                 show(state, x.issue, { ...x.humanPlan, look: rec.look, was: rec.was });
             }
             await writeLook(cfg, state, x.issue, c.at, io, log);
@@ -128,7 +129,7 @@ const CHANGED = 'することが、押す前に変わりました。新しい中
 async function markDone({ cfg, state, log, io, issue, id }, f) {
     const next = P.humanPlanNext(f.plan);
     if (!next || next.id !== id) { show(state, issue, f.plan); return refuse(CHANGED, 'changed'); }
-    const look = rowOf(state, issue).lookDate;
+    const look = (rowOf(state, issue) || {}).lookDate;
     const rec = await writeRecord(cfg, issue, (r) => P.recordDone({ ...f.plan, done: [...new Set([...r.done, ...f.plan.done])] }, id, look), io);
     show(state, issue, P.buildPlan(f.raw, f.permissions, rec));
     await writeLook(cfg, state, issue, rec.look, io, log);
@@ -148,7 +149,7 @@ async function settleDraft({ cfg, state, log, io, issue, id }, f, accept) {
     await io.updateIssueBody(cfg.repo, issue, raw.body, await io.botToken());
     // 本文に書けたら予定になっている。控えを書けなくても、案は本文の予定に負けて消える（D92）
     const today = jstDateKey(cfg.now());
-    const { lookDate } = rowOf(state, issue);
+    const { lookDate } = rowOf(state, issue) || {};
     let rec = { done: f.plan.done, look: f.plan.look, was: f.plan.was, draft: null };
     try {
         rec = await writeRecord(cfg, issue, (r) => ({ ...drop(r), look: f.plan.draft[0].at, was: lookDate && lookDate <= today ? lookDate : null }), io);
@@ -161,7 +162,7 @@ async function settleDraft({ cfg, state, log, io, issue, id }, f, accept) {
 const OUTSIDE = '書きこみの権限が無い外の人が、この Issue の本文を書いたか、書きかえています。AI にはその文を渡せず、予定を足しても使えません。自分の Issue に書き直してください';
 
 /** worker に案を書いてもらう。返すのは、形を確かめた案 */
-async function runDraft({ cfg, state, log, io, issue }, f) {
+async function runDraft({ cfg, state, log, io, issue }, f, live) {
     const row = rowOf(state, issue) || {};
     const comments = await io.listIssueComments(cfg.repo, issue, await io.readToken());
     // repo の tmp/ の中で動かす。OS の一時フォルダでは Claude が「このフォルダを信用するか」を聞いて終わってしまう
@@ -177,9 +178,10 @@ async function runDraft({ cfg, state, log, io, issue }, f) {
             comments: comments.filter((c) => !P.isPlanComment(c)).slice(-20).map((c) => ({ login: c.user && c.user.login, createdAt: c.createdAt || null, body: String(c.body).slice(0, 4000) })),
         }, null, 2));
         const custom = process.env.AUTOPILOT_CLAUDE_CMD;
-        const session = `autopilot-${HUMAN_PLAN_PHASE}-${issue}`;
+        // 時間切れのあとに頼み直した worker と、端末を取り合わない（名前は作業フォルダごとに変える。前の worker は shouldStop で止める）
+        const session = `autopilot-${HUMAN_PLAN_PHASE}-${issue}-${path.basename(work).slice(-6)}`;
         const res = await (io.runPhase || require('./runner').runPhase)({
-            session, cwd: work, skill: 'autopilot-human-plan', issue: 0, resultFile, log,
+            session, cwd: work, skill: 'autopilot-human-plan', issue: 0, resultFile, log, shouldStop: () => !live(),
             watchdog: { ...cfg.watchdog, tMaxMs: DRAFT_LIMIT_MS, tSoftMs: DRAFT_LIMIT_MS },
             command: custom || buildClaudeCommand(cfg.settings, HUMAN_PLAN_PHASE, { extraDirs: [cfg.snapshotDir].filter(Boolean), snapshotDir: cfg.snapshotDir }),
             promptDir: custom ? undefined : cfg.promptDir,
@@ -192,7 +194,10 @@ async function runDraft({ cfg, state, log, io, issue }, f) {
         if (!res || !res.ok) throw new Error((res && res.reason) || 'worker が終わりませんでした');
         const parsed = readResultFile(resultFile);
         if (!parsed.ok) throw new Error(parsed.errors.join('; '));
-        if (parsed.result.signal !== 'done') throw new Error(parsed.result.summary || 'worker が案を書けませんでした');
+        if (parsed.result.signal !== 'done') {
+            const why = parsed.result.reason || parsed.result.error || parsed.result.summary || '';
+            throw Object.assign(new Error(why || 'worker が案を書けませんでした'), { why });
+        }
         const draft = P.normalizeDraft(JSON.parse(fs.readFileSync(answerFile, 'utf8')).plan);
         if (!draft) throw new Error('案の形が違います');
         return draft;
@@ -209,11 +214,11 @@ function startDraft(c, f) {
     const jobs = jobsOf(state);
     const job = {};
     const live = () => jobs.get(issue) === job;
-    const end = (failed, plan) => {
+    const end = (failed, plan, why) => {
         io.clearTimer(job.timer);
         if (!live()) return;
         jobs.delete(issue);
-        if (failed) failedOf(state).add(issue);
+        if (failed) failedOf(state).set(issue, sanitizeForSurface(why || ''));
         show(state, issue, plan);
     };
     failedOf(state).delete(issue);
@@ -222,7 +227,7 @@ function startDraft(c, f) {
     if (job.timer && job.timer.unref) job.timer.unref();
     job.promise = (async () => {
         try {
-            const draft = await runDraft(c, f);
+            const draft = await runDraft(c, f, live);
             if (!live()) return;
             const now = await readFresh(cfg, issue, io, await io.readToken());
             if (!live()) return;
@@ -233,7 +238,7 @@ function startDraft(c, f) {
             end(false, P.buildPlan(now.raw, now.permissions, rec));
         } catch (e) {
             log(`#${issue}: human plan draft failed: ${sanitizeForSurface(e.message || '')}`);
-            end(true);
+            end(true, null, e.why);
         }
     })();
     show(state, issue, f.plan);
@@ -271,9 +276,11 @@ async function humanPlanOnce({ cfg, state, log }, action, issueRaw, body, deps) 
         log(`#${issue}: human plan ${action}: ${r.status === 200 ? 'ok' : r.body.code}`);
         return r;
     } catch (e) {
-        const error = sanitizeForSurface(e.message || '');
-        log(`#${issue}: human plan ${action} failed: ${error}`);
-        return { status: 502, body: { error: `GitHub に書けませんでした: ${error}`, issue } };
+        log(`#${issue}: human plan ${action} failed: ${sanitizeForSurface(e.message || '')}`);
+        // gh のコマンド行（Issue の本文が入る）は画面に出さない。詳しくはログに残す
+        const io = ioOf(deps);
+        const limit = rateLimitSurfaceMessage(e, { exhaustion: io.readExhaustion(), nowMs: cfg.now() });
+        return { status: 502, body: { error: limit || 'GitHub を読めないか、書けませんでした。少し待ってから、もう一度押してください', issue } };
     } finally {
         inFlight.delete(issue);
     }
