@@ -125,6 +125,9 @@ const closedState = {
     // false）。「課題クリア！」を 1 回だけ出すのに使う（lib/lessons/assignment-progress.js の
     // isAssignmentJustCleared）
     justCompletedNew: false,
+    // justCompletedId と一度にできた、ほかのチャレンジ（markChallengesCompleted）。`{id, isNew}`。isNew は justCompletedNew と
+    // 同じ意味。justCompletedId がいまのチャレンジのときだけ見る
+    justCompletedWith: [],
     // 「できた！」を閉じずに、いっとき隠しているか（#1639）。クイズのある「できた！」は、課題バーの全文を
     // タップで開いているあいだだけ隠し、全文を閉じたら出し直す（閉じるとクイズにもどれないため）
     completedHidden: false,
@@ -411,19 +414,24 @@ const reducer = function (state, action) {
             // 別のタブが起動後に書いた分を消さないよう、localStorage の最新と合わせてから足す
             const stored = loadProgress();
             const latest = mergeProgress(state.progress, stored);
-            const progress = markProgress(latest, action.challengeId, action.completedAt);
+            const { otherIds = [] } = action;
+            const ids = [...otherIds, action.challengeId];
+            const progress = ids.reduce((marked, id) => markProgress(marked, id, action.completedAt), latest);
+            const justCompletedWith = otherIds.map((id) => ({ id, isNew: !isChallengeCompleted(latest, id) }));
             // 写しにだけ記録があり、localStorage に無いとき（起動後に消された・#2978）も書き戻す。
             // 記録の正は localStorage なので、できたチャレンジがそこに無いままにしない
             if (
                 progress !== state.progress ||
-                (isChallengeCompleted(progress, action.challengeId) &&
-                    !isChallengeCompleted(stored, action.challengeId))
+                ids.some((id) => isChallengeCompleted(progress, id) && !isChallengeCompleted(stored, id))
             ) {
                 saveProgress(progress);
             }
             // じゅんびチェックで「おすすめ」にしたチャレンジができたら、「おすすめ」を消す（#2299）
             const latestRecord = latestReadiness(state);
-            const readiness = markReadinessChallengeCleared(latestRecord, action.challengeId, action.completedAt);
+            const readiness = ids.reduce(
+                (record, id) => markReadinessChallengeCleared(record, id, action.completedAt),
+                latestRecord,
+            );
             if (readiness !== latestRecord) saveReadiness(readiness);
             // もう一度できたときも「できた！」は出す（記録は最初の日時のまま）
             const justCompletedId = findChallenge(action.challengeId) ? action.challengeId : state.justCompletedId;
@@ -435,7 +443,10 @@ const reducer = function (state, action) {
             const hintMinimized = action.challengeId === state.challengeId ? false : state.hintMinimized;
             const notYetOffered = action.challengeId === state.challengeId ? false : state.notYetOffered;
             const justCompletedNew =
-                justCompletedId === action.challengeId ? progress !== latest : state.justCompletedNew;
+                justCompletedId === action.challengeId
+                    ? isChallengeCompleted(progress, action.challengeId) &&
+                      !isChallengeCompleted(latest, action.challengeId)
+                    : state.justCompletedNew;
             // 「できた！」を出し直すときは、隠していたのを解く
             const completedHidden = justCompletedId === action.challengeId ? false : state.completedHidden;
             if (
@@ -446,6 +457,8 @@ const reducer = function (state, action) {
                 hintMinimized === state.hintMinimized &&
                 notYetOffered === state.notYetOffered &&
                 justCompletedNew === state.justCompletedNew &&
+                justCompletedWith.length === 0 &&
+                state.justCompletedWith.length === 0 &&
                 completedHidden === state.completedHidden
             ) {
                 return state;
@@ -459,6 +472,7 @@ const reducer = function (state, action) {
                 hintMinimized,
                 notYetOffered,
                 justCompletedNew,
+                justCompletedWith,
                 completedHidden,
             };
         }
@@ -702,6 +716,18 @@ const markChallengeCompleted = (challengeId, completedAt = new Date().toISOStrin
     completedAt,
 });
 
+/**
+ * 1 つのレッスンのチャレンジが、一度にできた（通し練習を計って解いたとき）。1 つずつ伝えると、画面が見るのは最後の
+ * 1 つだけになり、コースの 7 割の計測や「課題クリア！」が抜けるので、まとめて伝える。
+ * @param {Array<string>} challengeIds - チャレンジ id。「できた！」は、最後のものに出す。
+ * @param {string} [completedAt] - できた日時（ISO 文字列。既定はいま）。
+ * @returns {object} action。
+ */
+const markChallengesCompleted = (challengeIds, completedAt) => ({
+    ...markChallengeCompleted(challengeIds[challengeIds.length - 1], completedAt),
+    otherIds: challengeIds.slice(0, -1),
+});
+
 const reloadProgress = () => ({ type: RELOAD_PROGRESS });
 
 /**
@@ -876,6 +902,7 @@ export {
     nextHint,
     prevHint,
     markChallengeCompleted,
+    markChallengesCompleted,
     reloadProgress,
     ACTIVATE_DECK,
     CANCEL_START_CHALLENGE,

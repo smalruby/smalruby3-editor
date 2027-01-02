@@ -787,9 +787,9 @@ LessonMode.propTypes = {
     // いまのチャレンジの役（役のあるチャレンジだけ）と、出席番号のペアの印
     role: PropTypes.shape({ role: PropTypes.string.isRequired, source: PropTypes.string }),
     rolePair: PropTypes.string,
-    // lesson-progress.js の記録（課題の帯の数）
     // 通し練習の形（reducers/lesson-practice.js の PRACTICE_MODES）。ほかでは null
     practiceMode: PropTypes.string,
+    // lesson-progress.js の記録（課題の帯の数）
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired }),
     projectChanged: PropTypes.bool.isRequired,
     // じゅんびチェックの記録（lib/lessons/readiness.js）

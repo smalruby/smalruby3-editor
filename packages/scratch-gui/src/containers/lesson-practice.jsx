@@ -19,7 +19,7 @@ import {
 } from '../lib/lessons/answer-problems/practice';
 import { COURSES } from '../lib/lessons/courses';
 import { setAnswer } from '../reducers/answer-problem';
-import { markChallengeCompleted } from '../reducers/lesson-mode';
+import { markChallengesCompleted } from '../reducers/lesson-mode';
 import {
     PRACTICE_MODES,
     addPracticeTime,
@@ -110,8 +110,8 @@ const LessonPractice = ({ course, dispatch, onStart, practice, step }) => {
         pressedAtRef.current = Date.now();
         tickRef.current();
         dispatch(finishPractice(gradePractice(lesson, now.answers, ready)));
-        // 空があっても、3 つともできたことにする。開いている最後の問題を最後に付ける（「できた！」は、最後に付けたものに出る）
-        lesson.steps.forEach(({ id }) => dispatch(markChallengeCompleted(id)));
+        // 空があっても、全部の問題をできたことにする。最後の問題を開いている（［解き終わる］は、そこだけに出る）
+        dispatch(markChallengesCompleted(lesson.steps.map(({ id }) => id)));
     }, [dispatch, lesson, step]);
 
     const [firstStep] = lesson.steps;

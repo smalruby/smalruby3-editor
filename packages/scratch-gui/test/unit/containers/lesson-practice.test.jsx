@@ -241,6 +241,14 @@ describe('finishing', () => {
         expect(Object.keys(opened.state().lessonMode.progress.challenges)).toEqual(
             expect.arrayContaining([TABLE.id, BLANK.id, EXTEND.id]),
         );
+        // 一度にできたことを、計測と「課題クリア！」が分かるように残す
+        expect(opened.state().lessonMode).toMatchObject({
+            justCompletedId: EXTEND.id,
+            justCompletedWith: [
+                { id: TABLE.id, isNew: true },
+                { id: BLANK.id, isNew: true },
+            ],
+        });
         expect(analytics.event).not.toHaveBeenCalled();
     });
 

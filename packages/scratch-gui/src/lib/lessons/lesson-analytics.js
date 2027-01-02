@@ -78,14 +78,18 @@ const mostlyDoneCount = (total) => Math.ceil((total * 7) / 10);
 
 /**
  * いまの「できた」で、コースの 7 割にちょうど届いたか。数えるのは、レッスン表のバーと同じ数（courseProgress）。
+ * 一度にいくつもできたとき（通し練習）は、その全部ができる前と比べる。
  * @param {object} lessonMode - reducers/lesson-mode.js の state。
  * @returns {?string} 届いたコースの id。届いていない・前から届いていたときは null。
  */
 const mostlyDoneCourseIdOf = (lessonMode) => {
-    const { courseId, challengeId, justCompletedId, justCompletedNew, progress } = lessonMode;
-    const course = justCompletedNew && justCompletedId === challengeId ? findCourse(courseId) : null;
+    const { courseId, challengeId, justCompletedId, justCompletedNew, justCompletedWith = [], progress } = lessonMode;
+    const course = justCompletedId === challengeId ? findCourse(courseId) : null;
     if (!course) return null;
-    const { [challengeId]: _now, ...before } = progress.challenges;
+    const newIds = [...justCompletedWith, { id: challengeId, isNew: justCompletedNew }]
+        .filter(({ isNew }) => isNew)
+        .map(({ id }) => id);
+    const before = Object.fromEntries(Object.entries(progress.challenges).filter(([id]) => !newIds.includes(id)));
     const after = courseProgress(course, progress);
     const goal = mostlyDoneCount(after.total);
     const countBefore = courseProgress(course, { ...progress, challenges: before }).completedCount;
@@ -99,7 +103,10 @@ const mostlyDoneCourseIdOf = (lessonMode) => {
  */
 const lessonAnalyticsSnapshot = (state) => {
     const lessonMode = state.scratchGui.lessonMode;
+    const { justCompletedWith = [] } = lessonMode;
     return {
+        // 一度にできたほかのチャレンジがあるときだけ入れる。描き直しが増えないように、1 つの文字列にする
+        ...(justCompletedWith.length > 0 && { completedWith: justCompletedWith.map(({ id }) => id).join(' ') }),
         courseId: lessonMode.courseId,
         lessonId: lessonMode.lessonId,
         challengeId: lessonMode.challengeId,
@@ -213,6 +220,15 @@ const stepLessonAnalytics = (memo, next, now) => {
     const completedNow = next.challengeId !== null && next.justCompletedId === next.challengeId;
     const completedBefore = !opened && prev.justCompletedId === next.challengeId;
     if (completedNow && !completedBefore) {
+        // 一度にできたほかのチャレンジは、開いてからの時間が分からないので、秒を送らない
+        (next.completedWith || '')
+            .split(' ')
+            .filter(Boolean)
+            .forEach((id) =>
+                events.push(
+                    buildLessonEvent(LESSON_EVENTS.CHALLENGE_COMPLETE, { ...snapshotIds(next), challenge_id: id }),
+                ),
+            );
         events.push(
             buildLessonEvent(LESSON_EVENTS.CHALLENGE_COMPLETE, snapshotIds(next), {
                 seconds: secondsBetween(openedAt === null ? now : openedAt, now),

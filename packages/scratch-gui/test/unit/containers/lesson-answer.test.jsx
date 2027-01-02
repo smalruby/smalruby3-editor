@@ -73,13 +73,13 @@ const setup = async (challengeId, options = null, classroom = {}) => {
             </IntlProvider>
         </Provider>,
     );
-    // 問題のプログラムを動かし終わる（答えを書ける）まで待つ
     // 通し練習は、はじめに解き方を選ぶ（選ぶ所は lesson-practice.test.jsx）
     if (screen.queryByTestId('lesson-practice-open')) {
         act(() => {
             store.dispatch(choosePractice(PRACTICE_MODES.OPEN));
         });
     }
+    // 問題のプログラムを動かし終わる（答えを書ける）まで待つ
     if (id('panel')) await screen.findByTestId('lesson-answer-check');
     return { store, vm, state: () => store.getState().scratchGui, ...utils };
 };
