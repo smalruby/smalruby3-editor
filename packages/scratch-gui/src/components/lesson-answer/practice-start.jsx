@@ -13,12 +13,10 @@ const PracticeStart = ({ canKeep, course, lesson, onOpen, onTimed }) => {
     usePracticeProgram({ course, reason: 'practice.stopsRunningStart', step: lesson.steps[0] });
     const points = lesson.steps.flatMap((step) => Object.values(step.points)).reduce((sum, point) => sum + point, 0);
     const { about, minutes } = course.practice;
+    const note = intl.formatMessage({ id: `gui.lessons.course.${course.id}.practiceAbout`, defaultMessage: about });
     return (
         <AnswerPanel showsFocus label={t('startTask')} testId="lesson-practice-start">
-            <p className={styles.text}>
-                {t('about', { count: lesson.steps.length, minutes, points })}
-                {about}
-            </p>
+            <p className={styles.text}>{t('about', { count: lesson.steps.length, minutes, note, points })}</p>
             {!canKeep && (
                 <p className={styles.lead} data-testid="lesson-practice-cannot-keep">
                     {t('cannotKeep')}
@@ -56,6 +54,7 @@ PracticeStart.propTypes = {
     // 途中の答えと点を、このブラウザに残せるか
     canKeep: PropTypes.bool.isRequired,
     course: PropTypes.shape({
+        id: PropTypes.string.isRequired,
         practice: PropTypes.shape({ about: PropTypes.string.isRequired, minutes: PropTypes.number.isRequired })
             .isRequired,
     }).isRequired,

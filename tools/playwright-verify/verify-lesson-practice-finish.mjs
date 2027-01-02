@@ -446,8 +446,7 @@ const words = async () => {
             check(`${locale}・${name}: まわりの文が、その言葉で出る`, found.length > 0 && bad.length === 0, bad);
             console.log(`   ${found.join(' / ').slice(0, 300)}`);
         };
-        const { about } = await page.evaluate(() => ({ about: '共通テストの第 3 問と同じ、25 点の形です。' }));
-        await check1('選ぶ所', `${id('start')} h2, ${id('start')} p, ${id('start')} button`, { allow: [about] });
+        await check1('選ぶ所', `${id('start')} h2, ${id('start')} p, ${id('start')} button`);
         await shot(`words-${locale}-start`);
         await page.click(id('timed'));
         await page.waitForSelector(`${id('panel')} input[data-field]`);

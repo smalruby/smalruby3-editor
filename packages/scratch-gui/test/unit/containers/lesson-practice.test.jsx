@@ -7,12 +7,13 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
+import PracticeStart from '../../../src/components/lesson-answer/practice-start.jsx';
 import LessonAnswer from '../../../src/containers/lesson-answer.jsx';
 import analytics from '../../../src/lib/analytics';
 import { FULL_PRACTICE } from '../../../src/lib/lessons/answer-problems/full-practice';
 import { getLessonProgram } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { clearPracticeRecords, finishAttempt } from '../../../src/lib/lessons/answer-problems/practice-store';
-import { ja } from '../../../src/lib/lessons/lessons.locale';
+import { en, ja, jaHira } from '../../../src/lib/lessons/lessons.locale';
 import alerts from '../../../src/reducers/alerts';
 import answerProblem from '../../../src/reducers/answer-problem';
 import editorTab from '../../../src/reducers/editor-tab';
@@ -126,6 +127,25 @@ test('the focus is on the right column, with its frame, in every screen; the edi
 });
 
 describe('choosing how to solve', () => {
+    test.each([
+        ['ja', ja, 'めやすは 15 分です。共通テストの第 3 問と同じ、25 点の形です。'],
+        ['ja-Hira', jaHira, 'めやすは 15 ふんです。きょうつうテストのだい 3 もんとおなじ、25 てんのかたちです。'],
+        ['en', en, 'Aim for about 15 minutes. It has the form of question 3 of the Common Test, with 25 points.'],
+    ])('tells what it is in the language of the screen: %s', (locale, messages, words) => {
+        render(
+            <IntlProvider locale={locale.slice(0, 2)} messages={messages} onError={() => {}}>
+                <PracticeStart
+                    canKeep
+                    course={FULL_PRACTICE}
+                    lesson={FULL_PRACTICE.lessons[0]}
+                    onOpen={() => {}}
+                    onTimed={() => {}}
+                />
+            </IntlProvider>,
+        );
+        expect(at('start')).toHaveTextContent(words);
+    });
+
     test.each([TABLE.id, BLANK.id, EXTEND.id])(
         'comes first from %s, with only the story in the editor',
         async (at1) => {

@@ -227,7 +227,7 @@
 
 #### 通し練習（時間を計って解く・答えを見ながら解く）
 
-コースのデータに `practice: {minutes, about}`（めやすの分・選ぶ所のひとこと）があれば、どのコースでも同じに働く（全部の問題に `points` と `similar`
+コースのデータに `practice: {minutes, about}`（めやすの分・選ぶ所のひとこと。英語とにほんごの文は `answer.locale.js` の `PRACTICE_ABOUT_*`）があれば、どのコースでも同じに働く（全部の問題に `points` と `similar`
 （似た形のレッスンの id）が要り、ヒントは書けない。`problem-shape.js` が確かめる）。
 
 1. **選ぶ所**（`practice-start.jsx`）: どの問から開いても、はじめに出る。エディタは題材の文だけ。「時間を計って解く」はいつも問 1 から、
