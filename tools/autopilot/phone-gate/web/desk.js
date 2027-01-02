@@ -110,7 +110,7 @@ function drawList(connected) {
             row.dataset.testid = 'phone-turn';
             if (r.issue != null) row.dataset.issue = r.issue;
             const words = make('div');
-            words.append(make('strong', '', `${r.issue == null ? '' : `#${r.issue}　`}${r.title}`), make('small', 'two', r.sub));
+            words.append(make('strong', '', `${r.issue == null ? '' : `#${r.issue}　`}${r.title}`), make('small', r.clip ? 'clip' : '', r.sub));
             if (r.name) words.append(make('small', 'name', r.name));
             const acts = make('div', 'turn-acts');
             acts.append(GO[r.go](r));
@@ -139,11 +139,20 @@ function toTop() {
 }
 
 // ---- 質問に答える ----
+/** 選んだものと言葉。iPhone でさわるまでは、Mac で［メモだけ保存］したものを出す（出さずに送ると、Mac で書いた言葉が消える） */
 const draftOf = (entry) => {
     const key = `${entry.issue}:${entry.round}`;
-    if (!written.has(key)) written.set(key, { picks: {}, notes: {} });
+    if (!written.has(key) || !written.get(key).touched) {
+        const draft = { picks: {}, notes: {}, touched: false };
+        for (const a of entry.answers || []) {
+            if (a.key) draft.picks[a.q] = a.key;
+            if (a.note) draft.notes[a.q] = a.note;
+        }
+        written.set(key, draft);
+    }
     return written.get(key);
 };
+const touch = (entry) => Object.assign(draftOf(entry), { touched: true });
 const askTitle = (entry) => `#${entry.issue}　${entry.assist ? '手伝い' : '質問'}`;
 function openAsk(issue) {
     asked = ((lastBoard && lastBoard.monitorQuestions) || []).find((q) => q.issue === issue && q.status !== 'answered') || null;
@@ -170,7 +179,7 @@ function drawAsk() {
     const card = make('section', 'pt');
     card.dataset.testid = 'phone-ask';
     const go = button('main', '答えて、先へ進める', () => sendAnswer(entry));
-    const check = () => { go.disabled = sendingAnswer || !phoneAnswer(entry, draft.picks, draft.notes).ok; };
+    const check = () => { go.disabled = sendingAnswer || !phoneAnswer(entry, draftOf(entry).picks, draftOf(entry).notes).ok; };
     for (const q of entry.questions) {
         card.append(make('h2', 'words', q.text));
         const earlier = q.evaluation && q.evaluation.earlier;
@@ -180,7 +189,7 @@ function drawAsk() {
         options.setAttribute('aria-label', q.text);
         for (const o of q.options || []) {
             const b = button('op', o.label + (q.recommended === o.key ? '（AI のおすすめ）' : ''), () => {
-                draft.picks[q.id] = o.key;
+                touch(entry).picks[q.id] = o.key;
                 for (const x of options.children) x.setAttribute('aria-pressed', String(x === b));
                 check();
             });
@@ -194,7 +203,7 @@ function drawAsk() {
         const t = make('textarea');
         t.maxLength = 2000; // 受け口の上限（phases.js の MAX_MONITOR_NOTE）
         t.value = draft.notes[q.id] || '';
-        t.addEventListener('input', () => { draft.notes[q.id] = t.value; check(); });
+        t.addEventListener('input', () => { touch(entry).notes[q.id] = t.value; check(); });
         label.append(t);
         card.append(label);
     }
@@ -228,7 +237,7 @@ async function sendAnswer(entry) {
         return;
     }
     drawAsk(); // 書いた言葉は残る
-    say(askTitle(entry), out.state !== 'off');
+    say(askTitle(entry), ['ok', 'host-only', 'not-allowed'].includes(out.state));
     const data = out.data || {};
     $('ask-why').textContent = out.state === 'host-only' ? 'ホストの作業の頼みです。Mac の前で答えてください。'
         : data.error === 'already answered' ? 'ほかで答えずみです。この答えは送っていません。'
@@ -313,6 +322,7 @@ function leaveDesk() {
     deskOn = false;
     closeReleaseView();
     lastBoard = null;
+    viewPage = null;
     asked = null;
     deskScreen = 'list';
     drawn = '';

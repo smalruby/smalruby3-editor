@@ -83,7 +83,7 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
 .turn { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
 .turn strong, .turn small { display: block; }
 .turn small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
-.turn small.two, .turn small.name { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.turn small.clip, .turn small.name { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .turn small.name { -webkit-line-clamp: 1; }
 .turn-acts { display: grid; gap: 8px; justify-items: stretch; text-align: center; }
 .on-mac { color: var(--idle); background: var(--idle-bg); border-radius: 6px; padding: 4px 10px; font-size: 13.5px; }

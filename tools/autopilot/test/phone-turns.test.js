@@ -30,7 +30,7 @@ const BOARD = {
     desk: { learn: { count: 3, action: { action: 'create', label: '規則に足す' } }, tasks: { issues: [] }, blocked: [{ issue: 13 }] },
 };
 /** desk.js を、にせの DOM と通信で動かす。モニターへの頼みを記録する */
-function deskPage(board) {
+function deskPage(board, replies = {}) {
     const asks = [];
     const element = (tag) => {
         const e = {
@@ -46,13 +46,13 @@ function deskPage(board) {
     const document = { hidden: false, addEventListener: (type, run) => { heard[type] = run; }, createElement: element, querySelector: () => null, getElementById: (id) => byId(id === 'ask-why' ? 'why' : id) };
     const page = vm.createContext({
         document, $: byId, window: { scrollTo() {}, addEventListener() {} }, show() {}, readKeys: async () => ({}), setTimeout: () => 0, clearTimeout() {}, setInterval() {}, URLSearchParams,
-        send: async (_path, body) => { asks.push(body); return { state: 'ok', status: 200, data: body.door === 'GET /board' ? board : { html: '' } }; },
+        send: async (_path, body) => { asks.push(body); if (replies[body.door]) return replies[body.door]; return { state: 'ok', status: 200, data: body.door === 'GET /board' ? board : { html: '' } }; },
     });
     vm.runInContext(`${sharedScript()}\n${fs.readFileSync(path.join(__dirname, '../phone-gate/web/desk.js'), 'utf8')}\ndeskOn = true; lastBoard = ${JSON.stringify(board)};`, page);
     return {
         run: async (code) => { const r = await vm.runInContext(code, page); await new Promise((ok) => setImmediate(ok)); return r; },
         hide: () => { document.hidden = true; heard.visibilitychange(); },
-        sent: (door) => asks.filter((a) => a.door === door).map((a) => a.data), uses: (door) => asks.filter((a) => a.door === door).map((a) => a.use), text: () => byId('desk').textContent,
+        sent: (door) => asks.filter((a) => a.door === door).map((a) => a.data), uses: (door) => asks.filter((a) => a.door === door).map((a) => a.use), text: () => byId('desk').textContent, net: () => byId('net').textContent,
     };
 }
 const byIssue = (m) => Object.fromEntries(m.rows.map((r) => [r.issue, r]));
@@ -146,6 +146,39 @@ test('手伝いの頼みは、してほしいこと・確かめ方も読める',
     await page.run('refresh()');
     await page.run('openAsk(12)');
     for (const w of ['ページを開く', '再生を押す', '音が鳴る']) assert.ok(page.text().includes(w), w);
+});
+
+test('Mac で［メモだけ保存］した選びと言葉は、iPhone の質問にも出る。答えても消えない', async () => {
+    const page = deskPage({ items: [it(5)], monitorQuestions: [ask(5, { answers: [{ q: 'q1', key: 'b', note: 'Mac で書いた言葉' }] })], running: [], finished: [] });
+    await page.run('refresh()');
+    await page.run('openAsk(5)');
+    await page.run('sendAnswer(asked)');
+    assert.deepEqual(JSON.parse(JSON.stringify(page.sent('POST /answer')[0].answers)), [{ q: 'q1', key: 'b', note: 'Mac で書いた言葉' }]);
+});
+
+test('開いただけで何も書いていなければ、あとから Mac で残した言葉が出る。iPhone で書いていれば、そのまま残る', async () => {
+    const page = deskPage({ items: [it(5)], monitorQuestions: [ask(5)], running: [], finished: [] });
+    const later = JSON.stringify([{ q: 'q1', key: null, note: 'あとで Mac に書いた' }]);
+    const notes = () => page.run('JSON.stringify(draftOf(asked).notes)');
+    await page.run('openAsk(5)');
+    await page.run(`lastBoard.monitorQuestions[0].answers = ${later}; openAsk(5)`);
+    assert.equal(await notes(), '{"q1":"あとで Mac に書いた"}');
+    await page.run("touch(asked).notes.q1 = 'iPhone で書いた'; openAsk(5)");
+    assert.equal(await notes(), '{"q1":"iPhone で書いた"}');
+});
+
+test('答えを送れなかったとき、モニターにつながらないなら、上の帯も「つながっていません」にする', async () => {
+    const page = deskPage({ items: [it(5)], monitorQuestions: [ask(5)], running: [], finished: [] }, { 'POST /answer': { state: 'monitor-off' } });
+    await page.run('openAsk(5)');
+    await page.run("touch(asked).picks.q1 = 'a'; sendAnswer(asked)");
+    assert.equal(page.net(), 'つながっていません');
+});
+
+test('次にすることを書いた理由は、途中で切らない。切ってよいのは、開くと全部読める頼みの文だけ', () => {
+    const rows = phoneTurns({ ...BOARD, items: BOARD.items.concat(it(20, { aiStatus: 'Decomposing', delegate: { ok: true } })) }, NOW).rows;
+    const clipped = rows.filter((r) => r.clip).map((r) => r.issue);
+    assert.deepEqual(clipped.sort(), [11, 12, 6]);
+    assert.match(rows.find((r) => r.issue === 20).sub, /🙋 を外すと始まります$/);
 });
 
 test('リンクは https だけ。GitHub でないものは、そう分かる名前にする', () => {

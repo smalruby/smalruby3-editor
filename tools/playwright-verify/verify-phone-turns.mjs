@@ -258,7 +258,16 @@ try {
     // ---- 幅 320・つながらない ----
     await phone.setViewportSize({width: 320, height: 640});
     await shot('list-320');
+    const uncut = async () => {
+        const words = await row(6031).locator('small').first().evaluate(x => ({text: x.textContent, cut: x.scrollHeight > x.clientHeight}));
+        assert.ok(!words.cut && /🙋 を外すと始まります$/.test(words.text), `次にすることが切れない: ${JSON.stringify(words)}`);
+    };
+    await uncut();
     await phone.setViewportSize({width: 390, height: 760});
+    Object.assign(state.board.items.find(x => x.issue === 6031), {status: 'In Progress', aiStatus: 'Decomposing'}); // いちばん長い理由
+    await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await row(6031).getByText('分解案をコメントに書いた').waitFor();
+    await uncut();
     down = true;
     await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await phone.getByText('Mac のモニターにつながりません').waitFor();

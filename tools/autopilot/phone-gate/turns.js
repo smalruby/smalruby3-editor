@@ -38,14 +38,15 @@ function phoneMergeLink(item) {
  * 作業机の 1 行を、iPhone の 1 行にする。
  * @param {object} r deskModel の行
  * @param {object} item 板の item（無ければ空）
- * @returns {{issue:(number|null), name:string, title:string, sub:string, go:('ask'|'look'|'link'|'mac'), label:string, url:(string|null), look:boolean}}
- *   go は行き先: ask = 質問の画面・look = 確認の画面・link = 別のページ・mac = iPhone ではできない
+ * @returns {{issue:(number|null), name:string, title:string, sub:string, go:('ask'|'look'|'link'|'mac'), label:string, url:(string|null), look:boolean, clip:boolean}}
+ *   go は行き先: ask = 質問の画面・look = 確認の画面・link = 別のページ・mac = iPhone ではできない。
+ *   clip は、sub が頼みの文（長さが決まらない）で、途中で切ってよいか。ほかの文は、次にすることが最後に来るので切らない
  */
 function phoneRow(r, item) {
     const w = r.w || {};
     const n = r.issue;
-    const row = (go, title, sub, more) => Object.assign({ issue: n, name: n == null ? '' : shortTitle(r.title), title, sub, go, label: '', url: null, look: false }, more);
-    const mac = (title, sub) => row('mac', title, sub, { label: 'Mac でします' });
+    const row = (go, title, sub, more) => Object.assign({ issue: n, name: n == null ? '' : shortTitle(r.title), title, sub, go, label: '', url: null, look: false, clip: false }, more);
+    const mac = (title, sub, more) => row('mac', title, sub, Object.assign({ label: 'Mac でします' }, more));
     const link = (url, title, sub, more) => {
         const to = safeHref(url);
         if (to === '#') return mac(title, sub);
@@ -55,9 +56,9 @@ function phoneRow(r, item) {
     const now = String(r.now || '').replace(/。$/, '');
     const issueUrl = item.url || 'https://github.com/smalruby/smalruby3-editor/issues/' + n;
     if (r.type === 'question') return row('ask', '質問が ' + r.entry.questions.length + ' つあります', '答えると、作業が続きます', { label: '答える' });
-    if (r.type === 'assist') return row('ask', '手伝ってほしいことがあります', r.now, { label: '答える' });
+    if (r.type === 'assist') return row('ask', '手伝ってほしいことがあります', r.now, { label: '答える', clip: true });
     if (r.type === 'learn') return mac(r.title, 'Mac のモニターで進めます');
-    if (r.type === 'host') return mac('ホストの作業があります', 'Mac の前で進めます。' + r.now);
+    if (r.type === 'host') return mac('ホストの作業があります', 'Mac の前で進めます。' + r.now, { clip: true });
     if (w.act === 'review' || w.act === 'release') return row('look', w.planBack ? '代わりの案を読む' : '画面を確かめる', r.now, { label: '見る' });
     if (w.act === 'merge-epic') {
         const m = phoneMergeLink(item);
@@ -96,7 +97,7 @@ function phoneTurns(board, o) {
     for (const it of b.items || []) if (it) items[it.issue] = it;
     const rows = [m.next].concat(m.after).filter(Boolean).map((r) => phoneRow(r, items[r.issue] || {}));
     const stopped = blocked.map((x) => ({ issue: x.issue || null, name: shortTitle((items[x.issue] || {}).title), title: '作業が止まっています',
-        sub: 'Mac のモニターで答えます', go: 'mac', label: 'Mac でします', url: null, look: false }));
+        sub: 'Mac のモニターで答えます', go: 'mac', label: 'Mac でします', url: null, look: false, clip: false }));
     return { count: m.total, rows: rows.concat(stopped) };
 }
 
