@@ -113,5 +113,5 @@ See `.env.stg` / `.env.prod` for stage-specific configuration. Key variables:
 - `MAX_STUDENT_COUNT`（既定 50）/ `SESSION_ACTIVE_TTL_SECONDS`（既定 3600）
 - `PRESIGNED_URL_UPLOAD_EXPIRY`（既定 900）/ `PRESIGNED_URL_DOWNLOAD_EXPIRY`（既定 3600）
 - `JOIN_RATE_LIMIT_WINDOW_SECONDS`（既定 60）/ `JOIN_RATE_LIMIT_MAX_ATTEMPTS`（既定 200）
-- `PLAY_SHARE_MINUTES` — 作品をスマホで見せる時間（分。既定 60・上限 1 日）
+- `PLAY_SHARE_MINUTES` — 作品をスマホで見せる時間（分。既定 60・上限 1 日）。`Deploy Infra` は repo の Variables の値を渡し、`.env` の値は使わない（`docs/infra-deploy/README.md` の「作品をスマホで開ける時間を変える」）
 - `CLASSROOM_API_ENDPOINT` — For integration tests

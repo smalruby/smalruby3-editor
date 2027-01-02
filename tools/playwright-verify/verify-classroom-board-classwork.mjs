@@ -353,7 +353,7 @@ try {
     // The header path and the tabs (#1958): 「クラス管理 › クラス名」, then［⚙ クラスの設定］
     // opens the settings inside the class, and［採点］opens the grading screen.
     const inClass = await measureHeader();
-    record('header path in a class', headerOk(inClass) && inClass.path.includes(`›${CLASS_NAME} 2026年度`), `${inClass.path} header=${inClass.size} avatar right=${inClass.avatarRight}`);
+    record('header path in a class', headerOk(inClass) && inClass.path.includes(`›${CLASS_NAME} ${CLASS_SECTION}`), `${inClass.path} header=${inClass.size} avatar right=${inClass.avatarRight}`);
     await page.locator(tid('classroom-board-class-settings')).click();
     await page.waitForSelector(tid('classroom-board-settings-view'));
     const settings = await page.evaluate(() => {

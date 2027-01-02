@@ -71,15 +71,6 @@ describe('ClassroomTeacherModal — ✕ of the assignment detail (#2089)', () =>
         mockBoardProps = null;
     });
 
-    test('passes the unsaved state to the detail', () => {
-        renderModal({
-            phase: 'teacher-class-detail',
-            selectedClassroom: classroom,
-            assignmentHasUnsavedChanges: true,
-        });
-        expect(mockDetailProps.hasUnsavedChanges).toBe(true);
-    });
-
     test('✕ goes back to［授業］with the row of the assignment open (once)', () => {
         const { props, rerender } = renderModal({ phase: 'teacher-class-detail', selectedClassroom: classroom });
         act(() => mockDetailProps.onClose());
@@ -110,6 +101,49 @@ describe('ClassroomTeacherModal — ✕ of the assignment detail (#2089)', () =>
         expect(props.onBackToDashboard).toHaveBeenCalled();
         rerender({ phase: 'teacher-dashboard', selectedClassroom: null });
         expect(mockBoardProps.initialOpenId).toBe(null);
+    });
+});
+
+describe('ClassroomTeacherModal — every way out of an assignment asks (#5831)', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const detail = (over) =>
+        renderModal({
+            phase: 'teacher-class-detail',
+            selectedClassroom: classroom,
+            authProvider: 'google',
+            onRequestLeave: jest.fn(),
+            onShowPostAssignment: jest.fn(),
+            shared: { handleOpenShareFor: jest.fn() },
+            ...over,
+        }).props;
+
+    test.each([
+        ['✕', () => mockDetailProps.onClose(), 'onBackToDashboard'],
+        ['the class name', () => byTestId('classroom-breadcrumb-assignments').click(), 'onBackToDashboard'],
+        ['「クラス管理」', () => byTestId('classroom-breadcrumb-class-list').click(), 'onShowClassList'],
+        ['sharing to Google Classroom', () => mockDetailProps.onShowPostAssignment(), 'onShowPostAssignment'],
+        ['the invitation to share', () => mockDetailProps.onOpenShareSuggestion(), 'onSelectGroup'],
+    ])('%s goes through the guard', (_name, press, handler) => {
+        const props = detail();
+        act(() => press());
+        expect(props.onRequestLeave).toHaveBeenCalledTimes(1);
+        expect(props[handler]).not.toHaveBeenCalled();
+        act(() => props.onRequestLeave.mock.calls[0][0]());
+        expect(props[handler]).toHaveBeenCalledTimes(1);
+    });
+
+    test('the question of the container is drawn by the assignment screen', () => {
+        const props = detail({ leaveQuestionId: 3, onCancelLeave: jest.fn(), onConfirmLeave: jest.fn() });
+        expect(mockDetailProps.discardQuestion).toEqual({
+            id: 3,
+            onCancel: props.onCancelLeave,
+            onDiscard: props.onConfirmLeave,
+        });
+    });
+
+    test('no question: nothing to draw', () => {
+        detail({ leaveQuestionId: null });
+        expect(mockDetailProps.discardQuestion).toBeNull();
     });
 });
 

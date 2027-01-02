@@ -89,6 +89,11 @@ const sprite = (name, sounds, costumes = ['costume1']) => ({
     layerOrder: 1,
 });
 
+const spriteFor = (name) =>
+    LIBRARY_SPRITES[name]
+        ? sprite(name, LIBRARY_SPRITES[name].sounds, LIBRARY_SPRITES[name].costumes)
+        : sprite(name, []);
+
 // その locale の新しい作品に、チャレンジで足すもの（Canyon / Arctic・spriteCodes のスプライト）を足した状態
 const projectFor = (locale, { sprites }) => ({
     targets: [
@@ -107,11 +112,7 @@ const projectFor = (locale, { sprites }) => ({
             layerOrder: 0,
         },
         sprite('Sprite1', [CAT_SOUND[locale]]),
-        ...sprites.map((name) =>
-            LIBRARY_SPRITES[name]
-                ? sprite(name, LIBRARY_SPRITES[name].sounds, LIBRARY_SPRITES[name].costumes)
-                : sprite(name, []),
-        ),
+        ...sprites.map(spriteFor),
     ],
     monitors: [],
     extensions: [],
@@ -177,7 +178,14 @@ export const WAIT_FOR_GOAL_MS = 9000;
 // チャレンジの code（または codeOverride）をその locale の新しい作品に入れ、goal の見張りを付けて動かす準備をする。
 // codeOverride は code の Ruby か、ほかのスプライトにも入れるときは `{code, sprites: {名前: Ruby}}`。
 // 戻り値の ctx でチャレンジの操作をし、isSatisfied() で「できた」かを見る
-export const prepareRun = async (id, locale, override = null, { role = ROLES.SHIMARABY } = {}) => {
+// withoutAddedSprites は、課題で足すスプライトを足し忘れた作品にする
+// notYetSeconds は、動き続けるプログラムで「まだ」と知らせるまでの秒（待つテストを短くするとき）
+export const prepareRun = async (
+    id,
+    locale,
+    override = null,
+    { role = ROLES.SHIMARABY, notYetSeconds = null, withoutAddedSprites = false } = {},
+) => {
     const codeOverride = override !== null && typeof override === 'object' ? override.code : override;
     const spriteOverrides = override !== null && typeof override === 'object' ? override.sprites || {} : {};
     // シマネコの役は、名前を入れかえた形のチャレンジ（答え・練習相手も入れかわる）
@@ -185,7 +193,11 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
     // 操作で押すスプライトの名前も、役に合わせて入れかえる
     const roleName = (name) => (role === ROLES.SHIMACAT ? swapRoleText(name) : name);
     const vm = new VM();
-    await vm.loadProject(projectFor(locale, { sprites: challenge.spriteCodes.map((s) => s.sprite) }));
+    // 生徒が足すスプライト（始めからいないもの）は、見張りを付けたあとに足す（「足したスプライト」を見る条件のため）
+    const startSprites = (challenge.setup && challenge.setup.sprites) || [];
+    const allSprites = challenge.spriteCodes.map((s) => s.sprite);
+    const addedSprites = allSprites.filter((name) => !startSprites.includes(name));
+    await vm.loadProject(projectFor(locale, { sprites: allSprites.filter((name) => startSprites.includes(name)) }));
     // 始めるときに読み込む拡張機能（3-3 のメッシュ）。プログラムを入れる前に読み込む
     for (const id of (challenge.setup && challenge.setup.extensions) || []) {
         await loadExtension(vm, id);
@@ -193,6 +205,33 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
     const stage = vm.runtime.getTargetForStage();
     const cat = vm.runtime.targets.find((t) => t.isOriginal && t.getName() === 'Sprite1');
     vm.setEditingTarget(cat.id);
+
+    let satisfied = false;
+    let partsDone = null;
+    let notYetCount = 0;
+    const attach = () =>
+        attachGoalMonitor(
+            vm,
+            challenge.goal,
+            () => {
+                satisfied = true;
+            },
+            {
+                parts: challenge.taskParts,
+                onPartsChange: (done) => {
+                    partsDone = done;
+                },
+                onNotYet: () => {
+                    notYetCount += 1;
+                },
+                notYetSeconds: notYetSeconds || challenge.notYetSeconds,
+            },
+        );
+    if (addedSprites.length > 0 && !withoutAddedSprites) {
+        attach();
+        for (const name of addedSprites) await vm.addSprite(spriteFor(name));
+        vm.setEditingTarget(cat.id);
+    }
 
     // 始めるときにステージに入れるプログラム（5-2 のリスト「NGワード」の用意）。答えのプログラムはそのリストを使う
     if (challenge.setup && challenge.setup.stageCode) {
@@ -229,10 +268,7 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
     // 練習相手（ひとりのとき）。ボタンは ctx.partnerPress で押す
     const partner = normalizePartner(challenge.partner, locale);
     const loop = partner ? attachPracticeLoopback({ vm, partner }) : null;
-    let satisfied = false;
-    attachGoalMonitor(vm, challenge.goal, () => {
-        satisfied = true;
-    });
+    if (addedSprites.length === 0 || withoutAddedSprites) attach();
     vm.start();
 
     const ctx = {
@@ -241,6 +277,10 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
         cat,
         stage,
         isSatisfied: () => satisfied,
+        // 「動かしたのに『できた！』が出ない」と知らせた回数（［どこがまだ？］を出す）
+        notYetCount: () => notYetCount,
+        // 課題の文の言葉のうち、できたもの（ja の言葉。taskParts のあるチャレンジ）
+        doneWords: () => challenge.taskParts.filter((_, i) => partsDone && partsDone[i]).map((p) => p.words.ja),
         // 拡張機能を足す（課題で生徒が足す）
         addExtension: (id) => loadExtension(vm, id),
         // 練習相手のパネルのボタンを押す（何番目か）

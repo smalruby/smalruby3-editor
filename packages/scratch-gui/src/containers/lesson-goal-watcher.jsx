@@ -19,6 +19,7 @@ import {
 } from '../lib/lessons/lesson-progress.js';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library.js';
 import { challengeOpenContext, readinessResult, recommendedChallenges } from '../lib/lessons/readiness.js';
+import { challengeForRole } from '../lib/lessons/role-swap.js';
 import { measureToastPlacement } from '../lib/lessons/toast-placement.js';
 import { useMeasuredPlace } from '../lib/lessons/use-measured-place.js';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom.js';
@@ -26,7 +27,9 @@ import {
     closeLesson,
     dismissCompleted,
     markChallengeCompleted,
+    offerNotYet,
     openChallenge,
+    setTaskPartsDone,
     startChallenge,
 } from '../reducers/lesson-mode.js';
 
@@ -44,6 +47,7 @@ const LessonGoalWatcher = ({
     completedHidden = false,
     fromAssignment = false,
     fromReview = false,
+    hintSession = 0,
     lastAssignmentChallengeId = null,
     justCompletedId,
     justCompletedNew = false,
@@ -51,40 +55,62 @@ const LessonGoalWatcher = ({
     onCompleted,
     onDismiss,
     onNextChallenge,
+    onNotYet,
     onOpenChallenge,
     onCloseLesson,
     onSkipLesson,
     onStartChallenge = null,
     onSubmitAssignment,
+    onTaskPartsDone,
     partQuizMissed = false,
     partQuizSolved = 0,
     progress,
     readiness = null,
     readinessAnswered = 0,
+    role = null,
     teacherLoggedIn = false,
 }) => {
     const found = useMemo(() => (challengeId === null ? null : findChallenge(challengeId)), [challengeId]);
     const challenge = found ? found.challenge : null;
     const goal = challenge ? challenge.goal : null;
+    // 言葉の条件は、役で入れかわる（送る名前を見分ける goalAsShimacat・#5947）。goal は役で変わらない
+    const taskParts = challenge ? challengeForRole(challenge, role).taskParts || null : null;
 
     const onCompletedRef = useRef(onCompleted);
     onCompletedRef.current = onCompleted;
+    // 課題バーの［どこがまだ？］のために、言葉ごとの「できた」と、動かしたのに「できた！」が出ないことを知らせる（#5858）
+    const notYetRef = useRef({});
+    notYetRef.current = { onNotYet, onTaskPartsDone };
+    const notYetSeconds = challenge ? challenge.notYetSeconds || null : null;
 
     // エディタの画面の状態（goal の `tab` / `partQuiz` が見る・#2134。ルビータブは `ruby`・#3042）。見張りは ref から読み、変わったら判定を予約する
     const uiRef = useRef({});
     uiRef.current = { activeTab: tabName(activeTabIndex), partQuizSolved, readinessAnswered };
     const monitorRef = useRef(null);
+    // 課題の文の言葉ごとの「できた」（taskParts の順。組の無いチャレンジ・始める前は null・#5856）
+    const partsDoneRef = useRef(null);
+    // 同じチャレンジを始めなおしたとき（hintSession が変わる）と、役を変えたときも、前の記録を捨てて付け直す
     useEffect(() => {
         if (!vm || !goal || challengeId === null) return () => {};
         const detach = attachGoalMonitor(vm, goal, () => onCompletedRef.current(challengeId), {
             getUi: () => uiRef.current,
+            parts: taskParts,
+            onPartsChange: (done) => {
+                partsDoneRef.current = done;
+                if (notYetRef.current.onTaskPartsDone) notYetRef.current.onTaskPartsDone(challengeId, done);
+            },
+            onNotYet: () => {
+                if (notYetRef.current.onNotYet) notYetRef.current.onNotYet(challengeId);
+            },
+            notYetSeconds,
         });
         monitorRef.current = detach;
         return () => {
             monitorRef.current = null;
+            partsDoneRef.current = null;
             detach();
         };
-    }, [vm, goal, challengeId]);
+    }, [vm, goal, taskParts, notYetSeconds, challengeId, hintSession, role]);
     useEffect(() => {
         if (monitorRef.current && monitorRef.current.refresh) monitorRef.current.refresh();
     }, [activeTabIndex, partQuizSolved, readinessAnswered]);
@@ -104,6 +130,7 @@ const LessonGoalWatcher = ({
             attach: (testGoal, onSatisfied) => attachGoalMonitor(vm, testGoal, onSatisfied),
             evaluateGoal,
             validateGoal,
+            taskPartsDone: () => partsDoneRef.current,
             openChallenge: (id) => onOpenChallenge && onOpenChallenge(id),
             closeLesson: () => onCloseLesson && onCloseLesson(),
             markCompleted: (id) => onCompletedRef.current(id),
@@ -244,6 +271,8 @@ LessonGoalWatcher.propTypes = {
     // じゅんびチェックの記録（lib/lessons/readiness.js）と、答えて進んだ問いの数（goal の `readinessCheck` が見る）
     readiness: PropTypes.shape({ courses: PropTypes.object }),
     readinessAnswered: PropTypes.number,
+    // ペアの役（lib/lessons/role-swap.js の ROLES）。役の無いチャレンジは null
+    role: PropTypes.string,
     // 参加している課題の名前（「課題クリア！」の 2 行目）
     assignmentName: PropTypes.string,
     challengeId: PropTypes.string,
@@ -254,6 +283,8 @@ LessonGoalWatcher.propTypes = {
     fromAssignment: PropTypes.bool,
     // いまのチャレンジを課題の「おさらい（課題の外）」として開いたか（#2300）
     fromReview: PropTypes.bool,
+    // チャレンジを開いた回数（reducers/lesson-mode.js の hintSession）。同じチャレンジを始めなおしたことが分かる
+    hintSession: PropTypes.number,
     // 最後に課題から開いた課題のチャレンジ id（おさらいの「次のチャレンジ」の起点）
     lastAssignmentChallengeId: PropTypes.string,
     justCompletedId: PropTypes.string,
@@ -268,12 +299,16 @@ LessonGoalWatcher.propTypes = {
     onCompleted: PropTypes.func.isRequired,
     onDismiss: PropTypes.func.isRequired,
     onNextChallenge: PropTypes.func.isRequired,
+    // 動かしたのに「できた！」が出なかった（(challengeId)。課題バーに［どこがまだ？］を出す）
+    onNotYet: PropTypes.func,
     onOpenChallenge: PropTypes.func,
     // 「レッスン n へ進む」: そのチャレンジを始める（(challengeId, fromAssignment)）
     onSkipLesson: PropTypes.func,
     // チャレンジを始める（(challengeId, {fromAssignment, fromReview})。じゅんびチェックの「おすすめ」）
     onStartChallenge: PropTypes.func,
     onSubmitAssignment: PropTypes.func.isRequired,
+    // 課題の文の言葉ごとの「できた」が変わった（(challengeId, done)）
+    onTaskPartsDone: PropTypes.func,
     // lesson-progress.js の記録（「できた！」のボタンを決める）
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired }).isRequired,
     teacherLoggedIn: PropTypes.bool,
@@ -292,11 +327,13 @@ const mapStateToProps = (state) => ({
     completedHidden: Boolean(state.scratchGui.lessonMode.completedHidden),
     fromAssignment: Boolean(state.scratchGui.lessonMode.fromAssignment),
     fromReview: Boolean(state.scratchGui.lessonMode.fromReview),
+    hintSession: state.scratchGui.lessonMode.hintSession || 0,
     lastAssignmentChallengeId: state.scratchGui.lessonMode.lastAssignmentChallengeId || null,
     justCompletedId: state.scratchGui.lessonMode.justCompletedId,
     justCompletedNew: Boolean(state.scratchGui.lessonMode.justCompletedNew),
     lesson: selectStudentLesson(state),
     progress: state.scratchGui.lessonMode.progress,
+    role: state.scratchGui.lessonMode.role || null,
     teacherLoggedIn: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.teacherLoggedIn),
 });
 
@@ -307,6 +344,8 @@ const mapDispatchToProps = (dispatch) => ({
         fromAssignment
             ? openAssignmentLessonsLibrary(dispatch, challengeId)
             : openLessonsLibraryAt(dispatch, challengeId),
+    onNotYet: (challengeId) => dispatch(offerNotYet(challengeId)),
+    onTaskPartsDone: (challengeId, done) => dispatch(setTaskPartsDone(challengeId, done)),
     onOpenChallenge: (challengeId) => dispatch(openChallenge(challengeId)),
     onCloseLesson: () => dispatch(closeLesson()),
     onSkipLesson: (challengeId, fromAssignment) => dispatch(startChallenge(challengeId, { fromAssignment })),

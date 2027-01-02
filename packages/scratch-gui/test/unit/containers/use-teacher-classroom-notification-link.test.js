@@ -92,7 +92,11 @@ const setup = ({ loaded = true, active = [], archived = [] } = {}) => {
             vm: {},
         }),
     );
-    return { showError, open: (link) => result.current.notificationsCenter.handleOpenLink(link) };
+    return {
+        showError,
+        open: (link) => result.current.notificationsCenter.handleOpenLink(link),
+        leaves: (link) => result.current.notificationsCenter.linkLeaves(link),
+    };
 };
 
 describe('useTeacherClassroom — a notification linking to an assignment (#3860)', () => {
@@ -128,5 +132,21 @@ describe('useTeacherClassroom — a notification linking to an assignment (#3860
         open({ kind: 'classroom', classroomId: 'c9' });
         expect(mockClassrooms.handleSelectClassroom).toHaveBeenCalledWith('c9');
         expect(showError).not.toHaveBeenCalled();
+    });
+
+    test('whether the link moves to another screen (nothing to ask when it does not, #5831)', () => {
+        const link = (classroomId) => ({ kind: 'classroom', classroomId });
+        const { leaves } = setup({
+            active: [{ classroomId: 'c1', groupId: 'g1' }],
+            archived: [{ classroomId: 'old', groupId: 'g1', status: 'archived' }],
+        });
+        expect(leaves(link('c1'))).toBe(true);
+        expect(leaves({ kind: 'shared-mine' })).toBe(true);
+        expect(leaves(link('gone'))).toBe(false);
+        expect(leaves(link('old'))).toBe(false);
+        expect(leaves(null)).toBe(false);
+        expect(leaves({ kind: 'later-kind' })).toBe(false);
+        // The list is not read yet: it opens through the API.
+        expect(setup({ loaded: false }).leaves(link('c9'))).toBe(true);
     });
 });

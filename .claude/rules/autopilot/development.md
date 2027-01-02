@@ -38,6 +38,7 @@ paths:
 | `src/runner.js` | worker（子 claude）の起動・キー送信・watchdog ループ。blocked は `blocked-handler.js` に任せる | 判断は `phases.js` の `evaluate` / `shouldResend` / `shouldSignalCheckpoint`（純粋）と `blocked.js` に委ねる。tmux / herdr のコマンドを直接書かない |
 | `src/dev-server.js` / `src/dev-server-io.js` | 手元の dev server をコンテナで 1 つまでにする判断の**純粋関数**（引数・始めてよいか・持ち主の文） / 番人の I/O（鍵のポート・期限・プロセスグループの停止）。CLI は `bin/dev-server`（#5567） | 純粋関数の側に I/O・時計を持ち込まない（`now` と空きメモリは引数）。ほかの作業場・人間の dev server を止める判断を足さない |
 | `src/shared-browser.js` / `src/shared-browser-io.js` / `src/shared-browser-hook.js` | 画面の確かめのブラウザを使い回す判断の**純粋関数**（使い回せる起動か・人数と枚数の上限と順番） / 番人と頼み方の I/O / `chromium.launch` を替える仕込み（#5575） | 仕込みは worker の**すべての node** が読む。playwright が読まれるまで何もせず、失敗したら必ず元の動きに戻す。重い `require` を頭に足さない |
+| `src/outside-text.js` / `src/outside-text-io.js` | 外の人の文を worker に見せないための見分け（gh の引数の分け方・応答から書き手を拾う・止めた説明）の**純粋関数** / worker の `gh` の代わりに動く関所と、daemon の会話の確かめ | 純粋関数の側に I/O・時計を持ち込まない。確かめられないときに見せる側へ倒さない。関所の標準出力・標準エラー・記録に、外の人の文を出さない。worker の読み方を足したら `classifyGhCall` に当たるかをテストで確かめる |
 | `src/terminal.js` | 端末の backend（herdr / tmux）。`launch` / `snapshot` / `sendLine` / `sendKeys` / `killSession` / `listSessions` / `shutdown` を同じ形で持つ | 判断を書かない。新しい端末操作は両方の backend に足す |
 | `src/blocked.js` | blocked の画面の判定・AI 判定の読み取り・人間の答えの確認・端末設定の解釈（**純粋関数**） | I/O・時計を持ち込まない |
 | `src/blocked-handler.js` / `src/blocked-hub.js` / `src/blocked-panel.js` | 1 worker の blocked の扱い（答える・一時停止・待った時間）/ 止まっている worker の置き場と `/blocked` の HTTP / モニターの欄 | daemon・monitor への差分は呼び出しだけにする |
@@ -47,6 +48,7 @@ paths:
 | `src/monitor.js` | Web モニタ（**自己完結 HTML**。外部 CDN / 外部リソース参照は devcontainer の egress allowlist で死ぬので不可） | — |
 | `src/epic-summary.js` / `src/current-status.js` | EPIC ごとのまとめ・見込み・現在地の材料とテンプレートの描画の**純粋関数**。`renderEpicGroupsHtml` はモニタへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/epic-story.js` | EPIC の本文の「## ストーリー」の検査・節の置きかえと、子からストーリーをたどる行の**純粋関数**（#5318）。I/O は `bin/epic-story`、分解を止めるのは `bin/epic-topic ensure` | I/O を持ち込まない。項目（`STORY_ITEMS`）・形を変えたら `docs/autopilot/epic-story.md` と対で直す |
+| `src/epic-verify.js` | 合意した受け入れ基準の検証の結果の検査と、節の描画の**純粋関数**。I/O は `bin/epic-verify`、分解を止めるのは `bin/epic-topic ensure`（終了コード 4） | I/O を持ち込まない。形を変えたら `.claude/skills/epic-design/verify.md` と対で直す |
 | `src/deferral.js` | sub-issue のレビューの相談と見送りを、人間に出さずに後続の EPIC の Issue にする判断の**純粋関数**と、その手順 `applyDeferrals`（I/O は `deps`・#5391）。呼ぶのは epic-flow.js（判断）と epic-merge.js（実行） | epic-flow.js を require しない（循環する）。決め方を変えたら `docs/autopilot/decision-promises.md` と対で直す |
 | `src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態の**純粋関数** | I/O・`Date.now()` を持ち込まない（URL の状態ファイルと答えの書き込みは `release-check-http.js`） |
 | `src/ask.js` | `bin/autopilot-ask` の I/O（入力の JSON・Bot での質問のコメント・daemon の `POST /questions`） | 判断を書かない（形の検証は `phases.js` の `normalizeAskInput`、コメントは `monitor-answers.js` の `writeQuestionsComment`）。Bot のトークンが取れなければ書かない |
@@ -54,6 +56,15 @@ paths:
 | `src/monitor-actions.js` | モニターの操作（POST）の失敗の記録と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（#2873）。startHttp の守りのあとの 1 か所（`trackHttpAction`）で応答を写す。失敗は直近 50 件を状態の置き場へ書き出して再起動しても残し、daemon のログの該当の行を添える（#2875）。後ろの処理はメモリだけ | 各口のコードに記録を書き足さない（あとから足す POST にも自動でかかる形を保つ）。記録の失敗で応答を止めない。文は `sanitizeForSurface` を通す |
 | `src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の依頼文の**純粋関数**（#2875）。`FAILURE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（一緒に埋める `sanitizeForSurface` は呼んでよい） | 依頼文を `sanitizeForSurface` を通さずに作らない |
 | `src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、操作の部品（monitor.js の `runOp`）の判断の**純粋関数**（#2874）。`OPS_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | モニターの POST を `runOp` の外で送らない（`opPost` の 1 か所だけ）。操作を足したら一覧も足す（`test/monitor-ops.test.js`） |
+| `src/monitor-desk.js` / `src/monitor-desk-view.js` | 作業机の「次の 1 件」と「そのあと」の判断の**純粋関数**（`DESK_CLIENT_FNS` をモニターへ埋め込む・#6028） / その見た目（CSS とスクリプトの断片の文字列） | 判断の側に I/O・時計を持ち込まない（今日の日付は引数）。人間が何をするか（ボタン・押すと起きること）は human-action.js に置き、ここに二重に書かない。題名・本文は `esc` か `linkIssueRefs` を通す |
+| `src/epic-design-gate.js` | 設計がまだの EPIC を始めさせない判断の**純粋関数**（合意の行・`designBlock`・始める段・#6029）。画面のボタンと daemon の口（`/delegate`・`/answer`・`/inject`）が同じものを使う | phases.js を require しない（循環する）。始める口を足したら `freshDesignBlock` で本文を読み直す |
+| `src/monitor-flow.js` / `src/monitor-flow-view.js` | 「EPIC の流れ」の段・番・言葉・順番の判断の**純粋関数**（`FLOW_CLIENT_FNS` をモニターへ埋め込む・#6029） / その見た目 | 人間の番かを別に決めない（`deskModel` の行を使う）。カードにボタンを置かない |
+| `src/monitor-board.js` | 右の［表］の行がだれの番かの**純粋関数**（`BOARD_CLIENT_FNS` をモニターへ埋め込む・#6060） | 番を 🙋・Status から決め直さない（`deskModel` の行と `flowModel` のカードを写す）。`boardRows` にも判断を足さない |
+| `src/aside.js` / `src/aside-io.js` | 作業机の「いまはやらない」。いまの用の鍵・隠すか・片づけの**純粋関数** / 記録（`aside.json`）と `POST /aside` | 作業机に出る行の種類を足したら、`boardNeeds` にも用の鍵を足す（無いと外せない。`aside.test.js` が見張る） |
+| `src/finished.js` / `src/finished-io.js` / `src/monitor-finished.js` | マージしたものが本番に出たか・いつまで覚えるかの**純粋関数** / GitHub の読み取りと記録（`finished.json`）・`POST /finished/seen` / 画面の言葉と「小さなタスクのいま」の**純粋関数**（モニターへ埋め込む） | run の成功だけで本番に出たとみなさない（授業の時間は上げる段が飛ばされる）。デプロイの workflow のジョブ・段の名前を変えたら `finished.js` の定数も直す（`finished.test.js` が見張る） |
+| `src/epic-turn.js` / `src/epic-turn-http.js` | 「AI が確かめ中・直し中・設計中」「設計の相談の答え待ち」の印の判断の**純粋関数**（#6030） / 印のコメントの書きかえ・板への重ね方・`POST /epic-turn/answered`。セッションの口は `bin/epic-turn` | 純粋関数の側で phases.js を require しない（循環する）。worker に印を書かせない（実行中の一覧で分かる）。止まったかを画面の時計で決めない（daemon が板を読めたときだけ） |
+| `src/host-turn.js` / `src/host-turn-http.js` | ホストの手が要るものがだれの番か・外の人が作った Issue の題名の置きかえの**純粋関数**（#6032） / 会話の読み取り・板への重ね方・`POST /host-turn/check`。ホストの AI が人間のコメントだけを読む口は `bin/host-request` | 外の人の文は時刻だけを使い、返す値に入れない。読めないあいだは時計で様子を変えない。対象が無ければ GitHub を読まない |
+| `src/monitor-host.js` / `src/monitor-host-view.js` | 「🖥 ホストですること」の行と手順の判断の**純粋関数**（`HOST_CLIENT_FNS` をモニターへ埋め込む・#6032） / 手順の案内の窓の見た目 | 人間のコメントを Bot の名義で代わりに送る口を足さない |
 | `src/monitor-topline.js` | モニターの上の帯（状態の 1 行）の札の文字とツールチップの**純粋関数**（#2935）。`TOPLINE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（ほかの関数も呼ばない） | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |

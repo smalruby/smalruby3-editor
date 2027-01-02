@@ -10,6 +10,7 @@ const { safeHref, renderMiniMarkdown, titleTipInfo, boardNow } = require('../src
 const { renderHumanWaitsHtml, HUMAN_WAIT_REASONS } = require('../src/phases');
 const { linkIssueRefs } = require('../src/human-action');
 const { renderEpicGroupsHtml } = require('../src/epic-summary');
+const { scriptOf } = require('./helpers/page-script');
 
 const EVIL = '<img src=x onerror=alert(1)>';
 const EVIL_ATTR = '"><img src=x onerror=alert(1)>';
@@ -29,7 +30,7 @@ function assertInert(html, label) {
     assert.ok(!/href="\s*data:/i.test(html), `${label}: data: のリンク: ${html}`);
 }
 
-const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
+const script = scriptOf(MONITOR_HTML);
 // クライアントの const の 1 行（アロー関数）か function を取り出す
 const pickSrc = (name) => {
     const fn = script.match(new RegExp(`\\nfunction ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
@@ -143,7 +144,7 @@ test('モニターのクライアント: 作業机の「開く」も safeHref �
 
 test('止まっている worker の欄: onclick の中の key は JSON にしてから esc する', () => {
     const { BLOCKED_PANEL_HTML } = require('../src/blocked-panel');
-    const panel = BLOCKED_PANEL_HTML.match(/<script data-panel="blocked">([\s\S]*)<\/script>/)[1];
+    const panel = scriptOf(BLOCKED_PANEL_HTML, '<script data-panel="blocked">');
     assert.match(panel, /const k = esc\(JSON\.stringify\(String\(x\.key\)\)\);/);
     // &quot; を含む key でも、属性の値を戻したときに JS の文字列から抜け出さない
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

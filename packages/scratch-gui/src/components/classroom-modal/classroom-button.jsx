@@ -32,6 +32,7 @@ const ClassroomButton = ({
     ariaExpanded,
     ariaHasPopup,
     ariaLabel,
+    ariaPressed,
     autoFocus,
     children,
     className,
@@ -48,6 +49,7 @@ const ClassroomButton = ({
         aria-expanded={ariaExpanded}
         aria-haspopup={ariaHasPopup}
         aria-label={ariaLabel}
+        aria-pressed={ariaPressed}
         autoFocus={autoFocus}
         className={classNames(styles[BUTTON_VARIANT_STYLE_KEYS[variant]], className)}
         data-testid={dataTestId}
@@ -70,6 +72,8 @@ ClassroomButton.propTypes = {
     ariaHasPopup: PropTypes.string,
     /** 見える文字が記号だけのとき（‹ ›）の名前。 */
     ariaLabel: PropTypes.string,
+    /** 押すたびに入れ替わるボタンの、いまの状態 (映す画面の「メッシュの様子」 #5765)。 */
+    ariaPressed: PropTypes.bool,
     autoFocus: PropTypes.bool,
     children: PropTypes.node,
     /** 画面固有の微調整クラス (例: 左寄せ) を足したいときだけ使う。 */

@@ -28,6 +28,7 @@ const {
     resolveConflictFailureBody,
     classifyDirtyWorktree,
     dirtyWorktreeBlockBody,
+    humanStepsText,
     prConflictState,
     shouldPushAfterFollow,
     parseAfterIssues,
@@ -35,6 +36,7 @@ const {
     directivesBlockDispatch,
     directiveIssuesToForget,
     unresolvedAfterIssues,
+    splitAfterLoop,
     infraIssueSet,
     shouldCloseIssueOnMerge,
     shouldCleanupWorktree,
@@ -136,7 +138,11 @@ const {
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
     needsPendingQuestionsCheck, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
+    delegateRefusalMessage,
 } = require('./phases');
+const { isHostOnlyItem } = require('./phases');
+const { epicSplit, restartSteps } = require('./human-action');
+const { HOST_ONLY_LABEL, outsideSummary, outsideBlockBody, hasOutsideComment } = require('./outside-text');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, hasSession, listSessions, configureRunner, shutdownTerminal } = require('./runner');
 const { createBlockedHub, handleBlockedHttp } = require('./blocked-hub');
@@ -170,7 +176,13 @@ const currentStatusJob = require('./current-status-job');
 const releaseAnswerJob = require('./release-answer-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
+const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
+const epicTurnHttp = require('./epic-turn-http');
+const hostTurnHttp = require('./host-turn-http');
+const finishedIo = require('./finished-io');
+const asideIo = require('./aside-io');
+const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
 const { pruneMonitorReleases, withMonitorReleases, humanWaitRows } = require('./phases');
@@ -470,6 +482,7 @@ async function runConflictResolver(p) {
     if (!res.ok) {
         await abort();
         if (res.action === 'stopped') return { ok: false, stopped: true, reason: CONFLICT_STOPPED_REASON };
+        if (res.action === 'outside') return { ok: false, outside: res.outside, reason: res.reason };
         return { ok: false, reason: `worker が失敗・停止しました（${res.reason}）` };
     }
     const parsed = (deps.readResultFile || readResultFile)(resultFile);
@@ -1128,15 +1141,36 @@ async function markBlocked(item, body, cfg, log, deps = {}, state = null) {
     await syncFaces({ ...item, status: 'Blocked', hitlLabel: true });
 }
 
-/** run 失敗時の Blocked コメント本文（#816）。reason は呼び出し側でサニタイズ済みであること。 */
-function failureBlockBody(skill, issue, reason) {
+/**
+ * 止めるのが分解済みの EPIC なら、止まったときのコメントに書く、動き出す手順（#6071）。ほかは null（いままでの文を書く）。
+ * 子の数と合意の行は、分解の途中で変わっていることがあるので、その 1 件だけ読み直す。読めなければ板の値を使う。
+ * @param {object} item { issue, kind, labels, aiStatus: 止めたときに GitHub に残る AI Status }
+ * @param {object} cfg
+ * @param {object|null} state
+ * @param {function} log
+ * @param {object} [deps] { readToken, getBoardEnrichment }（テスト用）
+ * @returns {Promise<string|null>}
+ */
+async function epicRestartSteps(item, cfg, state, log, deps = {}) {
+    if (!isTrackerItem(item)) return null;
+    let now = (state && state.board && (state.board.items || []).find((x) => x && x.issue === item.issue)) || {};
+    try {
+        const token = await (deps.readToken || project.readToken)();
+        now = (await (deps.getBoardEnrichment || project.getBoardEnrichment)(cfg.repo, [item.issue], token, { bodyOf: [item.issue] }))[item.issue] || now;
+    } catch (e) { log(`#${item.issue}: 止まったときの手順のための読み直しに失敗（板の値を使う）: ${sanitizeForSurface(e.message || '', 200)}`); }
+    const x = { ...item, hitl: true, subIssues: now.subIssues, agreed: now.agreed == null ? null : now.agreed };
+    return epicSplit(x) ? restartSteps(x) : null;
+}
+
+/** run 失敗時の Blocked コメント本文（#816）。reason は呼び出し側でサニタイズ済みであること。steps は {@link epicRestartSteps} */
+function failureBlockBody(skill, issue, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの run が完了できなかったため **Blocked** にしました。\n\n` +
         `**理由**: ${reason}\n\n` +
-        `**人間の対応**: ログ（\`/log?issue=${issue}\`）と worktree を確認し、原因を取り除いた上で ` +
-        '`🙋 HITL` を外すと autopilot が再開します' +
-        '（PR があれば指摘対応、無ければ再トリアージ）。手動で Status を動かして再ルートしても、' +
-        '不要なら Icebox / Close にしても構いません。'
+        humanStepsText(steps, `ログ（\`/log?issue=${issue}\`）と worktree を確認し、原因を取り除いた上で ` +
+            '`🙋 HITL` を外すと autopilot が再開します' +
+            '（PR があれば指摘対応、無ければ再トリアージ）。手動で Status を動かして再ルートしても、' +
+            '不要なら Icebox / Close にしても構いません。', `ログ（\`/log?issue=${issue}\`）と worktree を確認してください。`)
     );
 }
 
@@ -1144,13 +1178,14 @@ function failureBlockBody(skill, issue, reason) {
  * 人間が POST /stop で worker を止めたときの Blocked コメント本文（#3500）。止めた Issue は起動し直さず、
  * 人間が 🙋 を外す（または Status を動かす）まで待つ。
  * @param {string} skill フェーズのプロンプト名
+ * @param {string|null} [steps] {@link epicRestartSteps}
  * @returns {string}
  */
-function stoppedBlockBody(skill) {
+function stoppedBlockBody(skill, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの worker を人間が止めたため **Blocked** にしました。` +
         '止めた Issue は autopilot が起動し直しません。\n\n' +
-        '**人間の対応**: 続けてよければ `🙋 HITL` を外すと autopilot が再開します。' +
+        humanStepsText(steps, '続けてよければ `🙋 HITL` を外すと autopilot が再開します。') +
         '要らなければ Status を動かす（Icebox / Close など）か、そのままにしてください。'
     );
 }
@@ -1159,27 +1194,26 @@ function stoppedBlockBody(skill) {
  * signal=error 時の Blocked コメント本文。reason は呼び出し側でサニタイズ済みであること。
  * 生ログは機密を含みうるため GitHub に全文を載せず、ローカル参照へ誘導する。
  */
-function errorBlockBody(skill, reason) {
+function errorBlockBody(skill, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズが回復不能なエラーを報告したため **Blocked** にしました。\n\n` +
         `**理由（サニタイズ済み要約）**: ${reason || '（ローカルログ参照）'}\n\n` +
         '詳細な生ログは機密情報を含む可能性があるため GitHub には載せていません。' +
         'ローカルの daemon ログと worktree を確認してください。\n\n' +
-        '**人間の対応**: 原因を取り除いた上で `🙋 HITL` を外すと ' +
-        'autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。'
+        humanStepsText(steps, '原因を取り除いた上で `🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。')
     );
 }
 
 /** stuck 検知時の Blocked コメント本文（#816） */
-function stuckBlockBody(item, stuckMinutes) {
+function stuckBlockBody(item, stuckMinutes, steps = null) {
     return (
         `🤖 autopilot: Status が **In Progress** / AI Status=\`${item.aiStatus}\` のまま約 ` +
         `${stuckMinutes} 分進行が止まっていました（run が見当たりません。daemon 再起動や run の異常終了が原因）。` +
         '安全のため **Blocked** にしました。\n\n' +
-        `**人間の対応**: ログ（\`/log?issue=${item.issue}\`）と worktree を確認してください。` +
-        '`🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、' +
-        '無ければ再トリアージ）。再実装なら Sprint Backlog へ、続きから再開なら Review へ ' +
-        'Status を動かしても構いません。'
+        humanStepsText(steps, `ログ（\`/log?issue=${item.issue}\`）と worktree を確認してください。` +
+            '`🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、' +
+            '無ければ再トリアージ）。再実装なら Sprint Backlog へ、続きから再開なら Review へ ' +
+            'Status を動かしても構いません。', `ログ（\`/log?issue=${item.issue}\`）と worktree を確認してください。`)
     );
 }
 
@@ -1188,16 +1222,15 @@ function stuckBlockBody(item, stuckMinutes) {
  * EPIC #906・#912）。無限ループ防止のための daemon 側エスカレーションであり、worker 自身が
  * エラーを報告したわけではないことを明示する（errorBlockBody とは文言を分ける）。
  */
-function checkpointEscalationBody(item, iteration, maxIterations) {
+function checkpointEscalationBody(item, iteration, maxIterations, steps = null) {
+    const look = 'このスレッドの `autopilot-continuation` コメント（残タスク・次の一手）を' +
+        '確認し、実装方針の見直しや粒度の分割を検討してください。' +
+        `ログ（\`/log?issue=${item.issue}\`）と worktree も参考にできます。`;
     return (
         `🤖 autopilot: 連続チェックポイントが ${iteration} 回に達し、反復上限（${maxIterations} 回）を` +
         '超えました。無限ループ防止のため **Blocked** にしました（worker 自身がエラーを報告した' +
         'わけではありません）。\n\n' +
-        `**人間の対応**: このスレッドの \`autopilot-continuation\` コメント（残タスク・次の一手）を` +
-        '確認し、実装方針の見直しや粒度の分割を検討してください。' +
-        `ログ（\`/log?issue=${item.issue}\`）と worktree も参考にできます。` +
-        '`🙋 HITL` を外すと autopilot が再開します' +
-        '（PR があれば指摘対応、無ければ再トリアージ）。'
+        humanStepsText(steps, look + '`🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。', look)
     );
 }
 
@@ -1243,7 +1276,7 @@ async function detectStuck(items, cfg, state, log, deps = {}) {
             const minutes = Math.round(elapsed / 60000);
             log(`#${item.issue}: stuck at In Progress/${item.aiStatus} for ${minutes}min -> Blocked`);
             seen.delete(item.issue);
-            try { await markBlocked(item, stuckBlockBody(item, minutes), cfg, log, deps, state); }
+            try { await markBlocked(item, stuckBlockBody(item, minutes, await epicRestartSteps(item, cfg, state, log, deps)), cfg, log, deps, state); }
             catch (e) { log(`#${item.issue}: stuck block failed: ${e.message}`); }
         }
     }
@@ -1686,7 +1719,8 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
     } else if (decision.action === 'escalate') {
         log(`#${item.issue}: ${decision.reason} -> Blocked`);
         const markBlockedFn = deps.markBlocked || markBlocked;
-        await markBlockedFn(item, checkpointEscalationBody(item, iteration, maxIterations), cfg, log, deps, state);
+        const steps = await epicRestartSteps({ ...item, aiStatus: AWAITING_CONTINUATION_STATUS }, cfg, state, log, deps);
+        await markBlockedFn(item, checkpointEscalationBody(item, iteration, maxIterations, steps), cfg, log, deps, state);
     }
 }
 
@@ -1757,7 +1791,54 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
     let comments = [];
     try { comments = await io.listIssueComments(cfg.repo, item.issue, await io.readToken()); }
     catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
-    await io.markBlocked(item, hasUntrustedIssueComment(comments) ? null : untrustedIssueBody(plan));
+    await io.markBlocked(item, hasUntrustedIssueComment(comments) ? null : untrustedIssueBody(plan, await epicRestartSteps(item, cfg, state, log, deps)));
+    return 'block';
+}
+
+/**
+ * 外の人の文に当たった Issue を止め、ホストに渡す。ラベル（拾わない印）→ Blocked + 🙋 と説明の順に書く。
+ * 途中で落ちても、ラベルがあれば autopilot は拾わない。説明は、同じ見つけ方なら 1 度だけ書く。
+ * @param {object} item
+ * @param {object[]} findings 外の人の文（だれが・どこに）
+ */
+async function handOverToHost(item, findings, cfg, state, log, deps = {}) {
+    const io = {
+        botToken: project.botToken, readToken: project.readToken, listIssueComments: project.listIssueComments,
+        addLabel: project.addLabelEnsured, clearAiStatus: project.clearAiStatus, markBlocked: (it, body) => markBlocked(it, body, cfg, log, {}, state), ...deps,
+    };
+    log(`#${item.issue}: 外の人の文に当たった（${outsideSummary(findings)}）→ 止めてホストに渡す`);
+    try {
+        await io.addLabel(cfg.repo, item.issue, HOST_ONLY_LABEL, '5319e7', '外の人の文に当たったので、ホストの AI と人間が続ける', await io.botToken());
+    } catch (e) { log(`#${item.issue}: ラベルを付けられない: ${sanitizeForSurface(e.message || '')}`); }
+    try { await io.clearAiStatus(cfg, item, await io.botToken()); }
+    catch (e) { log(`#${item.issue}: AI Status を空にできない: ${sanitizeForSurface(e.message || '')}`); }
+    patchBoardCache(state, item.issue, [{ field: 'AI Status', value: null }]);
+    let comments = [];
+    try { comments = await io.listIssueComments(cfg.repo, item.issue, await io.readToken()); }
+    catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
+    const labels = [...new Set([...(item.labels || []), HOST_ONLY_LABEL])];
+    await io.markBlocked({ ...item, labels, aiStatus: null }, hasOutsideComment(comments, findings) ? null : outsideBlockBody(item.issue, cfg.repo, findings));
+    hostTurnHttp.showHandedOver(state, item.issue, findings, nowOf(cfg));
+}
+
+/**
+ * Issue と対象の PR の会話に、外の人の文が無いかを確かめる。始める前と、worker が終わったあとに呼ぶ
+ * （作業中に足された書きこみを、次の段へ持ちこまない）。
+ * @returns {Promise<('ok'|'unavailable'|'block')>} `block` ならホストに渡し終えている
+ */
+async function checkOutsideText(item, pr, cfg, state, log, deps = {}) {
+    const io = { readToken: project.readToken, findOutsideText: project.findOutsideText, handOver: handOverToHost, ...deps };
+    let findings;
+    try {
+        const token = await io.readToken();
+        findings = await io.findOutsideText(cfg.repo, item.issue, token);
+        if (pr) findings = [...findings, ...await io.findOutsideText(cfg.repo, pr, token)];
+    } catch (e) {
+        log(`#${item.issue}: 会話の書き手を確かめられない: ${sanitizeForSurface(e.message || '')}`);
+        return 'unavailable';
+    }
+    if (!findings.length) return 'ok';
+    await io.handOver(item, findings, cfg, state, log);
     return 'block';
 }
 
@@ -1808,6 +1889,10 @@ async function checkPendingQuestions(item, cfg, state, log, deps = {}) {
 
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
+    // ホストで続ける Issue は、どの入口（/inject・コンフリクトの解消など）からも起こさない。ラベルの無い item は覚えで補う
+    const known = Array.isArray(item.labels) ? item : [state.itemsCache, state.board]
+        .flatMap((c) => (c && c.items) || []).find((it) => it && it.issue === item.issue);
+    if (isHostOnlyItem(known)) { log(`#${item.issue}: ホストで続ける Issue なので起こさない`); return undefined; }
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
 }
 
@@ -1820,6 +1905,7 @@ async function dispatchInScope(item, cfg, state, log) {
     const session = `autopilot-${phase}-${item.issue}`;
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session, since: startedAt });
+    asideIo.forgetAside(state, item.issue, log);
     // 着手は人間が再開した（🙋 を外した・/inject）か、ゲートを通った結果。前に止めた印は役目を終える（#3500）
     if (state.stopRequests instanceof Set) state.stopRequests.delete(item.issue);
     // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
@@ -1844,9 +1930,13 @@ async function dispatchInScope(item, cfg, state, log) {
     // ブロック時の人間ハンドオフ（#813/#816）: run が失敗・stall したとき、コメント無しで 🙋 だけ
     // 付くと人間が状況を把握できない（#815 の発端）。必ず説明コメントを残して Blocked にする。
     // GitHub へ出す理由は必ずサニタイズする（コマンド出力由来の機密を含みうる）。生ログはローカル。
-    const blockToHuman = async (reason) => {
+    // 分解済みの EPIC は 🙋 を外すだけでは動かないので、動き出す手順を書く（#6071）。着手のあとに GitHub に残る AI Status で決める
+    const restartStepsNow = (aiStatus = meta.aiStatus) => epicRestartSteps({ ...item, aiStatus }, cfg, state, log);
+    const blockToHuman = async (why) => {
         try {
-            await markBlocked(item, reason ? failureBlockBody(meta.skill, item.issue, sanitizeForSurface(reason)) : null, cfg, log, {}, state);
+            const steps = why ? await restartStepsNow() : null;
+            const reason = typeof why === 'function' ? why(steps) : why;
+            await markBlocked(item, reason ? failureBlockBody(meta.skill, item.issue, sanitizeForSurface(reason), steps) : null, cfg, log, {}, state);
         } catch (e) {
             log(`#${item.issue}: blockToHuman failed: ${e.message}`);
         }
@@ -1867,6 +1957,17 @@ async function dispatchInScope(item, cfg, state, log) {
         const questions = await checkPendingQuestions(item, cfg, state, log);
         if (questions !== 'ok') {
             if (questions === 'hold') record('questions-hold', '答えの無い質問があるので 🙋 で人間の番にした');
+            return;
+        }
+        // PR ブランチで作業するフェーズは PR 番号を解決（inject 経由など item.pr 未設定時はここで取得）
+        let pr;
+        if (PR_BRANCH_PHASES.has(phase)) {
+            pr = item.pr || (await project.findPrForIssue(cfg.repo, item.issue, await project.readToken()) || {}).number;
+        }
+        // Issue と PR の会話に外の人の文があれば、worker を起こさずにホストへ渡す
+        const outside = await checkOutsideText(item, pr, cfg, state, log);
+        if (outside !== 'ok') {
+            if (outside === 'block') record('outside-text', '外の人の文があるので、ホストに渡した');
             return;
         }
         // base / after の宣言を着手前に確定させる。本文を一度も取れていない（ネット断など）なら
@@ -1892,11 +1993,6 @@ async function dispatchInScope(item, cfg, state, log) {
             { field: 'Status', value: 'In Progress' },
             { field: 'AI Status', value: meta.aiStatus },
         ]);
-        // PR ブランチで作業するフェーズは PR 番号を解決（inject 経由など item.pr 未設定時はここで取得）
-        let pr;
-        if (PR_BRANCH_PHASES.has(phase)) {
-            pr = item.pr || (await project.findPrForIssue(cfg.repo, item.issue, await project.readToken()) || {}).number;
-        }
         // 新しいブランチを topic から切るときは、独自のコミットの無い topic を develop へ早送りする（#3905）
         if (!pr) await fastForwardTopicBase(baseBranch, (m) => log(`#${item.issue}: ${m}`));
         const cwd = await ensureWorktree(item.issue, pr, baseBranch);
@@ -1915,12 +2011,19 @@ async function dispatchInScope(item, cfg, state, log) {
                 const resolved = await resolveInline(item, {
                     cwd, baseBranch, follow, pr, cfg, state, log, setAi: (v) => mark('AI Status', v),
                 });
+                if (!resolved.ok && resolved.outside) {
+                    record('outside-text', '外の人の文があるので、ホストに渡した');
+                    await handOverToHost(item, resolved.outside, cfg, state, log);
+                    return;
+                }
                 if (!resolved.ok) {
                     // 人間が止めたときは、ほかの止めた run と同じく stopped で残す（#3506）
                     record(resolved.stopped ? 'stopped' : 'base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
-                    const body = follow.files && follow.files.length
-                        ? resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(resolved.reason))
-                        : baseFollowConflictBody(meta.skill, item.issue, follow.baseRef, sanitizeForSurface(follow.detail || ''));
+                    const inlined = follow.files && follow.files.length;
+                    const steps = await restartStepsNow(inlined ? PHASE_BY_COMMAND['resolve-conflict'].aiStatus : meta.aiStatus);
+                    const body = inlined
+                        ? resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(resolved.reason), steps)
+                        : baseFollowConflictBody(meta.skill, item.issue, follow.baseRef, sanitizeForSurface(follow.detail || ''), steps);
                     await markBlocked(item, body, cfg, log, {}, state);
                     return;
                 }
@@ -1992,12 +2095,17 @@ async function dispatchInScope(item, cfg, state, log) {
         if (state.stopRequests instanceof Set) state.stopRequests = stopRequestsAfterRun(state.stopRequests, item.issue, res.action);
         // worker のセッションが終わったこのタイミングで Claude 使用率を更新する（#879）。
         updateClaudeUsage(state, cfg, log);
+        if (res.action === 'outside') {
+            record('outside-text', '外の人の文があるので、ホストに渡した');
+            await handOverToHost(item, res.outside, cfg, state, log);
+            return;
+        }
         if (!res.ok) {
             if (res.action === 'stopped') {
                 // 人間が止めた。起動し直さず、人間が再開するまで待つ人間ゲート（Blocked + 🙋）にする（#3500）
                 log(`#${item.issue}: stopped by human -> Blocked`);
                 record('stopped', '人間が止めた（POST /stop）');
-                try { await markBlocked(item, stoppedBlockBody(meta.skill), cfg, log, {}, state); }
+                try { await markBlocked(item, stoppedBlockBody(meta.skill, await restartStepsNow()), cfg, log, {}, state); }
                 catch (e) { log(`#${item.issue}: mark stopped as Blocked failed: ${e.message}`); }
                 return;
             }
@@ -2007,7 +2115,7 @@ async function dispatchInScope(item, cfg, state, log) {
                 // 待たせずここで人間に渡す（restart もしない＝同じプロンプトの再発を避ける）。
                 log(`#${item.issue}: interactive prompt -> HITL (${res.reason})`);
                 record('hitl', 'interactive prompt -> HITL');
-                await blockToHuman(`worker が対話プロンプト（要人間判断）で停止しかけたため中断し HITL にしました（${res.reason}）。auto mode でも判断を要する操作が出た可能性があります。ログ（\`/log?issue=${item.issue}\`）を確認し、対応のうえ 🙋 を外してください。`);
+                await blockToHuman((steps) => `worker が対話プロンプト（要人間判断）で停止しかけたため中断し HITL にしました（${res.reason}）。auto mode でも判断を要する操作が出た可能性があります。ログ（\`/log?issue=${item.issue}\`）を確認し、対応${steps ? '' : 'のうえ 🙋 を外'}してください。`);
                 return;
             }
             log(`#${item.issue}: runner failed (${res.reason})`);
@@ -2023,6 +2131,11 @@ async function dispatchInScope(item, cfg, state, log) {
             return;
         }
         runResult = parsed.result;
+        // 作業中に外の人の書きこみが増えていたら、次の段へ進めない。確かめられなければ、次の段の始めの門が確かめる
+        if (await checkOutsideText(item, pr, cfg, state, log) === 'block') {
+            record('outside-text', '作業中に外の人の文が足されたので、ホストに渡した');
+            return;
+        }
         // EPIC の流れ（#2385）では review の Must の数などで反映を上書きする（それ以外は applyResult のまま）
         // 人間が 🙋 を外したあとは直しの回数を数え直す（#2721）。review のときだけ PR の印を読む
         const epicFlow = isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH);
@@ -2044,6 +2157,7 @@ async function dispatchInScope(item, cfg, state, log) {
         // ローカルで把握した状態変化を board キャッシュにも反映（#888）。GraphQL は増やさない。
         // implement 完了→ AI Status=Self-Reviewing 等が refreshBoard を待たず monitor に live 反映される。
         patchBoardCache(state, item.issue, intents);
+        patchBoardKids(state, item.issue, parsed.result.createdSubIssues);
         // 次の tick の stalled 復帰が拾っても「止まった worker」と記録しないよう、受け渡しを覚える（#2582）
         rememberHandOff(state, item.issue, intents);
         log(`#${item.issue}: ${parsed.result.signal} — applied: ${applied.join(', ')}`);
@@ -2065,14 +2179,15 @@ async function dispatchInScope(item, cfg, state, log) {
             // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
             // 全部 OK（#2544）なら「GitHub で Approve してマージする」を出す材料を覚える（ほかの結果なら消す）
-            releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
+            releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log, { now: cfg.now() });
+            epicTurnHttp.dropCheckMarks(state, item.issue, cfg.now());
             // 人間の回が全部 OK なら、topic → develop の PR の draft を外す（マージは人間）
             await releaseCheckHttp.readyReleasePr(item.issue, parsed.result, cfg, log);
         }
         // signal=error は Blocked で surface する（churn を止める）。理由はサニタイズ済みの
         // 要約だけを GitHub に出し、生ログ（機密を含みうる）はローカル参照に誘導する。
         if (parsed.result.signal === 'error') {
-            const body = errorBlockBody(meta.skill, sanitizeForSurface(parsed.result.error || parsed.result.summary || ''));
+            const body = errorBlockBody(meta.skill, sanitizeForSurface(parsed.result.error || parsed.result.summary || ''), await restartStepsNow());
             try { await project.postIssueComment(cfg.repo, item.issue, body, await project.botToken()); }
             catch (e) { log(`#${item.issue}: error block comment failed: ${e.message}`); }
         }
@@ -2232,6 +2347,8 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     try {
         const pr = item.pr || (await io.findPrForIssue(cfg.repo, item.issue, await io.readToken()) || {}).number;
         if (!pr) { record('skipped', 'PR がありません'); return; }
+        const outside = await (io.checkOutsideText || checkOutsideText)({ ...(snapshot || {}), ...item, itemId: itemId || undefined }, pr, cfg, state, log);
+        if (outside !== 'ok') { record(outside === 'block' ? 'outside-text' : 'skipped', '会話の書き手の確かめ'); return; }
         const directives = await io.getDirectives(cfg, state, item.issue, log);
         if (directivesBlockDispatch(directives)) { record('skipped', 'Issue 本文を取得できません'); return; }
         const baseBranch = await io.resolveDispatchBase({ ...(snapshot || {}), ...item }, directives.base, cfg, state, log);
@@ -2244,7 +2361,8 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
             const files = follow.files || [];
             record('hitl', `worktree に未コミットの変更があり追従できません: ${files.slice(0, 5).join(', ')}`);
             await markBlocked({ ...(snapshot || {}), ...item, itemId: itemId || undefined },
-                dirtyWorktreeBlockBody(follow.baseRef, files.map((f) => sanitizeForSurface(f, 200))), cfg, log, {
+                dirtyWorktreeBlockBody(follow.baseRef, files.map((f) => sanitizeForSurface(f, 200)),
+                    await epicRestartSteps({ ...(snapshot || {}), ...item }, cfg, state, log, io)), cfg, log, {
                     token: await io.botToken(), findItemId: io.findItemId, setField: io.setField,
                     postIssueComment: io.postIssueComment, syncFaces: io.syncFaces,
                 }, state);
@@ -2270,6 +2388,11 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         if (r.ok) {
             record('done', r.summary || 'コンフリクトを解消して push');
             patchMergeable('MERGEABLE');
+            return;
+        }
+        if (r.outside) {
+            record('outside-text', '外の人の文があるので、ホストに渡した');
+            await (io.handOverToHost || handOverToHost)({ ...(snapshot || {}), ...item, itemId: itemId || undefined }, r.outside, cfg, state, log);
             return;
         }
         // 人間が止めたときも、理由を書いて 🙋 で人間へ渡す（Status は変えない・#3506）
@@ -2761,11 +2884,16 @@ function afterContextFor(items, closedSet) {
  * @param {object} cfg
  * @param {object} state { answerStore, running }
  * @param {Function} log
- * @param {object} [deps] { getIssueStates, token }（テスト用注入）
+ * @param {object} [deps] { getIssueStates, getDirectives, token }（テスト用注入）
  * @returns {Promise<object>} afterContextFor の戻り値
  */
 async function checkClosedStates(items, cfg, state, log, deps = {}) {
     const ctx = afterContextFor(items, new Set());
+    // おたがいを待つ輪を見つけるための「だれがだれを待つか」（#6028）。本文は tick ごとに全部は読まないので覚えておき、
+    // 済んだ・Project から消えた Issue の分は捨てる
+    const live = new Set((items || []).filter((it) => !TERMINAL_STATUSES.has(it.status)).map((it) => it.issue));
+    state.afterGraph = new Map([...(state.afterGraph || [])].filter(([n]) => live.has(n)));
+    ctx.graph = state.afterGraph;
     try {
         const getIssueStates = deps.getIssueStates || project.getIssueStates;
         const stored = state.answerStore ? state.answerStore.issues() : [];
@@ -2777,6 +2905,13 @@ async function checkClosedStates(items, cfg, state, log, deps = {}) {
     } catch (e) {
         log(`closed state check failed: ${e.message}`);
     }
+    // 輪に入っているものだけ（まれ）、本文を読み直して覚えを直す（TTL の控えつき）。作業中などで判定されない Issue の覚えは
+    // 古いまま残り、人間が本文を直して輪でなくなっても、相手が待たずに始まってしまうため（#6028）
+    const directivesOf = deps.getDirectives || ((issue) => getDirectives(cfg, state, issue, log));
+    for (const n of [...ctx.graph.keys()].filter((i) => splitAfterLoop(i, ctx.graph).loop.length)) {
+        const directives = await directivesOf(n);
+        if (!directivesBlockDispatch(directives)) ctx.graph.set(n, unresolvedAfterIssues(directives.after, ctx));
+    }
     return ctx;
 }
 
@@ -2786,7 +2921,7 @@ async function checkClosedStates(items, cfg, state, log, deps = {}) {
  * 可能性がある 🧱 infra の依存だけ、オンデマンドで state を確認して closedSet にマージする（少数・稀）。
  * @param {number} issue 依存を持つ Issue（ログ用）
  * @param {number[]} after 依存の番号
- * @param {object} ctx { closedSet, statusByIssue, closedOnly, mergeStates }
+ * @param {object} ctx { closedSet, statusByIssue, closedOnly, mergeStates, graph? }（graph があれば、おたがいを待つ輪を外す）
  * @param {object} cfg
  * @param {Function} log
  * @param {object} [deps] { getIssueStates, token }（テスト用注入）
@@ -2809,7 +2944,13 @@ async function unresolvedAfterFor(issue, after, ctx, cfg, log, deps = {}) {
             log(`#${issue}: after 依存の state 確認失敗: ${e.message}`);
         }
     }
-    return unresolvedAfterIssues(after, { closedSet, statusByIssue, closedOnly });
+    const unresolved = unresolvedAfterIssues(after, { closedSet, statusByIssue, closedOnly });
+    if (!ctx.graph) return unresolved;
+    // おたがいを待つ輪の中の相手は待たない（#6028）。相手の本文を先に読んだ回で見つかるので、遅くとも次の tick で外れる
+    ctx.graph.set(issue, unresolved);
+    const { waits, loop } = splitAfterLoop(issue, ctx.graph);
+    if (loop.length) log(`#${issue}: autopilot-after がおたがいを待つ輪になっているので、${loop.map((n) => `#${n}`).join(', ')} は待たない`);
+    return waits;
 }
 
 /**
@@ -3496,6 +3637,19 @@ function patchBoardCache(state, issue, intents) {
 }
 
 /**
+ * 分解が作った子の数を、板のキャッシュに写す（#6071）。次の読み直しまで子が 0 件のままだと、分解したばかりの EPIC が
+ * 「子が 0 件なので AI が先へ進めない」と人間の番に出てしまう。もう子があるものは、読み直しに任せる。
+ * @param {object} state
+ * @param {number} issue
+ * @param {number[]} [created] 結果の createdSubIssues
+ */
+function patchBoardKids(state, issue, created) {
+    const it = state && state.board && (state.board.items || []).find((x) => x && x.issue === issue);
+    if (!it || !Array.isArray(created) || !created.length || (it.subIssues && it.subIssues.total > 0)) return;
+    it.subIssues = { total: created.length, completed: 0, percent: 0 };
+}
+
+/**
  * 💤 later の付け外し結果を board / items キャッシュの labels に反映する（#1190）。
  * ボード再取得（GraphQL）は撃たず in-memory のみ。items キャッシュも書き換えるのは、直後の
  * refreshBoard が古いスナップショットを再利用（shouldReuseItemsCache）して行を戻さないため。
@@ -3665,7 +3819,10 @@ async function readContinuationRemainingCount(issue, log, deps = {}) {
 async function refreshBoard(cfg, state, log, deps = {}) {
     if (state.boardRefreshing) return;
     // レート残量が僅少なら低優先のボード更新はスキップ（前回キャッシュを表示し続ける）
-    if (state.ratePlan && state.ratePlan.skipLowPriority) return;
+    if (state.ratePlan && state.ratePlan.skipLowPriority) {
+        rememberBoardError(cfg, state, 'rate', 'GitHub API の残りが少ない');
+        return;
+    }
     state.boardRefreshing = true;
     try {
         // ボードは読み取り専用。read（個人）トークンの GraphQL 予算に一点集中させないため、
@@ -3696,12 +3853,21 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const withDirectives = await populateAssigneeDirectives(visible, cfg, state, log, { ...deps, token });
         const boardItems = orderItemsLikeBoard(withDirectives, cfg.statusOrder);
         let enrichment = {};
+        let partial = null;
         try {
-            enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token);
+            // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
+            enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
+                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue) });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
+            // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
+            partial = e;
+            for (const x of (state.board && state.board.items) || []) {
+                enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null, agreed: x.agreed };
+            }
         }
         const enriched = [];
+        const titleOf = new Map(items.map((x) => [x.issue, x.title]));
         const boardPriorityByIssue = new Map(items.map((x) => [x.issue, x.priority || null]));
         for (const it of boardItems) {
             const extra = enrichment[it.issue] || { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [] };
@@ -3744,6 +3910,10 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 // まだ済んでいない先行 Issue（tick が autopilot-after から知ったもの。追加の read なし・#2934・#2970）。⏳ の行だけに載せる
                 waitingOn: (Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL) && state.waitingOn instanceof Map
                     && state.waitingOn.get(it.issue)) || [],
+                // おたがいを待つ輪の中なので待たない相手（#6028）。作業机の「後ろで待っている件数」には数える
+                waitingLoop: splitAfterLoop(it.issue, state.afterGraph || new Map()).loop,
+                // 人間の作業を、作業机にいつ出すか（Project の「次に見る日」・#6028）
+                lookDate: it.lookDate || null,
                 // 💤 later（#1190）: モニタの [通常] / [あとでやる] タブ振り分け用。labels も渡し、
                 // POST /later の成功時はキャッシュ上の labels を書き換えて追従させる。
                 labels: Array.isArray(it.labels) ? it.labels : [],
@@ -3752,7 +3922,10 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 subIssues: extra.subIssues,
                 prs: extra.prs,
                 // EPIC ごとにまとめる材料（#2388）。priority は #2386 が Project の Priority を載せる
-                parent: extra.parent || null,
+                // 親の題名は、外の人のものを隠したあとの一覧から取る（#6032）
+                parent: extra.parent ? { number: extra.parent.number, title: titleOf.get(extra.parent.number) || '' } : null,
+                // 本文に合意の行があるか（EPIC だけ。読めていなければ null・#6029）
+                agreed: extra.agreed == null ? null : extra.agreed,
                 // リリース確認（#2430）のプレビュー。段の結果か「確認の結果を書く」で知ったものだけ（定期では取らない）
                 previewUrl: (state.releasePreviews && state.releasePreviews[it.issue]) || null,
                 // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
@@ -3764,14 +3937,58 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
             });
+            // AI が確かめ中・直し中・設計の相談の答え待ち などの印（#6030）
+            epicTurnHttp.attachTurn(enriched[enriched.length - 1], extra.turn, cfg, state,
+                partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
         }
+        // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める
+        const blocks = epicDesignGate.designBlocks(enriched);
+        for (const x of enriched) x.designBlock = blocks[x.issue] || null;
+        await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
+        await refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
+        state.boardError = null;
+        if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
     } catch (e) {
         log(`board refresh failed: ${e.message}`);
+        rememberBoardError(cfg, state, 'github', e.message);
     } finally {
         state.boardRefreshing = false;
     }
+}
+
+/**
+ * 設計の順番（settings の designView のビューの並び）を読み直す（#6029・D17）。読めなければ、ほかの順に置きかえず、
+ * 前に読めた並びと理由を残す（モニターが「読めていません」と出す）。
+ * @param {object} cfg
+ * @param {object} state designOrder を書く
+ * @param {Function} log
+ * @param {object} deps { token, getViewOrder }
+ */
+async function refreshDesignOrder(cfg, state, log, deps) {
+    const view = cfg.settings && cfg.settings.designView;
+    if (!view) return;
+    const prev = state.designOrder && state.designOrder.view === view ? state.designOrder.numbers : null;
+    const url = `https://github.com/orgs/${cfg.owner}/projects/${cfg.project}/views/${view}`;
+    try {
+        const numbers = await (deps.getViewOrder || project.getViewOrder)(cfg.owner, cfg.project, view, deps.token);
+        state.designOrder = { view, url, numbers, error: null };
+    } catch (e) {
+        log(`design order failed: ${e.message}`);
+        state.designOrder = { view, url, numbers: prev, error: sanitizeForSurface(e.message || '', 200) };
+    }
+}
+
+/**
+ * ボードを読めなかったことを覚える（#6028）。モニターは前の中身を残し、いつの時点かを見出しに出す。次に読めたら消える。
+ * @param {object} cfg { now }
+ * @param {object} state
+ * @param {'github'|'rate'|'partial'} kind 読めなかった / 残りが少なくて読まなかった / PR と子の件数だけ読めなかった
+ * @param {string} message
+ */
+function rememberBoardError(cfg, state, kind, message) {
+    state.boardError = { at: nowOf(cfg), kind, message: sanitizeForSurface(String(message || ''), 300) };
 }
 
 /**
@@ -3842,6 +4059,7 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // dispatch の意図（NG から子を作って EPIC Decomposed に戻した）だけが当たり、子の数が古いままなので、
     // 作った子が済む前に次の round へ入ってしまう
     if (!state.board || state.board === boardBefore) return;
+    asideIo.reconcileAside({ cfg, state, log });
     const entered = await releaseCheckHttp.applyReleaseCheckEntries(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseCheck || {}) },
     );
@@ -3852,6 +4070,9 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     await releaseCheckHttp.applyReleaseMergedEpics(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    // マージしたものが本番に出たかを追う（#6031）。EPIC を閉じたあとに見るので、閉じたばかりのものも載る
+    await apiLedgerIo.withApiScope('trackFinished', () => finishedIo.trackFinished(cfg, state, log, deps.finished))
+        .catch((e) => log(`finished: ${e.message}`));
     // リリース確認で待つ EPIC（と子を進めている途中の EPIC）の topic → develop の PR が develop と競合したら、
     // develop を topic に取りこむ。子のマージが起きないので、tick の取りこみの確かめには入らない（#3341）。
     // 取りこみは worker を起こすので、一時停止中は始めない
@@ -3941,6 +4162,10 @@ function reauthHintFor(state) {
 function boardResponse(cfg, state) {
     return {
         updatedAt: state.board ? state.board.updatedAt : null,
+        // ボードを読めなかったとき（#6028）。items は前に読めたもの
+        boardError: state.boardError || null,
+        // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, error }。設定が無ければ null
+        designOrder: state.designOrder || null,
         paused: state.paused,
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,
@@ -3979,6 +4204,10 @@ function boardResponse(cfg, state) {
         depsDrift: state.depsDrift || null,
         items: state.board ? state.board.items : [],
         history: state.history || [],
+        // マージしたもの。本番へ出るのを待っている・済み（#6031）
+        finished: publicFinished(state.finished),
+        // 作業机の「いまはやらない」に外したものと、いまの用（#6033）
+        ...asideIo.asideView(cfg, state),
         // EPIC ごとのまとめと現在地（#2388）
         epicGroups: groupItemsByEpic(state.board ? state.board.items : [], statusMaterialCtx(cfg, state)),
         currentStatus: state.currentStatus || null,
@@ -4131,6 +4360,7 @@ function delegateHttpContext(cfg, state, log) {
  * @param {Function} log ログ
  * @param {object} [hooks] 待ち受けの結果を受ける
  * @param {Function} [hooks.onListening] listen に成功したとき（合言葉・PID のファイルはここで書く・#2940）
+ * @param {Function} [hooks.getIssueMeta] GitHub の読み取りの差し替え（テスト用。hooks.readToken も）
  * @param {Function} [hooks.onListenError] listen に失敗したとき（EADDRINUSE など）。無ければ投げる
  * @returns {http.Server} サーバ
  */
@@ -4176,6 +4406,14 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
+        if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // ホストの手が要る 1 件を読み直す（POST /host-turn/check・#6032）
+        if (hostTurnHttp.handleHostTurnHttp(req, res, url, { cfg, state, log })) return;
+        // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）
+        if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
+        // 作業机の「いまはやらない」（POST /aside・#6033）
+        if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
         if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
@@ -4383,12 +4621,25 @@ function startHttp(cfg, state, log, hooks = {}) {
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             // Kind=Task はどのフェーズの対象でもない（#4642）。割り込みは phaseForItem を通らないので、ここで断る。
             // tick の一覧を先に見る（俯瞰ボードは、モニターが読まれていないあいだ古いまま・起動の直後は無い）
-            const findIn = (list) => (Array.isArray(list) ? list.find((x) => x && x.issue === issue) : null);
-            const target = findIn(state.itemsCache && state.itemsCache.items) || findIn(state.board && state.board.items);
+            const findIn = (list, n) => (Array.isArray(list) ? list.find((x) => x && x.issue === n) : null);
+            const findAny = (n) => findIn(state.itemsCache && state.itemsCache.items, n) || findIn(state.board && state.board.items, n);
+            const target = findAny(issue);
             if (isTaskItem(target)) return send(409, { error: 'Kind=Task is not handled by issue phases', issue });
-            dispatch({ issue, phase }, cfg, state, log);
-            log(`injected #${issue} (${phase})`);
-            return send(202, { injected: issue, phase });
+            const start = () => {
+                dispatch({ issue, phase }, cfg, state, log);
+                log(`injected #${issue} (${phase})`);
+                return send(202, { injected: issue, phase });
+            };
+            // 設計がまだの EPIC（と子）を、始める段に割り込ませない（#6029）。板は古いことがあるので、本文を読み直して決める
+            if (!epicDesignGate.isDesignStart({ issue, ...target }, phase)) return start();
+            const readMeta = async (n) => (hooks.getIssueMeta || project.getIssueMeta)(cfg.repo, n, await (hooks.readToken || project.readToken)());
+            (async () => epicDesignGate.freshDesignBlock({ issue, ...target }, await readMeta(issue), { readMeta, known: findAny }))().then((epic) => {
+                if (epic) return send(409, { error: `EPIC #${epic} has no agreement line`, code: 'undesigned', issue, message: delegateRefusalMessage('undesigned') });
+                // 読んでいるあいだに、ほかの操作が同じ Issue を始めていたら重ねない
+                if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
+                return start();
+            }).catch((e) => send(502, { error: sanitizeForSurface(e.message || '', 300), issue }));
+            return;
         }
         if (req.method === 'POST' && url.pathname === '/resolve-conflict') {
             // モニタの「解消」ボタン（#1348）。Status と 🙋 は動かさない割り込みなので並行上限の外。
@@ -4615,6 +4866,10 @@ async function main(opts = {}) {
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
     // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
+    // マージしたものと、人間が済みを見た日（#6031）
+    state.finished = finishedIo.loadFinished();
+    // 人間が「いまはやらない」に外したもの（#6033）
+    state.aside = asideIo.loadAside();
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。
@@ -4705,11 +4960,11 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, conflictCapacity, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, triageParentItem, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, checkOutsideText, handOverToHost, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, triageParentItem, applyPrProjection,
     cleanupIssueWorktree,
     WORKTREE_ROOT, listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
-    markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
+    markBlocked, epicRestartSteps, failureBlockBody, stoppedBlockBody, errorBlockBody, stuckBlockBody, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, checkClosedStates, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     applyFollowUpEnroll,
@@ -4718,7 +4973,7 @@ module.exports = {
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
-    refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchLaterCache, setLaterLabel,
+    refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchBoardKids, patchLaterCache, setLaterLabel,
     applyTrackerStickies, refreshBoardAndProjectTrackers, maybeRefreshBoardPeriodic,
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
     httpTokenFilePath, writeHttpTokenFile, removeOwnedFile, portInUse,

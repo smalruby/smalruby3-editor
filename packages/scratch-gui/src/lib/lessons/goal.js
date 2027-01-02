@@ -5,8 +5,10 @@
 //
 // goal は条件の配列で、全部を満たしたら「できた」。条件の `type`:
 //   uses      決めたきっかけ（trigger）から始まったスクリプトで、決めたブロックが動いた（`not: true` なら、
-//             きっかけに合ういちばん新しい実行でそう動いていない）
+//             きっかけに合ういちばん新しい実行でそう動いていない）。`blocks: []` なら、きっかけだけを見る
 //   said      言った（考えた）文字
+//   splitSaid 2 本に分けたスクリプトが、調べた結果が「はい」のときと「いいえ」のときで、ちがう言葉を言い分けた（#5922）
+//   answered  「聞いて待つ」に、決めた文字を入力した
 //   variable  変数の値
 //   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか）
 //   sprites   スプライトの数
@@ -26,6 +28,9 @@
 //   koshien   甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・
 //             減点アイテムを取っていないか（snapshot.koshien。見張りを始めてから届いた状態だけ）。手で 1 つずつ押して動かしても、
 //             プログラムで動かしても同じに判定する
+//   notEchoed 相手から受け取る合図（message）を、自分の作品の中だけで回していない: その名前を受け取るスクリプトが
+//             無いか、相手からの合図（from。無ければ message）がもう届いた（trigger の sentBy: 'remote' と同じ見方）。▼ をまちがえて相手の名前で
+//             送ったことを見分ける（#5934）。`sending: true` なら、いまのプログラムがその名前を送りもするときだけ
 //   anyOf     `options`（goal の配列）のどれか 1 つを満たした（作り方が何通りもあるとき。例: 「ずっと」＋「もし」でも、
 //             傾いたときのハットでもよい・#2852）
 //
@@ -34,6 +39,8 @@
 export const CONDITION_TYPES = Object.freeze([
     'uses',
     'said',
+    'splitSaid',
+    'answered',
     'variable',
     'list',
     'sprites',
@@ -48,6 +55,7 @@ export const CONDITION_TYPES = Object.freeze([
     'sensorRead',
     'rubyEdited',
     'koshien',
+    'notEchoed',
     'anyOf',
 ]);
 
@@ -70,12 +78,21 @@ const MAX_RUNS = 200;
 const MAX_SAYS = 500;
 const MAX_ANSWERS = 500;
 const MAX_ARGS_SEEN = 50;
+const MAX_RAN = 50;
 const MAX_BOARD_COMMANDS = 1000;
 const MAX_SENSOR_READS = 1000;
 
 // メッセージを送るブロック（送り主の記録用）。メッシュの「といっしょに送る」も、引数は
 // 標準の「送る」と同じ BROADCAST_OPTION（goal-monitor でメッセージ名にする）。
 const BROADCAST_OPCODES = new Set(['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']);
+
+/**
+ * 調べるブロックが「はい」と答えたことを表す名前（`uses` の blocks・order の opcode に書く）。goal-monitor.js が、
+ * 「（ ）に触れた」が「はい」のときに、動いた記録とは別に、この名前で記録する。
+ * @param {string} opcode - 調べるブロックの opcode。
+ * @returns {string} 名前。
+ */
+export const whenTrue = (opcode) => `${opcode}=true`;
 
 // 問いを出すブロック（答えと問いの文を対にする）
 const ASK_OPCODES = new Set(['sensing_askandwait']);
@@ -143,8 +160,11 @@ export const matchValue = (matcher, value) => {
  * @returns {object} facts。
  */
 export const createFacts = () => ({
-    // スクリプトの実行 1 回（スレッド 1 本）= run
+    // スクリプトの実行 1 回（スレッド 1 本）= run。ブロックが 1 つでも動いたもの
     runs: [],
+    // 始まったスクリプト。ハットだけで、ブロックが 1 つも動かなかったものも入る（`blocks: []` の uses 用・#5856）。
+    // runs に入れると、上限で古い run が早く消え、`rubyEdited` もハットだけで満たすので分ける
+    starts: [],
     // 言った文字（空は入れない）
     says: [],
     // 「聞いて待つ」に入力した答え
@@ -153,8 +173,14 @@ export const createFacts = () => ({
     answerLog: [],
     // 最後に動いた「聞いて待つ」の問いの文（次の答えと対にする）
     lastQuestion: null,
+    // 最後に「聞いて待つ」を動かした run（次の答えと対にする）
+    askingRun: null,
+    // VM の何番めの step か（同時に始まったスクリプトを見分ける。goal-monitor.js が進める）
+    step: 0,
     // メッセージ名（大文字）→ 最後に送ったターゲット id
     lastBroadcast: {},
+    // この作品のスクリプトが送ったのではない（相手から届いた）メッセージの名前（大文字）。始まりの記録は上限で消えるので分ける
+    fromOthers: new Set(),
     // 拡張機能（Studuino）が基板に出した命令。出した時点で最後に読んでいたセンサーの値を一緒に持つ（#2193）
     boardCommands: [],
     // 拡張機能（Studuino）が読んだセンサーの値
@@ -169,17 +195,10 @@ export const createFacts = () => ({
 
 const upper = (value) => String(value).toUpperCase();
 
-/**
- * スクリプトの実行（スレッド）を 1 つ始める。
- * @param {object} facts - facts。
- * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage}`。
- *   `fields` はハットのフィールド名 → 値（例: `{KEY_OPTION: 'space'}`）。`palette` はパレット（ブロックを
- *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。
- * @returns {object} run（recordExecution に渡す）。
- */
-export const startRun = (facts, info) => {
+// スクリプトのきっかけと、動かしたターゲット
+const describeStart = (facts, info) => {
     const fields = (info.trigger && info.trigger.fields) || {};
-    const run = {
+    const start = {
         trigger: {
             hat: (info.trigger && info.trigger.hat) || null,
             fields,
@@ -188,15 +207,57 @@ export const startRun = (facts, info) => {
         },
         targetId: isUnset(info.targetId) ? null : info.targetId,
         isStage: Boolean(info.isStage),
+        // 見張りを始めたあとに足したスプライトか
+        isAdded: Boolean(info.isAdded),
         // メッセージを受け取ったスクリプトなら、送ったターゲット id（「別のスプライトから」の判定用）
         broadcaster: null,
+    };
+    if (start.trigger.hat === 'event_whenbroadcastreceived' && !isUnset(fields.BROADCAST_OPTION)) {
+        const sender = facts.lastBroadcast[upper(fields.BROADCAST_OPTION)];
+        start.broadcaster = isUnset(sender) ? null : sender;
+        // ハットを押して動かしたものは、届いたのではない
+        if (start.broadcaster === null && !start.trigger.stackClick) {
+            facts.fromOthers.add(upper(fields.BROADCAST_OPTION));
+        }
+    }
+    return start;
+};
+
+/**
+ * スクリプトが始まったことを記録する（ブロックがまだ 1 つも動いていなくてもよい）。
+ * @param {object} facts - facts。
+ * @param {object} info - startRun と同じ形。
+ * @returns {object} 記録した始まり（`broadcaster` = メッセージを送ったターゲット id。相手から届いたものは null）。
+ */
+export const recordStart = (facts, info) => {
+    const start = describeStart(facts, info);
+    facts.starts.push(start);
+    if (facts.starts.length > MAX_RUNS) facts.starts.shift();
+    return start;
+};
+
+/**
+ * スクリプトの実行（スレッド）を 1 つ始める。
+ * @param {object} facts - facts。
+ * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage, isAdded}`。
+ *   `fields` はハットのフィールド名 → 値（例: `{KEY_OPTION: 'space'}`）。`palette` はパレット（ブロックを
+ *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。
+ * @returns {object} run（recordExecution に渡す）。
+ */
+export const startRun = (facts, info) => {
+    const run = {
+        ...describeStart(facts, info),
         ops: {},
         seq: 0,
+        // 始まった step（同時に始まったスクリプトは同じ）
+        startedAt: facts.step,
+        // このスクリプトの「聞いて待つ」に、初めに入力した答え
+        firstAnswer: null,
+        // 調べるブロックの opcode → いまの結果・見終わった結果・結果ごとに言った言葉（splitSaid 用）
+        checks: {},
+        // 終わりまで動いた（止められたのではない）
+        ended: false,
     };
-    if (run.trigger.hat === 'event_whenbroadcastreceived' && !isUnset(fields.BROADCAST_OPTION)) {
-        const sender = facts.lastBroadcast[upper(fields.BROADCAST_OPTION)];
-        run.broadcaster = isUnset(sender) ? null : sender;
-    }
     run.afterRubyEdit = facts.rubyEdits > 0;
     if (run.afterRubyEdit) facts.ranAfterRubyEdit = true;
     facts.runs.push(run);
@@ -214,25 +275,58 @@ export const startRun = (facts, info) => {
 export const recordExecution = (facts, run, opcode, args) => {
     let op = run.ops[opcode];
     if (!op) {
-        op = { count: 0, first: run.seq, last: run.seq, argsSeen: new Map() };
+        op = { count: 0, first: run.seq, last: run.seq, argsSeen: new Map(), ran: [] };
         run.ops[opcode] = op;
     }
     op.count += 1;
     op.last = run.seq;
     run.seq += 1;
+    // 動いた順の記録（sequence 用）。上限のあとは、いちばん新しいものだけを入れかえる
+    const ran = { seq: op.last, args: args || {} };
+    if (op.ran.length < MAX_RAN) op.ran.push(ran);
+    else op.ran[MAX_RAN - 1] = ran;
+    if (ASK_OPCODES.has(opcode)) facts.askingRun = run;
     if (args) {
         const key = JSON.stringify(args);
         const seen = op.argsSeen.get(key);
         if (seen) {
             seen.count += 1;
         } else if (op.argsSeen.size < MAX_ARGS_SEEN) {
-            op.argsSeen.set(key, { args: { ...args }, count: 1 });
+            op.argsSeen.set(key, { args: { ...args }, count: 1, first: op.last });
         }
         if (ASK_OPCODES.has(opcode) && !isUnset(args.QUESTION)) facts.lastQuestion = String(args.QUESTION);
         if (BROADCAST_OPCODES.has(opcode) && !isUnset(args.BROADCAST_OPTION)) {
             facts.lastBroadcast[upper(args.BROADCAST_OPTION)] = run.targetId;
         }
     }
+};
+
+/**
+ * 調べるブロック（「（ ）に触れた」など）の結果を記録する。
+ * @param {object} run - startRun が返した run。
+ * @param {string} opcode - 調べるブロックの opcode。
+ * @param {boolean} result - 結果。
+ */
+export const recordCheck = (run, opcode, result) => {
+    const check = run.checks[opcode];
+    if (!check) {
+        run.checks[opcode] = { now: result, seen: new Set(), said: { true: new Set(), false: new Set() } };
+        return;
+    }
+    // 見終わった結果に入れるのは、次に調べたとき（調べてから少し待って言うスクリプトを、言う前に決めない）
+    check.seen.add(check.now);
+    check.now = result;
+};
+
+/**
+ * だれが送ったメッセージかの記録を消す（プログラムを変えたとき）。▼ をまちがえて相手のメッセージを自分で送ったあとでも、
+ * 直せば、次に届いたものを相手からのもの（`sentBy: 'remote'`）とみなす。
+ * @param {object} facts - facts。
+ * @param {Array<string>} [stillSent] - いまのプログラムがまだ送るメッセージの名前。直していないので、記録を残す。
+ */
+export const forgetSenders = (facts, stillSent = []) => {
+    const kept = new Set(stillSent.map(upper));
+    facts.lastBroadcast = Object.fromEntries(Object.entries(facts.lastBroadcast).filter(([name]) => kept.has(name)));
 };
 
 /**
@@ -246,6 +340,9 @@ export const recordExecution = (facts, run, opcode, args) => {
 export const recordSay = (facts, say) => {
     const text = isUnset(say.text) ? '' : String(say.text);
     if (text === '') return;
+    Object.values((say.run && say.run.checks) || {}).forEach(({ now, said }) => {
+        if (said[now].size < MAX_ARGS_SEEN) said[now].add(text);
+    });
     facts.says.push({
         targetId: isUnset(say.targetId) ? null : say.targetId,
         isStage: Boolean(say.isStage),
@@ -254,6 +351,8 @@ export const recordSay = (facts, say) => {
         answer: facts.answers.length > 0 ? facts.answers[facts.answers.length - 1] : null,
         variables: say.variables || {},
         run: say.run || null,
+        // 言ったスクリプトの中の順番（said の `after` 用。run.ops の first と比べる）
+        seq: say.run ? say.run.seq : 0,
         remoteValues: Array.isArray(say.remoteValues) ? say.remoteValues : [],
     });
     if (facts.says.length > MAX_SAYS) facts.says.shift();
@@ -279,6 +378,8 @@ export const recordAnswer = (facts, answer) => {
     facts.answerLog.push({ question: facts.lastQuestion, answer: String(answer) });
     if (facts.answerLog.length > MAX_ANSWERS) facts.answerLog.shift();
     facts.lastQuestion = null;
+    if (facts.askingRun && facts.askingRun.firstAnswer === null) facts.askingRun.firstAnswer = String(answer);
+    facts.askingRun = null;
 };
 
 /**
@@ -358,6 +459,7 @@ const triggerMatches = (trigger, run) => {
     }
     if (trigger.target === 'stage' && !run.isStage) return false;
     if (trigger.target === 'sprite' && run.isStage) return false;
+    if (!isUnset(trigger.addedSprite) && trigger.addedSprite !== run.isAdded) return false;
     if (trigger.sentBy === 'other' && !(run.broadcaster !== null && run.broadcaster !== run.targetId)) return false;
     // この作品のスクリプトが送っていない合図（メッシュでほかのノード・練習相手から届いた）。メッシュで届いた合図は
     // 「送る」のブロックを通らないので送り手が記録されない（broadcaster が null）。自分で一度でも送った名前は、
@@ -374,11 +476,23 @@ const argsMatch = (matchers, args) =>
 // opcode は 1 つか、どれでもよい opcode の配列（「送る」「送って待つ」「値つきで送る」のどれで送ってもよい、など）
 const entryOpcodes = (entry) => (Array.isArray(entry.opcode) ? entry.opcode : [entry.opcode]);
 
+// order の要素は opcode 1 つか、どれでもよい opcode の配列（その中でいちばん先に動いたものを見る）
+const firstRunOf = (opcodes, run) =>
+    Math.min(
+        ...(Array.isArray(opcodes) ? opcodes : [opcodes]).map((opcode) =>
+            run.ops[opcode] ? run.ops[opcode].first : Infinity,
+        ),
+    );
+
 const blockEntrySatisfiedByRun = (entry, run) => {
     const ops = entryOpcodes(entry)
         .map((opcode) => run.ops[opcode])
         .filter(Boolean);
     if (ops.length === 0) return false;
+    // lastAfter: 決めた opcode が動いたあとで、もう一度動いた（くり返しの中で、そこを通りすぎたか）
+    if (!isUnset(entry.lastAfter) && !(Math.max(...ops.map((op) => op.last)) > firstRunOf(entry.lastAfter, run))) {
+        return false;
+    }
     const need = entry.count || 1;
     if (entry.distinct) {
         const values = new Set();
@@ -386,10 +500,12 @@ const blockEntrySatisfiedByRun = (entry, run) => {
         return values.size >= need;
     }
     if (entry.args) {
+        // after: その引数で初めて動いたのが、決めた opcode が動いたあと（前から言っていた言葉は数えない）
+        const from = isUnset(entry.after) ? -1 : firstRunOf(entry.after, run);
         let count = 0;
         ops.forEach((op) =>
             op.argsSeen.forEach((seen) => {
-                if (argsMatch(entry.args, seen.args)) count += seen.count;
+                if (seen.first > from && argsMatch(entry.args, seen.args)) count += seen.count;
             }),
         );
         return count >= need;
@@ -399,16 +515,59 @@ const blockEntrySatisfiedByRun = (entry, run) => {
 
 const orderSatisfiedByRun = (order, run) => {
     for (let i = 0; i + 1 < order.length; i += 1) {
-        const before = run.ops[order[i]];
-        const after = run.ops[order[i + 1]];
-        if (!before || !after || !(before.first < after.first)) return false;
+        const after = firstRunOf(order[i + 1], run);
+        if (after === Infinity || !(firstRunOf(order[i], run) < after)) return false;
     }
     return true;
+};
+
+// sequence の要素（opcode・opcode の配列・`{opcode, args}`）が、決めた順番のあとで初めて動いた順番（無ければ Infinity）
+const nextRunOf = (step, after, run) => {
+    const entry = Array.isArray(step) ? { opcode: step } : normalizeBlockEntry(step);
+    const found = entryOpcodes(entry)
+        .flatMap((opcode) => (run.ops[opcode] ? run.ops[opcode].ran : []))
+        .filter(({ seq, args }) => seq > after && argsMatch(entry.args || {}, args))
+        .map(({ seq }) => seq);
+    return Math.min(...found, Infinity);
+};
+
+// sequence の並びが、実行の中のどこかで初めてそろった順番（end。無ければ Infinity）。その前に動いた分は数えない
+// （始めに変数を 0 にしておく・先に「こんにちは」と言う、など）。sequenceFrom があれば、その opcode が動くたびに区切って見る
+// （next = 次の区切り）。くり返しの 1 回めに変数に入れ、2 回めに聞いてから入れる前に送る、のような並びを通さない
+const sequenceRounds = ({ sequence, sequenceFrom }, run) => {
+    const starts = isUnset(sequenceFrom)
+        ? [-1]
+        : ((run.ops[sequenceFrom] && run.ops[sequenceFrom].ran) || []).map(({ seq }) => seq);
+    return starts.map((start, i) => ({
+        end: sequence.reduce((at, step) => nextRunOf(step, at, run), start),
+        next: i + 1 < starts.length ? starts[i + 1] : Infinity,
+    }));
+};
+
+// uses の、1 回の実行の全体を見る項目（きっかけに合う実行を、これでしぼる）
+const wholeRunMatches = (condition, run) => {
+    if (condition.ended && !run.ended) return false;
+    if (!isUnset(condition.firstAnswer)) {
+        if (run.firstAnswer === null || !matchValue(condition.firstAnswer, run.firstAnswer)) return false;
+    }
+    if ((condition.without || []).some((entry) => blockEntrySatisfiedByRun(normalizeBlockEntry(entry), run))) {
+        return false;
+    }
+    return !condition.sequence || sequenceRounds(condition, run).some(({ end, next }) => end < next);
 };
 
 // 決めた runs（きっかけに合うスクリプトの実行）の中で、blocks と order を満たしたか
 const usesSatisfiedByRuns = (condition, runs) => {
     if (runs.length === 0) return false;
+    // sameTarget: 同じスプライトのスクリプトだけで満たす（スクリプトは分かれていてもよい）
+    if (condition.sameTarget) {
+        return [...new Set(runs.map((run) => run.targetId))].some((id) =>
+            usesSatisfiedByRuns(
+                { ...condition, sameTarget: false },
+                runs.filter((run) => run.targetId === id),
+            ),
+        );
+    }
     const entries = (condition.blocks || []).map(normalizeBlockEntry);
     // together: 全部のブロックが 1 回の実行（スレッド 1 本）の中で動いた（= つながっている）
     if (condition.together) {
@@ -434,7 +593,17 @@ const runUsesAnyOpcode = (condition, run) =>
 // 実行の記録は見ない）。その opcode の動かない同じきっかけのスクリプト（ステージの旗のリストの準備など）は、
 // いちばん新しいものにしない。そういう実行がまだ無ければ満たす
 const evaluateUses = (condition, facts) => {
-    const runs = facts.runs.filter((run) => triggerMatches(condition.trigger, run));
+    // きっかけだけ（`blocks: []`）: ハットだけで止まった実行も合う。動くかを自分で決めるハット（「音量 > 10 のとき」など）は、
+    // 動かないときも関数が呼ばれて run に残るので、ハットのほかのブロックが動いた run だけを数える
+    if (condition.blocks.length === 0) {
+        const ranBelowHat = (run) => Object.keys(run.ops).some((opcode) => opcode !== run.trigger.hat);
+        return [...facts.starts, ...facts.runs.filter(ranBelowHat)].some((start) =>
+            triggerMatches(condition.trigger, start),
+        );
+    }
+    const runs = facts.runs.filter(
+        (run) => triggerMatches(condition.trigger, run) && wholeRunMatches(condition, run),
+    );
     if (!condition.not) return usesSatisfiedByRuns(condition, runs);
     const using = runs.filter((run) => runUsesAnyOpcode(condition, run));
     return using.length === 0 || !usesSatisfiedByRuns(condition, using.slice(-1));
@@ -456,11 +625,26 @@ const saidVariableMatches = (spec, value, answer) => {
     return (compareValues(value, answer) === 0) === spec.equalsAnswer;
 };
 
+// 実行の中で「（変数）を〜にする」で値を入れた変数の名前
+const variablesSetBy = (run) => {
+    const op = run && run.ops.data_setvariableto;
+    return op ? [...op.argsSeen.values()].map(({ args }) => args.VARIABLE) : [];
+};
+
 const evaluateSaid = (condition, facts) =>
     facts.says.some((say) => {
         if (condition.target === 'stage' && !say.isStage) return false;
         // 言ったスクリプトのきっかけ（「受け取ったとき」のスクリプトで言った、など。uses の trigger と同じ形）
         if (!isUnset(condition.trigger) && !(say.run && triggerMatches(condition.trigger, say.run))) return false;
+        // after: 言ったスクリプトの中で、決めた opcode が動いたあとに言った（くり返しに入ってから言った、など）
+        if (!isUnset(condition.after) && !(say.run && firstRunOf(condition.after, say.run) < say.seq)) return false;
+        // sequence: 言ったスクリプトの中で、決めた並びがそろったあとに言った（答えを変数に入れてから言った、など）
+        if (
+            condition.sequence &&
+            !(say.run && sequenceRounds(condition, say.run).some(({ end, next }) => end < say.seq && say.seq <= next))
+        ) {
+            return false;
+        }
         // ほかのノードから届いた値を言った（自分の変数のセンサーの値を読んだだけでは通さない・#1643）
         if (
             condition.remoteValue &&
@@ -473,6 +657,13 @@ const evaluateSaid = (condition, facts) =>
         if (condition.equalsAnswer && (isUnset(say.answer) || compareValues(say.text, say.answer) !== 0)) {
             return false;
         }
+        if (condition.includesAnswer && (!say.answer || !say.text.includes(say.answer))) return false;
+        if (
+            condition.equalsAnyVariable &&
+            !Object.values(say.variables).some((value) => compareValues(say.text, value) === 0)
+        ) {
+            return false;
+        }
         if (!isUnset(condition.equalsVariable)) {
             const names = variableNames(condition.equalsVariable).filter((name) =>
                 Object.prototype.hasOwnProperty.call(say.variables, name),
@@ -483,15 +674,45 @@ const evaluateSaid = (condition, facts) =>
             if (isUnset(say.answer) || !matchValue(condition.answer, say.answer)) return false;
         }
         if (!isUnset(condition.variable)) {
-            const names = variableNames(condition.variable.name).filter((name) =>
-                Object.prototype.hasOwnProperty.call(say.variables, name),
-            );
+            // 名前を書かなければ、言ったスクリプトが値を入れた変数（1 台の中で使う変数は、名前がちがっても正しく動く）
+            const wanted = isUnset(condition.variable.name)
+                ? variablesSetBy(say.run)
+                : variableNames(condition.variable.name);
+            const names = wanted.filter((name) => Object.prototype.hasOwnProperty.call(say.variables, name));
             if (!names.some((name) => saidVariableMatches(condition.variable, say.variables[name], say.answer))) {
                 return false;
             }
         }
         return true;
     });
+
+// splitSaid: 同じスプライトの、同時に始まった 2 本のスクリプトで、片方は調べた結果が「はい」のときだけ、もう片方は「いいえ」の
+// ときだけ言い、言葉がちがう。どちらも両方の結果を見ていること（結果によらずいつも言うスクリプトを、「まだ『はい』を
+// 見ていない」うちに通さない）
+const evaluateSplitSaid = (condition, facts) => {
+    const speakers = (result) =>
+        facts.runs.filter((run) => {
+            const check = run.checks[condition.check];
+            return (
+                Boolean(check) &&
+                check.seen.size === 2 &&
+                check.said[result].size > 0 &&
+                check.said[!result].size === 0 &&
+                triggerMatches(condition.trigger, run)
+            );
+        });
+    const others = speakers(false);
+    return speakers(true).some((run) =>
+        others.some(
+            (other) =>
+                other.targetId === run.targetId &&
+                other.startedAt === run.startedAt &&
+                [...run.checks[condition.check].said.true].some((text) =>
+                    [...other.checks[condition.check].said.false].some((one) => one !== text),
+                ),
+        ),
+    );
+};
 
 // 名前ごとに、ステージ（すべてのスプライト用）の変数を先に探す。name は名前の配列でもよい
 // （locale ごとの名前。ja-Hira は「かいすう」、en は「count」と書く）。ja で作った作品を en で開いて
@@ -512,23 +733,33 @@ const findVariables = (snapshot, name, type, target = null) =>
         })
         .filter((v) => v !== null);
 
-// 値がほかの変数の値（空でない）を含むか（「名前：メッセージ」に名前の変数を入れた、など・#1644）
-const includesVariableValue = (snapshot, names, value) =>
-    findVariables(snapshot, names, '').some(
-        (other) => String(other.value) !== '' && String(value).includes(String(other.value)),
-    );
+const isAnswer = (facts, value) => String(value) !== '' && ((facts && facts.answers) || []).includes(String(value));
 
-// `fromAnswer`: 値が「聞いて待つ」に入力した答えのどれか（空でない）。作っただけの変数（0）や、決まった文字を
-// 入れた変数では合わない（#1644）。`includesVariable`: 値がその変数の値を含む（名前の配列ならどれか 1 つ）
+const scalarVariables = (snapshot) => (snapshot.variables || []).filter((v) => (v.type || '') === '');
+
+// 値がほかの変数の値（空でない）を含むか（「名前：メッセージ」に名前の変数を入れた、など・#1644）。names が true なら、
+// 入力した答えの入っている、ほかのどの変数でもよい
+const includesVariableValue = (facts, snapshot, names, variable) =>
+    (names === true
+        ? scalarVariables(snapshot).filter((other) => other !== variable && isAnswer(facts, other.value))
+        : findVariables(snapshot, names, '')
+    ).some((other) => String(other.value) !== '' && String(variable.value).includes(String(other.value)));
+
+// `name` を書かない（`fromAnswer` のときだけ）なら、どの名前の変数でもよい（1 台の中で使う変数は、名前がちがっても
+// 正しく動く・#5856）。`fromAnswer`: 値が「聞いて待つ」に入力した答えのどれか（空でない）。作っただけの変数（0）や、決まった文字を
+// 入れた変数では合わない（#1644）。`except`: 数えない変数の名前。`includesVariable`: 値がその変数の値を含む（名前の配列なら
+// どれか 1 つ。true なら、答えの入っているほかの変数のどれか）
 const evaluateVariable = (condition, facts, snapshot) =>
-    findVariables(snapshot, condition.name, '', condition.target).some(
+    (isUnset(condition.name)
+        ? scalarVariables(snapshot)
+        : findVariables(snapshot, condition.name, '', condition.target)
+    ).some(
         (variable) =>
             matchValue(condition.value, variable.value) &&
-            (!condition.fromAnswer ||
-                (String(variable.value) !== '' &&
-                    ((facts && facts.answers) || []).includes(String(variable.value)))) &&
+            !(condition.except && variableNames(condition.except).includes(variable.name)) &&
+            (!condition.fromAnswer || isAnswer(facts, variable.value)) &&
             (isUnset(condition.includesVariable) ||
-                includesVariableValue(snapshot, condition.includesVariable, variable.value)),
+                includesVariableValue(facts, snapshot, condition.includesVariable, variable)),
     );
 
 // 名前（の配列）で見つかったリストの中身。無ければ null
@@ -576,21 +807,23 @@ const itemsAnsweredWrong = (spec, facts, snapshot, items) => {
 const listMatches = (condition, facts, variable, snapshot) => {
     if (!Array.isArray(variable.value)) return false;
     const items = variable.value;
-    if (!isUnset(condition.length) && !matchValue(condition.length, items.length)) return false;
-    if (condition.itemsFromAnswers) {
-        const answers = new Set(facts.answers);
-        if (items.length === 0 || !items.every((item) => answers.has(String(item)))) return false;
-    }
+    // itemsFromAnswers: 答えの項目だけを数える。読みこんだ作品や、直す前のプログラムがためたものが残っていてもよい
+    const answers = condition.itemsFromAnswers ? new Set(facts.answers) : null;
+    const counted = answers ? items.filter((item) => answers.has(String(item))) : items;
+    if (answers && counted.length === 0) return false;
+    if (!isUnset(condition.length) && !matchValue(condition.length, counted.length)) return false;
     if (condition.wrongAnswers) {
         if (items.length === 0 || !itemsAnsweredWrong(condition.wrongAnswers, facts, snapshot, items)) return false;
     }
     return true;
 };
 
+// `name` を書かない（`itemsFromAnswers` のときだけ）なら、どの名前のリストでもよい
 const evaluateList = (condition, facts, snapshot) =>
-    findVariables(snapshot, condition.name, 'list').some((variable) =>
-        listMatches(condition, facts, variable, snapshot),
-    );
+    (isUnset(condition.name)
+        ? (snapshot.variables || []).filter((v) => v.type === 'list')
+        : findVariables(snapshot, condition.name, 'list')
+    ).some((variable) => listMatches(condition, facts, variable, snapshot));
 
 const evaluateSprites = (condition, snapshot) => (snapshot.spriteCount || 0) >= (condition.min || 1);
 
@@ -714,6 +947,10 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return evaluateUses(condition, facts);
         case 'said':
             return evaluateSaid(condition, facts);
+        case 'splitSaid':
+            return evaluateSplitSaid(condition, facts);
+        case 'answered':
+            return facts.answers.some((answer) => matchValue(condition.value, answer));
         case 'variable':
             return evaluateVariable(condition, facts, snapshot);
         case 'list':
@@ -742,6 +979,16 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return Boolean(facts && facts.ranAfterRubyEdit);
         case 'koshien':
             return evaluateKoshien(condition, snapshot);
+        case 'notEchoed': {
+            const names = [].concat(condition.message).map(upper);
+            const inProgram = (key) => new Set(((snapshot && snapshot[key]) || []).map(upper));
+            const received = inProgram('receivedMessages');
+            const sent = condition.sending ? inProgram('sentMessages') : null;
+            return (
+                !names.some((name) => received.has(name) && (!sent || sent.has(name))) ||
+                [].concat(condition.from || condition.message).some((name) => facts.fromOthers.has(upper(name)))
+            );
+        }
         case 'anyOf':
             return condition.options.some((option) => evaluateGoal(option, facts, snapshot).satisfied);
         default:
@@ -797,6 +1044,9 @@ const validateTrigger = (trigger, at) => {
     }
     if (!isUnset(trigger.target) && !['stage', 'sprite'].includes(trigger.target)) {
         errors.push(`${at}: trigger.target must be 'stage' or 'sprite'`);
+    }
+    if (!isUnset(trigger.addedSprite) && typeof trigger.addedSprite !== 'boolean') {
+        errors.push(`${at}: trigger.addedSprite must be true or false`);
     }
     if (!isUnset(trigger.sentBy) && !['other', 'remote'].includes(trigger.sentBy)) {
         errors.push(`${at}: trigger.sentBy must be 'other' or 'remote'`);
@@ -855,6 +1105,24 @@ const validateKoshien = (condition, at) => {
     return errors;
 };
 
+// 動いたブロックの一覧（opcode・opcode の配列・`{opcode, args}`）の形か
+const isEntryList = (list) =>
+    Array.isArray(list) &&
+    list.length > 0 &&
+    list.every((step) => {
+        const entry = Array.isArray(step) ? { opcode: step } : normalizeBlockEntry(step);
+        return Boolean(entry) && isVariableName(entry.opcode) && Object.values(entry.args || {}).every(isMatcher);
+    });
+
+const validateSequence = ({ sequence, sequenceFrom }, at) => {
+    const errors = [];
+    if (!isUnset(sequence) && !isEntryList(sequence)) errors.push(`${at}: sequence must be an array of blocks`);
+    if (!isUnset(sequenceFrom) && (typeof sequenceFrom !== 'string' || isUnset(sequence))) {
+        errors.push(`${at}: sequenceFrom must be an opcode, with sequence`);
+    }
+    return errors;
+};
+
 // goal（条件の配列）の形を確かめる。`path` は問題の説明の頭（いちばん外は 'goal'、anyOf の中は 'goal[0].options[1]'）
 const validateConditions = (goal, path) => {
     const errors = [];
@@ -874,6 +1142,17 @@ const validateConditions = (goal, path) => {
         switch (condition.type) {
             case 'uses': {
                 const blocks = condition.blocks;
+                const hasHat = [].concat(condition.trigger || []).some((one) => one && one.hat);
+                if (Array.isArray(blocks) && blocks.length === 0 && hasHat) {
+                    if (condition.not || condition.together || condition.order) {
+                        errors.push(`${at}: uses without blocks cannot have not, together or order`);
+                    }
+                    if (['sequence', 'firstAnswer', 'without', 'ended'].some((name) => !isUnset(condition[name]))) {
+                        errors.push(`${at}: uses without blocks cannot have sequence, firstAnswer, without or ended`);
+                    }
+                    errors.push(...validateTrigger(condition.trigger, at));
+                    break;
+                }
                 if (!Array.isArray(blocks) || blocks.length === 0) {
                     errors.push(`${at}: uses.blocks must be a non-empty array`);
                     break;
@@ -903,15 +1182,34 @@ const validateConditions = (goal, path) => {
                     if (!isUnset(e.distinct) && typeof e.distinct !== 'string') {
                         errors.push(`${at}.blocks[${i}]: distinct must be an argument name`);
                     }
+                    if (!isUnset(e.lastAfter) && !isVariableName(e.lastAfter)) {
+                        errors.push(`${at}.blocks[${i}]: lastAfter must be an opcode or an array of opcodes`);
+                    }
+                    if (!isUnset(e.after) && !(typeof e.after === 'string' && e.args)) {
+                        errors.push(`${at}.blocks[${i}]: after must be an opcode, with args`);
+                    }
                 });
                 if (!isUnset(condition.order) && !Array.isArray(condition.order)) {
                     errors.push(`${at}: order must be an array of opcodes`);
+                }
+                errors.push(...validateSequence(condition, at));
+                if (!isUnset(condition.firstAnswer) && !isMatcher(condition.firstAnswer)) {
+                    errors.push(`${at}: uses.firstAnswer must be a matcher`);
+                }
+                if (!isUnset(condition.without) && !isEntryList(condition.without)) {
+                    errors.push(`${at}: uses.without must be an array of blocks`);
+                }
+                if (!isUnset(condition.ended) && condition.ended !== true) {
+                    errors.push(`${at}: uses.ended must be true`);
                 }
                 if (!isUnset(condition.not) && typeof condition.not !== 'boolean') {
                     errors.push(`${at}: uses.not must be true or false`);
                 }
                 if (!isUnset(condition.together) && typeof condition.together !== 'boolean') {
                     errors.push(`${at}: uses.together must be true or false`);
+                }
+                if (!isUnset(condition.sameTarget) && typeof condition.sameTarget !== 'boolean') {
+                    errors.push(`${at}: uses.sameTarget must be true or false`);
                 }
                 errors.push(...validateTrigger(condition.trigger, at));
                 break;
@@ -923,22 +1221,30 @@ const validateConditions = (goal, path) => {
                 if (
                     isUnset(condition.text) &&
                     !condition.equalsAnswer &&
+                    !condition.includesAnswer &&
+                    !condition.equalsAnyVariable &&
                     isUnset(condition.equalsVariable) &&
                     isUnset(condition.answer) &&
                     isUnset(condition.variable)
                 ) {
-                    errors.push(`${at}: said needs text, equalsAnswer, equalsVariable, answer or variable`);
+                    errors.push(
+                        `${at}: said needs text, equalsAnswer, includesAnswer, equalsVariable, equalsAnyVariable, answer or variable`,
+                    );
                 }
                 if (!isUnset(condition.remoteValue) && typeof condition.remoteValue !== 'boolean') {
                     errors.push(`${at}: said.remoteValue must be true or false`);
                 }
+                if (!isUnset(condition.after) && !isVariableName(condition.after)) {
+                    errors.push(`${at}: said.after must be an opcode or an array of opcodes`);
+                }
+                errors.push(...validateSequence(condition, at));
                 if (!isUnset(condition.equalsVariable) && !isVariableName(condition.equalsVariable)) {
                     errors.push(`${at}: said.equalsVariable must be a variable name or an array of names`);
                 }
                 if (!isUnset(condition.variable)) {
                     const spec = condition.variable;
-                    if (typeof spec !== 'object' || !isVariableName(spec.name)) {
-                        errors.push(`${at}: said.variable needs a variable name or an array of names`);
+                    if (typeof spec !== 'object' || !(isUnset(spec.name) || isVariableName(spec.name))) {
+                        errors.push(`${at}: said.variable.name must be a variable name or an array of names`);
                     } else {
                         if (isUnset(spec.value) && isUnset(spec.equalsAnswer)) {
                             errors.push(`${at}: said.variable needs value or equalsAnswer`);
@@ -950,8 +1256,21 @@ const validateConditions = (goal, path) => {
                     }
                 }
                 break;
+            case 'splitSaid':
+                errors.push(...validateTrigger(condition.trigger, at));
+                if (typeof condition.check !== 'string' || condition.check === '') {
+                    errors.push(`${at}: splitSaid.check must be an opcode`);
+                }
+                break;
+            case 'answered':
+                if (isUnset(condition.value) || !isMatcher(condition.value)) {
+                    errors.push(`${at}: answered.value must be a matcher`);
+                }
+                break;
             case 'variable':
-                if (!isVariableName(condition.name)) errors.push(`${at}: variable.name is required`);
+                if (!isVariableName(condition.name) && !(isUnset(condition.name) && condition.fromAnswer === true)) {
+                    errors.push(`${at}: variable.name is required`);
+                }
                 if (!isMatcher(condition.value)) errors.push(`${at}: variable.value must be a matcher`);
                 if (!isUnset(condition.target) && !['stage', 'sprite'].includes(condition.target)) {
                     errors.push(`${at}: variable.target must be 'stage' or 'sprite'`);
@@ -959,12 +1278,23 @@ const validateConditions = (goal, path) => {
                 if (!isUnset(condition.fromAnswer) && typeof condition.fromAnswer !== 'boolean') {
                     errors.push(`${at}: variable.fromAnswer must be true or false`);
                 }
-                if (!isUnset(condition.includesVariable) && !isVariableName(condition.includesVariable)) {
-                    errors.push(`${at}: variable.includesVariable must be a variable name or an array of names`);
+                if (
+                    !isUnset(condition.includesVariable) &&
+                    condition.includesVariable !== true &&
+                    !isVariableName(condition.includesVariable)
+                ) {
+                    errors.push(
+                        `${at}: variable.includesVariable must be a variable name or an array of names, or true`,
+                    );
+                }
+                if (!isUnset(condition.except) && !isVariableName(condition.except)) {
+                    errors.push(`${at}: variable.except must be a variable name or an array of names`);
                 }
                 break;
             case 'list':
-                if (!isVariableName(condition.name)) errors.push(`${at}: list.name is required`);
+                if (!isVariableName(condition.name) && !(isUnset(condition.name) && condition.itemsFromAnswers)) {
+                    errors.push(`${at}: list.name is required`);
+                }
                 if (!isMatcher(condition.length)) errors.push(`${at}: list.length must be a matcher`);
                 if (
                     !isUnset(condition.wrongAnswers) &&
@@ -1049,6 +1379,17 @@ const validateConditions = (goal, path) => {
                 break;
             case 'koshien':
                 errors.push(...validateKoshien(condition, at));
+                break;
+            case 'notEchoed':
+                if (!isVariableName(condition.message)) {
+                    errors.push(`${at}: notEchoed.message must be a message name or an array of names`);
+                }
+                if (!isUnset(condition.from) && !isVariableName(condition.from)) {
+                    errors.push(`${at}: notEchoed.from must be a message name or an array of names`);
+                }
+                if (!isUnset(condition.sending) && typeof condition.sending !== 'boolean') {
+                    errors.push(`${at}: notEchoed.sending must be true or false`);
+                }
                 break;
             case 'anyOf':
                 if (!Array.isArray(condition.options) || condition.options.length === 0) {

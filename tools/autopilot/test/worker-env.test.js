@@ -50,6 +50,8 @@ test('workerLaunchCommand: 空のコマンドはそのまま（起動側の既�
     assert.strictEqual(workerLaunchCommand(''), '');
 });
 
+const GATE = { AUTOPILOT_GATE_REPO: 'smalruby/smalruby3-editor', PATH: `${path.join(TOOLS, 'bin', 'gate')}${path.delimiter}${process.env.PATH}` };
+
 test('runPhase: 端末へ渡す環境とコマンドに個人のトークンが無い', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap2908-'));
     const resultFile = path.join(dir, 'r.json');
@@ -70,7 +72,7 @@ test('runPhase: 端末へ渡す環境とコマンドに個人のトークンが�
     });
     assert.ok(launches.length >= 1);
     for (const l of launches) {
-        assert.deepStrictEqual(l.env, { ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '1' });
+        assert.deepStrictEqual(l.env, { ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS, ...GATE, AUTOPILOT_OUTSIDE_FILE: path.join(dir, 'tmp', 'autopilot-outside-r.jsonl'), NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '1' });
         assert.match(l.command, /^env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude$/);
     }
 });
@@ -83,7 +85,7 @@ test('runner の launch（外に出している口）も個人のトークンを
     });
     launch('s', '/w', { AUTOPILOT_ISSUE: '2', GITHUB_TOKEN: 'personal' }, 'claude');
     assert.deepStrictEqual(launches, [{
-        env: { ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '2' }, command: 'env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude',
+        env: { ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS, ...GATE, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '2' }, command: 'env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude',
     }]);
 });
 
@@ -101,7 +103,7 @@ test('runner の launch: daemon が決めた Bot を worker の env に入れる
         setAutopilotBot(prev);
     }
     assert.deepStrictEqual(launches, [{
-        AUTOPILOT_BOT_LOGIN: 'other-app[bot]', AUTOPILOT_BOT_ID: '4242', AUTOPILOT_TOOLS: TOOLS, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '3',
+        AUTOPILOT_BOT_LOGIN: 'other-app[bot]', AUTOPILOT_BOT_ID: '4242', AUTOPILOT_TOOLS: TOOLS, ...GATE, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '3',
     }]);
 });
 

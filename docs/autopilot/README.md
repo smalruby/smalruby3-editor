@@ -26,6 +26,7 @@ autopilot は、複数の GitHub Issue を Claude が**並行**して
 |---|---|
 | [`scheduling.md`](scheduling.md) | enroll モデル — 開発者個人ごとの daemon と担当者ベースの取り分け ／ 投入順は 優先度 → 続きの作業か → Project Board view の見た目 ／ 並列の計画と優先度 ／ 本文ディレクティブ（行頭のみ反応） ／ 🧭 tracking ラベル（分解済み親のトラッカー化） ／ ⏳ waiting ラベル（先行 Issue 待ちの可視化） ／ 🔬 spike ラベル（要件の相談中の可視化） ／ 🧱 infra ラベル（infra を先に出す・infra-first） ／ 💤 later ラベル（「あとでやる」一覧の分離） ／ 外のものを待つ Issue の確かめ直し（#4287） |
 | [`hitl.md`](hitl.md) | 実装前ディスカッション（discuss フェーズ） ／ HITL（Human In The Loop）— `🙋 HITL` ラベルに一本化（#813） ／ 信用する書き手（コメント・レビュー・目印を読む相手・#2900） ／ 外部の人が書いた Issue を任せるとき（#2901） ／ 人間レビューの流れ（Request changes で指定して 🙋 を外す） ／ worker を止めてセッションで引き取る（`takeover-worker` スキル） |
+| [`outside-text.md`](outside-text.md) | 外の人の文に当たったら、worker に見せずに止めてホストに渡す（関所・始める前と終わりの確かめ・止めたあと） |
 | [`epic.md`](epic.md) | decompose の分割戦略（PR 数最小化） ／ EPIC の扱い ／ 人間の確認は EPIC ごとにまとめる（topic への自動マージ・決定待ち） ／ topic → develop の draft PR（daemon が作る） ／ topic を develop に追従させる（競合したら develop を取り込む） |
 | [`review.md`](review.md) | implement→review の自動ディスパッチ（自己レビュー） ／ レビューは `.claude/rules` 準拠 + Must/Question/FYI 分類（#921） ／ Review 解除後の自動遷移（address-review に一本化・#815） ／ DoD — headless 確認と headful 引き継ぎ（#891 / #821） ／ 引き継ぎのトリガと生成（daemon の tick ステップ・限定ケース） ／ 報告の出口（ホスト Claude → 人間） ／ merge は独立した「前進シグナル」 ／ closed-issue → Project Close 整合（#843 Fix B） ／ PR 側の状態可視化（Issue のみ Project 管理 + PR は投影） |
 | [`worker.md`](worker.md) | worker 設定（フェーズ別 model / effort・追加ディレクトリ）と起動時スナップショット ／ 許可プロンプトで停止しない — `auto` モード + プロンプトを読んで答える ／ Claude runner の堅牢性 ／ worker の端末（herdr / tmux）と、止まった worker の扱い ／ しくみ ／ 送り直しの決まり ／ blocked のとき（止めずに続ける） ／ 設定（settings.json） ／ herdr の入れ方（devcontainer） ／ 調べたこと（herdr 0.9.5） ／ Bot 権限外パス（workflows 等）は push しない（人間へ返す） ／ 手元の lint は変えたファイルだけ（`bin/lint-changed`） |
@@ -207,7 +208,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 |---|---|
 | 並べ方・数字キー・ツールチップ・「時点」の印・データの読み方・色のトークン | [`screens/common.md`](./screens/common.md) |
 | 上の帯（探す欄・Claude 使用量・残API） | [`screens/topbar.md`](./screens/topbar.md) |
-| 作業机（することごとの欄・答えたのに 🙋 が付いたまま・EPIC を AI に任せる流れ） | [`screens/desk.md`](./screens/desk.md) |
+| 作業机（次の 1 件とそのあと・読めないとき・答えたのに 🙋 が付いたまま・EPIC を AI に任せる流れ） | [`screens/desk.md`](./screens/desk.md) |
 | Issues（列・絞り込み・EPIC ごとの進み具合・あとでやる） | [`screens/issues.md`](./screens/issues.md) |
 | 下の帯（動作ログ・稼働バージョンと更新検知） | [`screens/footer.md`](./screens/footer.md) |
 | 操作の反応・トースト・失敗の一覧・「AI に調べてもらう」・後ろで続ける操作 | [`screens/operations.md`](./screens/operations.md) |
@@ -264,11 +265,15 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/http-guard.js` | HTTP の受け付けの守りの判断（Host / Origin の許可・合言葉の時間一定の照合。純粋関数） |
 | `tools/autopilot/src/blocked-panel.js` | モニターの「止まっている worker」の欄 |
 | `tools/autopilot/src/monitor-answers.js` | モニターで答える質問の置き場・`POST /answer`・`POST /questions`（`bin/autopilot-ask` の質問を載せる）・`POST /delegate`（AI に任せる・指示つき）と `GET /delegate/findings` の受け口・Issue への記録と 🙋 の解除・worker への受け渡し |
+| `tools/autopilot/src/monitor-flow.js`・`monitor-flow-view.js` | モニターの「EPIC の流れ」の判断（純粋）と見た目（[`screens/epic-flow.md`](screens/epic-flow.md)） |
+| `tools/autopilot/src/finished.js`・`finished-io.js`・`monitor-finished.js` | マージしたものが本番に出たかの判断（純粋）・GitHub の読み取りと記録・画面の言葉（純粋）（[`screens/epic-flow.md`](screens/epic-flow.md#マージから本番まで)） |
+| `tools/autopilot/src/epic-design-gate.js` | 設計がまだの EPIC（合意の行が無い）を、モニターから始めさせない判断（純粋） |
 | `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`・再起動しても残す・片づける）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
 | `tools/autopilot/src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の判断の純粋関数（ログの行の選び方・ページだけの失敗・合わせ方・依頼文）・#2875 |
 | `tools/autopilot/src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、押したらすぐ反応してトーストで知らせる部品（`runOp`）の判断の純粋関数（鍵・URL・後ろの処理の突き合わせ・「処理中」の札）・#2874 |
 | `tools/autopilot/src/release-check.js` | リリース確認の判断（入る条件・目印・どちらの段か・観点の解析・結果のコメント・sub-issue の計画。純粋） |
 | `tools/autopilot/src/release-check-http.js` | リリース確認の daemon 側（入る意図の適用・`GET /release-check`・`POST /release-check/review`・プレビューと確認ページの URL を覚える・確認ページの答えを結果のコメントにする） |
+| `tools/autopilot/src/epic-verify.js`・`tools/autopilot/bin/epic-verify` | 合意した受け入れ基準を試作で検証する道具と、結果の無い EPIC を分解の前で止める検査（手順は `.claude/skills/epic-design/verify.md`） |
 | `tools/autopilot/src/epic-story.js`・`tools/autopilot/bin/epic-story` | EPIC の本文のストーリーの検査・書き込みと、子からたどれるかの確かめ（[`epic-story.md`](epic-story.md)） |
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |
 | `tools/autopilot/src/release-timing.js`・`tools/autopilot/src/release-timing-io.js`・`tools/autopilot/bin/release-timing.js` | リリース確認の人間の回にかかった時間の記録・めやす・EPIC ごとの表（公開の Issue には書かない） |
@@ -281,7 +286,9 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/monitor.js` | Web モニタ（作業机＋表・自己完結 HTML） |
 | `tools/autopilot/src/icon-data.js` | モニターのアイコン（favicon・見出し）の data URI。`tools/autopilot/assets/make-icon.py` が作る |
 | `tools/autopilot/assets/` | アイコンの元（`autopilot-icon-512.png`）と作り方（`make-icon.py`） |
-| `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / ゴーサイン / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / 返事 / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/monitor-desk.js` | 作業机の「次の 1 件」と「そのあと」の判断の純粋関数（順・数・札・いつ出るか・読めないときの文）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/monitor-desk-view.js` | 作業机の見た目（monitor.js に差しこむ CSS とスクリプトの断片） |
 | `tools/autopilot/src/monitor-split.js` | 作業机と Issues の仕切りの幅（割合のはみ出しの抑え・左端で閉じる判定・キー）と見出しの「時点」の文（純粋）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/monitor-inbox.js` | モニターの判断の純粋関数（意味の色・作業机・人間待ちの札とまとまり・Issues の行・答えの組み立て・数字キー）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/epic-summary.js` | EPIC ごとのまとめ・次の確認の見込み・現在地の材料・モニタの EPIC 欄の HTML（純粋） |

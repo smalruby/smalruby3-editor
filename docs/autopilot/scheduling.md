@@ -133,11 +133,17 @@ daemon が **`⏳ waiting` ラベル**を付ける。GitHub Projects の view �
 EPIC の leaf は **全部 Sprint Backlog に入れておけば**、依存順に自動で 1 つずつ流れる（並列
 衝突はゲーティングが防ぐ）。
 
-🙋 が付いた Issue（ゴーサイン待ちの Sprint Backlog・人間の作業の Backlog）も、先行 Issue が未完了なら
+🙋 が付いた Issue（始めてよいかの返事待ちの Sprint Backlog・人間の作業の Backlog）も、先行 Issue が未完了なら
 `⏳ waiting` を付ける（`selectHitlAfterWaitItems`。🙋 の item は着手の候補に入らないので、別に選んで判定する）。
 モニターでは「人間の番」ではなく「依存待ち」と出し、作業机では「人間の番ではない」の欄に
 「⏳ 先に済ませる Issue（#…）を待っている」と出す。先行 Issue が閉じた tick で ⏳ が外れ、「人間の番」に戻る。
 🙋 は外さない（依存が解けても自動では進めない）。本文は `getDirectives` の TTL キャッシュで読む。
+
+**おたがいを待つ輪**（A が B を待ち、B が A を待つ。3 つ以上で回るものも）の中の相手は、待たない（`phases.js` の `splitAfterLoop`。
+`unresolvedAfterFor` の 1 か所で外すので、着手・🙋 の依存待ち・stalled の復帰・タスクの全部に効く）。輪のままだと、どれも永久に始まらない。
+輪の外の相手は、これまでどおり待つ。相手の本文を読んだあとで分かるので、⏳ は遅くとも次の tick で外れる。
+輪に入っているものの本文は、`checkClosedStates` が tick ごとに読み直す（TTL の控えつき）。作業中の Issue の本文を人間が直して
+輪でなくなったら、相手はまた待つ。daemon のログに輪の番号を出す。
 
 上のどちらの対象にも入らない Status へ人間が動かした item（例: セッションで始めるために In Progress にした・
 そのあと Review になった）は、依存を待つ状態ではもう無いので、次の tick で ⏳ を外す（`selectStaleWaitingItems`）。
@@ -186,7 +192,7 @@ daemon が Issue に **`🔬 spike` ラベル**を付ける。GitHub のラベ�
 目的は **Web モニタ上の一覧の分離だけ**で、付いていても autopilot の処理（dispatch・ゲート・
 merge 検知）は**一切変わらない**。label healing は外さない・付け直さない（人間の操作だけで
 付け外しする）。モニタの「💤 あとで」/「↩ 今やる」ボタン（`POST /later`）か、GitHub 上で
-直接付け外しする。
+直接付け外しする。作業机の［いまはやらない］はこのラベルを使わない（[作業机](screens/desk.md#いまはやらない)）。
 
 ## 外のものを待つ Issue の確かめ直し（#4287）
 
@@ -208,7 +214,7 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 
 | 結果 | daemon がすること |
 |---|---|
-| `ready` | Status を **Sprint Backlog**・AI Status を空にする（autopilot が着手する。もとから 🙋 が付いていればゴーサイン待ちになり、コメントに「🙋 を外すと着手する」と書く）。確かめた結果をコメント |
+| `ready` | Status を **Sprint Backlog**・AI Status を空にする（autopilot が着手する。もとから 🙋 が付いていれば始めてよいかの返事待ちになり、コメントに「🙋 を外すと着手する」と書く）。確かめた結果をコメント |
 | `not-yet` | 次の日を決めてコメント（間隔は 3 → 6 → 12 → 24 → 30 日、以後 30 日） |
 | `unknown`・回数の上限（8 回）・worker が 3 回続けて失敗 | 🙋 を付け、確かめた結果をコメント。**Icebox なら Backlog へ移す**（Icebox の 🙋 はモニターの人間待ちに出ないため。Backlog + 🙋 は「人間の作業」の行に出る）。Backlog はそのまま |
 

@@ -31,6 +31,8 @@ const SEO = require('./seo-monthly');
 const R = require('./recheck');
 const TI = require('./task-issues');
 
+const { outsideSummary } = require('./outside-text');
+
 const execFileP = promisify(execFile);
 
 /** タスクを同時にいくつ走らせるか（Issue の worker とは別に数える） */
@@ -242,7 +244,7 @@ async function runDetachedWorker(p, deps) {
         // blocked で人間を待つ口（モニターの「止まっている worker」・#2387）
         blocked: p.state && p.state.blockedHub ? p.state.blockedHub.channel(0, phase, `autopilot-${key}`) : undefined,
     });
-    if (!res.ok) return { ok: false, reason: res.reason, cwd };
+    if (!res.ok) return { ok: false, reason: res.outside ? `${res.reason}（${outsideSummary(res.outside)}）。ホストで続ける` : res.reason, cwd };
     const parsed = (deps.readResultFile || readResultFile)(resultFile);
     if (!parsed.ok) return { ok: false, reason: parsed.errors.join('; '), cwd };
     return { ok: true, result: parsed.result, cwd };
@@ -736,11 +738,11 @@ async function runRecheck(cfg, state, log, deps = {}) {
         // 目印の日はいつも本文の日より後なので、本文の日が来ていなければコメントを読まない（API を節約）。
         // そのときの予定は本文の日のまま（目印はまだ無い）
         if (!R.isRecheckDue(directive.at, nowMs)) {
-            waiting.push({ issue: f.number, title: f.title, status: item.status, what: directive.what, schedule: R.recheckSchedule(directive, null) });
+            waiting.push({ issue: f.number, title: item.title || f.title, status: item.status, what: directive.what, schedule: R.recheckSchedule(directive, null) });
             continue;
         }
         const comments = await io.listIssueComments(cfg.repo, f.number, readTok);
-        const c = { issue: f.number, status: item.status, hitlLabel: Boolean(item.hitlLabel), itemId: item.itemId, title: f.title, directive,
+        const c = { issue: f.number, status: item.status, hitlLabel: Boolean(item.hitlLabel), itemId: item.itemId, title: item.title || f.title, directive,
             schedule: R.recheckSchedule(directive, R.latestRecheckRecord(comments)) };
         candidates.push(c);
         waiting.push({ issue: c.issue, title: c.title, status: c.status, what: directive.what, schedule: c.schedule });

@@ -9,12 +9,13 @@ import styles from './classroom-teacher-kick-toast.css';
  * @param {object} props - component props
  * @param {object} props.request - pending kick request (GET /kick-requests/pending)
  * @param {boolean} props.busy - an action on this request is in flight
+ * @param {boolean} props.openDisabled - the assignment cannot be opened now
  * @param {Function} props.onApprove - called with the request
  * @param {Function} props.onReject - called with the request
  * @param {Function} props.onOpenAssignment - called with the request
  * @returns {React.ReactElement} the row
  */
-const KickRequestRow = ({ request, busy, onApprove, onReject, onOpenAssignment }) => {
+const KickRequestRow = ({ request, busy, openDisabled, onApprove, onReject, onOpenAssignment }) => {
     const handleApprove = useCallback(() => onApprove(request), [onApprove, request]);
     const handleReject = useCallback(() => onReject(request), [onReject, request]);
     const handleOpen = useCallback(() => onOpenAssignment(request), [onOpenAssignment, request]);
@@ -65,7 +66,12 @@ const KickRequestRow = ({ request, busy, onApprove, onReject, onOpenAssignment }
                         id="gui.classroomTeacherKick.reject"
                     />
                 </button>
-                <button className={styles.link} data-testid="classroom-teacher-kick-toast-open" onClick={handleOpen}>
+                <button
+                    className={styles.link}
+                    data-testid="classroom-teacher-kick-toast-open"
+                    disabled={openDisabled}
+                    onClick={handleOpen}
+                >
                     <FormattedMessage
                         defaultMessage="Open assignment"
                         description="Teacher kick-request toast: open the assignment in class management (#1200)"
@@ -78,6 +84,7 @@ const KickRequestRow = ({ request, busy, onApprove, onReject, onOpenAssignment }
 };
 
 KickRequestRow.propTypes = {
+    openDisabled: PropTypes.bool,
     busy: PropTypes.bool,
     onApprove: PropTypes.func.isRequired,
     onOpenAssignment: PropTypes.func.isRequired,
@@ -101,6 +108,7 @@ KickRequestRow.propTypes = {
  * @param {boolean} props.expanded - show every request instead of the first
  * @param {Array<string>} props.busyIds - request ids with an action in flight
  * @param {?string} props.error - last action error, if any
+ * @param {boolean} [props.openDisabled] - class management cannot move to another screen now (#5912)
  * @param {Function} props.onApprove - approve a request
  * @param {Function} props.onReject - reject a request
  * @param {Function} props.onOpenAssignment - open the request's assignment
@@ -109,6 +117,7 @@ KickRequestRow.propTypes = {
  * @returns {React.ReactElement} the toast
  */
 const ClassroomTeacherKickToast = ({
+    openDisabled = false,
     requests,
     expanded,
     busyIds,
@@ -139,6 +148,7 @@ const ClassroomTeacherKickToast = ({
                         key={request.requestId}
                         request={request}
                         onApprove={onApprove}
+                        openDisabled={openDisabled}
                         onOpenAssignment={onOpenAssignment}
                         onReject={onReject}
                     />
@@ -185,6 +195,7 @@ ClassroomTeacherKickToast.propTypes = {
     onOpenAssignment: PropTypes.func.isRequired,
     onReject: PropTypes.func.isRequired,
     onShowAll: PropTypes.func.isRequired,
+    openDisabled: PropTypes.bool,
     requests: PropTypes.arrayOf(PropTypes.object).isRequired,
 };
 

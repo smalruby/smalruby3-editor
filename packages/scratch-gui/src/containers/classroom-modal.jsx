@@ -74,6 +74,7 @@ import {
     setSubmittedWorkMark,
     clearClassroomSession,
     setSubmissionStatus,
+    setPlayShareEnabled,
     setRubyteeEnabled,
     clearStudentSubmitRequest,
     setStudentJoinCodeDraft,
@@ -832,6 +833,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         // the class stream (#3810) keeps 「前回のつづき」 although the move sets joinedAt to now.
                         startedBefore: data.startedBefore === true || (!!to.status && to.status !== 'todo'),
                         rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
+                        playShareEnabled: data.playShare?.enabled === true,
+                        moved: true,
                     }),
                 );
                 dispatch(setStudentGenai(data.genai));
@@ -1145,6 +1148,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         // back with the join code after losing the session sees 「前回のつづき」.
                         startedBefore: data.startedBefore === true,
                         rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
+                        playShareEnabled: data.playShare?.enabled === true,
                     }),
                 );
                 // Joined again (#3863): the 「session expired」 notice is answered, so it goes away
@@ -1515,6 +1519,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             dispatch(setStudentGenai(result.genai));
             // The teacher may turn Rubytee on or off after the student joined (#1278).
             dispatch(setRubyteeEnabled(!!(result.rubytee && result.rubytee.enabled === true)));
+            dispatch(setPlayShareEnabled(result.playShare?.enabled));
             // Also clears a stale status when the server has none (#1795).
             const submission = submissionFromVerify(result);
             if (submission) {

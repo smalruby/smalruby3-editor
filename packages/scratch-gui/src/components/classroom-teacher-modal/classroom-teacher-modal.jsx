@@ -4,11 +4,12 @@
  * Separate from the student ClassroomModal. Renders a fullscreen overlay
  * with a sidebar (class list) and a main area that shows phase content.
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
-import { formatClassLabel } from '../../lib/classroom-class-label.js';
+import { NO_CLASS_WORK } from '../../containers/use-class-work.js';
 import { createEscapeLayers } from '../../lib/classroom-escape-layers.js';
 import {
     describeFocus,
@@ -17,11 +18,15 @@ import {
     leaveFocus,
     rememberFocus,
 } from '../../lib/classroom-teacher-escape.js';
+import useMediaQuery from '../../lib/use-media-query.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
+import classroomStyles from '../classroom-modal/classroom-modal.css';
 import TeacherAssignmentBoard from '../classroom-modal/teacher-assignment-board.jsx';
 import TeacherBreadcrumbs, {
+    AfterTabsSlotContext,
     BreadcrumbSlotContext,
     breadcrumbMessages,
+    classCrumb,
 } from '../classroom-modal/teacher-breadcrumbs.jsx';
 import TeacherClassDetail from '../classroom-modal/teacher-class-detail.jsx';
 import TeacherClassList from '../classroom-modal/teacher-class-list.jsx';
@@ -58,6 +63,39 @@ const messagesBreadcrumbs = defineMessages({
 
 const messages = { title: breadcrumbMessages.top };
 
+// Below this width the class tabs do not fit in the header: they are a row above the screen (#5832).
+const NARROW_TABS_QUERY = '(max-width: 1023px)';
+
+// Buttons that move to another screen and are gone there (the focus goes to main).
+const MOVE_TEST_IDS = [
+    'classroom-breadcrumb-assignment-detail',
+    'classroom-board-class-settings',
+    'classroom-close-row-discard',
+];
+
+const PHASES_OUTSIDE_CLASS = [
+    'teacher-login',
+    'teacher-class-list',
+    'teacher-notifications',
+    'teacher-google-courses',
+    'teacher-standard-assign',
+];
+
+/**
+ * Which kind of screen of a class is shown (the ones with the class tabs).
+ * @param {object} state - the container's state
+ * @param {?object} state.evaluation - the grading screen's state
+ * @param {string} state.phase - the screen
+ * @param {?object} state.selectedClassroom - the open assignment
+ * @returns {?string} 'grading' | 'assignment' | 'board', or null outside a class
+ */
+const classScreenOf = ({ evaluation, phase, selectedClassroom }) => {
+    if (PHASES_OUTSIDE_CLASS.includes(phase)) return null;
+    if (phase === 'teacher-evaluation' && evaluation) return 'grading';
+    if (phase === 'teacher-post-assignment') return 'assignment';
+    return phase === 'teacher-class-detail' && selectedClassroom ? 'assignment' : 'board';
+};
+
 /**
  * 共有ステップ (#1106 バナー CTA) を載せるボードのグループを選ぶ。
  * 優先順: この課題の所属グループ → 現在選択中 → 先頭のアクティブグループ。
@@ -73,6 +111,7 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     null;
 
 const ClassroomTeacherModal = ({
+    band = null,
     boardRowMemory,
     boardTabMemoryRef,
     containerProps,
@@ -163,7 +202,6 @@ const ClassroomTeacherModal = ({
         assignmentLessonDraft,
         assignmentSavedLesson,
         assignmentStandard,
-        assignmentHasUnsavedChanges,
         onAssignmentAddPage,
         onAssignmentRemovePage,
         onAssignmentMovePage,
@@ -208,6 +246,7 @@ const ClassroomTeacherModal = ({
         onCreateGroup,
         onReloadGroups,
         onUpdateGroup,
+        classWork = NO_CLASS_WORK,
         evaluation,
         shared,
         notificationsCenter,
@@ -222,7 +261,27 @@ const ClassroomTeacherModal = ({
         openWorkConfirm,
         onConfirmOpenWork,
         onCancelOpenWork,
+        leaveQuestionId = null,
+        onRequestLeave,
+        onCancelLeave,
+        onConfirmLeave,
     } = containerProps;
+
+    // Every way out of a screen that may hold changes not saved goes through the
+    // container's `guardLeave` (#5831): it asks when something would be lost, or goes at
+    // once. The screens only say where the button goes. (The grading screen's own ways
+    // out call `evaluation.handleRequestLeave`, which `guardLeave` uses there too.)
+    const requestLeave = useCallback(
+        (action) => (onRequestLeave ? onRequestLeave(action) : action()),
+        [onRequestLeave],
+    );
+    const handleLeaveToClass = useCallback(() => requestLeave(onBackToDashboard), [requestLeave, onBackToDashboard]);
+    const handleLeaveToClassList = useCallback(() => requestLeave(onShowClassList), [requestLeave, onShowClassList]);
+    // Coming back from this screen reads the assignment again, so it is a way out too.
+    const handleLeaveToPostAssignment = useCallback(
+        () => requestLeave(onShowPostAssignment),
+        [requestLeave, onShowPostAssignment],
+    );
 
     // 共有推奨バナー (#1106) の CTA: 共有ステップはボード内サブビュー
     // (= selectedGroup が必須) なので、必ずグループを選んでから開く。
@@ -233,9 +292,11 @@ const ClassroomTeacherModal = ({
         if (!selectedClassroom || !shared) return;
         const group = pickShareSuggestionGroup(selectedClassroom, selectedGroup, groups);
         if (!group) return; // クラスが無い = 共有ステップを出す場所が無い
-        onSelectGroup(group);
-        shared.handleOpenShareFor(selectedClassroom);
-    }, [selectedClassroom, selectedGroup, groups, shared, onSelectGroup]);
+        requestLeave(() => {
+            onSelectGroup(group);
+            shared.handleOpenShareFor(selectedClassroom);
+        });
+    }, [selectedClassroom, selectedGroup, groups, shared, onSelectGroup, requestLeave]);
 
     // ［自分でクラスを作成する］ of the import screen: the class list opens with the create dialog.
     const [openCreateForm, setOpenCreateForm] = useState(false);
@@ -269,9 +330,16 @@ const ClassroomTeacherModal = ({
         );
         onBackToDashboard();
     }, [selectedGroupId, selectedClassroomId, onBackToDashboard]);
+    const handleLeaveDetail = useCallback(() => requestLeave(handleCloseDetail), [requestLeave, handleCloseDetail]);
     const handleBoardOpenRowUsed = useCallback(() => setBoardTab((prev) => ({ ...prev, openId: null })), []);
+    const selectedGroupIdRef = useRef(selectedGroupId);
+    selectedGroupIdRef.current = selectedGroupId;
     const handleBoardTabChange = useCallback(
-        (tab) => setBoardTab({ groupId: selectedGroupId, tab, openId: null }),
+        (tab) => {
+            // An answer that comes after the teacher moved to another class does not change its tab (#5912).
+            if (selectedGroupId !== selectedGroupIdRef.current) return;
+            setBoardTab({ groupId: selectedGroupId, tab, openId: null });
+        },
         [selectedGroupId],
     );
     // Leaving the class (the class list clears selectedGroup) forgets the tab.
@@ -289,9 +357,9 @@ const ClassroomTeacherModal = ({
 
     // パンくずでボードへ戻る crumb はクラス名（ボードは［ストリーム］［授業］のタブを持つ
     // クラスの画面）。クラスに属さない古い課題だけ従来の「課題一覧」。
-    const classCrumbLabel = selectedGroup
-        ? formatClassLabel(selectedGroup, intl)
-        : intl.formatMessage(messagesBreadcrumbs.assignments);
+    const classPlace = selectedGroup
+        ? classCrumb(selectedGroup, intl)
+        : { label: intl.formatMessage(messagesBreadcrumbs.assignments) };
     // The assignment's own name in the header path (#1956 Q12:「課題詳細」→ 課題名).
     const assignmentCrumbLabel = selectedClassroom
         ? selectedClassroom.assignmentName || selectedClassroom.className || ''
@@ -299,7 +367,7 @@ const ClassroomTeacherModal = ({
     // The header path starts at 「クラス管理」, which always goes back to the class cards.
     const topCrumb = {
         label: intl.formatMessage(messages.title),
-        onClick: onShowClassList,
+        onClick: handleLeaveToClassList,
         testId: 'classroom-breadcrumb-class-list',
     };
 
@@ -349,10 +417,75 @@ const ClassroomTeacherModal = ({
         onShowClassList();
     }, [evaluation, onShowClassList]);
 
+    // The class tabs (#5832): drawn once, here, on every screen of a class.
+    // `boardPlace`: the screen open over the board's tab, told by the board.
+    const boardNavRef = useRef(null);
+    const [boardPlace, setBoardPlace] = useState({ place: null });
+    const classScreen = classScreenOf({ evaluation, phase, selectedClassroom });
+    const tabsGroup = classScreen === 'grading' ? evalGroup : classScreen ? selectedGroup : null;
+    let tabsPlace = { selected: 'classwork', atTop: false };
+    if (classScreen === 'grading') {
+        tabsPlace = { selected: 'grading', atTop: evaluation.view !== 'assignment' && evaluation.view !== 'overall' };
+    } else if (classScreen === 'board' && boardPlace.place === 'settings') {
+        tabsPlace = { selected: null, atTop: false };
+    } else if (classScreen === 'board' && !boardPlace.place) {
+        tabsPlace = { selected: boardTab.groupId === selectedGroupId ? boardTab.tab : 'stream', atTop: true };
+    }
+    const handleSelectClassTab = useCallback(
+        (tab) => {
+            if (classScreen === 'grading') {
+                handleEvaluationTab(tab);
+            } else if (classScreen === 'board') {
+                if (boardNavRef.current) boardNavRef.current.selectTab(tab);
+            } else {
+                // An assignment:［授業］goes back to the list with its row open (as ✕ does, #2089).
+                requestLeave(() => {
+                    if (tab !== 'grading') {
+                        const openId = tab === 'classwork' ? selectedClassroomId : null;
+                        setBoardTab({ groupId: selectedGroupId, tab, openId });
+                    }
+                    onBackToDashboard();
+                    if (tab === 'grading') handleShowGradingFromClass(selectedGroup);
+                });
+            }
+        },
+        [
+            classScreen,
+            handleEvaluationTab,
+            requestLeave,
+            selectedClassroomId,
+            selectedGroup,
+            selectedGroupId,
+            onBackToDashboard,
+            handleShowGradingFromClass,
+        ],
+    );
+    const handleOpenClassSettings = useCallback(() => {
+        if (boardNavRef.current) boardNavRef.current.openSettings();
+    }, []);
+    const isNarrow = useMediaQuery(NARROW_TABS_QUERY);
+    const [afterTabsSlot, setAfterTabsSlot] = useState(null);
+    const classTabs = tabsGroup ? (
+        <TeacherClassTabs
+            {...tabsPlace}
+            afterTabsRef={setAfterTabsSlot}
+            disabled={!!classWork.running}
+            inHeader={!isNarrow}
+            showGrading={!!evaluation}
+            showNow={!!onLoadGroupPresence}
+            onOpenSettings={
+                classScreen === 'board' && !boardPlace.place && onUpdateGroup ? handleOpenClassSettings : null
+            }
+            onSelect={handleSelectClassTab}
+        />
+    ) : null;
+    // Narrow windows: each screen has one place for the row, above what it shows.
+    const rowTabs = isNarrow ? classTabs : null;
+
     // The header's slot that the screens' paths are carried to (portal target).
     const [crumbSlot, setCrumbSlot] = useState(null);
 
-    // After a link in the header path or the［採点］tab moves to another screen, the
+    // After a link in the header path,［破棄］, a class tab or［⚙ クラスの設定］moves to another screen, the
     // pressed button is gone: put the focus on the new screen (main) instead of the
     // page (#1958 FYI1). When the button is still there (e.g. the grading screen asks
     // first), the focus stays where that screen put it.
@@ -361,8 +494,9 @@ const ClassroomTeacherModal = ({
         const button = event.target && event.target.closest ? event.target.closest('button') : null;
         if (!button) return;
         const isPathLink = !!button.closest('[data-testid="classroom-breadcrumbs"]');
-        const isGradingTab = button.getAttribute('data-tab') === 'grading';
-        if (!isPathLink && !isGradingTab) return;
+        const isClassTab = !!button.closest('[data-testid="classroom-class-tabs"]');
+        const isMove = MOVE_TEST_IDS.includes(button.getAttribute('data-testid'));
+        if (!isPathLink && !isClassTab && !isMove) return;
         setTimeout(() => {
             if (button.isConnected && document.activeElement !== document.body) return;
             if (mainRef.current) mainRef.current.focus({ preventScroll: true });
@@ -526,15 +660,7 @@ const ClassroomTeacherModal = ({
                         scoringChecked={evaluation.scoringChecked}
                         scoringSavingId={evaluation.scoringSavingId}
                         seats={evaluation.seats}
-                        tabs={
-                            evaluation.evalGroup ? (
-                                <TeacherClassTabs
-                                    selected="grading"
-                                    showNow={!!onLoadGroupPresence}
-                                    onSelect={handleEvaluationTab}
-                                />
-                            ) : null
-                        }
+                        tabs={rowTabs}
                         unconfirmedByEdit={evaluation.unconfirmedByEdit}
                         unsavedWork={evaluation.unsavedWork}
                         view={evaluation.view}
@@ -569,13 +695,14 @@ const ClassroomTeacherModal = ({
 
         if (phase === 'teacher-class-detail' && selectedClassroom) {
             return (
-                <div className={styles.mainFill}>
+                <div className={classNames(styles.mainFill, rowTabs && styles.mainFillUnderTabs)}>
+                    {rowTabs && <div className={styles.rowTabs}>{rowTabs}</div>}
                     <TeacherBreadcrumbs
                         items={[
                             topCrumb,
                             {
-                                label: classCrumbLabel,
-                                onClick: onBackToDashboard,
+                                ...classPlace,
+                                onClick: handleLeaveToClass,
                                 testId: 'classroom-breadcrumb-assignments',
                             },
                             { label: assignmentCrumbLabel, testId: 'classroom-breadcrumb-assignment-name' },
@@ -623,7 +750,11 @@ const ClassroomTeacherModal = ({
                         errorTitle={errorTitle}
                         googleCourseAccess={googleCourseAccess}
                         group={selectedGroup}
-                        hasUnsavedChanges={Boolean(assignmentHasUnsavedChanges)}
+                        discardQuestion={
+                            leaveQuestionId === null
+                                ? null
+                                : { id: leaveQuestionId, onCancel: onCancelLeave, onDiscard: onConfirmLeave }
+                        }
                         isLoading={isLoading}
                         isVerifyingGoogleCourseAccess={isVerifyingGoogleCourseAccess}
                         today={today}
@@ -646,7 +777,7 @@ const ClassroomTeacherModal = ({
                         replacedSubmissionIds={replacedSubmissionIds}
                         onChangeMemberResubmit={onChangeMemberResubmit}
                         onBackToBoard={onBackToDashboard}
-                        onClose={handleCloseDetail}
+                        onClose={handleLeaveDetail}
                         onProjectEntryUsed={onProjectEntryUsed}
                         onDetailTabChange={onDetailTabChange}
                         onDownloadAll={onDownloadAll}
@@ -658,7 +789,7 @@ const ClassroomTeacherModal = ({
                         onSelectMember={onSelectMember}
                         shared={shared}
                         onOpenShareSuggestion={handleOpenShareSuggestion}
-                        onShowPostAssignment={authProvider === 'google' ? onShowPostAssignment : null}
+                        onShowPostAssignment={authProvider === 'google' ? handleLeaveToPostAssignment : null}
                         onVerifyGoogleCourseAccess={authProvider === 'google' ? onVerifyGoogleCourseAccess : null}
                         onUpdateAssignmentName={onUpdateAssignmentName}
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
@@ -707,11 +838,12 @@ const ClassroomTeacherModal = ({
         if (phase === 'teacher-post-assignment') {
             return (
                 <div className={styles.mainRelative}>
+                    {rowTabs && <div className={styles.rowTabs}>{rowTabs}</div>}
                     <TeacherBreadcrumbs
                         items={[
                             topCrumb,
                             {
-                                label: classCrumbLabel,
+                                ...classPlace,
                                 onClick: onBackToDashboard,
                                 testId: 'classroom-breadcrumb-assignments',
                             },
@@ -749,6 +881,7 @@ const ClassroomTeacherModal = ({
                         archivedClassrooms={scopedArchivedClassrooms}
                         classrooms={scopedClassrooms}
                         classroomsLoaded={classroomsLoaded !== false}
+                        classWork={classWork}
                         downloadProgress={downloadProgress}
                         error={error}
                         errorTitle={errorTitle}
@@ -756,7 +889,9 @@ const ClassroomTeacherModal = ({
                         initialOpenId={boardTab.groupId === selectedGroup.groupId ? boardTab.openId : null}
                         initialTab={boardTab.groupId === selectedGroup.groupId ? boardTab.tab : 'stream'}
                         isLoading={isLoading}
+                        navRef={boardNavRef}
                         shared={shared}
+                        tabs={rowTabs}
                         onCreateAssignmentInClass={onCreateAssignmentInClass}
                         onDownloadClassAll={onDownloadClassAll}
                         onLoadAssignmentSummary={onLoadAssignmentSummary}
@@ -768,6 +903,7 @@ const ClassroomTeacherModal = ({
                         onShowClassList={onShowClassList}
                         onShowGrading={evaluation ? handleShowGradingFromClass : null}
                         onInitialOpenUsed={handleBoardOpenRowUsed}
+                        onPlaceChange={setBoardPlace}
                         onTabChange={handleBoardTabChange}
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
@@ -832,9 +968,14 @@ const ClassroomTeacherModal = ({
                     {/* 紫のヘッダー（#1956 Q2）:「← エディタに戻る｜クラス管理 › クラス名 › 課題名」。
                     右は通知ベル → アバターメニュー（#1111 レビュー）。共有 Modal のヘッダーは
                     隠し、この画面のヘッダーを置く（upstream の Modal を変えないため）。 */}
-                    <TeacherHeader slotRef={setCrumbSlot} onBackToEditor={handleHide}>
+                    <TeacherHeader
+                        slotRef={setCrumbSlot}
+                        tabs={isNarrow ? null : classTabs}
+                        onBackToEditor={handleHide}
+                    >
                         {phase !== 'teacher-login' && notificationsCenter && (
                             <TeacherNotifications
+                                disabled={!!classWork.running}
                                 isOpen={notificationsCenter.isOpen}
                                 notifications={notificationsCenter.notifications}
                                 unreadCount={notificationsCenter.unreadCount}
@@ -849,6 +990,10 @@ const ClassroomTeacherModal = ({
                             <TeacherAvatarMenu email={teacherEmail} onLogout={onTeacherLogout} />
                         )}
                     </TeacherHeader>
+                    {/* 知らせの帯の場所（#5833）。空なら高さ 0。帯が出ると、本文がその分だけ下がる。 */}
+                    <div className={styles.band} data-testid="classroom-teacher-band">
+                        {band}
+                    </div>
                     {logoutConfirm && <TeacherLogoutConfirm onCancel={onCancelLogout} onConfirm={onConfirmLogout} />}
                     {openWorkConfirm && !logoutConfirm && (
                         <TeacherOpenWorkConfirm
@@ -858,9 +1003,15 @@ const ClassroomTeacherModal = ({
                         />
                     )}
                     <BreadcrumbSlotContext.Provider value={crumbSlot}>
-                        <main className={styles.main} ref={mainRef} tabIndex={-1}>
-                            {renderMain()}
-                        </main>
+                        <AfterTabsSlotContext.Provider value={afterTabsSlot}>
+                            <main
+                                className={classNames(styles.main, classroomStyles.teacherContent)}
+                                ref={mainRef}
+                                tabIndex={-1}
+                            >
+                                {renderMain()}
+                            </main>
+                        </AfterTabsSlotContext.Provider>
                     </BreadcrumbSlotContext.Provider>
                 </div>
             </EscapeLayersContext.Provider>
@@ -869,6 +1020,8 @@ const ClassroomTeacherModal = ({
 };
 
 ClassroomTeacherModal.propTypes = {
+    // What is shown between the header and the screen (#5833): the alerts, the notices to every teacher.
+    band: PropTypes.node,
     // The open row of［授業］and its counts, kept by the container while hidden (#3254).
     boardRowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     // The class's tab (［ストリーム］［授業］) kept by the container while hidden (#3232).
