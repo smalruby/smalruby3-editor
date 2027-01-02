@@ -1838,7 +1838,7 @@ const TeacherEvaluation = ({
     return (
         <TeacherScreen
             breadcrumbs={crumbs}
-            className={`${styles.teacherView} ${styles.evaluationScreen}`}
+            className={classNames(styles.teacherView, styles.evaluationScreen, leaveRequest && styles.evaluationLeaving)}
             error={error}
             errorTitle={errorTitle}
             footer={footer}

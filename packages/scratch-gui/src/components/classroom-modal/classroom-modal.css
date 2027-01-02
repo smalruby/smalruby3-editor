@@ -8661,6 +8661,11 @@ $seat-tile-min: 36px;
         background-color: $color-surface;
     }
 
+    /* 離れる確認のあいだは、開いたままのお知らせのパネル（ヘッダーの --modal-header-layer）より上にする（#5981） */
+    .teacher-view.evaluation-screen.evaluation-leaving > .eval-workspace ~ .button-row {
+        z-index: 5;
+    }
+
     .eval-pane > * {
         flex-shrink: 0;
     }

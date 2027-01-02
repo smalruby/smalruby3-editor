@@ -728,6 +728,24 @@ describe('見出しと説明 (#5981)', () => {
         expect(screen.queryByTestId('classroom-notification-share-steps')).toBeNull();
     });
 
+    test('押したボタンが理由に変わったら、フォーカスは題へ移る（パネルの後ろへ落ちない）', () => {
+        const draw = (state) => (
+            <IntlProvider locale="en">
+                <TeacherNotifications
+                    {...defaultProps()}
+                    isOpen
+                    notifications={[important]}
+                    opened={important}
+                    target={{ kind: 'classroom', state }}
+                />
+            </IntlProvider>
+        );
+        const { rerender } = render(draw('ok'));
+        act(() => goButton().focus());
+        rerender(draw('notFound'));
+        expect(screen.getByRole('heading', { name: '大事な題' })).toHaveFocus();
+    });
+
     test('確かめ中はボタンも理由も出さない。確かめられなければボタンを出す', () => {
         const { unmount } = show({ opened: important, target: { kind: 'classroom', state: 'checking' } });
         expect(screen.queryByTestId('classroom-notification-go')).toBeNull();

@@ -184,11 +184,6 @@
     background-color: #f0f6ff;
 }
 
-.notification-item:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
 .notification-title {
     display: flex;
     align-items: center;
@@ -256,11 +251,6 @@
     text-align: left;
     color: #575e75;
     cursor: pointer;
-}
-
-.notification-page-item:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
 }
 
 .notification-page-item:hover:not(:disabled) {

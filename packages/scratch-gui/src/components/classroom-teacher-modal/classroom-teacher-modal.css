@@ -28,8 +28,12 @@
 }
 
 /* 紫のヘッダー:「← エディタに戻る｜クラス管理 › クラス名 › 課題名」+ ベル・アバター。
-   高さは共有 Modal のヘッダーと同じ（$library-header-height = 3.125rem）。 */
+   高さは共有 Modal のヘッダーと同じ（$library-header-height = 3.125rem）。
+   スマホでは、中のお知らせのパネルもヘッダーの高さに重なる（mobile-gui.css）。画面の中に留めた行（1〜3）より上、
+   ダイアログやメニュー（10 以上）より下にする。下になると、パネルの青いボタンが押せない（#5981）。 */
 .header {
+    --modal-header-layer: 4;
+
     display: flex;
     flex: none;
     align-items: center;

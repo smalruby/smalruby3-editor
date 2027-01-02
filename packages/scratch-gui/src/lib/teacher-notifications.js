@@ -126,6 +126,7 @@ const notificationTarget = ({ link, type }) => {
 
 /**
  * 課題へ移れるか。読んである一覧だけで決める（無い課題の API は 401 を返すことがあり、ログイン切れに見える）。
+ * 課題は一覧にあるのにクラスが無いのは、その課題だけの共同の先生。課題は開ける。
  * @param {string} classroomId - 課題
  * @param {object} lists - 先生の一覧
  * @param {Array<object>} lists.classrooms - 課題
@@ -147,8 +148,7 @@ const classroomTargetState = (
     if (!classroom.groupId) return 'ok';
     if (!groupsKnown) return 'unknown';
     const group = (groups || []).find((g) => g.groupId === classroom.groupId);
-    if (!group) return 'notFound';
-    return group.status === 'archived' ? 'classArchived' : 'ok';
+    return group && group.status === 'archived' ? 'classArchived' : 'ok';
 };
 
 export {

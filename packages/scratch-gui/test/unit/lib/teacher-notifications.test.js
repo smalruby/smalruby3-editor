@@ -200,7 +200,7 @@ describe('classroomTargetState', () => {
         classrooms: [
             { classroomId: 'c1', groupId: 'g1' },
             { classroomId: 'c2', groupId: 'g2' },
-            { classroomId: 'c3', groupId: 'deleted' },
+            { classroomId: 'c3', groupId: 'notMine' },
             { classroomId: 'legacy' },
         ],
         archivedClassrooms: [{ classroomId: 'old', groupId: 'g1' }],
@@ -216,7 +216,8 @@ describe('classroomTargetState', () => {
         ['gone', 'notFound'],
         ['old', 'archived'],
         ['c2', 'classArchived'],
-        ['c3', 'notFound'],
+        // 課題だけの共同の先生: 課題は一覧に出るが、そのクラスは出ない。
+        ['c3', 'ok'],
     ])('%s → %s', (id, state) => {
         expect(classroomTargetState(id, lists())).toBe(state);
     });

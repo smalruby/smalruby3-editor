@@ -71,13 +71,14 @@ const useNotificationTarget = (params) => {
         const live = classroomTargetState(classroomId, { ...classrooms, ...groups });
         if (!fresh && live !== 'unknown') return live;
         const [list, groupList] = await Promise.all([classrooms.readClassroomsQuietly(), groups.readGroups()]);
-        // 読めなかったほうは、前に読めた一覧で決める。
-        return classroomTargetState(classroomId, {
-            ...classrooms,
-            ...groups,
-            ...(list ? { ...list, classroomsListed: true } : {}),
-            ...(groupList ? { groups: groupList, groupsKnown: true } : {}),
-        });
+        // 読めなかったほうは、前に読めた一覧で決める。続けて移るときは、描き直される前に使うので、ここで覚える。
+        const latest = latestRef.current;
+        latestRef.current = {
+            ...latest,
+            classrooms: { ...latest.classrooms, ...(list ? { ...list, classroomsListed: true } : {}) },
+            groups: { ...latest.groups, ...(groupList ? { groups: groupList, groupsKnown: true } : {}) },
+        };
+        return classroomTargetState(classroomId, { ...latestRef.current.classrooms, ...latestRef.current.groups });
     };
 
     /**
@@ -103,10 +104,10 @@ const useNotificationTarget = (params) => {
         const classroom = (classrooms.classrooms || []).find((c) => c.classroomId === classroomId);
         const group =
             classroom && classroom.groupId && (groups.groups || []).find((g) => g.groupId === classroom.groupId);
-        // 先にクラスを選ぶと、パンくずと戻る先がクラスの画面からのときと同じになる。クラスに属さない前の課題は、
-        // ほかのクラスの中に見えないよう、クラスを選んでいない所から開く。
+        // 先にクラスを選ぶと、パンくずと戻る先がクラスの画面からのときと同じになる。クラスに属さない前の課題と、
+        // クラスが一覧に無い課題（その課題だけの共同の先生）は、ほかのクラスの中に見えないよう、クラスを選んでいない所から開く。
         if (group) groups.handleSelectGroup(group);
-        else if (classroom && !classroom.groupId && groups.selectedGroup) groups.handleShowClassList();
+        else if (classroom && groups.selectedGroup) groups.handleShowClassList();
         classrooms.handleSelectClassroom(classroomId);
     };
 

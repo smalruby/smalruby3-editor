@@ -524,6 +524,8 @@
  * modal_header で始まるので、外さないと z-index が付き、その下になった「もどる」や「ヘルプ」が押せなくなる。
  * クラス管理のヘッダーの中のもの（classroom-teacher-modal_header-path など）も、名前の途中が合うので外す。外さないと
  * クラス名・課題名が縮まず、お知らせのベルと名前のボタンが画面の外に出る（#5595）。
+ *
+ * 重なりの順は、ヘッダーの --modal-header-layer で上げられる（中に開くパネルのあるヘッダー用。#5981）。
  */
 :global(
     body.smalruby-mobile-mode
@@ -534,7 +536,7 @@
 ) {
     position: sticky !important;
     top: 0 !important;
-    z-index: 1 !important;
+    z-index: var(--modal-header-layer, 1) !important;
     flex-shrink: 0 !important;
 }
 

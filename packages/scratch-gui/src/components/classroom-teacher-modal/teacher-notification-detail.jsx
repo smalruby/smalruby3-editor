@@ -140,10 +140,17 @@ const TeacherNotificationDetail = ({
     useEffect(() => {
         if (titleRef.current) titleRef.current.focus({ preventScroll: true });
     }, [notificationId]);
+    // 押したボタンが理由に変わると、フォーカスの行き場が無くなる。パネルの後ろへ落とさず、題へ戻す。
+    const isGone = !!target && !!reasonMessages[target.state];
+    useEffect(() => {
+        if (isGone && titleRef.current && document.activeElement === document.body) {
+            titleRef.current.focus({ preventScroll: true });
+        }
+    }, [isGone]);
     // Esc も「← お知らせの一覧」も、押した項目へフォーカスを戻す。
     const handleBack = useEscapeLayer(true, onBack, { opener: findOpener });
     const handleGo = useCallback(() => onGo(notification), [onGo, notification]);
-    const canShare = target && target.kind === 'share' && !reasonMessages[target.state];
+    const canShare = target && target.kind === 'share' && !isGone;
 
     return (
         <div className={styles.detail} data-testid="classroom-notification-detail">

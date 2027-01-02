@@ -240,6 +240,25 @@ describe('既読・閉じたの印', () => {
         expect(cache().marks).toEqual([]);
     });
 
+    test('送れた既読・閉じたは、1 分以内にエディタを開き直しても戻らない', async () => {
+        await refreshTeacherNotifications(TOKEN);
+        markNotificationsAsRead(TOKEN, ['p']);
+        dismissNotification(TOKEN, 'b');
+        await settled();
+        expect(cache().marks).toEqual([]);
+
+        // 開き直し: メモリーの置き場は新しく、端末の控えだけが残っている。
+        let reopened = null;
+        jest.isolateModules(() => {
+            reopened = require('../../../src/lib/teacher-notifications-store.js');
+        });
+        await reopened.refreshTeacherNotifications(TOKEN);
+        expect(mockList).toHaveBeenCalledTimes(1);
+        const { notifications, unreadCount } = reopened.getTeacherNotifications();
+        expect(unreadCount).toBe(0);
+        expect(notifications.find((n) => n.notificationId === 'b').dismissedAt).toBeTruthy();
+    });
+
     test('もう既読のもの・無いものは送らない', async () => {
         mockList.mockResolvedValue(answer([personal('p', { readAt: '2027-01-02T00:00:00.000Z' })], []));
         await refreshTeacherNotifications(TOKEN);

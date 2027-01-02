@@ -102,6 +102,20 @@ describe('課題への青いボタン', () => {
         expect(props.phase).toBe('teacher-class-detail');
     });
 
+    test('課題だけの共同の先生（クラスは一覧に無い）も開ける。ほかのクラスの中には見せない', async () => {
+        const joined = { classroomId: 'c9', groupId: 'others', assignmentName: '共同の課題', status: 'active' };
+        classroomAPI.listClassrooms.mockResolvedValue({ classrooms: [c1, joined] });
+        classroomAPI.getClassroom.mockResolvedValue(joined);
+        const { center, go, result, show } = await render();
+        await act(async () => result.current.handleSelectGroup(g1));
+        const item = toClassroom('c9');
+        await show(item);
+        expect(center().target.state).toBe('ok');
+        await go(item);
+        expect(result.current.selectedClassroom.classroomId).toBe('c9');
+        expect(result.current.selectedGroup).toBeNull();
+    });
+
     test.each([
         ['見つからない課題', 'gone', [c1], [g1], 'notFound'],
         ['アーカイブした課題', 'old', [{ classroomId: 'old', groupId: 'g1', status: 'archived' }], [g1], 'archived'],
@@ -141,6 +155,23 @@ describe('課題への青いボタン', () => {
         expect(props.showError).not.toHaveBeenCalled();
         await go(item);
         expect(classroomAPI.getClassroom).toHaveBeenCalledWith(expect.any(String), 'c1');
+    });
+
+    test.each([
+        ['課題', 'admin_message', (current) => current.selectedClassroom.classroomId],
+        ['共有のすすめ', 'share_suggestion', (current) => current.shared.shareTarget.classroomId],
+    ])('一覧を読めないまま開いても、押したときに読めた一覧で移る（%s）', async (_name, type, opened) => {
+        classroomAPI.listClassrooms.mockRejectedValue(failure(500));
+        classroomAPI.listGroups.mockRejectedValue(failure(500));
+        const { center, go, result, show } = await render('teacher-notifications');
+        const item = toClassroom('c1', type);
+        await show(item);
+        expect(center().target.state).toBe('unknown');
+        classroomAPI.listClassrooms.mockResolvedValue({ classrooms: [c1] });
+        classroomAPI.listGroups.mockResolvedValue({ groups: [g1] });
+        await go(item);
+        expect(result.current.selectedGroup).toEqual(g1);
+        expect(opened(result.current)).toBe('c1');
     });
 
     test('離れる確認は、移る先があるときだけ。答えるまで移らない', async () => {

@@ -46,7 +46,7 @@
   | 投稿が無い | この投稿は見つかりませんでした。削除されたか、公開をやめています。 |
   | 投稿がほかの先生のもの | この投稿は、共有した先生だけがここから開けます。 |
 
-- **書きかけがあるとき**は、青いボタンで「変更を破棄しますか？」（採点の画面では「[離れるときの確認](teacher-grading.md#離れるとき)」）を出し、パネルを閉じる。［キャンセル］のあとベルを押すと、1 回だけ同じ説明から始まる。お知らせを読むだけなら聞かない。「お知らせを開く」は画面が変わるので聞く
+- **書きかけがあるとき**は、青いボタンで「変更を破棄しますか？」を出し、パネルを閉じる。［キャンセル］のあとベルを押すと、1 回だけ同じ説明から始まる。採点の画面では「[離れるときの確認](teacher-grading.md#離れるとき)」を画面の下に出し、パネルは開いたままにする。お知らせを読むだけなら聞かない。「お知らせを開く」は画面が変わるので聞く
 - **いま開いている課題**が行き先なら、聞かずにパネルだけを閉じる（書きかけは残る）
 - クラスでの作業が進んでいるあいだは、読むことはできるが、移る青いボタンは押せない
 - みんなの課題の自分の投稿へは、クラスの一覧を読み終わってから移る（クラスの中の画面のため）。まだ読んでいるときは、[クラス一覧](teacher-class-list.md)で「読み込み中…」を出して待つ。読めなければ、クラス一覧の「クラスを読み込めませんでした。」で止まる。待つあいだに別の画面・別のお知らせを開いたら移らない。「みんなの課題を開くには、先にクラスを作成してください。」は、読み終わって使えるクラスが 1 つも無いときだけ出す
@@ -68,7 +68,7 @@
 | `classroom-notifications-mark-all-read` | button | すべて既読にする（未読 0 で無効） |
 | `classroom-notifications-open-all` | button | お知らせを開く（全件一覧ページへ） |
 | `classroom-notification-item-{notificationId}` | button | パネルの中のお知らせ 1 件（押すと説明） |
-| `classroom-notifications-section-{category}` | section | 見出しのまとまり（`important` / `news` / `personal`） |
+| `classroom-notifications-section-{category}` | h3 | 見出しのまとまり（`important` / `news` / `personal`） |
 | `classroom-notifications-scroll` | div | パネルの一覧のスクロールする所 |
 | `classroom-notifications-loading` / `classroom-notifications-failed` | p | はじめて読んでいるとき / 読めなかったとき |
 | `classroom-notification-detail` | div | 説明（パネルと全件のページ） |
@@ -84,5 +84,5 @@
 | `classroom-notifications-page` | div | 全件一覧ページ（`teacher-notifications` フェーズ） |
 | `classroom-notifications-back` | button | 左下の「戻る」（クラス一覧へ） |
 | `classroom-notification-page-item-{notificationId}` | button | 一覧ページ内のお知らせ 1 件 |
-| `classroom-notifications-page-list` / `classroom-notifications-page-empty` | ul / p | 一覧ページの一覧 / 0 件のとき |
+| `classroom-notifications-page-list` / `classroom-notifications-page-empty` | div / p | 一覧ページの一覧 / 0 件のとき |
 | `classroom-notifications-pager` / `classroom-notifications-prev` / `classroom-notifications-next` | div / button | ページャ（10 件/ページ） |

@@ -73,7 +73,10 @@ const readCache = (teacherId) => {
 
 const writeCache = () => {
     if (!state.teacherId) return;
-    const { teacherId, at, personal, broadcasts } = state;
+    const { teacherId, at } = state;
+    // 送れた印は marks から消える。重ねて控えないと、次に取り直すまで未読に戻って見える。
+    const personal = withMarks(state.personal, false);
+    const broadcasts = withMarks(state.broadcasts, true);
     const marks = state.marks.map(({ id, broadcast, read, dismissed }) => ({ id, broadcast, read, dismissed }));
     try {
         window.localStorage.setItem(
