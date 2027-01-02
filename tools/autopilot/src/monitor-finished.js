@@ -20,11 +20,11 @@ const { matchesQuery } = require('./monitor-inbox');
  * @returns {{state:('waiting'|'done'|'past'|'gone'), now:string}}
  */
 function finishedView(f, today) {
-    if (!f.doneAt) return { state: 'waiting', now: '本番へ出るのを待っています' };
+    if (!f.doneAt) return { state: 'waiting', now: '本番へ出るのを待っています' + (f.unseen ? '（見ないまま出す）' : '') };
     const day = (t) => t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
     const t = new Date(f.doneAt);
     const when = (day(t) === today ? 'きょう' : deskDateLabel(day(t), today)) + ' ' + t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0');
-    const now = f.toProd ? '本番に出ました（' + when + '）' : 'マージしました（' + when + '）。本番へは出ない変更です';
+    const now = (f.toProd ? '本番に出ました（' + when + '）' : 'マージしました（' + when + '）。本番へは出ない変更です') + (f.unseen ? '（見ないまま出した）' : '');
     if (!f.seenOn || f.seenOn >= today) return { state: 'done', now };
     return { state: day(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 7)) >= today ? 'past' : 'gone', now };
 }

@@ -187,6 +187,7 @@ const screenSortIo = require('./screen-sort-io');
 const { planShot, latestSort } = require('./screen-sort');
 const { handleScreenViewHttp } = require('./screen-view-http');
 const screenCheckIo = require('./screen-check-io');
+const { runCiFix } = require('./screen-fix-io');
 const finishedIo = require('./finished-io');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
@@ -2343,6 +2344,7 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     // tick の item スナップショット（itemId / hitlLabel / kind を持つ）を優先し、無ければ board から
     const snapshot = findIn(state.itemsCache && state.itemsCache.items) || cached;
     const prevAi = snapshot ? (snapshot.aiStatus || null) : null;
+    const hadHitl = Boolean(cached && cached.hitl);
     let itemId = item.itemId || (snapshot && snapshot.itemId) || null;
     let aiChanged = false;
     const setAi = async (value) => {
@@ -2420,7 +2422,10 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
                 await io.botToken());
         } catch (e) { log(`#${item.issue}: resolve-conflict comment failed: ${e.message}`); }
         // Status は変えずに人間の番にする（🙋 は daemon の面同期だけが付ける）
-        if (snapshot) await io.syncFaces({ ...snapshot, aiStatus: prevAi, hitlLabel: true });
+        // 解消しているあいだに人間が答えて 🙋 が外れていたら、付け直さない（答えが AI に渡らなくなる・#6120）
+        const now = findIn(state.board && state.board.items);
+        if (hadHitl && now && now.hitl === false) log(`#${item.issue}: 解消のあいだに 🙋 が外れたので、付け直さない`);
+        else if (snapshot) await io.syncFaces({ ...snapshot, aiStatus: prevAi, hitlLabel: true });
         else log(`#${item.issue}: item のスナップショットが無いため 🙋 は次の面同期に任せる`);
     } catch (e) {
         log(`#${item.issue}: resolve-conflict error ${e.message}`);
@@ -4393,6 +4398,7 @@ function startAnswerReads(cfg, state, log) {
  * @returns {object}
  */
 function delegateHttpContext(cfg, state, log) {
+    let gate = null;
     return {
         cfg, state, log, now: cfg.now,
         enrollFollowUps: (result) => applyFollowUpEnroll(result, { answerStore: state.answerStore }, cfg, log),
@@ -4401,7 +4407,44 @@ function delegateHttpContext(cfg, state, log) {
             startAnswerReads(cfg, state, log);
             runTickOnce(cfg, state, log).catch((e) => log(`tick after delegate error: ${e.message}`));
         },
+        fixScreen: (t) => fixScreenPr(t, cfg, state, log),
+        // 小さな PR の直しも、コンフリクトの解消と同じ上限・空きメモリで始める（#5086）。数えるのは、始めるときだけ
+        canFix: () => { gate = gate || conflictCapacity(cfg, state, 'screen'); return gate(); },
     };
+}
+
+/**
+ * 人間の番の小さな PR の CI の失敗・コンフリクトを、行を残したまま直す（#6120）。始めるかは screen-fix-io.js の startFix が決める。
+ * @param {{issue:number, itemId:string, pr:number, kind:('conflict'|'ci')}} t
+ * @returns {Promise<boolean|null>} 直せたか。始められなかった（会話の書き手を確かめられない・ほかの worker が動いている）ときは null
+ */
+async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = {}) {
+    const row = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    if (!row || isHostOnlyItem(row)) return false;
+    if (kind === 'conflict') {
+        const from = cfg.now();
+        await (deps.dispatch || dispatch)({ issue, phase: 'resolve-conflict', itemId, pr }, cfg, state, log);
+        const run = (state.history || []).find((h) => h.issue === issue && h.phase === 'resolve-conflict' && h.startedAt >= from);
+        return run && run.outcome === 'skipped' ? null : Boolean(run && run.outcome === 'done');
+    }
+    // 書き手を確かめているあいだに、同じ worktree で address-review などが始まらないよう、先に作業中にする
+    if (state.running.has(issue)) return null;
+    const held = { phase: 'resolve-conflict', session: `autopilot-resolve-conflict-${issue}`, since: cfg.now() };
+    state.running.set(issue, held);
+    try {
+        const outside = await (deps.checkOutsideText || checkOutsideText)({ ...row, itemId }, pr, cfg, state, log);
+        if (outside !== 'ok') return outside === 'block' ? false : null;
+        return await (deps.runCiFix || runCiFix)({ issue, pr }, cfg, state, log, {
+            ensureWorktree, execFileP, botGitBin: BOT_GIT_BIN, deliverCiFailures: project.deliverCiFailures, runConflictResolver, postIssueComment: project.postIssueComment,
+            readToken: project.readToken, botToken: project.botToken, stopLeftovers: () => stopWorktreeLeftovers({ issues: [issue], runningIssues: [...state.running.keys()] }, log),
+        });
+    } finally {
+        // runCiFix は自分の印に替えて、自分で外す。そのあとに始まったほかの worker の印を外さない
+        if (state.running.get(issue) === held) {
+            forgetConflictStop(state, issue);
+            state.running.delete(issue);
+        }
+    }
 }
 
 /**
@@ -5047,5 +5090,5 @@ module.exports = {
     abortMerge,
     runConflictResolver,
     resolveInline,
-    dispatchResolveConflict,
+    dispatchResolveConflict, fixScreenPr, delegateHttpContext,
 };

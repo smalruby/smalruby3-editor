@@ -2483,7 +2483,8 @@ function mergeCheckOf(w) {
 }
 function noteMergeCheck(issue, r) {
   const it = findItem(issue) || {};
-  mergeChecks[issue] = { head: (it.releaseMerge && it.releaseMerge.head) || null, ok: Boolean(r.ok), pr: r.pr, sha: r.head || '', notes: r.notes || [], reason: r.message || '' };
+  const pr = it.screenSort ? (it.prs || []).find((p) => p.number === it.screenSort.pr) : null; // 小さな PR（#6120）
+  mergeChecks[issue] = { head: (it.releaseMerge || pr || {}).head || null, ok: Boolean(r.ok), pr: r.pr, sha: r.head || '', notes: r.notes || [], reason: r.message || '' };
 }
 async function checkMergeEpic(w, btn, quiet) {
   delete mergeChecks[w.issue];
@@ -2491,7 +2492,7 @@ async function checkMergeEpic(w, btn, quiet) {
   const { result, blocked } = await openMergePr(w.issue, btn);
   noteMergeCheck(w.issue, result);
   if (blocked) toast('ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください', true, { list: false });
-  else if (quiet && !result.ok) toast('EPIC #' + w.issue + ' は、まだ GitHub を開けません: ' + result.message, true, { list: false });
+  else if (quiet && !result.ok) toast((w.small ? '#' : 'EPIC #') + w.issue + ' は、まだ GitHub を開けません: ' + result.message, true, { list: false });
   rerender();
 }
 // 「AI の回からやり直す」（#3944）: daemon がトラッカーに目印を書いて 🙋 を外す（POST /release-check/ai-redo）

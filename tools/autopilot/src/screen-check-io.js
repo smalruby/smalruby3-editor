@@ -20,6 +20,8 @@ const { turnFor, openDraft, draftOf, putDraft } = require('./release-draft-io');
 const d = require('./release-draft');
 const { SHOOT } = require('./screen-sort');
 const c = require('./screen-check');
+const { startFix } = require('./screen-fix-io');
+const { latestSort } = require('./screen-sort');
 
 const MAX_WORDS = 20000;
 const KEEP_TRIES = 3;
@@ -68,6 +70,11 @@ async function movedPoints({ cfg, state }, { pr, sort, from, head }, deps) {
     return touchedPoints(points, await (deps.changeBetween || changeBetween)(cfg.repoRoot, from, head)).ids;
 }
 
+/** 見る点に関わらない版でも、全部［よい］のあとなら AI がその版を 1 回確かめる（D16・D38）。同じ版では、くり返さない */
+function needsLook(state, { pr, sort, head }) {
+    return Boolean(sort.check && sort.check.state === 'ok' && shortVersion(head) && shortVersion(sort.shot) !== shortVersion(head) && mapOf(state, 'screenShoots').get(pr) !== shortVersion(head));
+}
+
 /** 画面を撮る段へ戻す。選んだ答えは、関わる点だけを戻し、言葉と印は残す（D13） */
 async function startShoot(ctx, item, { pr, sort, head, ids }, deps) {
     const release = deps.releaseHumanGate || require('./monitor-answers').releaseHumanGate;
@@ -77,18 +84,21 @@ async function startShoot(ctx, item, { pr, sort, head, ids }, deps) {
     const row = rowOf(ctx.state, item.issue);
     if (row) Object.assign(row, { aiStatus: 'Running DoD', hitl: false });
     const draft = draftOf(ctx.state, item.issue);
-    if (draft) { try { putDraft(ctx, item.issue, d.resetPoints(draft, ids, sort.shot)); } catch (e) { log(ctx, item.issue, `release draft not saved: ${e.message}`); } }
-    log(ctx, item.issue, `PR #${pr} の版が ${shortVersion(head)} に変わり、${ids.join('・')} に関わるので、画面を撮り直す`);
+    if (draft && ids.length) { try { putDraft(ctx, item.issue, d.resetPoints(draft, ids, sort.shot)); } catch (e) { log(ctx, item.issue, `release draft not saved: ${e.message}`); } }
+    log(ctx, item.issue, `PR #${pr} の版が ${shortVersion(head)} に変わり、${ids.length ? `${ids.join('・')} に関わる` : '「認める」の前にもう一度確かめる'}ので、画面を撮り直す`);
     if (ctx.afterRelease) ctx.afterRelease(item.issue);
 }
 
 /**
- * 板を読み直したあとに呼ぶ。人間の番で版が変わっていれば、関わる点があるときだけ撮り直す。版は板に入っている（追加の読み取りは無い）。
- * @param {object} ctx { cfg, state, log, now?, env?, afterRelease? }
+ * 板を読み直したあとに呼ぶ。人間の番で版が変わっていれば、関わる点があるとき（全部［よい］のあとなら、いつも）撮り直す。
+ * コンフリクトしていれば、行を残したまま AI が解消する（D41）。版もコンフリクトも板に入っている（追加の読み取りは無い）。
+ * @param {object} ctx { cfg, state, log, now?, env?, afterRelease?, fixScreen? }
  * @param {object} [deps]
  */
 async function watchScreens(ctx, deps = {}) {
     const { state } = ctx;
+    // 直しの空き待ちの印は、巡回のたびに決め直す（コンフリクトが無くなったあとまで、重い枠を空けさせない）
+    if (state.conflictWait) state.conflictWait.screen = false;
     if (!state.board || state.boardError || state.paused) return;
     const { inFlight } = require('./release-check-http'); // 読み込みが循環するので、ここで読む
     for (const item of state.board.items) {
@@ -99,7 +109,8 @@ async function watchScreens(ctx, deps = {}) {
         if (!pr || !pr.head) continue;
         try {
             const ids = await movedPoints(ctx, { pr: s.pr, sort: s, from: s.shot, head: pr.head }, deps);
-            if (ids.length) await startShoot(ctx, item, { pr: s.pr, sort: s, head: pr.head, ids }, deps);
+            if (ids.length || needsLook(state, { pr: s.pr, sort: s, head: pr.head })) await startShoot(ctx, item, { pr: s.pr, sort: s, head: pr.head, ids }, deps);
+            else if (pr.mergeable === 'CONFLICTING') startFix(ctx, item, { pr: s.pr, kind: 'conflict', head: pr.head });
         } catch (e) { log(ctx, item.issue, `画面の版の見張り: ${e.message || ''}`); }
     }
 }
@@ -179,6 +190,8 @@ async function screenReviewOnce(ctx, body, deps = {}) {
             let moved; let stale;
             try {
                 moved = await movedPoints(ctx, { pr, sort, from: sort.shot, head }, deps);
+                // AI がコンフリクトを解消している途中の版。いま撮る段へ移すと、終わった worker が AI Status を戻してしまう（終わると watchScreens が引き取る）
+                if (moved.length && state.running && state.running.has(issue)) return refuse('version-changed', '送りませんでした。版が変わりました。AI がコンフリクトを解消しているところです。終わるまで待ってください。書いたものは残っています。');
                 stale = await movedPoints(ctx, { pr, sort, from: shortVersion(body.seen.version) || sort.shot, head }, deps);
                 if (moved.length) await startShoot(ctx, item, { pr, sort, head, ids: moved }, deps);
             } catch (e) { return broken(e, '版が変わっていますが、画面を撮り直す段へ進められませんでした。書いたものは残っています。少し待ってから、もう一度押してください。'); }
@@ -253,6 +266,9 @@ async function keepWords(ctx, item, deps = {}) {
         const token = await io.readToken();
         const comments = await io.listIssueComments(cfg.repo, pr, token);
         answered = humanReviewsOf(comments).length > 0;
+        // 見ないままマージされたら、本番待ちの行に印を付ける（D18）。マージしたものだけが「済み」に載るので、ここでは確かめない
+        const unseen = !answered && (latestSort(comments) || {}).kind === 'human';
+        if (unseen) mapOf(state, 'screenUnseen').set(issue, pr); else mapOf(state, 'screenUnseen').delete(issue);
         // 答えの無い PR（画面の確認をしていないもの・EPIC の子）は、ここで終わる
         if (!answered || comments.some((x) => isAutopilotMarkerComment(x) && String(x.body || '').startsWith(LEFT_HEAD))) return null;
         const pull = await io.getPrInfo(cfg.repo, pr, token);
@@ -263,7 +279,7 @@ async function keepWords(ctx, item, deps = {}) {
             const n = made.get(pr) || await io.createIssue(cfg.repo, c.wordsIssue({ issue, pr, title: (row || item).title, text, why: 'AI が直す前に develop へマージされたので、残しました。' }), await io.botToken());
             made.set(pr, n);
             await (deps.enrollFollowUps || ctx.enrollFollowUps)({ issue, phase: 'address-review', followUps: [{ number: n, mode: 'autopilot' }] });
-            await io.postIssueComment(cfg.repo, pr, `${LEFT_HEAD}issue=${n} -->\n📌 直している途中でマージされたので、残った気になる所（${left.map((x) => (x.id === 'C' ? '気づき' : x.id)).join('・')}）を #${n} に移しました。`, await io.botToken());
+            await io.postIssueComment(cfg.repo, pr, `${LEFT_HEAD}issue=${n} -->\n📌 直している途中でマージされたので、残った気になる所（${left.map((x) => ({ C: '気づき', N: 'まだ出さない理由' }[x.id] || x.id)).join('・')}）を #${n} に移しました。`, await io.botToken());
             log(ctx, issue, `PR #${pr} が直しの途中でマージされたので、残った言葉を #${n} にした`);
         }
     } catch (e) {
@@ -332,4 +348,4 @@ async function newIssueOnce(ctx, body, deps = {}) {
     } finally { http.inFlight.delete(issue); }
 }
 
-module.exports = { talksOf, rememberTalk, planFor, refreshTalk, watchScreens, prOf, isSmall, overTurn, screenReviewOnce, keepWords, keepWordsNow, newIssueOnce };
+module.exports = { talksOf, rememberTalk, planFor, refreshTalk, movedPoints, needsLook, startShoot, watchScreens, prOf, isSmall, overTurn, screenReviewOnce, keepWords, keepWordsNow, newIssueOnce };

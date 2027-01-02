@@ -19,7 +19,8 @@ console.log(JSON.stringify(screenTasks(JSON.parse(require("fs").readFileSync(pro
 ```
 
 `{"round":N,"version":"…","items":[{"id":"R1","title":"…","text":"…"},{"id":"C",…}]}` が出る。`version` は人間が見た版、`C` は気づき。
-`items` が空か `null` なら、この手順は終わり（元の手順書に戻る）。
+`notYet`（`{"round":N,"n":1,"reason":"…"}`）が付くのは、人間が全部［よい］と答えたあとで、［まだ出さない］に理由を書いたとき（下の 3b）。
+全体が `null` か、`items` が空で `notYet` も無いなら、この手順は終わり（元の手順書に戻る）。
 
 ## 2. 1 つずつ直し、push する
 
@@ -41,6 +42,21 @@ REPLY="${AUTOPILOT_TOOLS:-tools/autopilot}/bin/release-reply"
 ```
 
 直したが残った所があるときは、`fix` に加えて `--kind left` で書く。
+
+## 3b. ［まだ出さない］の理由に答える（`notYet` があるとき）
+
+理由（`reason`）も**人間の指示**として扱う。
+
+- 直してほしいことが分かるものは、2 と同じに直して push する。出す時期・進め方の相談なら、PR を変えずに、代わりの案を書く。
+- そのあと、何をしたか（直さないなら、代わりの案）を、画面で見える言葉で書く。**必ず 1 つ書く**（書かないと、「認める」の画面に「まだ案がありません」と出て、
+  マージしたときに理由が新しい Issue になる）:
+
+```bash
+"${AUTOPILOT_TOOLS:-tools/autopilot}/bin/release-plan" add <PR> --pr <PR> --round <notYet.round> --n <notYet.n> --text "ボタンの名前を「ためす」に短くした"
+```
+
+- 別の Issue で進めるものは follow-up の Issue を作り、`--issue <番号>` を足す。
+- 理由が 1 つも分からなくても、黙って終えない。分からない所を、案の文に書く。
 
 ## 4. 結果に書くこと
 

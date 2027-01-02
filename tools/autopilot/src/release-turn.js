@@ -23,7 +23,7 @@ function answerTurn(item, o) {
     const gone = !item || item.status === 'Close' || item.status === 'Done';
     const f = gone ? o.finished : null; // 開き直して板に戻ったものは、板の行が正（D25）
     if (f && f.doneAt) return shut('done', '済み', 'done', (f.toProd === false ? 'マージしました。本番へは出ない変更です。' : '本番に出ました。') + 'することはありません。', 'merged');
-    if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。することはありません。', 'merged');
+    if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。' + (f.unseen ? '画面は見ないまま出すものです。' : '') + '授業の時間の外に、本番に出ます。することはありません。', 'merged');
     if (gone) return shut('closed', '終わり', 'idle', 'この Issue は閉じています。答えは送れません。', 'closed');
     // 子が残ったままマージされた EPIC は、板には残る（作業机の［EPIC を閉じる］・#6080 の D25）
     if (item.epicCloseOffer) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。終わっていない子があるかもしれないので、作業机の #' + item.issue + ' の行の［EPIC を閉じる］で閉じてください。', 'merged');
@@ -41,9 +41,9 @@ function answerTurn(item, o) {
         return shut('closed', '終わり', 'idle', 'PR #' + prs[0].number + ' は、マージせずに閉じています。答えは送れません。', 'closed');
     }
     const sort = item.screenSort;
-    if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'human' && sort.shot && !o.running) {
+    if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'human' && sort.shot && (!o.running || o.running === 'resolve-conflict')) {
         // 全部［よい］が届いている（#6119）
-        if (sort.check && sort.check.state === 'ok') return shut('approve', '人間の番', 'human', '全部「よい」と届いています。PR #' + sort.pr + ' で Approve して、マージしてください。' + (sort.check.reply ? 'AI の返事: ' + sort.check.reply : ''), 'already-answered');
+        if (sort.check && sort.check.state === 'ok') return shut('approve', '人間の番', 'human', '全部「よい」と届いています。確認の画面の［GitHub を開く］か［まだ出さない］で進めてください。' + (sort.check.reply ? 'AI の返事: ' + sort.check.reply : ''), 'already-answered');
         return { key: 'screen', label: '人間の番', tone: 'human', note: '', open: true, code: null, at: null };
     }
     // 答えか PR への書きこみを渡したあと（#6119）

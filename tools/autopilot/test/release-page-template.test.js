@@ -1362,3 +1362,13 @@ test('EPIC の画面には、［新しい Issue にする］を出さない', as
     const p = await hosted({ decisions: [], monitor: { ...monitorData().monitor, leftover: '字が小さい' } }, null, { key: 'done', label: '済み', tone: 'done', note: '', open: false });
     assert.equal(p.box('release-page-new-issue'), undefined);
 });
+
+test('小さな PR の「認める」: EPIC と同じ画面で、AI の一言と、PR に残る理由を出す（#6120）', async () => {
+    const approve = { round: 2, pr: 9, version: 'abcdef1', words: WORDS, asks: [], dropped: true, reason: '', reply: '字を 14px にした' };
+    const p = await hosted(smallPr({ approve, leftover: '' }), null, APPROVE);
+    for (const w of WORDS) assert.ok(p.text().includes(w.v), w.k);
+    assert.match(p.box('release-page-approve-reply').textContent, /AI の返事: 字を 14px にした/);
+    assert.match(p.box('release-page-plan-dropped').textContent, /PR に残っています/);
+    p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'PR の CI が落ちています。AI が直して CI が通ると、押せるようになります', words: WORDS, version: 'abcdef1' } });
+    assert.deepEqual([p.box('release-page-github').disabled, p.box('release-page-not-yet').disabled], [true, false]);
+});

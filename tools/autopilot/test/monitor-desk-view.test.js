@@ -80,6 +80,26 @@ test('代わりの案が返った行（#6101）: 主ボタンは確認の画面�
     assert.match(p.html(), /data-testid="inbox-merge-refused"[^]*CI が落ちています/);
 });
 
+test('小さな PR の「認める」（#6120）: 同じボタンで確かめ、押せない理由は行に出る。版が変わると古い理由は消える。EPIC の言葉を使わない', async () => {
+    let res = { ok: false, status: 409, json: { code: 'ci-failed', message: 'PR の CI が落ちています' } };
+    const p = page({ fetch: async () => ({ ok: res.ok, status: res.status, headers: { get: () => null }, json: async () => res.json, text: async () => '' }) });
+    const row = (head) => board([item(7, { status: 'DoD', waitReason: 'dod', prs: [{ number: 9, state: 'OPEN', base: 'develop', head }],
+        screenSort: { pr: 9, kind: 'human', label: '人間が先に見る', reason: '1 行を足す', when: '授業の時間の外に本番に出る', points: [], shot: 'abc1234', check: { state: 'ok', round: 2, again: [], reply: '' } } })]);
+    p.render(row('abc1234'));
+    assert.match(p.html(), /data-testid="desk-tag">認める</);
+    assert.match(p.html(), /data-testid="desk-sort"[^]*授業の時間の外に本番に出る/);
+    await p.mergeCheck(7);
+    p.render(row('abc1234'));
+    assert.match(p.html(), /data-testid="inbox-merge-refused"[^]*CI が落ちています/);
+    p.render(row('bcd2345'));
+    assert.ok(!p.html().includes('inbox-merge-refused'));
+    res = { ok: true, status: 200, json: { ok: true, pr: 9, head: 'bcd2345', notes: [], url: 'https://github.com/o/r/pull/9' } };
+    await p.mergeCheck(7);
+    p.render(row('bcd2345'));
+    assert.match(p.html(), /data-testid="inbox-merge-opened"[^]*確かめた版[^]*は終わる/);
+    assert.ok(!/EPIC #|topic/.test(p.html()));
+});
+
 test('質問は閉じた行で出し、開くと選択肢が出る。頼み・学び・止まっている worker も出る（M11）', () => {
     const p = page();
     const d = board([item(1), item(2), item(4)], { monitorQuestions: [

@@ -375,6 +375,8 @@ async function mergeCheck(ctx, issueRaw, deps) {
     const io = { ...defaultIo(), ...deps };
     const item = boardItem(state, issue);
     if (!item) return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue } };
+    // EPIC を作らない小さな PR は、会話が PR にある（#6120）
+    if (require('./screen-check-io').isSmall(state, issue)) return require('./screen-approve-io').screenMergeCheck(ctx, issue, deps);
     const turnNow = () => require('./release-draft-io').turnFor(state, issue);
     const no = (code, error, message, more) => ({ status: 409, body: { error, code, issue, notNow: true, message: message || error, turn: turnNow(), ...more } }); // 自動でも確かめるので、断りを失敗の一覧にためない
     if (item.aiStatus !== 'Release Check' || !item.hitl) return no('not-release-check', 'not waiting for a release check', turnNow().note);

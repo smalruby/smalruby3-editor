@@ -24,6 +24,7 @@ const { visibleAnswers, leftoverText, MAX_DRAFT_TEXT } = require('./release-draf
 const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
 const { withCheck, beforeOfParts, joinTalk, checkView } = require('./screen-check');
+const { screenApproveOf } = require('./screen-approve');
 const { talksOf, rememberTalk, planFor, overTurn, newIssueOnce } = require('./screen-check-io');
 
 const boardItem = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
@@ -97,10 +98,13 @@ async function screenView(ctx, item, { turn: first, theme }, deps = {}) {
     const after = listShots(root, issue);
     const talk = joinTalk(talkOf(withCheck(comments || [], known), known.round), data.points);
     const d = screenPageData({ sort, item, after, before: listBefore(root, issue), previewUrl: pr.branch ? previewUrlForBranch(pr.branch) : null, points: data.points, talks: talk.points });
+    // 「認める」（#6120）。いつ本番に出るかは、開いたあとの確かめ（merge-check）で入る
+    const at = (pull && pull.headSha) || d.head;
+    const approve = turn.key === 'approve' ? { ...screenApproveOf(comments || [], { round: known.round, pr: sort.pr, head: at }), reason: (draft && draft.notYet) || '', reply: checkView(known, sort).reply } : null;
     const view = releaseViewData({
-        data: { ...data, previewUrl: d.previewUrl }, issue, records: after, hasPicture: () => false, pictures: [], head: (pull && pull.headSha) || d.head, turn, theme, talk,
+        approve, data: { ...data, previewUrl: d.previewUrl }, issue, records: after, hasPicture: () => false, pictures: [], head: at, turn, theme, talk,
         answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [],
-        marks: MARK_RULES, textMax: MAX_DRAFT_TEXT, leftover: over ? leftoverText(draft, { reason: true }) : '',
+        marks: MARK_RULES, textMax: MAX_DRAFT_TEXT, leftover: over || approve ? leftoverText(draft, { reason: Boolean(over) }) : '',
     });
     const src = (kind, s) => '/release-check/shot?' + new URLSearchParams({ issue: String(issue), kind, ...(kind === 'now' ? { round: String(s.round) } : {}), version: s.version, file: s.file });
     // 印を付けられるのは、いまの画面だけ（file を渡す）

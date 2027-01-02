@@ -36,6 +36,9 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |
 | `monitor-desk-sort-light.png` / `monitor-desk-sort-dark.png` / `monitor-desk-sort-phone.png` | 作業机の「PR を見る」の行に、画面の確認の分け・理由・いつ本番に出るかが出たところ（見本のデータ） |
 | `monitor-desk-screen-light.png` / `-dark.png` / `-phone.png` | 作業机の［画面を見る］の行と、「小さなタスクのいま」の撮る順番を待つ行（見本のデータ） |
+| `monitor-desk-approve-light.png` / `-dark.png` / `-phone.png` / `-blocked.png` | 作業机の小さなタスクの「認める」の行と、CI が落ちて押せないとき（見本のデータ） |
+| `monitor-screen-approve-light.png` / `-dark.png` / `-phone.png` | 小さな PR の確認の画面の「認める」（見本のデータ） |
+| `monitor-screen-approve-blocked-light.png` / `-dark.png` / `-phone.png` | 同じ画面で、CI が落ちて［GitHub を開く］を押せないとき（見本のデータ） |
 | `monitor-screen-check-back-light.png` / `-dark.png` / `-phone.png` | 小さな PR の確認の画面で、［気になる］を直したあと。前の画面・直す前・直したあとの 3 つと、たたんだ［よい］の点（見本のデータ） |
 | `monitor-screen-check-light.png` / `-dark.png` / `-phone.png` / `-three.png` | 小さな PR の確認の画面。見る点 1 つと、3 つ（前がある・もともと無い・撮れなかった。見本のデータ） |
 | `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |

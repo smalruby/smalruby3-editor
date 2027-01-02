@@ -1408,7 +1408,7 @@ function renderApprove(app) {
   const c = el('section', 'card approve'); c.dataset.testid = 'release-page-approve';
   const h = el('div', 'head'); h.append(el('span', 'chip ask', '認める'), el('h2', null, '全部よいと答えました。本番に出しますか')); c.append(h);
   const dl = el('dl'); for (const w of (check && check.words) || A.words) dl.append(el('dt', null, w.k), el('dd', null, w.v)); c.append(dl);
-  if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は Issue に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
+  if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は ' + (HOSTED.small ? 'PR' : 'Issue') + ' に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
   if (A.asks.length) {
     const box = el('div', 'talk'); box.dataset.testid = 'release-page-plan'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '［まだ出さない］のやりとり');
     const say = (who, text, cls) => { const l = el('div', 'say'); l.append(el('b', null, who), linked('p', cls, text)); box.append(l); };
@@ -1416,6 +1416,8 @@ function renderApprove(app) {
     c.append(box);
     if (!thinking && A.asks[A.asks.length - 1].plan) c.append(el('p', 'small muted', '案は読むだけです。案のとおりにしてほしいときも、［まだ出さない］の理由に書いてください。'));
   }
+  // 小さな PR に直接書いて戻したときの、AI の一言（#6120・D31）
+  if (A.reply && !A.asks.length) { const p = linked('p', 'small', 'AI の返事: ' + A.reply); p.dataset.testid = 'release-page-approve-reply'; c.append(p); }
   const why = thinking ? '' : !check ? '版と CI を確かめています…' : check.ok ? '' : '［GitHub を開く］は、まだ押せません。' + check.message;
   if (why) { const p = el('p', check ? 'sendmsg' : 'small muted', why); p.dataset.testid = 'release-page-approve-why'; p.setAttribute('role', 'status'); c.append(p); }
   for (const n of (check && check.ok && check.notes) || []) if (!/^release-/.test(n.code)) c.append(el('p', 'small', '⚠️ ' + n.text));
@@ -1426,7 +1428,7 @@ function renderApprove(app) {
   no.disabled = thinking || sending; no.dataset.testid = 'release-page-not-yet'; acts.append(go, no); c.append(acts);
   if (asking && !thinking) {
     const l = el('label', null, 'まだ出さない理由'); l.htmlFor = 'notyet';
-    const t = el('textarea'); t.id = 'notyet'; t.value = A.reason; t.placeholder = '理由（AI が、代わりの案を返します）'; t.disabled = sending;
+    const t = el('textarea'); t.id = 'notyet'; t.value = A.reason; t.placeholder = HOSTED.small ? '理由（AI が読んで、直すか、代わりの案を返します）' : '理由（AI が、代わりの案を返します）'; t.disabled = sending;
     const send = button(sending ? '送っています…' : 'AI に伝える', 'go', null, () => { if (sending || !A.reason.trim()) return; sending = true; notice = ''; tell({ type: 'autopilot:notyet', round: A.round, reason: A.reason, version: A.version }); render(); });
     send.dataset.testid = 'release-page-not-yet-send'; send.disabled = sending || !A.reason.trim();
     t.oninput = () => { A.reason = t.value; send.disabled = sending || !t.value.trim(); tell({ type: 'autopilot:draft', patch: { round: DATA.round, notYet: t.value } }); };
