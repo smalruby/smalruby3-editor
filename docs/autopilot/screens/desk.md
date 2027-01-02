@@ -18,6 +18,8 @@
 | 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 画面の確認の分け | 小さなタスクの「PR を見る」と「認める」の行。分けた先（人間が先に見る / AI が確かめる / 画面の確認なし）・理由・いつ本番に出るか。AI のレビューのあとに付く。EPIC の子と、分けを始める前からある PR には出ない（[決まり](../small-pr-check.md)） | `desk-sort`（`data-sort` は `human`・`ai`・`none`） |
 | 画面を見る | 「人間が先に見る」小さなタスクの画面を、AI が撮り終えたとき。「画面が変わる。前と後を見て答える」と出て、押すと版を確かめてから[確認の画面](release-page.md)を開く。⋯ の PR には、見るまで「まだ画面を見ていません」と添える。直ったあとは「R1 を、もう一度見て答える」、全部［よい］のあとは「PR を見る」になる | `inbox-action` |
+| 前と後を見る | 「AI が確かめる」小さなタスクの画面を、AI が撮り終えたとき。行に「AI が画面を確かめた（前と後あり）」（前が撮れなければ「後だけ」）と付く。押すと[確認の画面](release-page.md)が、答える所なしで開く | `desk-sort-view` |
+| 画面の確認に替える | 「PR を見る」の行のうち、エディタか公開のページを変えたもの。押すと行の中で確かめ、［替える］で［画面を見る］の行になる（画面がまだ無ければ、AI が撮り終えてから戻る）。⋯ にも同じ項目があり、見る画面が無い PR では押せない形で出る。取り消しは無い（[決まり](../small-pr-check.md#人間が画面の確認に替える)） | `desk-sort-switch` → `desk-sort-confirm`（`desk-sort-switch-do` / `desk-sort-switch-cancel`） |
 | 認める（小さなタスク） | 画面に全部［よい］と答えたあと。EPIC と同じ「GitHub で Approve してマージする」と「確認の画面を開く」。コンフリクト・CI の失敗のあいだも残り、理由を添える（[決まり](../small-pr-check.md#認める)）。見本は `../screenshots/monitor-desk-approve-*.png` | `inbox-action`・`inbox-secondary` |
 | AI が画面を撮っています | 「小さなタスクのいま」。撮る順番を待つあいだも出る。2 時間動かなければ、［Issue を見る］の行になる | — |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
@@ -46,6 +48,13 @@
 ![画面を見る の行（ライト）](../screenshots/monitor-desk-screen-light.png)
 ![画面を見る の行（ダーク）](../screenshots/monitor-desk-screen-dark.png)
 ![画面を見る の行（スマホの幅）](../screenshots/monitor-desk-screen-phone.png)
+
+「AI が確かめる」の行と、画面の確認に替える前の確かめ（見本のデータ）:
+
+![AI が確かめた行（ライト）](../screenshots/monitor-desk-checked-light.png)
+![AI が確かめた行（ダーク）](../screenshots/monitor-desk-checked-dark.png)
+![AI が確かめた行（スマホの幅）](../screenshots/monitor-desk-checked-phone.png)
+![画面の確認に替える前の確かめ](../screenshots/monitor-desk-switch-confirm.png)
 ![することが無いとき](../screenshots/monitor-desk-empty.png)
 ![外したものを開いたところ（ライト）](../screenshots/monitor-aside-light.png)
 ![外したものを開いたところ（ダーク）](../screenshots/monitor-aside-dark.png)
