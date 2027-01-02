@@ -70,7 +70,7 @@ const PracticeQuestion = ({
     const pointsOf = ({ points }) => Object.values(points).reduce((sum, point) => sum + point, 0);
     const panelProps = { model, panels: step.panels, values, wrongKeys: NO_KEYS, onGoToField: focusField };
     return (
-        <AnswerPanel label={step.title} testId="lesson-practice-panel">
+        <AnswerPanel isScored label={step.title} testId="lesson-practice-panel">
             <div className={styles.practiceBar}>
                 <div aria-label={practice('questions')} className={styles.practiceQuestions} role="group">
                     {lesson.steps.map((question, i) => (

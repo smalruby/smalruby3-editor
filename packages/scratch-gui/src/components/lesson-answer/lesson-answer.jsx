@@ -335,7 +335,7 @@ const LessonAnswer = ({
     );
     const panelProps = { model, panels: step.panels, values: answer.values, wrongKeys, onGoToField: focusField };
     return (
-        <AnswerPanel label={step.task} testId="lesson-answer-panel">
+        <AnswerPanel isScored={Boolean(step.points)} label={step.task} testId="lesson-answer-panel">
             <ProblemText step={step} />
             {!model && !result && <p className={styles.lead}>{t('preparing')}</p>}
             {model && <AnswerPanels {...panelProps} place={PANEL_PLACES.TOP} />}
