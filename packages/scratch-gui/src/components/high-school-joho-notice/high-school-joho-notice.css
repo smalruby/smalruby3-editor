@@ -1,0 +1,37 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 行の余りの幅。高さを持たず、リンクは上に重ねるので、行の高さも折り返しも変わらない */
+.room {
+    position: relative;
+    flex: 1 1 0;
+    align-self: center;
+    min-width: 0;
+    height: 0;
+}
+
+/* 決まりは docs/design-system/components/links.md */
+.link {
+    position: absolute;
+    top: 0;
+    right: 0;
+    color: $color-action;
+    font-size: 0.8rem;
+    font-weight: $font-weight-bold;
+    line-height: 1.25;
+    text-decoration: underline;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+
+.link-on-tint {
+    color: $color-action-dark;
+}
+
+.link:hover {
+    color: $color-action-dark;
+}
+
+.link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}

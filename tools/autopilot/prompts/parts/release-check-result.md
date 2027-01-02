@@ -52,7 +52,7 @@
    ```
 
    - **`TOPIC_PUSH_FAILED` が出たら**（push が失敗し、リモートにも無い）、sub-issue を作らずに止まる:
-     `{"signal":"error","error":"topic <TOPIC> を develop から作れなかった","recoverable":true}` + `AUTOPILOT_ERROR`。
+     `{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"error","summary":"<ひとこと>","error":"topic <TOPIC> を develop から作れなかった","recoverable":true}` + `AUTOPILOT_ERROR`。
      無いブランチを `autopilot-base:` にした sub-issue を作ると、その子の worktree を作れずに止まるため。
    - 作ったら、5. の結果のコメントに「topic `<TOPIC>` を develop から作った」と書く。topic → develop の draft の PR は、
      直しの子が topic にマージされたときに daemon が作る（`applyEpicTopicPrs`）。このフェーズでは作らない。
@@ -187,7 +187,7 @@
      作った sub-issue の一覧を書く。
 6. 結果:
    - **NG・PR のレビューから sub-issue を作った** → 子を待つ（済んだら daemon が次の round のリリース確認に入れる）:
-     `{"signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...],"followUps":[<相談の子>...], ...}`
+     `{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","summary":"<ひとこと>","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...],"followUps":[<相談の子>...], ...}`
      （相談の子は `createdSubIssues` に入れず、`followUps` の `mode:"ask"` だけに入れる。相談の子だけのときも同じ形で子を待つ）
    - **AI の回で全部 OK**（作るものが無い）→ マージの案内をしない。AI の NG が 0 なので、AI の回はここで終わる
      （`aiReleaseEndRound`）。続けて **1. 観点をまとめる**（次の round。`releaseCheckMode` は `collect`・round N+1）を行い、
@@ -201,7 +201,7 @@
      本文は変えず、確認の結果を PR のコメントに書く。
      draft は外さない・マージしない。トラッカーに「develop へのマージは、モニターの確認の画面の『認める』から GitHub を開き（版と CI は自動で確かめる）、
      人間が GitHub で Approve してマージする。マージされたら autopilot が EPIC を Close にして閉じる」と書いて人間に返す:
-     `{"signal":"done","hitl":true,"nextAiStatus":"Release Check","allOk":true,"pr":<PR>,"headSha":"<SHA>","round":N, ...}`
+     `{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","summary":"<ひとこと>","hitl":true,"nextAiStatus":"Release Check","allOk":true,"pr":<PR>,"headSha":"<SHA>","round":N, ...}`
      （`allOk` / `pr` / `headSha` は 5. の目印と同じ値。daemon がモニターの主ボタンを「GitHub で Approve してマージする」にする。PR が無ければ
      `pr` と `headSha` を省く）
    - **人間の回で［気になる］があったが、作るものが無い**（どれも `keep` か `later` と返事した・#6079）→ 「全部 OK」にしない。5. の目印は `allOk` なしで書き、

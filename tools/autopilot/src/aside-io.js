@@ -10,7 +10,7 @@ const path = require('path');
 const { stateDir } = require('./current-status-job');
 const { learningsResponse, tasksResponse, readBody } = require('./learn-tasks');
 const { humanWaitRows } = require('./phases');
-const { LEARN_KEY, boardNeeds, asideKeys, putAside, pruneAside } = require('./aside');
+const { LEARN_KEY, DESIGN_QUEUE_NEED, boardNeeds, asideKeys, putAside, pruneAside } = require('./aside');
 
 const asidePath = (env) => path.join(stateDir(env), 'aside.json');
 
@@ -84,6 +84,17 @@ function asideOnce({ cfg, state, log, env }, body) {
     return { status: 200, body: { ok: true, key, aside } };
 }
 
+/**
+ * 設計を待つ並びから外す（［あとで］・#6137）。「いまはやらない」と同じ記録を使う。ほかの用（質問など）があれば、見ないまま隠さずに false。
+ * @returns {boolean}
+ */
+function shelveDesign({ cfg, state, log, env }, issue) {
+    const now = current(cfg, state).needs[issue];
+    if (!now || now.length !== 1 || now[0] !== DESIGN_QUEUE_NEED) return false;
+    saveAside(state, putAside(state.aside || {}, issue, now, cfg.now()), log, { env });
+    return true;
+}
+
 /** 板を読み直したあとに呼ぶ。読めなかった・一部しか読めなかったときは、済んだとは言えないので何も消さない（D26） */
 function reconcileAside({ cfg, state, log, env }) {
     if (!state.board || state.boardError || !Object.keys(state.aside || {}).length) return;
@@ -105,4 +116,4 @@ function handleAsideHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { deskMaterial: current, loadAside, asideView, asideOnce, reconcileAside, forgetAside, handleAsideHttp };
+module.exports = { deskMaterial: current, loadAside, asideView, asideOnce, shelveDesign, reconcileAside, forgetAside, handleAsideHttp };

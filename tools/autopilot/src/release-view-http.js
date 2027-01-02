@@ -15,6 +15,7 @@ const path = require('path');
 const project = require('./project');
 const { sanitizeForSurface, HITL_LABEL } = require('./phases');
 const { draftReleasePageData, renderReleasePageHtml } = require('./release-page');
+const { framePageHeaders, frameNotice } = require('./frame-page');
 const { releasePageTemplateDir } = require('./release-check-http');
 const { parseAgreedPictures, releaseViewData } = require('./release-view');
 const { takeFreshTurn } = require('./epic-turn-http');
@@ -25,25 +26,15 @@ const { approveOf } = require('./release-approve');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
 const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
-const { reviewOf, topicPrOf } = require('./release-review-http');
+const { reviewOf } = require('./release-review-http');
+const { topicPrOf } = require('./release-version');
 const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
+const { screenView } = require('./screen-view-http');
+const { isSmall } = require('./screen-check-io');
 const { shotsRoot, listShots, readShot, readAgreed, sweepShots } = require('./release-shots-io');
 
-const PAGE_HEADERS = {
-    'content-type': 'text/html; charset=utf-8',
-    'cache-control': 'no-store',
-    'referrer-policy': 'no-referrer',
-    'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; "
-        + "base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
-};
-const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-/** 出せないときの 1 枚（窓の中に出るので、JSON ではなく文にする） */
-const notice = (status, message) => ({
-    status,
-    html: '<!doctype html><html lang="ja"><meta charset="utf-8"><title>確認の画面</title><style>:root{color-scheme:light dark}'
-        + `body{font:15px/1.7 system-ui,sans-serif;margin:24px}</style><p>${escapeHtml(message)}</p></html>`,
-});
+const PAGE_HEADERS = framePageHeaders({ img: "'self'" });
+const notice = (status, message) => frameNotice('確認の画面', status, message);
 
 /**
  * 確認の画面を 1 回作る。
@@ -64,11 +55,18 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     if (['done', 'waiting'].includes(first.key) || (item && first.key === 'closed')) {
         const f = ((state.finished && state.finished.items) || {})[issue] || {};
         const data = draftReleasePageData({ epic: issue, title: (item && item.title) || f.title || '', repo: cfg.repo, comments: [], prNumber: f.pr || null });
-        return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, marks: MARK_RULES, leftover: leftoverText(draftOf(state, issue), { reason: true }) }));
+        const over = releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, marks: MARK_RULES, leftover: leftoverText(draftOf(state, issue), { reason: true }) });
+        // 小さな PR は、残った書きかけを新しい Issue にできる（#6119・D42）
+        over.monitor.newIssue = isSmall(state, issue);
+        return render(over);
     }
     if (!item) return notice(404, `#${issue} は、モニターの一覧にありません。`);
+    // EPIC を作らない小さな PR は、前の画面とあとの画面を並べる（#6118）
+    const small = await screenView(ctx, item, { turn: first, theme: q.theme }, deps);
+    if (small) return render(small);
+    if (first.key === 'shooting') return notice(409, first.note); // 再起動のあとで、見る点をまだ覚えていない
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };
-    const pr = topicPrOf(item);
+    const pr = (topicPrOf(item) || {}).number || null;
     let comments;
     let meta;
     let head;
@@ -128,7 +126,8 @@ async function releaseViewOnce(ctx, q, deps = {}) {
 function releaseShotOnce(ctx, q) {
     const want = { issue: q.get('issue'), round: q.get('round'), version: q.get('version'), file: q.get('file') };
     const kind = q.get('kind');
-    const r = kind === 'agreed' ? readAgreed(ctx.cfg.repoRoot, want) : kind === 'now' ? readShot(shotsRoot(ctx.cfg.repoRoot, ctx.env), want) : null;
+    const r = kind === 'agreed' ? readAgreed(ctx.cfg.repoRoot, want) : kind === 'now' ? readShot(shotsRoot(ctx.cfg.repoRoot, ctx.env), want)
+        : kind === 'before' ? readShot(shotsRoot(ctx.cfg.repoRoot, ctx.env), { ...want, round: 'before' }) : null;
     return r ? { status: 200, ...r } : { status: 404 };
 }
 

@@ -10,7 +10,7 @@
 const project = require('./project');
 const { sanitizeForSurface, HITL_LABEL } = require('./phases');
 const { releaseCheckView, releaseCheckRounds, parseReleaseResultMarker, releaseResultMarker, pointFiles } = require('./release-check');
-const { shortVersion, sameVersion, touchedPoints } = require('./release-version');
+const { shortVersion, sameVersion, touchedPoints, topicPrOf, boardHead } = require('./release-version');
 const { changeBetween } = require('./release-version-io');
 const { turnFor, draftOf, putDraft } = require('./release-draft-io');
 const { takeFreshTurn } = require('./epic-turn-http');
@@ -93,7 +93,7 @@ async function watchApprovals(ctx, deps = {}) {
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, ...deps };
     for (const item of state.board.items) {
         if (!item || !item.releaseMerge || turnFor(state, item.issue).key !== 'approve') continue;
-        const { head } = (item.prs || []).find((p) => p && p.state === 'OPEN' && p.number === item.releaseMerge.pr) || {};
+        const head = (topicPrOf(item) || {}).number === item.releaseMerge.pr ? boardHead(item) : null;
         if (!shortVersion(head) || sameVersion(head, item.releaseMerge.head)) continue;
         try { await settleApproval(ctx, item.issue, head, await io.listIssueComments(cfg.repo, item.issue, await io.readToken()), deps); } catch (e) {
             log(`#${item.issue}: approval not checked: ${sanitizeForSurface(e.message)}`);

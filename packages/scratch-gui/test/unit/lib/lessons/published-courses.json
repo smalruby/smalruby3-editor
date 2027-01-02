@@ -354,5 +354,49 @@
             "array-index-l3-blank",
             "array-index-l3-edit"
         ]
+    },
+    "nested-loops": {
+        "nested-loops-l1": [
+            "nested-loops-l1-table",
+            "nested-loops-l1-count",
+            "nested-loops-l1-edit"
+        ],
+        "nested-loops-l2": [
+            "nested-loops-l2-table",
+            "nested-loops-l2-blank",
+            "nested-loops-l2-edit"
+        ],
+        "nested-loops-l3": [
+            "nested-loops-l3-table",
+            "nested-loops-l3-count",
+            "nested-loops-l3-edit"
+        ],
+        "nested-loops-l4": [
+            "nested-loops-l4-table",
+            "nested-loops-l4-count",
+            "nested-loops-l4-blank"
+        ],
+        "nested-loops-l5": [
+            "nested-loops-l5-table",
+            "nested-loops-l5-count",
+            "nested-loops-l5-edit"
+        ]
+    },
+    "time-model": {
+        "time-model-l1": [
+            "time-model-l1-table",
+            "time-model-l1-blank",
+            "time-model-l1-edit"
+        ],
+        "time-model-l2": [
+            "time-model-l2-table",
+            "time-model-l2-blank",
+            "time-model-l2-edit"
+        ],
+        "time-model-l3": [
+            "time-model-l3-table",
+            "time-model-l3-count",
+            "time-model-l3-edit"
+        ]
     }
 }

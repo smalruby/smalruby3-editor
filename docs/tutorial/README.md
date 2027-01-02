@@ -54,7 +54,7 @@ URL パラメータ `?tutorial=<urlId>`（例: `?tutorial=getStarted`）で直�
 Smalruby Classroom の各フェーズ（教師ログイン、クラス作成、生徒参加など）でツールチップ風の解説を表示。
 
 画面の真ん中に出すカード + OK で、指す場所のそばに出す吹き出しとは形が違うので、共通の吹き出し部品
-（`components/balloon/`。`docs/lessons/README.md` の「吹き出しの共通の土台」）の `Balloon` は使わない。
+（`components/balloon/`。`docs/lessons/hints.md` の「吹き出しの共通の土台」）の `Balloon` は使わない。
 見た目をそろえるため、`balloon-tokens.css` の白地・角丸・影・文字色と、OK に `BalloonButton`（塗りのボタン）を使う。
 
 ## 主要ファイル

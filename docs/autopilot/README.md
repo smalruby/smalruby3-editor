@@ -29,6 +29,7 @@ autopilot は、複数の GitHub Issue を Claude が**並行**して
 | [`outside-text.md`](outside-text.md) | 外の人の文に当たったら、worker に見せずに止めてホストに渡す（関所・始める前と終わりの確かめ・止めたあと） |
 | [`epic.md`](epic.md) | decompose の分割戦略（PR 数最小化） ／ EPIC の扱い ／ 人間の確認は EPIC ごとにまとめる（topic への自動マージ・決定待ち） ／ topic → develop の draft PR（daemon が作る） ／ topic を develop に追従させる（競合したら develop を取り込む） |
 | [`review.md`](review.md) | implement→review の自動ディスパッチ（自己レビュー） ／ レビューは `.claude/rules` 準拠 + Must/Question/FYI 分類（#921） ／ Review 解除後の自動遷移（address-review に一本化・#815） ／ DoD — headless 確認と headful 引き継ぎ（#891 / #821） ／ 引き継ぎのトリガと生成（daemon の tick ステップ・限定ケース） ／ 報告の出口（ホスト Claude → 人間） ／ merge は独立した「前進シグナル」 ／ closed-issue → Project Close 整合（#843 Fix B） ／ PR 側の状態可視化（Issue のみ Project 管理 + PR は投影） |
+| [`small-pr-check.md`](small-pr-check.md) | 小さな PR の画面の確認の分け（人間が先に見る・AI が確かめる・画面の確認なし）と、Status・🙋・分けた結果を読み書きする所 |
 | [`worker.md`](worker.md) | worker 設定（フェーズ別 model / effort・追加ディレクトリ）と起動時スナップショット ／ 許可プロンプトで停止しない — `auto` モード + プロンプトを読んで答える ／ Claude runner の堅牢性 ／ worker の端末（herdr / tmux）と、止まった worker の扱い ／ しくみ ／ 送り直しの決まり ／ blocked のとき（止めずに続ける） ／ 設定（settings.json） ／ herdr の入れ方（devcontainer） ／ 調べたこと（herdr 0.9.5） ／ Bot 権限外パス（workflows 等）は push しない（人間へ返す） ／ 手元の lint は変えたファイルだけ（`bin/lint-changed`） |
 | [`github-api.md`](github-api.md) | GitHub API レート制限対策 ／ Project の項目を REST＋ETag で読む（#2698） ／ Project の一覧を短い間にくり返し取らない（#2705） ／ 終わった項目を Project でアーカイブする（#2706） ／ API の呼び出しの記録（#2697） ／ tick が遅いとき（調べ方と対処） |
 | [`prompts.md`](prompts.md) | 手順書・決まり・スキルの地図 ／ worker が起動時に読み込むもの ／ トークンの測り方 ／ ブラッシュアップの手順 |
@@ -296,6 +297,10 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/assets/` | アイコンの元（`autopilot-icon-512.png`）と作り方（`make-icon.py`） |
 | `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / 返事 / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/monitor-desk.js` | 作業机の「次の 1 件」と「そのあと」の判断の純粋関数（順・数・札・いつ出るか・読めないときの文）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/screen-sort.js` / `screen-sort-io.js` | 小さな PR の画面の確認の分けの判断 / PR への目印と、板への重ね方 |
+| `tools/autopilot/src/screen-switch-io.js` | 「PR を見る」の行を、人間が画面の確認に替える口（`POST /screen-check/switch`） |
+| `tools/autopilot/src/screen-view.js` / `screen-view-http.js` | 小さな PR の確認の画面に並べる前とあとの画面の判断 / 画面のデータと `POST /screen-check/open` |
+| `tools/autopilot/src/screen-approve.js` / `screen-approve-io.js` / `screen-fix-io.js` | 小さな PR の「認める」と［まだ出さない］の判断（#6120） / 確かめと受け口 / CI の失敗とコンフリクトの直しの始め方 |
 | `tools/autopilot/src/monitor-desk-view.js` | 作業机の見た目（monitor.js に差しこむ CSS とスクリプトの断片） |
 | `tools/autopilot/src/monitor-split.js` | 作業机と Issues の仕切りの幅（割合のはみ出しの抑え・左端で閉じる判定・キー）と見出しの「時点」の文（純粋）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/monitor-inbox.js` | モニターの判断の純粋関数（意味の色・作業机・人間待ちの札とまとまり・Issues の行・答えの組み立て・数字キー）。ページへ `fn.toString()` で埋め込む |
@@ -305,6 +310,12 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/templates/current-status/` | 現在地のテンプレート（`template.html`）と改善メモの置き場（`IMPROVEMENTS.md`） |
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
 | `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
+| `tools/autopilot/src/design.js`・`design-io.js` / `prompts/autopilot-design.md` | モニターから頼む EPIC の設計の段と番・記録・worker（#6126） |
+| `tools/autopilot/src/design-verify.js`・`design-verify-io.js`・`design-check.js` / `prompts/autopilot-design-scenes.md` | 設計の検証の区切り・合意した内容・変わる所の判断（純粋） / ファイルの置き場と流し方 / 案と結果の欄の検査（純粋） / 場面だけを書く別の worker（#6131） |
+| `tools/autopilot/src/design-handoff.js`・`design-handoff-io.js` | 検証に合格した設計を autopilot に渡す判断（純粋。公開しないこと・食い違い・書く本文） / GitHub への書きこみ（#6136） |
+| `tools/autopilot/src/design-host.js`・`design-host-io.js` | 相談のページからホストへの頼みの判断と指示書の文（純粋） / 指示書と結果のファイルの受け渡し（#6139） |
+| `tools/autopilot/src/design-back.js` | 設計を前の答えまで戻す・やめる・閉じられて休む・止まった回数の判断（純粋・#6137） |
+| `tools/autopilot/src/design-answer.js`・`design-page.js`・`frame-page.js` | 相談の答えの判断（純粋）・枠の中のページの HTML（純粋）・枠の守り（#6128） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |

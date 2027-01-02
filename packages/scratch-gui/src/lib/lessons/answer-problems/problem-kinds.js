@@ -4,7 +4,7 @@
 export const PROBLEM_KINDS = Object.freeze({
     // 変数の表を埋める
     TABLE: 'table',
-    // 実行される回数を答える
+    // 実行される回数や、途中の値を答える
     COUNT: 'count',
     // 空欄を選んで埋める
     BLANK: 'blank',

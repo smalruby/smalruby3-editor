@@ -71,7 +71,7 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
 
-生徒の[ふりかえり](screens/student-reflection.md)は `verify-classroom-reflection.mjs` で確かめる（API はスタブ。`PART=flow`・`catchup`・`tabs`・`fits`・`phone` のように分けて流せる）。先生と生徒の本物の通しは、下の「振り返りと返却の通し」。
+生徒の[ふりかえり](screens/student-reflection.md)は `verify-classroom-reflection.mjs` で確かめる（API はスタブ。`PART=flow`・`join`・`catchup`・`tabs`・`fits`・`phone`・`joho`・`joho-opens` のように分けて流せる）。先生と生徒の本物の通しは、下の「振り返りと返却の通し」。
 
 別の Chromebook で始める流れ（席を待つ・先生が席を用意する）だけなら、`verify-classroom-seat-takeover.mjs` が受け入れ基準の番号つきで 2 分ほどで確かめます。
 

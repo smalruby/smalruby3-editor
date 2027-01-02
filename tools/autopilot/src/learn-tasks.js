@@ -154,6 +154,11 @@ function recordResultDrafts(root, issue, result, nowMs, log) {
     return recordDraftLearnings(root, L.draftsFromResult(issue, result), nowMs, log, `#${issue} の結果`);
 }
 
+/** 人間が画面の確認に替えた小さな PR（#6121）から下書きをためる */
+function recordScreenSwitchDraft(root, p, nowMs, log) {
+    return recordDraftLearnings(root, L.draftsFromScreenSwitch(p), nowMs, log, `#${p.issue} の画面の確認`);
+}
+
 /** 確認ページ・モニターの「確認の結果を書く」の答え（#4512 の 1・2）から下書きをためる */
 function recordReleaseAnswerDrafts(root, p, nowMs, log) {
     return recordDraftLearnings(root, L.draftsFromReleaseAnswer(p), nowMs, log, `#${p && p.epic} の確認の結果`);
@@ -234,13 +239,13 @@ async function runDetachedWorker(p, deps) {
     const resultDir = path.join(cwd, 'tmp');
     fs.mkdirSync(resultDir, { recursive: true });
     const resultFile = path.join(resultDir, `autopilot-result-${key}.json`);
-    const { command, promptDir } = deps.workerCommand(cfg, phase, cwd);
+    const { command, promptDir } = deps.workerCommand(cfg, phase, cwd, { deny: p.deny });
     const runPhase = deps.runPhase || require('./runner').runPhase;
     const res = await runPhase({
         session: `autopilot-${key}`, cwd, command, promptDir, skill, issue: 0, resultFile,
         env: { AUTOPILOT_ISSUE: '0', AUTOPILOT_PHASE: phase, AUTOPILOT_RESULT_FILE: resultFile,
             AUTOPILOT_REPO: cfg.repo, ...env },
-        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog,
+        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog, shouldStop: p.shouldStop, onAlive: p.onAlive,
         // blocked で人間を待つ口（モニターの「止まっている worker」・#2387）
         blocked: p.state && p.state.blockedHub ? p.state.blockedHub.channel(0, phase, `autopilot-${key}`) : undefined,
     });
@@ -836,11 +841,11 @@ function runningWorkers(state) {
 
 // ---------------------------------------------------------------- HTTP
 
-function readBody(req, cb) {
+function readBody(req, cb, max = 60_000) {
     // 日本語の 1 文字の途中で分かれて届いても、文字化けさせない（タスクの Issue の本文になる・#4647）
     const utf8 = new StringDecoder('utf8');
     let raw = '';
-    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > 60_000) req.destroy(); });
+    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > max) req.destroy(); });
     req.on('end', () => {
         let body;
         try { body = JSON.parse(raw || '{}'); } catch { return cb(null); }
@@ -910,6 +915,7 @@ module.exports = {
     recordDraftLearnings,
     recordMonitorAnswerDrafts,
     recordResultDrafts,
+    recordScreenSwitchDraft,
     recordReleaseAnswerDrafts,
     readPrRecord,
     readReviewRecord,

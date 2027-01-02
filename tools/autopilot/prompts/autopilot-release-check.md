@@ -30,7 +30,7 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
   **人間に聞かずに決める**。決め方は `docs/autopilot/decision-promises.md` の「公開中の画面も変わる直し」:
   この EPIC で悪くなったもの・この EPIC の受け入れ基準に要るものは、いま直す（ふつうの NG）。**前からあって、基準に要らないものは、
   この EPIC の子にせず、後続の EPIC へ出す**（3.6 の `epic-followup add … --next` と `mode:"deferred"`）。
-  - 見分け方: 直すファイルを使う画面を grep し、この EPIC が足したもののほかにも使っているかを見る。前からあるかは、本番か develop の版で同じことが
+  - 見分け方: 直すファイルを使う画面を grep し、この EPIC が足したもののほかにも使っているかを見る。前からあるかは、develop のプレビューで同じことが
     起きるかで見る（分からなければ、この EPIC で悪くなったものとして扱う）。
   - 後続の Issue の本文に、影響する画面と「公開中の画面でも起きている」を書く。同じ部品の直しがいくつもあれば 1 つの Issue にまとめる。
   - ラベルは `🤖 autopilot` と、`🐞 既存の不具合` か `📐 仕様の変更` のどちらか 1 つ（決め方の約束の「既存の不具合か、仕様の変更か」）。
@@ -292,6 +292,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ## 結果ファイルの書き方
 
+下の見本を写して書く（自分で一から書かない。`issue` と `phase` を落としやすい）。
+
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
@@ -304,7 +306,7 @@ echo AUTOPILOT_DONE
   入れる（無ければ空の配列）。daemon が Project #4 に入れ、`ask` は 🙋 を付けて質問を Issue とモニターに出す。
 
 - `nextStatus` は付けない（Status は In Progress のまま）。`signal=hitl` の `nextStatus` に Icebox / Close / Done を提案しない（I4）。
-- 続けられないエラー（認証・壊れた環境）は `{"signal":"error","error":"<理由>","recoverable":false}` + `AUTOPILOT_ERROR`。
+- 続けられないエラー（認証・壊れた環境）は `{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"error","summary":"<ひとこと>","error":"<理由>","recoverable":false}` + `AUTOPILOT_ERROR`。
 
 ## 注意
 

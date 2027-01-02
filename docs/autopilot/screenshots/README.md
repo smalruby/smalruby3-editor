@@ -24,6 +24,25 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-flow-light.png` / `monitor-flow-dark.png` / `monitor-flow-phone.png` | 右の「EPIC の流れ」。4 つの段の列（1470×830・スマホの幅）（#6029） |
 | `monitor-flow-table.png` | ［表］に切りかえたとき（#6029） |
 | `monitor-flow-compare.png` | 合意した絵（左）と実装した画面（右）。上から PC・ダーク・スマホ（#6029） |
+| `monitor-design-queue-light.png` / `monitor-design-queue-dark.png` / `monitor-design-queue-phone.png` | 作業机の「次に設計する EPIC」（1470×830・スマホの幅）（#6124） |
+| `monitor-design-queue-error.png` | 同じ欄で、GitHub のビューを読めなかったとき（#6124） |
+| `monitor-design-crit-light.png` / `monitor-design-crit-dark.png` / `monitor-design-crit-phone.png` | 設計中の枠の相談のページ（見本と基準の段。1470×830・スマホの幅）（#6128） |
+| `monitor-design-story-compare.png` / `monitor-design-crit-compare.png` | 合意した絵（左）と実装した枠（右）（#6128） |
+| `monitor-design-answer-states.png` | 送れない理由・言葉だけのときの選び・先を越された言葉・広げた見本（#6128） |
+| `monitor-design-done-light.png` / `monitor-design-done-dark.png` / `monitor-design-done-phone.png` | autopilot に渡したあとの枠（1470×830・スマホの幅）（#6136） |
+| `monitor-design-done-compare.png` | 合意した絵（左）と実装した枠（右）（#6136） |
+| `monitor-design-private-light.png` / `monitor-design-private-dark.png` / `monitor-design-private-phone.png` | 公開しないことかもしれない言葉を聞くページ（#6136） |
+| `monitor-design-retry.png` | GitHub に 1・2・3 回書けなかったときの枠（#6136） |
+| `monitor-design-host-light.png` / `monitor-design-host-dark.png` / `monitor-design-host-phone.png` | 相談のページの「ホストに頼むこと」（1470×830・スマホの幅）（#6139） |
+| `monitor-design-host-guide-light.png` / `monitor-design-host-guide-dark.png` / `monitor-design-host-guide-phone.png` | そこから開いた手順の案内（#6139） |
+| `monitor-design-host-states.png` | 結果と断りが戻った・頼みだけのページ・取り下げた・ホストで続ける（#6139） |
+| `monitor-design-host-compare.png` | 合意した絵（左）と実装した枠（右）（#6139） |
+| `monitor-design-queue-compare.png` | 合意した絵（上）と実装した欄（下）（#6124） |
+| `monitor-design-ahead-ask.png` / `monitor-design-ahead-light.png` / `monitor-design-ahead-dark.png` / `monitor-design-ahead-phone.png` | 相談中の並び（［ストーリーの案まで頼む］）と、案ができたとき（1470×830・スマホの幅）（#6141） |
+| `monitor-design-ahead-wait-light.png` / `monitor-design-ahead-wait-dark.png` / `monitor-design-ahead-wait-phone.png` | 頼んだ案が始まるのを待っているとき。長い文が折り返す（1470×830・スマホの幅）（#6229） |
+| `monitor-design-ahead-wait-compare.png` | 同じ札の直す前と直したあと。3 つの文 × 4 つの幅 × ライト・ダーク（#6229） |
+| `monitor-design-ahead-turn.png` / `monitor-design-both.png` | 相談が終わって人間の番に出たとき / 相談のページが 2 つあるとき（#6141） |
+| `monitor-design-ahead-compare.png` | 合意した絵（上）と実装した欄（下）（#6141） |
 | `monitor-d-phone.png` | 幅 400px のとき。欄をタブに切りかえる（#2404） |
 | `monitor-for-you-light.png` / `monitor-for-you-dark.png` / `monitor-for-you-phone.png` | 作業机。「次の 1 件」と「そのあと」の 1 列（#6028） |
 | `monitor-desk-empty.png` | 作業机に、人間がすることが無いとき（#6028） |
@@ -41,6 +60,17 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-global-menu-closed.png` | 上の行の「⋯」から「tick を 1 回走らせる」を選んだ直後。メニューはすぐ閉じ、「tick を頼みました」のトーストが出る（#2525） |
 | `monitor-heading-icon.png` | 上の行の見出しのアイコン（虹色の ∞ + A・ダーク・3 倍に拡大）（#2413） |
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |
+| `monitor-desk-sort-light.png` / `monitor-desk-sort-dark.png` / `monitor-desk-sort-phone.png` | 作業机の「PR を見る」の行に、画面の確認の分け・理由・いつ本番に出るかが出たところ（見本のデータ） |
+| `monitor-desk-screen-light.png` / `-dark.png` / `-phone.png` | 作業机の［画面を見る］の行と、「小さなタスクのいま」の撮る順番を待つ行（見本のデータ） |
+| `monitor-desk-checked-light.png` / `-dark.png` / `-phone.png` | 作業机の、AI が前と後の画面を確かめた「PR を見る」の行（見本のデータ） |
+| `monitor-desk-switch-confirm.png` | 画面の確認に替える前の、行の中の確かめ（見本のデータ） |
+| `monitor-screen-checked-light.png` | 「AI が確かめる」小さな PR の確認の画面。答える所が無い（見本のデータ） |
+| `monitor-desk-approve-light.png` / `-dark.png` / `-phone.png` / `-blocked.png` | 作業机の小さなタスクの「認める」の行と、CI が落ちて押せないとき（見本のデータ） |
+| `monitor-screen-approve-light.png` / `-dark.png` / `-phone.png` | 小さな PR の確認の画面の「認める」（見本のデータ） |
+| `monitor-screen-approve-blocked-light.png` / `-dark.png` / `-phone.png` | 同じ画面で、CI が落ちて［GitHub を開く］を押せないとき（見本のデータ） |
+| `monitor-screen-last-ask-light.png` / `-dark.png` / `-phone.png` | 小さな PR で、［まだ出さない］の理由で直した所をもう一度見るとき。上に理由と AI の返事が出る（見本のデータ） |
+| `monitor-screen-check-back-light.png` / `-dark.png` / `-phone.png` | 小さな PR の確認の画面で、［気になる］を直したあと。前の画面・直す前・直したあとの 3 つと、たたんだ［よい］の点（見本のデータ） |
+| `monitor-screen-check-light.png` / `-dark.png` / `-phone.png` / `-three.png` | 小さな PR の確認の画面。見る点 1 つと、3 つ（前がある・もともと無い・撮れなかった。見本のデータ） |
 | `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |
 | `monitor-aside-empty.png` | 全部を「いまはやらない」に外したとき |
 | `monitor-aside-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

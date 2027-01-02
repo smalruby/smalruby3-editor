@@ -65,6 +65,7 @@ const revealInStrip = (strip, thumb) => {
  * @param {?object} [props.openWorkImages] - まだ出していない、いまの作品の画像
  * @param {?React.ReactNode} [props.replaceConfirm] - いまの作品を置きかえる前の確認
  * @param {?number} props.seatNumber - 出席番号
+ * @param {boolean} [props.showsHighSchoolJoho] - 見ている回に、高校の「情報」の知らせを出す
  * @param {Array<object>} props.slides - reflectionOf の回
  * @param {?string} props.startId - ［はじめから見る］の行き先
  * @param {boolean} [props.submitting] - 送っている
@@ -84,6 +85,7 @@ const StudentReflection = ({
     openWorkImages = null,
     replaceConfirm = null,
     seatNumber = null,
+    showsHighSchoolJoho = false,
     slides,
     startId = null,
     submitting = false,
@@ -216,6 +218,7 @@ const StudentReflection = ({
                         key={slide.classroomId}
                         openWorkImages={openWorkImages}
                         replaceConfirm={replaceConfirm}
+                        showsHighSchoolJoho={showsHighSchoolJoho}
                         slide={slide}
                         submitting={submitting}
                         onSubmit={onSubmit}
@@ -298,6 +301,7 @@ StudentReflection.propTypes = {
     openWorkImages: PropTypes.object,
     replaceConfirm: PropTypes.node,
     seatNumber: PropTypes.number,
+    showsHighSchoolJoho: PropTypes.bool,
     slides: PropTypes.arrayOf(PropTypes.object).isRequired,
     startId: PropTypes.string,
     onBack: PropTypes.func.isRequired,
