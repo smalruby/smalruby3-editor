@@ -820,6 +820,7 @@ test/unit/*
 !test/unit/seo-pages.test.js
 !test/unit/mesh-self-sensor-page.test.js
 !test/unit/editor-head.test.js
+!test/unit/admin-broadcast-preview-labels.test.js
 
 # Level 3: test/unit/components/*
 test/unit/components/*
