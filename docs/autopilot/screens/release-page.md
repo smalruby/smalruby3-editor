@@ -31,6 +31,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 変わる理由 | 小さな PR のとき。理由・いつ本番に出るか。前の画面をどこで撮ったかは、前の画面の絵が 1 枚でもあるときだけ | `release-page-small-why` |
 | AI が確かめた画面 | 「AI が確かめる」小さな PR のとき。前の画面といまの画面だけが並び、答える所は無い。答えたいときは、作業机で画面の確認に替える | `release-page-pair` |
 | 認める（小さな PR） | 全部［よい］のあと。EPIC と同じ 3 つの文・［GitHub を開く］・［まだ出さない］。違うのは、PR に直接書いて直させたときの AI の一言が出ることと、理由が PR に残ること（[決まり](../small-pr-check.md#認める)） | `release-page-approve`・`release-page-approve-reply` |
+| ［まだ出さない］の理由と、AI の返事 | 小さな PR で、前の回に［まだ出さない］を書いたとき。見る点の上と、次の「認める」の下。最後に書いた 1 組だけ。「まだ返事がありません」は人間の番のときだけで、返事が無いまま画面に答え直したら、取り下げとみなして出さない | `release-page-last-ask` |
 | 新しい Issue にする | 小さな PR が終わったあとに、送っていない書きかけが残っているとき。押すと、その言葉で Issue を作る。できると番号とリンクが出る | `release-page-new-issue`・`release-page-made` |
 | 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
 | 版が変わった知らせ | 確認のあいだ・前の回の答えのあとで版が変わったとき。どの版からどの版へ・見直す観点 | `release-page-changed` |
@@ -107,6 +108,12 @@ AI が確かめた画面（答える所なし・見本のデータ）:
 ![押せないとき（ライト）](../screenshots/monitor-screen-approve-blocked-light.png)
 ![押せないとき（ダーク）](../screenshots/monitor-screen-approve-blocked-dark.png)
 ![押せないとき（スマホの幅）](../screenshots/monitor-screen-approve-blocked-phone.png)
+
+［まだ出さない］の理由で AI が直し、もう一度見るとき。上に理由と返事が出る（見本のデータ）:
+
+![もう一度見る（ライト）](../screenshots/monitor-screen-last-ask-light.png)
+![もう一度見る（ダーク）](../screenshots/monitor-screen-last-ask-dark.png)
+![もう一度見る（スマホの幅）](../screenshots/monitor-screen-last-ask-phone.png)
 
 直したあと。前の画面・直す前・直したあとが並び、答えなくてよい点はたたむ（見本のデータ）:
 

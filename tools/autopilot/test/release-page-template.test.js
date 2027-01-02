@@ -1385,3 +1385,29 @@ test('小さな PR の「認める」: EPIC と同じ画面で、AI の一言と
     p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'PR の CI が落ちています。AI が直して CI が通ると、押せるようになります', words: WORDS, version: 'abcdef1' } });
     assert.deepEqual([p.box('release-page-github').disabled, p.box('release-page-not-yet').disabled], [true, false]);
 });
+
+const LAST_ASK = { round: 2, n: 2, reason: '「かかった時間」を「時間」にして', plan: { text: '「時間」にした', issues: [12] }, version: 'abcdef1' };
+test('小さな PR: もう一度見る画面の上に、［まだ出さない］の理由と AI の返事が 1 組で出る。次の「認める」にも出る（#6192）', async () => {
+    const said = (p) => p.box('release-page-last-ask');
+    let p = await hosted(smallPr({ lastAsk: LAST_ASK, version: 'abcdef1' }));
+    assert.match(said(p).textContent, /人間「かかった時間」を「時間」にして[^]*AI「時間」にした（#12）/);
+    assert.doesNotMatch(said(p).textContent, /版/, '返事の版が、見ている版と同じなら書かない');
+    const order = [...p.doc.body.walk()];
+    assert.ok(order.indexOf(said(p)) < order.indexOf(p.card('R1')), '見る点より上');
+    const approve = { round: 3, pr: 9, version: 'bbbbbbb', words: WORDS, asks: [], dropped: false, reason: '', reply: '' };
+    p = await hosted(smallPr({ approve, leftover: '', lastAsk: LAST_ASK, version: 'bbbbbbb' }), null, APPROVE);
+    assert.match(said(p).textContent, /「時間」にした[^]*前の版（abcdef1）/);
+    // 新しい理由を送ると、そちらに替わる。返事は、AI が読んでいるあいだは「まだ」と書かない
+    p.press(p.doc.body, 'まだ出さない');
+    const t = areas(p.doc.body)[0]; t.value = 'やっぱりまだ'; t.oninput();
+    p.press(p.doc.body, 'AI に伝える');
+    p.hear({ type: 'autopilot:notyet-sent', ok: true, turn: SHUT });
+    assert.match(said(p).textContent, /やっぱりまだ/);
+    assert.doesNotMatch(said(p).textContent, /かかった時間|まだ返事/);
+    p = await hosted(smallPr({ lastAsk: { ...LAST_ASK, plan: null, version: null, waits: true } }));
+    assert.match(said(p).textContent, /まだ返事がありません/);
+    p = await hosted(smallPr({ lastAsk: { ...LAST_ASK, plan: null, version: null, waits: false } }));
+    assert.match(said(p).textContent, /「時間」にして/);
+    assert.doesNotMatch(said(p).textContent, /まだ返事/, '答え直したあとは、もう返事は来ない');
+    assert.equal((await hosted(smallPr())).box('release-page-last-ask'), undefined);
+});

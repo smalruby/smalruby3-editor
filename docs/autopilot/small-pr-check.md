@@ -114,7 +114,7 @@ EPIC を作らない小さな PR（develop 宛て）を、AI のレビューの�
 
 - **出るもの**: 出すもの（PR と版）・押すと（いつ本番に出るか）・元に戻せるか、［GitHub を開く］と［まだ出さない］。
 - **［GitHub を開く］**: 押すと（画面を開いたときは自動で）daemon が PR を読み直して確かめ、通れば PR を新しいタブで開く。Approve とマージは人間が GitHub で行う。Approve だけしたものは「認める」のまま。
-- **［まだ出さない］**: 理由を書いて送ると、daemon が PR に書いて 🙋 を外し、`address-review` が読む。AI は PR を直すか、代わりの案を返す（`bin/release-plan … --pr <PR>`）。戻ると「認める」に返事が並ぶ。直しが見る点に関わっていれば、その点をもう一度見る。
+- **［まだ出さない］**: 理由を書いて送ると、daemon が PR に書いて 🙋 を外し、`address-review` が読む。AI は PR を直すか、代わりの案を返す（`bin/release-plan … --pr <PR>`）。戻ると「認める」に返事が並ぶ。直しが見る点に関わっていれば、その点をもう一度見る。そのときは、もう一度見る画面の上と、次の「認める」に、最後に書いた理由とその返事が 1 組で出る（`lastAskOf`）。済んだやりとりなので、版が進んでも消さず、前の版への返事ならその版を書く。
 
 | 「認める」のあいだに起きたこと | ［GitHub を開く］ | すること |
 |---|---|---|
@@ -159,7 +159,7 @@ DoD の段（`verify`）を「画面を見る」に使い、状態は増やさ�
 | 前の画面・あとの画面（`release-shots/<Issue>/`） | verify の worker（`bin/release-shots`）。閉じた Issue のものは `sweepShots` が消す | `screenView`（確認の画面）。EPIC の確認の `listShots` は `before/` を読まない |
 | 答え（PR のコメント `autopilot-release-review round=N`。後ろに、見た点 `autopilot-release-check round=N`） | daemon の `screenReviewOnce`（人間が送ったとき。1 回に 1 つ） | `planRound`（画面・行・番）・`recordSort`（`settlePoints`）・`address-review`（`screenTasks`）・`release-reply`・`keepWords`。EPIC の確認は Issue の会話だけを読むので、ここは読まない |
 | 返事（PR のコメント `autopilot-release-reply round=N`） | `address-review` の worker（`bin/release-reply`） | 確認の画面のやりとり・`planRound`（［続きを送る］を出すか）・`screenTasks`・`keepWords` |
-| ［まだ出さない］の理由と返事（PR のコメント `autopilot-release-notyet`・`autopilot-release-plan`） | 理由は daemon の `screenNotYet`、返事は `address-review` の worker（`bin/release-plan … --pr`） | 「認める」の画面（`screenApproveOf`）・`screenTasks`・`keepWords`（`openNotYet`）。EPIC の `approveTalk` は Issue の会話だけを読む |
+| ［まだ出さない］の理由と返事（PR のコメント `autopilot-release-notyet`・`autopilot-release-plan`） | 理由は daemon の `screenNotYet`、返事は `address-review` の worker（`bin/release-plan … --pr`） | 「認める」の画面（`screenApproveOf`）・もう一度見る画面（`lastAskOf`）・`screenTasks`・`keepWords`（`openNotYet`）。EPIC の `approveTalk` は Issue の会話だけを読む |
 | 直しを始めた版（`state.screenFixes`・板の `screenSort.fix`・`fixKind`） | daemon の `startFix`（押したとき・板の読み直し） | 作業机の行（`humanAction`）・押せない理由の文・`startFix`（同じ版で 2 度始めない） |
 | 見ないままマージした印（`state.screenUnseen` → `finished.json` の `unseen`） | daemon の `keepWords` → `trackFinished` | 作業机の「小さなタスクのいま」・確認の画面の帯 |
 | 残った言葉を Issue にした印（PR のコメント `autopilot-screen-left issue=N`） | daemon の `keepWords` | `keepWords`（あれば、もう作らない） |
