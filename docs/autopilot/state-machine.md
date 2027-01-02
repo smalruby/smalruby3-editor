@@ -192,6 +192,11 @@ Backlog の Issue（#5 の Kind=EPIC・Task 以外）も、モニターの「AI 
 作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
 （`test/human-action.test.js` が Status × AI Status × Kind × 🙋 × 🧭 を並べて確かめる）。
 
+### モニターで話して作った Issue の入口（#6134）
+
+人間が「新しいアイデアを話す」の窓で、公開される文を確かめて押したときだけ、daemon が Bot の名前で作る（付けるものの表は [`talk.md`](talk.md) の「GitHub に作る」）。
+EPIC は Backlog + 🙋 + 段階 `✏️ 設計の順番を決める`（人間が設計を合意するまで始めない）、小さなタスクは Sprint Backlog・Kind=Issue・Size=small（triage を通さず implement から）。
+
 ### follow-up の Issue の入口（#3785）
 
 review・address-review などの worker が作った follow-up の Issue は、結果の `followUps` を受けて daemon が

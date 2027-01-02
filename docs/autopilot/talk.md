@@ -3,9 +3,9 @@
 > **🆕 Smalruby 独自** — 開発運用のために作られた仕組み。upstream（Scratch Foundation）には存在しない。
 
 人間がモニターでふつうの言葉で話すと、AI が行き先（EPIC・小さなタスク・定期タスク・答える・いまの作業に送る・ホストに相談）を見分け、
-欄の案を返す。人間が選ぶまで、GitHub には何も書かない。**話したことを、ホストの作業・Approve・マージを認めたことに使わない。**
+欄の案を返す。人間が、公開される文を確かめて押すまで、GitHub には何も書かない。**話したことを、ホストの作業・Approve・マージを認めたことに使わない。**
 
-画面は [`screens/talk.md`](screens/talk.md)。行き先を決めて欄をそろえる所まであり、GitHub に作る・足す・ホストに貼る文を出すボタンはまだ無い。
+画面は [`screens/talk.md`](screens/talk.md)。EPIC と小さなタスクを作る所まであり、ほかの Issue に足す・定期タスクを作る・ホストに貼る文を出すボタンはまだ無い。
 
 ## 流れ
 
@@ -13,6 +13,7 @@
 2. daemon が、読むだけの worker（`autopilot-talk-sort`）をすぐ動かす。Issue の順番待ちとは別で、同時に `talk.maxWorkers` 件まで。
    一時停止中（使用量の上限を含む）は始めず、再開したあとの tick で読む。
 3. worker が `submit` で返した返事の形を確かめて置く。合わない返事は使わず、`late` にして「もう一度頼む」を選べるようにする（自分からはくり返さない）。
+4. 人間が欄・公開しないほうがよい言葉・公開する画像を決めて押すと（`POST /talks/make`）、daemon が GitHub に作る（下の「GitHub に作る」）。
 
 ## 置き場
 
@@ -34,16 +35,20 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `try`・`askedAt`・`etaAt` | 何回めに頼んだか・頼んだ時刻・めやす | `POST /talks`・`/talks/again` | 画面・job | 頼みなおしたときだけ。ほかの待ちが減っても増えても変えない |
 | `error` | 読めなかった理由 | job | 画面 | 頼みなおすと消える |
 | `reply`・`readAt`・`repliedTry`・`searched` | AI の返事・読めた時刻・何回めの返事か・似たものを GitHub で探せたか | job（先に来た 1 つだけ） | 画面・作る子・次の AI | 1 回だけ |
-| `marks` | 公開しないほうがよい言葉の印 `{words, why, state}`。`state` は `open`・`ok`・`reworded` | job（`open`）・作る子（`ok`・`reworded`） | 作る子（`open` が残れば作らせない）・次の AI への渡し方 | 人間が言い換える・「出してよい」を選ぶ |
+| `marks` | 公開しないほうがよい言葉の印 `{words, why, instead?, state, to?}`。`state` は `open`・`ok`（出してよい）・`reworded`（`to` に言い換える）。行き先を替えても消えない | job・`/talks/make`（`open`）・`/talks/mark` | 出る文・作る所（`open` が残れば作らせない）・次の AI への渡し方 | 人間が言い換える・「出してよい」を選ぶ |
 | `picked` | 人間が選んだ行き先 `{kind, form, at}` | `POST /talks/pick` | job（入ったあとに来た返事は捨てる）・画面・作る子 | 人間が替えたとき |
 | `moves` | 替えた記録 `{from, to, at}`。話した言葉といっしょに残し、見分けの決まりを直す材料にする（話を消すと消える） | `POST /talks/pick` | 見分けの決まりを直す人・AI | 替えるたびに足す |
 | `fields` | 人間が書いた欄（欄の名前 → 文）。AI の案（`reply.fields`）より先に使う | `POST /talks/draft` | 画面・作る子 | 書くたび |
 | `unknown` | 「まだ分からない（設計で決める）」にした欄の名前。EPIC だけ | `POST /talks/unknown` | 画面・作る子 | 選んだとき・その欄に書いたとき・EPIC 以外に替えたとき |
 | `rev` | 人間が押した・返事が来た回数。画面が見ていた番号と違えば受けない（先勝ち） | `talk.js` の `pressed` | 受け口・画面 | 押す・返事が来る。書いているだけでは変えない |
 | `seq` | 置き場に書いた回数。画面が、あとから届いた古い一覧で戻さないために見る | `talk-io.js` の `put` | 画面 | 書くたび |
-| `result` | 作った・足した・渡した結果（番号など） | 作る子・#6098・#6099 | 画面 | 済んだとき |
+| `publish` | 公開する画像の番号。はじめは空（全部出さない） | `POST /talks/images` | 出る文・作る所 | 1 枚ずつ選ぶたび |
+| `checked` | 最後に見直して、何も見つからなかった言葉の全部。同じ文なら、押し直したときに見直さない | `/talks/make` | `/talks/make` | 見直しが通ったとき |
+| `creating` | 画像と Issue を書きに行った。番号を覚える前に止まったかもしれない印 | `/talks/make` | `/talks/make`（真なら、作る前に同じ目印の Issue を探す） | 作る直前に真、番号を覚えたら偽 |
+| `made` | できた Issue `{issue, kind, fields?}`。`fields` は Project の列まで書けた印 | `/talks/make` | `/talks/make`（続きから進む）・画面・受け口（あれば、言葉も行き先も替えさせない） | 1 歩進むたび |
+| `result` | 作った・足した・渡した結果。作ったときは `{issue, kind}` | `/talks/make`・続きの子・#6098・#6099 | 画面 | 済んだとき |
 
-`result`・`done` は、続きの子（GitHub に作る・足す・定期タスク・ホストに貼る文・案・分ける）が書く。いまは形だけを決めてある。
+足す・定期タスク・ホストに貼る文・案・分けるの `result` は、続きの子が書く。
 欄を足すときは、この表に足す。
 
 | 様子 | いつ入るか | 次に行けるところ |
@@ -76,12 +81,52 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `POST /talks/pick` | `{id, rev, to}` 行き先を替える。`to` は `epic`・`small`・`bug`・`task`・`host`（`答える`・`いまの作業に送る` は選べない） |
 | `POST /talks/unknown` | `{id, rev, field}` 「まだ分からない」にする |
 | `POST /talks/draft` | `{id, fields}` 欄の書きかけ。`rev` は見ない（欄ごとに、あとから書いたほうが残る） |
+| `POST /talks/mark` | `{id, rev, words, to?}` 印の言葉を片づける。`to` があれば言い換え、無ければ「出してよい」。もとの言葉が残る言い換えは 400 |
+| `POST /talks/images` | `{id, rev, n, on}` 画像を 1 枚、公開する・しない |
+| `POST /talks/make` | `{id, rev, title, text}` GitHub に作る。`title`・`text` は、押した画面で見えていた文。GitHub に触るのは、この口だけ |
 | `POST /talks/close` | `{id, rev}` 言い直すために閉じる |
 | `POST /talks/stop` | `{id, rev}` やめる |
 | `POST /talks/remove` | `{id}` 1 つ消す |
 
 `rev` がいまと違えば 409（`notNow`・「様子が変わりました」）で、いまの `talk` を返す。画面はその中身に替える。
 モニターの操作の一覧（`monitor-ops.js`）には、`runOp` の呼び出しと対で足す（一覧にあって画面で使わないものがあると、テストが落ちる）。
+
+作っている途中（`making`）は、どの操作も 409 で受けない。`made` があるあいだは、［続き］・［やめる］・［消す］だけを受ける。
+
+## GitHub に作る
+
+1. **見えていた文と同じか**: 画面が見せる文と daemon が書く文は、どちらも `talk-public.js` の `talkPublic` が作る。違えば書かずに、いまの話を返す。
+   AI が調べたこと・見立て・方針は入れない。見えない目印（下の 4）のほかは、全部を見せる。
+2. **言葉の見直し**: 人間があとから書いた欄も入れた全部を、道具を持たない `claude -p`（モデルは `talk-sort` と同じ）に見せる。決まりは
+   `prompts/parts/talk-public.md` の 1 つだけ。新しく当たれば、書かずに印を足す。見直せなければ（時間切れ・読めない返事）書かない。
+   「出してよい」と答えた言葉は、もう聞かない。
+3. **画像**: 選んだものだけを、絵に要る部分だけ残して（位置・端末・日時を落とし、向きだけ残す）、枝 `pr-assets/<話の id>` に置く。
+   ほかの枝とつながらない commit 1 つで、本文から raw の URL で見せる。直せない画像なら作らない。
+   Issue を作れなければ、置いた画像の枝を消す（消せなければ、そう伝える）。
+   **取り消すには、その枝を消す**（`bin/bot-gh api -X DELETE repos/<repo>/git/refs/heads/pr-assets/<話の id>`）。その話の画像だけが消える。
+   消しても、しばらくは GitHub のキャッシュや commit の番号から見えることがあるので、選ぶ前に確かめる。
+4. **Issue**: 本文の 1 行めは目印 `<!-- autopilot-talk id=<話の id> -->`。そのすぐ下に、はじめの言葉を引用で残す（画像だけなら「（画像だけ）」）。
+   欄も引用にするので、言葉の中の `合意:`・`autopilot-after:` などは本文の印として効かない。`<` は文字にし、`@名前` は知らせが行かない形にする。
+5. **Project**: 下の順で書く。
+
+| | EPIC | 小さなタスク |
+|---|---|---|
+| 題 | `epic: …` | `feat: …`（不具合の形は `fix: …`） |
+| ラベル | 🤖 autopilot・🙋 HITL（作るときに付ける） | 🤖 autopilot |
+| Kind・Size | EPIC・空 | Issue・small |
+| Status | Backlog | Sprint Backlog |
+| AI Status | 空 | 空 |
+| 段階 | `✏️ 設計の順番を決める` | 空 |
+| 担当（`--assignee` のとき） | 最後に付ける | 最後に付ける |
+| 並び | ①のビューのいちばん下（Project は新しいものを末尾に置く） | いつもの優先度の順 |
+
+途中で tick が走っても、triage・分解・実装は拾わない。EPIC は、はじめから 🙋 が付いている。小さなタスクは、担当が付くまで担当つきの daemon に見えない。
+担当を見ない daemon（`--assignee` なし）では、小さなタスクも 🙋 を付けて作り、最後に外す。
+
+**続けて押しても・2 画面でも・途中で止まっても 1 つ**: 1 歩ごとに `talk.json` に書く。番号を覚える前に止まったら、押し直したときに、開いている Issue から
+同じ目印（書き手が autopilot の Bot のもの）を探す。探せなければ作らない。見つかれば、いま見えている題・本文・🙋 に直してから続ける。
+
+印の部品（`readPublicCheck`・`addMarks`・`settleMark`・`talkSwap`・`checkPublicText`）は文を渡せば動くので、進んでいる作業の所で話すもの（#6098・#6099）も同じものを使う。
 
 ## 見分ける worker
 
@@ -116,9 +161,12 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `tools/autopilot/src/talk.js` | 1 件の形・様子・めやす・次に読むもの・返事の形・渡す材料の選び方の**純粋関数** |
 | `tools/autopilot/src/talk-io.js` | 置き場と HTTP の口 |
 | `tools/autopilot/src/monitor-talk.js`・`monitor-talk-view.js` | 行き先・欄・そろったか・作業机の行の**純粋関数** / 窓の見た目 |
+| `tools/autopilot/src/talk-public.js`・`monitor-talk-make-view.js` | GitHub に出る文・印・画像の選びの**純粋関数** / 窓のうち、作る前に確かめる所 |
+| `tools/autopilot/src/talk-make.js` | GitHub に作る順番・言葉の見直し |
+| `tools/autopilot/src/image-clean.js` | 画像から位置などの情報を落とす**純粋関数** |
 | `tools/autopilot/src/talk-sort-job.js` | worker を動かす・材料を集める・返事を置く |
 | `tools/autopilot/src/talk-tools.js`・`bin/talk-mcp` | worker に渡す 3 つの道具 |
-| `tools/autopilot/prompts/autopilot-talk-sort.md`・`parts/talk-sorting.md` | 手順書・見分けの決まりと手本 |
+| `tools/autopilot/prompts/autopilot-talk-sort.md`・`parts/talk-sorting.md`・`parts/talk-public.md` | 手順書・見分けの決まりと手本・公開しないほうがよい言葉 |
 
 ## License
 

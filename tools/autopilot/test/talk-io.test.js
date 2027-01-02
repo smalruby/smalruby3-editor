@@ -221,3 +221,21 @@ test('作業机の「いまはやらない」に、話したことも外せる�
         assert.equal((await s.call('POST', '/aside', { key: 't-../x', aside: false })).status, 400);
     } finally { delete process.env.AUTOPILOT_STATE_DIR; s.close(); }
 });
+
+test('印を片づける・画像を選ぶ・作る、の受け口。選ぶまでは何も出ず、いまの様子が返る（#6134）', async () => {
+    const s = await setup();
+    try {
+        const { id } = (await s.call('POST', '/talks', { text: '〇〇中学校で見た', images: [{ data: PNG.toString('base64') }] })).json.talk;
+        reply(s, id, { ...EPIC, secret: [{ words: '〇〇中学校', why: '学校の名前', instead: 'ある学校' }] });
+        const t = (await s.call('GET', '/talks')).json.talks[0];
+        assert.deepEqual([t.making, t.imageBase, t.marks[0].instead], [false, `https://raw.githubusercontent.com/o/r/pr-assets/${id}/`, 'ある学校']);
+        const a = await s.call('POST', '/talks/mark', { id, rev: t.rev, words: '〇〇中学校', to: 'ある学校' });
+        assert.deepEqual([a.status, a.json.talk.marks[0].state], [200, 'reworded']);
+        assert.equal((await s.call('POST', '/talks/mark', { id, rev: t.rev, words: '〇〇中学校' })).status, 409, '先に押したほうだけが効く');
+        assert.equal((await s.call('POST', '/talks/mark', { id, words: '〇〇中学校', to: '〇〇中学校区' })).status, 400);
+        assert.deepEqual((await s.call('POST', '/talks/images', { id, n: 1, on: true })).json.talk.publish, [1]);
+        assert.equal((await s.call('POST', '/talks/images', { id, n: 2, on: true })).status, 400);
+        const r = await s.call('POST', '/talks/make', { id, rev: 0, title: '', text: '' });
+        assert.deepEqual([r.status, r.json.notNow, r.json.talk.id], [409, true, id]);
+    } finally { s.close(); }
+});

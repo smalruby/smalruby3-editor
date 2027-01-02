@@ -127,11 +127,12 @@ function talkText(t) {
 function talkDeskRow(t) {
     const title = talkText(t).slice(0, 200);
     if (t.phase === 'late') return { title, now: '話したことを、AI がまだ読み終わっていません', late: true, ready: false };
-    if (t.phase !== 'read') return null;
+    if (t.phase !== 'read' || t.making) return null;
+    if (t.made) return { title, now: '#' + t.made.issue + ' はできました。続きを押すと、並びに入ります', late: false, ready: true };
     const place = talkPlace(t);
     const r = talkReady(t);
-    const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : '欄は全部そろいました';
-    return { title, now: talkPlaceWords(place).label + (more ? ' · ' + more : ''), late: false, ready: r.makes && !r.missing.length };
+    const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
+    return { title, now: talkPlaceWords(place).label + (more ? ' · ' + more : ''), late: false, ready: r.ok };
 }
 
 /** 様子の札 */

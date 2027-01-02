@@ -5090,6 +5090,8 @@ const LATER_LABEL = '💤 later';
  */
 const EPIC_STAGE_FIELD = '段階';
 const EPIC_STAGE_NOT_READY = '⏸ まだ設計できない';
+/** モニターで話して作った EPIC（#6134）。いますぐ設計を始められるもの */
+const EPIC_STAGE_DESIGN = '✏️ 設計の順番を決める';
 const EPIC_WAIT_FIELD = 'EPIC なに待ち';
 
 /**
@@ -6446,6 +6448,8 @@ module.exports = {
     DEFAULT_FOLLOW_UP_SIZE,
     normalizeFollowUps,
     followUpEnrollPlan,
+    EPIC_STAGE_FIELD,
+    EPIC_STAGE_DESIGN,
     hitlDesireFromResult,
     isHitlReleased,
     isGateReleased,
