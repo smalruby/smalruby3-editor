@@ -683,7 +683,7 @@ export const en = {
     'gui.lessons.answer.practice.startTask': "Let's start the full practice",
     'gui.lessons.answer.practice.resultTask': 'Look at the result and check what was wrong',
     'gui.lessons.answer.practice.about':
-        'Questions 1 to {count} are worth {points} points. Aim for about {minutes} minutes.',
+        'Questions 1 to {count} are worth {points, plural, one {# point} other {# points}}. Aim for about {minutes, plural, one {# minute} other {# minutes}}.',
     'gui.lessons.answer.practice.timed': 'Solve it with the time',
     'gui.lessons.answer.practice.timedNote':
         'You see the answers together at the end. Mistakes are fine: this shows what you can do now.',
@@ -694,11 +694,13 @@ export const en = {
     'gui.lessons.answer.practice.openStart': 'Start with the answers',
     'gui.lessons.answer.practice.questions': 'Questions',
     'gui.lessons.answer.practice.question': 'Question {number}',
-    'gui.lessons.answer.practice.questionPoints': 'Question {number} ({points} points)',
+    'gui.lessons.answer.practice.questionPoints':
+        'Question {number} ({points, plural, one {# point} other {# points}})',
     'gui.lessons.answer.practice.short': 'Less than 1 minute',
     'gui.lessons.answer.practice.time': '{minutes, plural, one {# minute} other {# minutes}}',
     'gui.lessons.answer.practice.over': 'Past the aim',
-    'gui.lessons.answer.practice.overTold': 'It is past the aim of {minutes} minutes. You can go on.',
+    'gui.lessons.answer.practice.overTold':
+        'It is past the aim of {minutes, plural, one {# minute} other {# minutes}}. You can go on.',
     'gui.lessons.answer.practice.next': 'To question {number}',
     'gui.lessons.answer.practice.finish': 'I am done',
     'gui.lessons.answer.practice.emptyTitle': 'Some answers are still empty',

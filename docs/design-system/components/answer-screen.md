@@ -27,7 +27,7 @@
 | お知らせ | 画面の上のお知らせ（青・閉じるボタン・10 秒で消える）。使えないタブ・空欄に入れた答え・スマホ・途中で小さくなった画面。見本: [`1210`](../../lessons/screenshots/1210-answer-end-blank-1366x650.png)・[`1211`](../../lessons/screenshots/1211-answer-phone-667x320.png) | `AlertLevels.INFO_BLUE` |
 | 通し練習: 問の切りかえ | 右の列のいちばん上の 1 行。小さいボタンを並べ、いまの問は紫の枠・薄い紫の地・太字（`aria-current`）。送っても上に残る | `$color-primary`・`$color-primary-transparent` |
 | 通し練習: 時計 | 切りかえと同じ行の右の端に太字。めやすをこえたら、下に小さく「めやすをこえました」を足すだけ。**色を変えない**（急がせない） | `$font-size-small` |
-| 通し練習: 結果 | 点の数だけ大きく（1.5rem）。まちがえた所の表の見出しは、表と同じ淡い緑。見本: [`1220`](../../lessons/screenshots/1220-practice-result-1366x650.png) | `$font-size-heading`・`$color-success-background` |
+| 通し練習: 結果 | 点の数だけ大きく（`calc($font-size-heading * 1.5)` = 2.25rem）。まちがえた所の表の見出しは、表と同じ淡い緑。見本: [`1220`](../../lessons/screenshots/1220-practice-result-1366x650.png) | `$font-size-heading`・`$color-success-background` |
 | ボタン | 主: ［答え合わせ］と、解けたあとの［次のチャレンジ］。副: ［答えを見て、まねる］［もう一度、自分で解く］ | [`README.md`](README.md) の「主ボタン・副ボタン」。余白だけ小さい |
 
 - **動かすプログラムの無い問では ▶ を出さない**。旗は場所がずれないように、押せない形で残す。

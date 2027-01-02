@@ -607,7 +607,7 @@
 }
 
 .practice-score strong {
-    font-size: $font-size-heading;
+    font-size: calc($font-size-heading * 1.5);
     line-height: 1.2;
 }
 
