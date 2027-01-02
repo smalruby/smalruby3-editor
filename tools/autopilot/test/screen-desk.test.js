@@ -30,7 +30,9 @@ test('コンフリクトしていても画面は見られ、行にそう書く�
 test('撮る前は人間の番にせず「小さなタスクのいま」に出す。2 時間動かなければ、人間の番に出す', async () => {
     const wait = item({ hitl: false, aiStatus: 'Running DoD', screenSort: null });
     const desk = { next: null, after: [], handed: [], notYet: [], design: [], start: [], idle: [] };
-    assert.match(smallModel({ board: { items: [wait] }, desk, query: '' }).rows[0].now, /画面を撮/);
+    assert.match(smallModel({ board: { items: [wait] }, desk, query: '' }).rows[0].now, /画面を撮る順番/);
+    const on = { items: [{ ...wait, status: 'In Progress' }], running: [{ issue: 7, phase: 'verify' }] }; // 着手すると In Progress になる
+    assert.strictEqual(smallModel({ board: on, desk, query: '' }).rows[0].now, 'AI が画面を撮っています');
     const state = { running: new Map() };
     let now = 0;
     const cfg = { repo: 'o/r', now: () => now, settings: {} };

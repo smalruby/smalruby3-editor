@@ -78,11 +78,19 @@ test('絵は題で探す。点の番号が振り直されても、別の点の�
     assert.deepStrictEqual([d.points.R1.now.shots, d.points.R1.agreed.shots], [[], []]);
 });
 
+test('まとめた点の題が長くても、絵が見つかる', async () => {
+    const title = 'あ'.repeat(600);
+    const w = world({ screenSort: sortOf({ points: [point(title)] }) });
+    w.add({ version: 'bbbbbbb', title });
+    assert.strictEqual(dataOf((await w.view()).html).monitor.points.R1.now.shots.length, 1);
+});
+
 test('前の画面は、本番の版が変わっても撮り直さない（同じ点に、別の版の絵を足せない）', () => {
     const w = world();
     w.add({ round: 'before', version: 'aaaaaaa' });
     w.add({ round: 'before', version: 'aaaaaaa' });
     assert.throws(() => w.add({ round: 'before', version: 'ccccccc' }), /もう撮ってあります/);
+    assert.throws(() => w.add({ round: 'before', version: 'ccccccc', replace: true }), /もう撮ってあります/, '--replace でも足せない');
     w.add({ round: 'before', version: 'ccccccc', title: '別の点' });
     assert.throws(() => w.add({ round: 'before', version: 'aaaaaaa', title: '' }), /題/);
     assert.deepStrictEqual(shotsIo.listShots(w.root, 7), [], 'EPIC の確認の絵には混ざらない');

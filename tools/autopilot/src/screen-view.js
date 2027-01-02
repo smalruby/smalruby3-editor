@@ -7,7 +7,7 @@
  * 見る点は PR の分け（screen-sort.js）のもの。点の番号は分け直すたびに振り直すので、絵は番号でなく題で探す。
  * I/O・時計を持ち込まない（絵は release-shots-io.js、HTTP は screen-view-http.js）。
  */
-const { latestOf } = require('./release-view');
+const { latestOf, shotTitle } = require('./release-view');
 const { shortVersion } = require('./release-version');
 
 /** この PR の画面を、AI が撮り終えて人間に渡したか（作業机・番・版の確かめが同じものを見る） */
@@ -15,7 +15,7 @@ const isScreenTurn = (item) => Boolean(item && item.status === 'DoD' && item.hit
 
 /** 前の画面。無いときは「もともと無い」「撮れなかった」「まだ撮れていない」を書き分ける（D9） */
 function beforeSide(title, records) {
-    const mine = records.filter((r) => r.title === title);
+    const mine = records.filter((r) => r.title === shotTitle(title));
     const taken = mine.filter((r) => r.file);
     if (taken.length) return latestOf(taken);
     const gap = mine.reduce((a, r) => (!a || r.takenAt > a.takenAt ? r : a), null);
@@ -24,7 +24,7 @@ function beforeSide(title, records) {
 }
 
 function afterSide(title, records) {
-    const mine = records.filter((r) => r.title === title);
+    const mine = records.filter((r) => r.title === shotTitle(title));
     return mine.length ? latestOf(mine) : { shots: [], version: null, why: 'まだ撮れていません（AI が、この点の画面をまだ置いていない）' };
 }
 

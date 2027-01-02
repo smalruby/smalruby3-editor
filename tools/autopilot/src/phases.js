@@ -3075,11 +3075,13 @@ function renderSticky(item) {
     if (reason) lines.push('', `> いま: ${reason.icon} ${reason.label} — ${reason.detail}`);
     // DoD では daemon が headful 検証手順を別コメント（autopilot:dod-handoff マーカー）として
     // 生成する（sticky 本体は上書きしない）。sticky には 1 行ポインタだけ足す（#821）。
-    if (item && item.status === 'DoD') {
+    // 画面を撮って渡した小さな PR（#6118）には、そのコメントが無い。item からは見分けられないので、両方の見方を書く。
+    if (item && isShotWaiting(item)) lines.push('', '> 📷 AI が、前の画面とあとの画面を撮る番です。撮り終えると、人間の番になります。');
+    else if (item && item.status === 'DoD') {
         lines.push(
             '',
-            '> 🧪 **DoD 引き継ぎあり** — このスレッドの `autopilot:dod-handoff` コメント'
-                + '（headful Playwright の検証手順）を参照。',
+            '> 🧪 **動作の確認** — 画面が変わる小さな PR は、モニターの作業机の［画面を見る］で見る。'
+                + '人間が手で DoD にしたものは、このスレッドの `autopilot:dod-handoff` コメント（headful Playwright の検証手順）を参照。',
         );
     }
     // Awaiting Continuation（EPIC #906）: daemon が continuation ファイルの内容を別コメント

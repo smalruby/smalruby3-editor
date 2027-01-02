@@ -11,6 +11,7 @@ CI の結果は待たない（プレビューだけを待つ）。CI が落ち�
 ## 1. 見る点を読む
 
 手順 2 で出た `points`（1〜3 個）を使う。並びの 1 つめが `R1`、2 つめが `R2`。**題（`title`）は 1 字も変えずに写す**（モニターが題で絵を探す）。
+題は、下のとおり `'…'` で囲んで渡す（`"…"` だと、題の中の `` ` `` や `$` をシェルが読みかえる。題に `'` があれば `'\''` と書く）。
 題が「変わった所の全体」なら、PR の差分（`bin/bot-gh pr diff <PR>`）から、変わった画面を選ぶ。
 
 ## 2. 撮る場所をそろえる
@@ -35,19 +36,19 @@ CI の結果は待たない（プレビューだけを待つ）。CI が落ち�
 
 ```bash
 S="${AUTOPILOT_TOOLS:-tools/autopilot}/bin/release-shots"
-"$S" add --issue "$AUTOPILOT_ISSUE" --before --version <develop の commitId> --point R1 --title "<題>" --caption "<何をしたところか>" tmp/before-1.png
-"$S" add --issue "$AUTOPILOT_ISSUE" --round 1 --version <headRefOid> --point R1 --title "<題>" --caption "<同じ>" --replace tmp/after-1.png
+"$S" add --issue "$AUTOPILOT_ISSUE" --before --version <develop の commitId> --point R1 --title '<題>' --caption "<何をしたところか>" tmp/before-1.png
+"$S" add --issue "$AUTOPILOT_ISSUE" --round 1 --version <headRefOid> --point R1 --title '<題>' --caption "<同じ>" --replace tmp/after-1.png
 ```
 
 ## 4. 無い・撮れないを書き分ける
 
 ```bash
 # もともと無い（新しい画面・新しい部品で、前を開いても見えるものが無い）
-"$S" missing --issue "$AUTOPILOT_ISSUE" --before --none --version <commitId> --point R1 --title "<題>" --reason "新しい画面"
+"$S" missing --issue "$AUTOPILOT_ISSUE" --before --none --version <commitId> --point R1 --title '<題>' --reason "新しい画面"
 # 前はあるはずなのに撮れなかった
-"$S" missing --issue "$AUTOPILOT_ISSUE" --before --version <commitId> --point R1 --title "<題>" --reason "<訳>"
+"$S" missing --issue "$AUTOPILOT_ISSUE" --before --version <commitId> --point R1 --title '<題>' --reason "<訳>"
 # あとが撮れなかった（プレビューが無い・マイコンがつながらない・音 など）
-"$S" missing --issue "$AUTOPILOT_ISSUE" --round 1 --version <headRefOid> --point R1 --title "<題>" --reason "<訳>"
+"$S" missing --issue "$AUTOPILOT_ISSUE" --round 1 --version <headRefOid> --point R1 --title '<題>' --reason "<訳>"
 ```
 
 画面が前からあって部品だけが増えるときは、「もともと無い」にせず、部品の無い前の画面を撮る。

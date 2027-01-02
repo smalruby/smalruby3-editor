@@ -9,7 +9,7 @@
  *   release-shots list    --issue N
  *   release-shots marks   --issue N --review <ファイル>   # 人間が絵に付けた印を、絵のファイルの場所と画素の位置にする（#6077）
  *
- * 小さな PR の画面（#6118）は、どれにも --title "<見る点の題>" を付ける（画面が題で探す）。あとの画面は --round 1。前の画面は --round の代わりに
+ * 小さな PR の画面（#6118）は、どれにも --title '<見る点の題>' を付ける（画面が題で探す）。あとの画面は --round 1。前の画面は --round の代わりに
  * --before を付け、--version に撮ったページの commit を書く。同じ点の前の画面は撮り直せない。もともと無い画面は missing に --none を付ける。
  *
  * marks の <ファイル> は、parseReleaseReview の結果の JSON（`results[].marks` を読む）。絵が無い印は `path` が null。

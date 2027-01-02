@@ -9,6 +9,8 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const project = require('./project');
 const { sanitizeForSurface, stickyUpsertPlan, isCheckpointResult, isShotWaiting } = require('./phases');
+const { latestOf, shotTitle } = require('./release-view');
+const { shotsRoot, listShots } = require('./release-shots-io');
 const { staleMsOf } = require('./epic-turn-http');
 const { screenSortErrors } = require('./contract');
 const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead } = require('./screen-sort');
@@ -98,6 +100,16 @@ function remember(state, issue, pr, sort) {
 }
 
 /**
+ * 見る点の、あとの画面（か撮れない訳）をいちばん最近に置いた版。撮っているあいだに PR が進むと、いまの版とは違う。
+ * いまの版で残すと、次の段で「もう撮ってある」とみなして、古い絵のまま人間に渡してしまう。
+ */
+function takenVersion(issue, sort, cfg, env) {
+    const titles = sort.points.map((p) => shotTitle(p.title));
+    const mine = listShots(shotsRoot(cfg.repoRoot, env), issue).filter((r) => titles.includes(r.title));
+    return mine.length ? latestOf(mine).version : null;
+}
+
+/**
  * 画面を撮り終えた版を、分けのコメントに残す（verify のあと・#6118）。版が同じあいだは撮り直さない。
  * @returns {Promise<object|null>} いまの分け。分けの無い PR（手で DoD にしたもの）は null
  */
@@ -109,7 +121,8 @@ async function recordShot(item, pr, cfg, state, log, deps = {}) {
         let sort = null;
         await (deps.applyCommentPlans || project.applyCommentPlans)(cfg.repo, pr, (comments) => {
             const prior = latestSort(comments);
-            sort = prior && prior.kind === 'human' ? { ...prior, head: shortHead(pull.headRefOid), shot: shortHead(pull.headRefOid) } : prior;
+            const head = shortHead(pull.headRefOid);
+            sort = prior && prior.kind === 'human' ? { ...prior, head, shot: takenVersion(item.issue, prior, cfg, deps.env) || head } : prior;
             if (sort === prior) return [];
             const body = renderSortComment(sort);
             return [{ body, ...stickyUpsertPlan(sortComments(comments), body) }];

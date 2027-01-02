@@ -15,7 +15,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, shotDirsToDrop } = require('./release-view');
+const { isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, shotDirsToDrop, shotTitle } = require('./release-view');
 const { markPlace } = require('./release-marks');
 
 /** 1 枚の大きさの上限 */
@@ -23,7 +23,6 @@ const SHOT_BYTES_MAX = 8 * 1024 * 1024;
 /** 1 つの観点・1 つの版の枚数の上限（確認ページの SHOT_MAX_PER_POINT と同じ） */
 const SHOT_COUNT_MAX = 12;
 const TEXT_MAX = 200;
-const TITLE_MAX = 400;
 /** 前の画面の置き場の名前（回の代わり） */
 const BEFORE = 'before';
 
@@ -60,12 +59,12 @@ function target(p) {
     const parts = version && versionDir(p.root, { ...p, version });
     if (!parts) throw new Error('issue・round は正の整数、version は commit の SHA（7 桁以上）で渡してください');
     if (!/^R\d{1,3}$/.test(String(p.point))) throw new Error('point は R1 の形で渡してください');
-    if (p.round === BEFORE && !String(p.title || '').trim()) throw new Error('前の画面には、見る点の題（title）を付けてください');
+    if (p.round === BEFORE && !shotTitle(p.title)) throw new Error('前の画面には、見る点の題（title）を付けてください');
     return path.join(...parts);
 }
 
 /** 見る点の題（小さな PR。点の番号は振り直されるので、題で探す）。無ければ足さない */
-const titled = (p) => (String(p.title || '').trim() ? { title: String(p.title).trim().slice(0, TITLE_MAX) } : {});
+const titled = (p) => (shotTitle(p.title) ? { title: shotTitle(p.title) } : {});
 
 /** 途中で止まっても壊れたファイルを見せないよう、別の名前で書いてから置きかえる */
 function writeWhole(file, data) {
@@ -89,7 +88,7 @@ function addShot(p) {
     if (!kind) throw new Error('画像（PNG・JPEG・WebP）ではありません');
     // 待っているあいだに本番が変わっても、前の画面は撮り直さない（D9）
     const mine = titled(p).title;
-    if (p.round === BEFORE && !p.replace && listBefore(p.root, p.issue).some((r) => r.file && r.title === mine && r.version !== shortVersion(p.version))) throw new Error('この点の前の画面は、もう撮ってあります（撮り直さない）');
+    if (p.round === BEFORE && listBefore(p.root, p.issue).some((r) => r.file && r.title === mine && r.version !== shortVersion(p.version))) throw new Error('この点の前の画面は、もう撮ってあります（撮り直さない）');
     fs.mkdirSync(dir, { recursive: true });
     const base = `${p.point}-${crypto.createHash('sha256').update(data).digest('hex').slice(0, 12)}`;
     const name = `${base}.${kind.ext}`;
@@ -132,7 +131,7 @@ function listVersions(base, round) {
             out.push({
                 round, version, point: (shot || none)[1], file: shot ? f : '', caption: shot ? text(note.caption) : '',
                 missing: none ? text(note.missing) || '訳は書かれていない' : '', takenAt: Number.isFinite(note.takenAt) ? note.takenAt : 0,
-                ...(typeof note.title === 'string' ? { title: note.title.slice(0, TITLE_MAX) } : {}), ...(none && note.none === true ? { none: true } : {}),
+                ...(typeof note.title === 'string' ? { title: shotTitle(note.title) } : {}), ...(none && note.none === true ? { none: true } : {}),
             });
         }
     }
