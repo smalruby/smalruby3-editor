@@ -59,7 +59,8 @@ const item = (issue, title, o = {}) => ({
 });
 const epic = (issue, title, pr, o = {}) => item(issue, title, {
     kind: 'EPIC', status: 'In Progress', aiStatus: 'Release Check', labels: ['🧭 tracking'], subIssues: {total: 3, completed: 3}, releasePageUrl: 'https://claude.ai/artifact/x',
-    prs: [{number: pr, state: 'OPEN', head: 'abcdef1234567890', url: `${REPO}/pull/${pr}`}], ...o
+    // 本物の板と同じ形。EPIC の PR は prs に出ず、topicPr に載る（URL は付かない）
+    topicPr: {number: pr, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', branch: `topic/autopilot-epic-${issue}`, base: 'develop', head: 'abcdef1234567890'}, ...o
 });
 const store = createAnswerStore({});
 const state = {
