@@ -7,6 +7,8 @@ const EXTENSION_ID = 'meshV2';
 const CHANGED_EVENT = 'MESH_V2_ONE_TIME_CHANGED';
 const MINUTE_MS = 60 * 1000;
 const TICK_MS = 5000;
+// メッシュの通信が全部止まっていると、通信の部品はずっと送り直し、返事が来ない
+const CONNECT_TIMEOUT_MS = 15 * 1000;
 const IDLE = { state: 'idle', isHost: false, deviceCount: 0, expiresAt: null, endReason: null };
 // 窓を閉じているときのお知らせ（lib/alerts/index.jsx）
 const ALERTS = { timeLimit: 'playMeshTimeLimit', network: 'playMeshLost', failed: 'playMeshFailed' };
@@ -126,8 +128,14 @@ const usePlayMesh = ({ open, role, share }) => {
         Object.values(ALERTS).forEach((alertId) => dispatch(closeAlertsWithId(alertId)));
         if (isInGroup(mesh)) mesh.disconnect();
         connections.set(vm, { owner: ownerOf(classroom, role), role, told: false });
+        let isTimedOut = false;
+        const timer = setTimeout(() => {
+            isTimedOut = true;
+            mesh.disconnect();
+        }, CONNECT_TIMEOUT_MS);
         const { result } = await mesh.createOneTimeGroup(share.meshDomain);
-        if (result === 'failed' || result === 'busy') tell('failed');
+        clearTimeout(timer);
+        if (isTimedOut || result === 'failed' || result === 'busy') tell('failed');
     };
     const handleConnect = () => {
         const mesh = meshOf(vm);

@@ -373,6 +373,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `webpack.config.js` | next lesson days | ビルドの環境変数 `NEXT_LESSON_DAYS`（次の時間を提案するまでの日数。`src/lib/classroom-today-assignment.js`） |
 | `src/lib/alerts/index.jsx` | Google Drive alerts | Google ドライブの読み込み・保存・ログインの失敗の知らせ（`googleDrive*`・`googleAuth*`。注意・閉じるボタン・時間では消さない）。文と id は `src/lib/google-drive-alerts.js`・`src/lib/google-auth-error.js`（`docs/google-drive/README.md`） |
 | `src/lib/alerts/index.jsx` | mesh v1 migration alert | 読み込んだ作品のメッシュ v1 を v2 に置き換えたお知らせ `meshV1AutoMigrated`（青・閉じるボタン。`src/lib/project-loader-utils.js` の `meshV1MigrationAlert` が出す・次の作品の読み込みで閉じる） |
+| `src/lib/alerts/index.jsx` | play mesh alerts | スマホとのメッシュのお知らせ（`playMeshJoined`・`playMeshTimeLimit`・`playMeshLost`・`playMeshFailed`。つながった・時間が来た・切れた・つながらなかった）。文は `src/lib/play-mesh-alerts.js`、出すのは `src/containers/use-play-mesh.js`（`docs/play/README.md`） |
 | `src/lib/alerts/index.jsx` | lesson tab lock alert | 答えを書く問題のあいだに、使えないタブを押したときのお知らせ `lessonTabLocked`（青・10 秒・閉じるボタン）の import と中身。文は問題のデータの `limits` から作る（`components/lesson-answer/tab-locked-message.jsx`）。空欄を残しておえたときの `lessonBlanksFilled` と、スマホで始めようとしたときの `lessonNeedsLargerScreen`、途中で画面が小さくなったときの `lessonScreenShrunk`（同じ色・秒。文は `answer-notice.jsx`） |
 | `src/containers/gui.jsx` | lesson tab lock | コスチューム・音・ルビーのタブを開くアクションを `activateTabUnlessInLesson` に通す（`docs/lessons/README.md` の「使えるタブと命令一覧」） |
 | `src/components/stage/stage.jsx` | lesson mode | 答えを書く問題のあいだ、ステージを隠し（`hiddenForConsole`）、コンソールに `inLesson` を渡す（3 か所） |

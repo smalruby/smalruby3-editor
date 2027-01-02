@@ -105,7 +105,10 @@ class FakeMesh {
     disconnect() {
         this.calls.push('disconnect');
         if (this.status.state === 'idle') this.connectionState = 'disconnected';
-        else this.end('user');
+        else {
+            this.end('user');
+            this.settle({ result: 'cancelled', errorType: null });
+        }
     }
 }
 
@@ -254,6 +257,28 @@ describe('つなぐ（B1）', () => {
         await press('play-share-close');
         await made.on((mesh) => mesh.failed());
         expect(made.alerts()).toEqual(['playMeshFailed']);
+    });
+
+    test('通信が全部止まって返事が来なければ、15 秒であきらめて知らせる（D13）', async () => {
+        jest.useFakeTimers();
+        const made = await setup();
+        await press('play-share-mesh-connect');
+        await act(async () => jest.advanceTimersByTime(14000));
+        expect(made.mesh.calls).toEqual(['create domain-1']);
+        await act(async () => jest.advanceTimersByTime(1000));
+        expect(made.mesh.calls).toEqual(['create domain-1', 'disconnect']);
+        expect(frame()).toHaveTextContent('つながりませんでした');
+        await press('play-share-mesh-connect');
+        await made.on((mesh) => mesh.connected());
+        await act(async () => jest.advanceTimersByTime(MINUTE));
+        expect(made.mesh.status.state).toBe('connected');
+    });
+
+    test('つなぐ途中で自分でやめたら、つながらなかったとは言わない', async () => {
+        await setup();
+        await press('play-share-mesh-connect');
+        await press('play-share-mesh-stop');
+        expect(frame()).not.toHaveTextContent('つながりませんでした');
     });
 });
 
