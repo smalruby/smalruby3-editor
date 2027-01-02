@@ -109,6 +109,7 @@ let tkComposing = false;
 let tkBack = null;         // 閉じたときにフォーカスを戻す所
 let tkDirty = {};          // 書きかけ: 話の id → { 欄: 文 }
 let tkSaving = null;
+let tkUnsaved = false;     // 書きかけを daemon に置けなかった（つながってはいる）
 let tkTimer = null;
 try { tkDirty = JSON.parse(localStorage.getItem(TALK_FIELDS_KEY) || '{}') || {}; } catch (e) { /* storage 不可でも動く */ }
 
@@ -183,10 +184,11 @@ const tkImgs = (t) => (t.images.length ? '<div class="tk-imgs">' + t.images.map(
   const to = '="/talks/image?id=' + encodeURIComponent(t.id) + '&n=' + Number(im.n) + '"'; // 自分の daemon の画像（外は読まない）
   return '<a target="_blank" rel="noopener" href' + to + '><img alt="画像 ' + Number(im.n) + '" src' + to + '></a>';
 }).join('') + '</div>' : '');
+// id は、似ているものでは AI の返事の文がそのまま来るので esc を通す
 const tkBtn = (act, label, o) => {
   const x = o || {};
-  return '<button type="button" class="' + (x.cls || 'ibtn') + '" data-act="' + act + '" data-fk="' + act + (x.to || '') + '"' + (x.id ? ' data-talk="' + x.id + '"' : '') + (x.to ? ' data-to="' + x.to + '"' : '')
-    + (x.op ? ' data-op-key="' + opKey('talks', x.id) + '"' : '') + (x.off ? ' disabled' : '') + (x.tip ? ' title="' + esc(x.tip) + '"' : '') + (x.attr || '') + '>' + esc(label) + '</button>';
+  return '<button type="button" class="' + (x.cls || 'ibtn') + '" data-act="' + act + '" data-fk="' + act + (x.to || '') + '"' + (x.id ? ' data-talk="' + esc(x.id) + '"' : '') + (x.to ? ' data-to="' + x.to + '"' : '')
+    + (x.op ? ' data-op-key="' + esc(opKey('talks', x.id)) + '"' : '') + (x.off ? ' disabled' : '') + (x.tip ? ' title="' + esc(x.tip) + '"' : '') + (x.attr || '') + '>' + esc(label) + '</button>';
 };
 // 替える先。迷ったときは、はじめから開いておく（D41）
 const tkMoreOpen = (t) => (tkMore === t.id ? true : tkMore === '-' + t.id ? false : t.phase === 'read' && (Boolean(talkDoubt(t)) || talkPlace(t).kind === 'which'));
@@ -276,7 +278,7 @@ function paintTalkForm(t) {
   const r = talkReady(now);
   const text = (r.missing.length ? '「教えてください」の所（' + r.missing.join('・') + '）を書くと、そろいます。'
     : r.marks ? '公開しないほうがよい言葉が ' + r.marks + ' つあります。どうするかを選ぶ所は、まだできていません。' : '全部そろいました。GitHub に作るボタンは、まだできていません。書いたものは、ここに残ります。')
-    + (Object.keys(typed).length && !tkSaving && deskOffline ? '（autopilot につながらないので、このブラウザにだけ残しています）' : '');
+    + (!Object.keys(typed).length || tkSaving ? '' : deskOffline ? '（autopilot につながらないので、このブラウザにだけ残しています）' : tkUnsaved ? '（保存できなかったので、このブラウザにだけ残しています）' : '');
   if (line.textContent !== text) line.textContent = text;
 }
 function tkFocus(key, sel) {
@@ -328,11 +330,13 @@ function renderTalkRows() {
   const pick = (act) => Array.from(el.querySelectorAll('button')).find((b) => b.dataset.talk === back[1] && b.dataset.act === act);
   (pick(back[0]) || pick(back[0] === 'tk-ask-remove' ? 'tk-keep' : 'tk-ask-remove') || tkEl('talkq')).focus();
 }
-// 5 秒ごとの読み直しのあと。開いている話が一覧から消えていたら、終えたものの中を見る
+// 5 秒ごとの読み直しのあと。開いている話が一覧から消えていたら、終えたものの中を見る。
+// 前に読んだ全部（talkAll）に、もう一覧に無いものが終えていない姿で残っていたら、ほかの画面で変わっているので読み直す
 async function syncTalk() {
   flushTalkFields();
   if (!tkShown) return;
-  if (tkOpen && !getTalk(tkOpen) && await loadTalkLog() && tkOpen && !getTalk(tkOpen)) { tkOpen = null; toast('開いていた話は、もうありません', true, { list: false }); }
+  const old = (talkAll || []).some((t) => ['done', 'stopped', 'closed'].indexOf(t.state) < 0 && !lastTalks.some((x) => x.id === t.id));
+  if (((tkOpen && !getTalk(tkOpen)) || old) && await loadTalkLog() && tkOpen && !getTalk(tkOpen)) { tkOpen = null; toast('開いていた話は、もうありません', true, { list: false }); }
   renderTalk();
 }
 
@@ -360,16 +364,16 @@ function flushTalkFields() {
       };
       await runOp({ op: 'talks/draft', key: opKey('talks/draft', id), body: { id, fields: sent }, ok: () => '',
         err: (m, e) => (e && (e.status === 404 || e.status === 409) ? '書いた所は入りませんでした: ' + m : null),
-        onOk: (j) => { putTalk(j.talk); drop(); },
+        onOk: (j) => { tkUnsaved = false; putTalk(j.talk); drop(); },
         // 終えた・消えたものには、もう書けない
-        onErr: (e) => { if (e && [400, 404, 409].indexOf(e.status) >= 0) { drop(); if (e.body && e.body.talk) putTalk(e.body.talk); } } });
+        onErr: (e) => { if (e && [400, 404, 409].indexOf(e.status) >= 0) { drop(); if (e.body && e.body.talk) putTalk(e.body.talk); } else tkUnsaved = true; } });
     }
   })().finally(() => { tkSaving = null; if (tkShown) renderTalk(); });
   return tkSaving;
 }
 
 // ---- 押したとき ----
-function openTalk(id, from) {
+async function openTalk(id, from) {
   if (!tkShown) {
     const a = from || document.activeElement;
     tkBack = a && a !== document.body ? { el: a, act: a.dataset && a.dataset.act, talk: a.dataset && a.dataset.talk } : null;
@@ -383,6 +387,8 @@ function openTalk(id, from) {
   renderTalk();
   if (tkEl('talklog').open) loadTalkLog().then(renderTalkRows);
   if (id) tkFocus(); else tkEl('talkbox').focus();
+  // 終えた話（似ているものの［見る］など）は、5 秒ごとの一覧に無い。次の読み直しを待たずに読む
+  if (id && !getTalk(id)) { await syncTalk(); if (tkShown && tkOpen === id) tkFocus(); }
 }
 function closeTalk() {
   if (!tkShown) return;
@@ -419,12 +425,13 @@ async function sendTalk(btn) {
   const box = tkEl('talkbox');
   if (!box.value.trim() && !tkImages.length) { toast('言葉か画像を入れてください', true, { list: false }); box.focus(); return; }
   box.readOnly = true;
-  const r = await runOp({ op: 'talks', btn, key: 'talks', body: { text: box.value, images: tkImages.map((im) => ({ data: im.data })) },
+  const sent = tkImages.slice();
+  const r = await runOp({ op: 'talks', btn, key: 'talks', body: { text: box.value, images: sent.map((im) => ({ data: im.data })) },
     ok: (j) => '読みました。' + talkClock(j.talk.etaAt, Date.now()) + ' ごろまでに、行き先をお知らせします', err: (m) => m });
   box.readOnly = false;
   if (!r) { box.focus(); return; }
   box.value = '';
-  tkImages = [];
+  tkImages = tkImages.filter((im) => sent.indexOf(im) < 0); // 渡しているあいだに足したものは残す
   tkSaveBox(); tkSaveImages(); paintImages();
   putTalk(r.talk);
   tkOpen = r.talk.id; tkMore = null;
@@ -454,7 +461,7 @@ async function talkToBox(t) {
 async function talkAction(act, b) {
   const id = b.dataset.talk;
   if (act === 'tk-open') { openTalk(null, b); return; }
-  if (act === 'tk-show') { openTalk(id, b); return; }
+  if (act === 'tk-show') { await openTalk(id, b); return; }
   if (act === 'tk-close') { closeTalk(); return; }
   if (act === 'tk-send') { sendTalk(b); return; }
   if (act === 'tk-attach') { tkEl('talkfile').click(); return; }
@@ -483,7 +490,7 @@ async function talkAction(act, b) {
       talkAll = (talkAll || []).filter((t) => t.id !== id);
       talkBroken = talkBroken.filter((x) => x !== id);
       if (tkOpen === id) tkOpen = null;
-    }
+    } else await loadTalkLog(); // ほかの画面で、もう消していた・変わっていた
     rerender();
     renderTalk();
     tkEl('talkq').focus();
@@ -516,8 +523,10 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closeTalk(); return; }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'talkbox') { e.preventDefault(); if (!busyOps.has('talks')) sendTalk(tkEl('talksend')); return; }
     if (e.key !== 'Tab') return;
-    const list = Array.from(tkEl('talkmodal').querySelectorAll('button, a[href], textarea, summary, input:not([type=file])')).filter((x) => !x.disabled && x.getClientRects().length);
+    const list = Array.from(tkEl('talkmodal').querySelectorAll('button, a[href], textarea, summary, input:not([type=file])')).filter((x) => !x.disabled && x.getClientRects().length
+      && (x.tagName === 'SUMMARY' || !x.closest('details:not([open])'))); // たたんだ中のものにも大きさがある
     const at = list.indexOf(document.activeElement);
+    if (at < 0 && !tkEl('talkmodal').contains(document.activeElement)) { e.preventDefault(); list[0].focus(); return; }
     if (e.shiftKey ? at === 0 : at === list.length - 1) { e.preventDefault(); list[e.shiftKey ? list.length - 1 : 0].focus(); }
     return;
   }
