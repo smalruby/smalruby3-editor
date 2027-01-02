@@ -93,7 +93,7 @@ const workNewsOf = (issue) => workNews(lastTalks).find((x) => x.issue === issue)
 const workMark = (issue) => (workNewsOf(issue) ? '<button type="button" class="kind c-done wk-new" data-act="wk-open" data-issue="' + Number(issue) + '" data-testid="work-new">新しい答え</button>' : '');
 const workBtn = (issue, label) => '<button type="button" class="ibtn wk-ask" data-act="wk-open" data-issue="' + Number(issue) + '" data-testid="work-open">' + (label || '聞く・頼む') + '</button>';
 // 確かめに進まないわけ（D87）。本文に足すのを待つもの（設計待ち）には、確かめがまだ無い
-const workHoldHtml = (issue, talks) => { const text = workHoldText(workHold(talks || lastTalks, issue, (lastBoard || {}).items).filter((t) => t.phase !== 'add')); return text ? '<p class="tk-sub wk-hold" data-testid="work-hold">⏳ ' + esc(text) + '</p>' : ''; };
+const workHoldHtml = (issue, talks, more) => { const text = workHoldText(workHold(talks || lastTalks, issue, (lastBoard || {}).items).filter((t) => t.phase !== 'add')); return text ? '<p class="tk-sub wk-hold" data-testid="work-hold">⏳ ' + esc(text + (more || '')) + '</p>' : ''; };
 // 人間の番ではないので、作業机の数に入れない（D48）
 function workNewsHtml() {
   const rows = workNews(lastTalks);
@@ -162,7 +162,7 @@ function workBodyHtml() {
     + (p.known ? '' : '<p class="tk-sub" data-testid="work-unknown">' + lr('#' + (p.about || p.issue)) + ' は、いまの一覧にありません。済んだ EPIC・小さなタスクなら、そのまま聞けます（送るときに GitHub で確かめます）。</p>')
     + (wkFailed ? '<p class="tk-note">前に話したことを読めませんでした。つながったら、読み直します。</p>' : wkLoaded ? '' : '<p class="tk-sub">読んでいます…</p>')
     + (at.idea.length ? '<h4 class="wk-sub">アイデアのときに話したこと</h4>' + at.idea.map(wkIdeaHtml).join('') + (at.here.length ? '<h4 class="wk-sub">ここで話したこと</h4>' : '') : '')
-    + at.here.map(wkTalkHtml).join('') + workHoldHtml(p.issue, at.here);
+    + at.here.map(wkTalkHtml).join('') + workHoldHtml(p.issue, at.here, '直したものが入るか、やめる・ホストに貼る文にすると進みます。');
 }
 // 題の行。番の札は決め直さず、表・流れと同じもの（boardTurns）を写す
 function wkTitleHtml() {

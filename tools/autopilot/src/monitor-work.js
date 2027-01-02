@@ -50,7 +50,8 @@ function workUnseen(t) {
 function workNews(talks) {
     const by = {};
     for (const t of talks || []) {
-        if (!workUnseen(t)) continue;
+        // 人間の番として作業机に出ているものを、2 つめに出さない
+        if (!workUnseen(t) || ['changes', 'add', 'late'].indexOf(t.phase) >= 0) continue;
         const x = by[t.issue] || (by[t.issue] = { issue: t.issue, n: 0, at: 0, text: '' });
         x.n++;
         if (t.readAt >= x.at) { x.at = t.readAt; x.text = String(t.text || '').trim().slice(0, 200) || '（画像だけ）'; }
@@ -103,7 +104,7 @@ function workHold(talks, issue, items) {
 }
 /** 確かめに進まないわけの 1 文。待つものが無ければ空 */
 function workHoldText(rows) {
-    return rows.length ? 'ここで話したこと ' + rows.length + ' つが済むまで、確かめには進みません（直し終わるか、やめる・ホストに貼る文にすると進みます）。' : '';
+    return rows.length ? 'ここで話したこと ' + rows.length + ' つが済むまで、確かめには進みません。' : '';
 }
 
 /**

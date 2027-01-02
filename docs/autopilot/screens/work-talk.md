@@ -14,9 +14,11 @@
 
 ![直しました](../screenshots/monitor-work-fixed-light.png)
 
-![合意を変える頼みと、本文に足す文](../screenshots/monitor-work-changes-light.png)
+![合意を変える頼み](../screenshots/monitor-work-changes-light.png)
 
 ![スマホの幅・暗い色](../screenshots/monitor-work-fix-phone-dark.png)
+
+![設計待ちの EPIC の本文に足す文（暗い色）](../screenshots/monitor-work-add-dark.png)
 
 ## 開く・閉じる
 

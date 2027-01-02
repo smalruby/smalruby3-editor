@@ -173,6 +173,6 @@ function isHeld(state, item, phase) {
     return phase === 'release-check' || (!isEpicLike(known) && talkIo.placeOf(state, item.issue).issue === item.issue);
 }
 /** マージの前の確かめを断るわけ。待つものが無ければ空 */
-const mergeCheckHeld = (state, issue) => workHoldText(holdOf(state, issue));
+const mergeCheckHeld = (state, issue) => { const text = workHoldText(holdOf(state, issue)); return text && `${text}「聞く・頼む」の窓で様子を見られます。`; };
 
 module.exports = { routeTalks, giveFixes, takeReplies, applyTalkFixes, isHeld, mergeCheckHeld };

@@ -76,6 +76,7 @@ test('合意を変える頼みは直さず、何が変わるかを出して人�
     assert.equal(T.talkPhase(t, 9e9), 'changes', 'めやすは関係が無い');
     const row = talkDeskRow(view(t));
     assert.match(row.now, /合意した内容を変えます/);
+    assert.equal(M.workNews([view(t)]).length, 0, '人間の番の行と 2 つに出さない');
     assert.deepEqual([row.late, row.ready], [false, true]);
     assert.equal(W.refuseWorkOp(t, 'pick', { to: 'host' }, MIN), null);
     assert.match(hostPasteOf(T.pickPlace(t, 'host', MIN)), /A1/);

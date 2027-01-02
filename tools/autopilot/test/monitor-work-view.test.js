@@ -64,12 +64,11 @@ test('答えを待つあいだは「読みました」とめやす。過ぎた�
     assert.match(p.body(), /data-act="wk-pick"/);
 });
 
-test('頼みは「受け取りました」までで、まだ直せないと書く。答えられないものは貼る文が出る', async () => {
+test('頼みを受け取ったと出る。答えられないものは貼る文が出る', async () => {
     const p = setup({ talks: [talk({ state: 'read', phase: 'read', result: null, reply: { ...ANSWER, kind: 'request', text: null, request: '色を替える' } }),
         talk({ id: 't-20270102-cccc', state: 'read', phase: 'read', result: null, paste: '貼る文の中身', reply: { ...ANSWER, kind: 'host', text: null } })] });
     await p.work.open(10);
     assert.match(p.body(), /頼みを受け取りました/);
-    assert.match(p.body(), /まだできません/);
     assert.match(p.body(), /貼る文の中身/);
     assert.match(p.body(), /data-act="tk-handed"/);
 });
@@ -190,4 +189,51 @@ test('前に話したことから、ここの話を開くと、この窓が開�
     p.set([talk()]);
     await p.open(talk().id);
     assert.equal(p.work.shown(), true);
+});
+
+const FIX = (o = {}) => ({ state: 'waiting', add: false, try: 1, misses: 0, askedAt: NOW, etaAt: NOW + 7200000, error: null, to: null, child: null, ...o });
+const asked = (o = {}, fix = {}) => talk({ state: 'read', phase: 'fixing', result: null, seenAt: NOW, text: '題名を短くして', reply: { ...ANSWER, kind: 'request', text: null, saw: [], unsure: [], request: '題名を短くする', fits: true }, fix: FIX(fix), ...o });
+
+test('頼みは、作業を止めずに切れ目で直すと出る。直ると「直しました」が同じ所に付く（H5・k3・I3）', async () => {
+    let p = setup({ talks: [asked()] });
+    await p.work.open(10);
+    assert.match(p.body(), /作業は止めずに/);
+    assert.match(p.body(), /data-testid="work-hold"/);
+    assert.ok(!p.body().includes('data-act="tk-again"'));
+    p = setup({ talks: [asked({ state: 'done', phase: 'done', seenAt: null, result: { kind: 'fixed', by: 11 } }, { state: 'done', did: 'fixed', said: `短くした${EVIL}` })] });
+    await p.work.open(10);
+    assert.match(p.body(), /直しました: 短くした/);
+    assert.match(p.body(), /issues\/11"/);
+    assert.match(p.body(), /新しい答え/);
+    assert.ok(!p.body().includes('<img src=x'));
+});
+
+test('合意を変える頼みは、変わることを出し、まだ選べないと書く。ホストに貼る文にはできる（k3）', async () => {
+    const t = asked({ phase: 'changes' }, { state: 'changes' });
+    const p = setup({ talks: [{ ...t, reply: { ...t.reply, fits: false, changes: '基準 A1 が変わる' } }] });
+    await p.work.open(10);
+    for (const s of ['合意した内容を変えます', '基準 A1 が変わる', 'ボタンはまだありません', 'data-act="wk-pick"']) assert.ok(p.body().includes(s), s);
+    assert.ok(!p.body().includes('data-act="tk-again"'));
+});
+
+test('めやすを過ぎた・直せなかった頼みは、わけと 2 つのボタンが出る（D87・D95）', async () => {
+    const p = setup({ talks: [asked({ phase: 'late' }, { error: '画面が別の所にある' })] });
+    await p.work.open(10);
+    for (const s of ['画面が別の所にある', 'data-act="tk-again"', 'data-act="wk-pick"']) assert.ok(p.body().includes(s), s);
+});
+
+test('設計待ちの EPIC は、出る文をそのまま見せてから足す。印が残れば押せない（D18・D53）', async () => {
+    const add = asked({ phase: 'add', addText: `足す文${EVIL}`, marks: [] }, { add: true });
+    let p = setup({ talks: [add] });
+    await p.work.open(10);
+    assert.match(p.body(), /足す文&lt;img/);
+    assert.ok(!/data-act="wk-add"[^>]* disabled/.test(p.body()));
+    assert.ok(!p.body().includes('data-testid="work-hold"'));
+    await p.work.act('wk-add', { dataset: { talk: add.id } });
+    const [, body] = p.calls.find(([u]) => u === '/talks/add');
+    assert.deepEqual([body.issue, body.text, body.rev], [10, add.addText, 2]);
+    p = setup({ talks: [{ ...add, marks: [{ words: '山田', why: '名前', state: 'open' }] }] });
+    await p.work.open(10);
+    assert.match(p.body(), /data-act="wk-add"[^>]* disabled/);
+    assert.match(p.body(), /data-act="tk-reword"/);
 });
