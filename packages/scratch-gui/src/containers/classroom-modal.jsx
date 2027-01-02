@@ -736,8 +736,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         async (to, seatNumber) => {
             const { sessionToken, classroomId } = classroomState;
             if (switchKickPending) {
-                // Pressed again while waiting: the teacher has been told already.
-                if (switchKickPending.toClassroomId === to.classroomId) return;
+                // Pressed again while waiting: the teacher has been told already. What to do once the seat is
+                // free is what was pressed last (#6019).
+                if (switchKickPending.toClassroomId === to.classroomId) {
+                    const pending = { ...switchKickPending, submit: !!to.submit };
+                    savePendingKickRequest(pending);
+                    setSwitchKickPending(pending);
+                    return;
+                }
                 dropSwitchKickRequest(switchKickPending);
             }
             const result = await classroomAPI.createSwitchKickRequest(
@@ -932,8 +938,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     setSwitchConfirm(null);
                     showError(translateStudentError(intl, err));
                     if (to.reflection) showReflectionAt(to.classroomId);
-                    // The confirmation says why, and offers it again.
-                    else if (!to.submit) showSwitchOutcomeInList();
+                    // The confirmation says why, and offers it again. Other screens do not (the seat became free there).
+                    else if (!to.submit || phaseRef.current !== 'student-submit-confirm') showSwitchOutcomeInList();
                 }
             } finally {
                 setMovingFromReflection(false);
@@ -1125,7 +1131,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // stays joined to the current assignment meanwhile (no "only before joining" condition).
     const handleSwitchKickResult = useCallback(
         (outcome) => {
-            if (switchKickPending) applySwitchKickAnswerRef.current(switchKickPending, outcome);
+            if (!switchKickPending) return;
+            // The work is being sent to the assignment open now: move after that (the effect below), or its
+            // answer would be taken for the assignment moved to (#6019).
+            if (submittingRef.current) setSwitchKickPending({ ...switchKickPending, answer: outcome });
+            else applySwitchKickAnswerRef.current(switchKickPending, outcome);
         },
         [switchKickPending],
     );
@@ -1646,8 +1656,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // assignment's answer land on the start screen of the assignment moved to.
     useEffect(() => {
         if (!switchKickPending || !switchKickPending.answer || !classroomState.sessionToken || statusChecking) return;
+        if (submit.isSubmitting) return;
         applySwitchKickAnswerRef.current(switchKickPending, switchKickPending.answer);
-    }, [switchKickPending, classroomState.sessionToken, statusChecking]);
+    }, [switchKickPending, classroomState.sessionToken, statusChecking, submit.isSubmitting]);
 
     // 「課題を提出する」 on the lesson screens (#1599): go straight to the submit
     // confirmation once the status view (the joined student's start) is up.
@@ -1729,9 +1740,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         classroomId: classroomState.classroomId,
         submission: isResubmit(submissionStatus) ? { submittedAt: lastSubmittedAt } : null,
     };
-    // Kept as it is while the work is sent or comes along to today's assignment: the state changes on the way.
-    const submitScreenFixed = submit.isSubmitting || movingToSubmit;
     const submitScreenRef = useRef({ view: 'submit', today: null });
+    // Kept as it is while the work is sent, comes along to today's assignment, or is replaced by the one
+    // submitted before: the state changes on the way.
+    const submitScreenFixed =
+        submit.isSubmitting || movingToSubmit || (isLoading && submitScreenRef.current.view === 'empty');
     const confirmingSubmit = phase === 'student-submit-confirm' && !statusChecking;
     const submitToday =
         confirmingSubmit && !submitScreenFixed && classroomState.groupId
@@ -1773,7 +1786,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     useEffect(() => {
         if (phase !== 'student-submit-confirm') setClassSubmissions(null);
     }, [phase]);
-    const classSubmissionsRead = classSubmissions?.classroomId === classroomState.classroomId;
+    const classSubmissionsRead = !!classSubmissions && classSubmissions.classroomId === classroomState.classroomId;
     const roundOf = (id) =>
         (classSubmissionsRead && classSubmissions.items?.find((a) => a.classroomId === id)) || null;
     if (confirmingSubmit && !submitScreenFixed) {

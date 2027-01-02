@@ -215,7 +215,8 @@ const lessonRankOf = (item, made, { timeZone, numberOf }) => ({
 /**
  * いま開いている課題とは別の「今日の課題」（#6019）。提出の確認で「今日の課題は『…』です」と言うときに使う。
  * 開いている課題のほうが後の授業だと分かるとき（先生が前の課題を 📌 にした・同じ日の次の時間を開いている）は、
- * 「前の時間の課題」と言えないので無しにする。
+ * 「前の時間の課題」と言えないので無しにする。授業の無い日に選ばれる、授業日がこれからの課題も、今日の課題とは言わない
+ * （先生が 📌 で決めたものは別）。
  * @param {?object} data - class-assignments の応答
  * @param {object} options - いまの状態
  * @param {?string} options.currentClassroomId - いま開いている課題
@@ -226,8 +227,9 @@ const lessonRankOf = (item, made, { timeZone, numberOf }) => ({
  */
 const laterTodayOf = (data, { currentClassroomId, now, timeZone, numberOf = {} }) => {
     if (!isClassAssignmentsAvailable(data)) return null;
-    const today = todayAssignmentOf(data, now, { numberOf })?.assignment;
+    const { assignment: today, pinned } = todayAssignmentOf(data, now, { numberOf }) || {};
     if (!today || today.classroomId === currentClassroomId) return null;
+    if (!pinned && lessonDateKey(today, timeZone) > localDateKey(now, timeZone)) return null;
     const open = data.assignments.find((a) => a && a.classroomId === currentClassroomId);
     if (!open || [open, today].some(isClassAssignmentDateUndecided)) return today;
     const [openRank, todayRank] = [open, today].map((item) =>

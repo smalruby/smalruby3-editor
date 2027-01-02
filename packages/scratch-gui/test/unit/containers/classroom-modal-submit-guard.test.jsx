@@ -303,6 +303,67 @@ describe('submitting from the menu does not replace last week without the studen
         expect(mockProps).toMatchObject({ phase: 'student-submit-confirm', submitView: 'submit' });
     });
 
+    test('D3: already waiting for the same seat from the list: still goes on to submit', async () => {
+        server.submitted('l4');
+        edit();
+        server.switchFails = httpError(409, { seatNumber: 3 });
+        await openClass();
+        await act1(() => mockProps.onSelectClassAssignment({ classroomId: 'l5', name: '第5時' }));
+        await act1(() => mockProps.onSwitchWithoutSubmit());
+        expect(mockProps.switchKickPending).toMatchObject({ toClassroomId: 'l5' });
+        close();
+        await pressSubmit();
+        await act1(() => mockProps.onSubmitToToday());
+        expect(mockApi.createSwitchKickRequest).toHaveBeenCalledTimes(1);
+        close();
+        await openClass();
+        server.switchFails = null;
+        server.kick = { seatFree: true, requestActive: false };
+        await settle(10000);
+        expect(mockProps.switchConfirm).toBeNull();
+        expect(mockProps).toMatchObject({ phase: 'student-submit-confirm', submitView: 'submit' });
+    });
+
+    test('D3: the seat is free but the move fails: says why on the list', async () => {
+        server.submitted('l4');
+        edit();
+        await pressSubmit();
+        server.switchFails = httpError(409, { seatNumber: 3 });
+        await act1(() => mockProps.onSubmitToToday());
+        close();
+        await openClass();
+        expect(mockProps.phase).toBe('student-status');
+        server.switchFails = httpError(500);
+        server.kick = { seatFree: true, requestActive: false };
+        await settle(10000);
+        expect(mockProps.phase).toBe('student-class-assignments');
+        expect(mockProps.error).toBeTruthy();
+    });
+
+    test('D3: the seat becomes free while the work is sent to last week: moves after it is sent', async () => {
+        server.submitted('l4');
+        edit();
+        await pressSubmit();
+        server.switchFails = httpError(409, { seatNumber: 3 });
+        await act1(() => mockProps.onSubmitToToday());
+        close();
+        await pressSubmit();
+        server.switchFails = null;
+        server.kick = { seatFree: true, requestActive: false };
+        const { completeSubmission } = mockApi;
+        let complete;
+        mockApi.completeSubmission = (...args) =>
+            new Promise((resolve) => (complete = () => resolve(completeSubmission(...args))));
+        await act1(() => mockProps.onConfirmSubmit());
+        await settle(10000);
+        expect(mockProps.isSubmitting).toBe(true);
+        expect(classroom().classroomId).toBe('l4');
+        await act1(() => complete());
+        expect(server.posts).toEqual(['l4']);
+        expect(classroom()).toMatchObject({ classroomId: 'l5', submissionStatus: null });
+        expect(mockProps).toMatchObject({ phase: 'student-submit-confirm', submitView: 'submit' });
+    });
+
     test('A1: today has fewer seats: the list says so', async () => {
         server.submitted('l4');
         edit();
@@ -362,6 +423,22 @@ describe('submitting from the menu does not replace last week without the studen
         expect(global.fetch).toHaveBeenCalledWith('l4.sb3');
         expect(mockLoadProject).toHaveBeenCalledTimes(1);
         expect(server.posts).toEqual([]);
+    });
+
+    test('A3: the screen does not change while the one before is opened', async () => {
+        server.submitted('l4');
+        await pressSubmit();
+        let loaded;
+        mockLoadProject = () => new Promise((resolve) => (loaded = resolve));
+        await act1(() => mockProps.onOpenSubmitted('current'));
+        await act1(() => {
+            vm.runtime.targets = made();
+            vm.runtime.emit('PROJECT_LOADED');
+            store.dispatch(setProjectChanged());
+        });
+        expect(mockProps).toMatchObject({ submitView: 'empty', submitBusy: true });
+        await act1(() => loaded());
+        expect(mockProps.submitView).toBe('resubmit');
     });
 
     test('A3: nothing submitted here, but the time before: that one opens', async () => {

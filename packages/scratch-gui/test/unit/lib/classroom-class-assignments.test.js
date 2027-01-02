@@ -1047,6 +1047,13 @@ describe('laterTodayOf (#6019)', () => {
         expect(todayIdOf('a2', { ...list, todayAssignmentId: 'a1' })).toBeNull();
     });
 
+    test('a day without a lesson: the next lesson is not today, unless the teacher chose it', () => {
+        const over = { now: Date.UTC(2026, 9, 31, 3, 0) };
+        expect(todayIdOf('a2', list, over)).toBeNull();
+        expect(todayIdOf('a2', { ...list, todayAssignmentId: 'a3' }, over)).toBe('a3');
+        expect(todayIdOf('a1', list, { now: Date.UTC(2026, 9, 28, 3, 0) })).toBe('a2');
+    });
+
     test('the same day: by the lesson number', () => {
         const data = {
             ...list,
