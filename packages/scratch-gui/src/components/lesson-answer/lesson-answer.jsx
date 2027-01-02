@@ -295,6 +295,8 @@ const LessonAnswer = ({
             hasProgram,
             id,
             isEditable: Boolean(kind.isEditable),
+            // 次の問題を始めたとき、フォーカスを右の列に残すか。公開したコースは、前のまま（エディタへ移る）
+            keepsFocus: Boolean(step.points),
             // このあいだ使えるタブなど（問題のデータに書く）
             limits: limitsOf(course, step),
             markedLine: step.probe && !step.probeOf ? step.probe.line : null,
@@ -335,7 +337,12 @@ const LessonAnswer = ({
     );
     const panelProps = { model, panels: step.panels, values: answer.values, wrongKeys, onGoToField: focusField };
     return (
-        <AnswerPanel isScored={Boolean(step.points)} label={step.task} testId="lesson-answer-panel">
+        <AnswerPanel
+            isScored={Boolean(step.points)}
+            label={step.task}
+            showsFocus={Boolean(step.points)}
+            testId="lesson-answer-panel"
+        >
             <ProblemText step={step} />
             {!model && !result && <p className={styles.lead}>{t('preparing')}</p>}
             {model && <AnswerPanels {...panelProps} place={PANEL_PLACES.TOP} />}

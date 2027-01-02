@@ -15,13 +15,15 @@ const COURSES = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL, FULL_PRACTI
  * @param {function(object): string} nameOf - コースかレッスン → 名前。
  * @param {function(object): string} aboutOf - コース → 説明。
  * @param {function(object): {name: string, task: string}} stepOf - 問題 → 名前と課題の 1 行。
+ * @param {function(object): string} practiceOf - 通し練習のコース → 解き方を選ぶ所に出すひとこと。
  * @returns {object} 文言。
  */
-const names = (nameOf, aboutOf, stepOf) => {
+const names = (nameOf, aboutOf, stepOf, practiceOf) => {
     const strings = {};
     COURSES.forEach((course) => {
         strings[`gui.lessons.course.${course.id}.name`] = nameOf(course);
         strings[`gui.lessons.course.${course.id}.description`] = aboutOf(course);
+        if (course.practice) strings[`gui.lessons.course.${course.id}.practiceAbout`] = practiceOf(course);
         course.lessons.forEach((lesson) => {
             strings[`gui.lessons.lesson.${lesson.id}.name`] = nameOf(lesson);
             lesson.steps.forEach((step) => {
@@ -70,6 +72,9 @@ const ABOUT_HIRA = {
     'nested-loops': 'くりかえしのなかのくりかえしをおい、かいすうをかぞえ、ぶんをおくばしょをきめる',
     'time-model': 'はじまり・おわり・まちじかんをじゅんにけいさんし、あたいをかえてくらべる',
     'full-practice': '3 つのといをつづけてとき、これまでにおぼえたよみかたをまとめてつかう',
+};
+const PRACTICE_ABOUT_HIRA = {
+    'full-practice': 'きょうつうテストのだい 3 もんとおなじ、25 てんのかたちです。',
 };
 // 名前は、種類（kind）ではなく日本語の名前で引く。同じ種類でも名前がちがう（書きかえる・直す・書き足す）ので、
 // 先生が名前で言ったチャレンジを、どの表示でも見つけられるようにする。
@@ -128,6 +133,9 @@ const ABOUT_EN = {
     'time-model': 'Work out the start, the end and the waiting time in order, and compare with other values',
     'full-practice': 'Solve three questions in a row, with all the ways of reading you have learned',
 };
+const PRACTICE_ABOUT_EN = {
+    'full-practice': 'It has the form of question 3 of the Common Test, with 25 points.',
+};
 const STEP_NAMES_EN = {
     表を埋める: 'Fill in the table',
     回数を数える: 'Count the runs',
@@ -157,6 +165,7 @@ export const ja = {
         ({ title }) => title,
         ({ about }) => about,
         ({ title, task }) => ({ name: title, task }),
+        ({ practice }) => practice.about,
     ),
     'gui.lessons.answer.panel': '答えを書く欄',
     'gui.lessons.answer.program': 'プログラム',
@@ -297,7 +306,7 @@ export const ja = {
     'gui.lessons.answer.changedLine': '●',
     'gui.lessons.answer.practice.startTask': '通し練習を始めましょう',
     'gui.lessons.answer.practice.resultTask': '結果を見て、まちがえた所を確かめましょう',
-    'gui.lessons.answer.practice.about': '問 1〜{count} で {points} 点、めやすは {minutes} 分です。',
+    'gui.lessons.answer.practice.about': '問 1〜{count} で {points} 点、めやすは {minutes} 分です。{note}',
     'gui.lessons.answer.practice.timed': '時間を計って解く',
     'gui.lessons.answer.practice.timedNote':
         '答えは、最後にまとめて見ます。まちがえても大丈夫です。いまの力を知るためのものです。',
@@ -357,6 +366,7 @@ export const jaHira = {
         ({ id }) => NAMES_HIRA[id],
         ({ id }) => ABOUT_HIRA[id],
         (step) => ({ name: STEP_NAMES_HIRA[step.title], task: STEP_TASKS_HIRA[taskKindOf(step)] }),
+        ({ id }) => PRACTICE_ABOUT_HIRA[id],
     ),
     'gui.lessons.answer.panel': 'こたえをかくらん',
     'gui.lessons.answer.program': 'プログラム',
@@ -503,7 +513,7 @@ export const jaHira = {
     'gui.lessons.answer.changedLine': '●',
     'gui.lessons.answer.practice.startTask': 'とおしれんしゅうをはじめましょう',
     'gui.lessons.answer.practice.resultTask': 'けっかをみて、まちがえたところをたしかめましょう',
-    'gui.lessons.answer.practice.about': 'とい 1〜{count} で {points} てん、めやすは {minutes} ふんです。',
+    'gui.lessons.answer.practice.about': 'とい 1〜{count} で {points} てん、めやすは {minutes} ふんです。{note}',
     'gui.lessons.answer.practice.timed': 'じかんをはかってとく',
     'gui.lessons.answer.practice.timedNote':
         'こたえは、さいごにまとめてみます。まちがえてもだいじょうぶです。いまのちからをしるためのものです。',
@@ -565,6 +575,7 @@ export const en = {
         ({ id }) => NAMES_EN[id],
         ({ id }) => ABOUT_EN[id],
         (step) => ({ name: STEP_NAMES_EN[step.title], task: STEP_TASKS_EN[taskKindOf(step)] }),
+        ({ id }) => PRACTICE_ABOUT_EN[id],
     ),
     'gui.lessons.answer.panel': 'Your answers',
     'gui.lessons.answer.program': 'Program',
@@ -712,7 +723,7 @@ export const en = {
     'gui.lessons.answer.practice.startTask': "Let's start the full practice",
     'gui.lessons.answer.practice.resultTask': 'Look at the result and check what was wrong',
     'gui.lessons.answer.practice.about':
-        'Questions 1 to {count} are worth {points, plural, one {# point} other {# points}}. Aim for about {minutes, plural, one {# minute} other {# minutes}}.',
+        'Questions 1 to {count} are worth {points, plural, one {# point} other {# points}}. Aim for about {minutes, plural, one {# minute} other {# minutes}}. {note}',
     'gui.lessons.answer.practice.timed': 'Solve it with the time',
     'gui.lessons.answer.practice.timedNote':
         'You see the answers together at the end. Mistakes are fine: this shows what you can do now.',

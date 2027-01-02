@@ -77,7 +77,7 @@ const PracticeResult = ({
     const { max, parts, total } = result;
     const minutes = minutesOf(ms);
     return (
-        <AnswerPanel label={t('resultTask')} testId="lesson-practice-result">
+        <AnswerPanel showsFocus label={t('resultTask')} testId="lesson-practice-result">
             <p className={styles.practiceScore}>
                 <span data-testid="lesson-practice-score">
                     {intl.formatMessage(answerMessage('practice.score'), {

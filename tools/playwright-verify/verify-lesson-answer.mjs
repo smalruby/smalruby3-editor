@@ -11,7 +11,7 @@
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
 // end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる（ルビーとブロックで動かした表示と変数の値・くり返しの重なりも見る） / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
 // wrapped: 書きかえで、はじめからある配列をかっこの中で改行したもの（正解・直書き・数を変えたもの）。
-// baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
+// baseline [usual|answers]: 変える前と後でくらべるために、ほかのコース・ふだんの日本語タブと、コース 1〜4 で同じ操作をして撮る。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -37,8 +37,12 @@ const LESSONS = {
     'time-model-l1': ['table', 'blank', 'edit'],
     'time-model-l2': ['table', 'blank', 'edit'],
     'time-model-l3': ['table', 'count', 'edit'],
+    'full-practice-l1': ['table', 'blank', 'extend'],
+    'full-practice-l2': ['table', 'blank', 'extend'],
+    'full-practice-l3': ['table', 'blank', 'extend'],
 };
 // COURSE=nested-loops-l1,time-model のように、keyboard・sizes・wrong を流すコースかレッスンをしぼれる（分けて並べて流すため）。
+// 通し練習（full-practice）は「答えを見ながら解く」で見る。keyboard・sizes・wrong・counts・phone だけ（ほかは verify-lesson-practice*.mjs）。
 // end は COURSE=nested-loops-l5 のようにレッスン 1 つを、counts と phone は COURSE=time-model のようにコース 1 つを選べる（既定は「表で追う」）
 const ONLY = (process.env.COURSE || '').split(',').filter(Boolean);
 const PROBLEMS = Object.entries(LESSONS)
@@ -70,7 +74,15 @@ page.on('pageerror', (error) => check('ページの誤りが無い', false, erro
 const shot = (name) => page.screenshot({ path: `${SHOTS}/${name}.png` });
 const program = () => page.evaluate(() => window.monacoEditor.getValue());
 const goto = (query) => page.goto(`${BASE}/?no_beforeunload=1&locale=ja&${query}`, { waitUntil: 'domcontentloaded' });
-const ready = () => page.waitForSelector(id('check'), { timeout: 60000 });
+const OPEN = byId('lesson-practice-open');
+// 通し練習の選ぶ所では、「答えを見ながら解く」を選ぶ
+const ready = async (choose = () => page.click(OPEN)) => {
+    await page.waitForSelector(`${id('check')}, ${OPEN}`, { timeout: 60000 });
+    if ((await page.locator(OPEN).count()) > 0) await choose();
+    await page.waitForSelector(id('check'), { timeout: 60000 });
+};
+// 空欄を、プログラムの中で選ぶ問題か
+const hasBlanks = (kind) => ['blank', 'extend'].includes(kind);
 const open = async (problem) => {
     await goto(`lesson=${pathOf(problem)}`);
     await ready();
@@ -672,7 +684,7 @@ const keyboard = async () => {
         });
     const tabTo = async (name, { back = false, escape = false } = {}) => {
         for (let i = 0; i < 60; i++) {
-            if ((await active()) === `lesson-answer-${name}`) return;
+            if ([`lesson-answer-${name}`, name].includes(await active())) return;
             if (escape) await page.keyboard.press('Escape');
             await page.keyboard.press(back ? 'Shift+Tab' : 'Tab');
         }
@@ -684,7 +696,10 @@ const keyboard = async () => {
         const notes = [];
         try {
             await page.waitForFunction((label) => document.querySelector('[data-testid="lesson-answer-panel"]')?.getAttribute('aria-label') !== label, jumps.last || null);
-            await ready();
+            await ready(async () => {
+                await tabTo('lesson-practice-open');
+                await page.keyboard.press('Enter');
+            });
             await page.waitForTimeout(500);
             jumps.last = await page.getAttribute(id('panel'), 'aria-label');
             if (kind === 'edit') {
@@ -714,18 +729,22 @@ const keyboard = async () => {
                 await page.keyboard.press('Space');
                 await page.waitForSelector(id('again'));
                 await page.waitForTimeout(500);
-                const fields = page.locator(kind === 'blank' ? '.monaco-editor select[data-field]' : `${id('panel')} input[data-field]`);
-                const values = Object.fromEntries(await fields.evaluateAll((elements) => elements.map((element) => [element.dataset.field, element.value])));
+                const fields = page.locator(hasBlanks(kind) ? `.monaco-editor select[data-field], ${id('panel')} [data-field]` : `${id('panel')} input[data-field]`);
+                const valuesOf = async () => Object.fromEntries(await fields.evaluateAll((elements) => elements.map((element) => [element.dataset.field, element.value])));
+                const values = await valuesOf();
                 await tabTo('again');
                 await page.keyboard.press('Enter');
                 await page.waitForTimeout(300);
+                // 前の問から引き継いだ空欄は、初めから入っている
+                for (const [name, value] of Object.entries(await valuesOf())) if (value === values[name]) delete values[name];
                 const field = () => page.evaluate(() => document.activeElement.dataset.field);
-                if (kind === 'blank') {
+                if (hasBlanks(kind)) {
                     const done = new Set();
                     for (let i = 0; i < 60 && done.size < Object.keys(values).length; i++) {
                         const name = await field();
-                        if (name && !done.has(name)) {
+                        if (name && name in values && !done.has(name)) {
                             if (!(await visible())) notes.push('空欄のフォーカスが見えない');
+                            if (await page.evaluate(() => document.activeElement.tagName === 'INPUT')) await page.keyboard.type(values[name]);
                             for (let j = 0; j < 5 && (await page.evaluate(() => document.activeElement.value)) !== values[name]; j++) await page.keyboard.press('ArrowDown');
                             done.add(name);
                         }
@@ -744,14 +763,18 @@ const keyboard = async () => {
             await page.waitForSelector(id('message'));
             await page.waitForTimeout(700);
             if (!(await message()).includes('正解です')) notes.push(await message());
-            // 「1 行ずつ見る」で、行を選んで進む
-            await tabTo('follow-line', { back: true, escape: kind === 'edit' });
-            if (index === 0) await shot('keyboard-jump');
-            await page.keyboard.press('ArrowDown');
-            await page.keyboard.press('Tab');
-            await page.keyboard.press('Enter');
-            const position = await page.textContent(id('follow-position'));
-            if (!position.includes('(02)')) notes.push(`(02) へ進まない: ${position}`);
+            // 「1 行ずつ見る」で、行を選んで進む（プログラムの無い問題には出ない）
+            if ((await page.locator(id('follow-line')).count()) > 0) {
+                await tabTo('follow-line', { back: true, escape: kind === 'edit' });
+                if (index === 0) await shot('keyboard-jump');
+                await page.keyboard.press('ArrowDown');
+                await page.keyboard.press('Tab');
+                await page.keyboard.press('Enter');
+                const position = await page.textContent(id('follow-position'));
+                if (!position.includes('(02)')) notes.push(`(02) へ進まない: ${position}`);
+            } else if (!problem.startsWith('full-practice')) {
+                notes.push('「1 行ずつ見る」が無い');
+            }
             await tabTo('next', { escape: kind === 'edit' });
             if (!(await visible())) notes.push('［次］のフォーカスが見えない');
             await page.keyboard.press('Enter');
@@ -1038,7 +1061,9 @@ const sizes = async () => {
                 const buttons = ['check', 'reveal'].map((name) => document.querySelector(`[data-testid="lesson-answer-${name}"]`).getBoundingClientRect().bottom);
                 return { wide: panel.scrollWidth - panel.clientWidth, page: document.documentElement.scrollWidth - window.innerWidth, left: Math.round(bottom - Math.max(...buttons)) };
             });
-            if (before.wide > 0 || before.page > 0 || before.left < 0) line.push({ width, height, ...before });
+            // 通し練習の問 3 だけは、縦に送ってよい（送る量は verify-lesson-practice.mjs の sizes が出す）
+            const fits = before.left >= 0 || problem.endsWith('-extend');
+            if (before.wide > 0 || before.page > 0 || !fits) line.push({ width, height, ...before });
             if (width === 1024) await shot(`1024-${problem}`);
         }
         check(`${problem}: 答える前、横にはみ出さず、［答え合わせ］と［答えを見て、まねる］まで見える`, line.length === 0, line);
@@ -1088,7 +1113,9 @@ const wrong = async () => {
     for (const [index, problem] of PROBLEMS.entries()) {
         if (index > 0) await go(problem);
         const kind = problem.split('-').at(-1);
-        if (kind === 'blank') {
+        if (hasBlanks(kind)) {
+            await fillAll('987');
+            for (const choice of await page.locator(`${id('panel')} select[data-field]`).all()) await choice.selectOption({ index: 1 });
             // 初めの組は、全部 1 つめの選択肢。それで正解になる問題は無い（正解なら NG になる）
             const names = await page.locator('.monaco-editor select[data-field]').evaluateAll((all) => [...new Set(all.map((element) => element.dataset.field))]);
             for (const name of names) await page.locator(`.monaco-editor select[data-field="${name}"]`).first().selectOption({ index: 1 });
@@ -1100,7 +1127,7 @@ const wrong = async () => {
         await page.waitForTimeout(500);
         const said = await message();
         // 空欄と書きかえは、ちがう行の比べ（いまの表示・めざす表示）か、止まった所が理由になる
-        const isShown = ['blank', 'edit'].includes(kind)
+        const isShown = ['blank', 'edit', 'extend'].includes(kind)
             ? said.includes('止まりました') || (await compareRows()).some((cells) => cells.join().includes('ちがう'))
             : said.includes('ずれました') || said.includes('ちがいます');
         check(`${problem}: まちがいは正解にならず、どこがちがうかが出る`, !said.includes('正解です') && isShown && (await page.locator(id('next')).count()) === 0, said);
@@ -1481,12 +1508,14 @@ const counts = async () => {
     // 「途中の値」の問いがある問題は、自分で書いて正解にする
     const RIGHT = { 'nested-loops-l1-count': ['6', '3'], 'time-model-l3-count': ['1', '8'] };
     const solved = problems.filter((problem) => RIGHT[problem]);
+    // 通し練習は、初めの答えが合ったかを送らない
+    const sendsFirst = course !== 'full-practice';
     await open(problems[0]);
     await page.click(id('check'));
     await fillAll('9');
     await page.click(id('check'));
     await page.click(id('reveal'));
-    check('初めにまちがえると first_answer_ng が 1 回だけ', (await first()).map((e) => e.action).join() === 'first_answer_ng', await first());
+    check(`初めにまちがえると first_answer_ng が ${sendsFirst ? '1 回だけ' : '出ない'}`, (await first()).map((e) => e.action).join() === (sendsFirst ? 'first_answer_ng' : ''), await first());
     let doneAt = null;
     for (const [index, problem] of problems.entries()) {
         if (index > 0) {
@@ -1509,7 +1538,7 @@ const counts = async () => {
     const done = await sent('course_mostly_done');
     check(`${course} の ${goal} 問め（${problems.length} 問の 7 割）で、course_mostly_done を 1 回だけ`, doneAt === goal && done.length === 1 && done[0].course_id === course && done[0].label === course, [doneAt, done]);
     check(`初めの答えに数えるのは、自分で答えた問題だけ（途中の値の問い: ${solved.join() || '無し'}）`,
-        (await first()).map((e) => `${e.action} ${e.challenge_id}`).join() === [`first_answer_ng ${problems[0]}`, ...solved.map((problem) => `first_answer_ok ${problem}`)].join(), await first());
+        (await first()).map((e) => `${e.action} ${e.challenge_id}`).join() === [...(sendsFirst ? [`first_answer_ng ${problems[0]}`] : []), ...solved.map((problem) => `first_answer_ok ${problem}`)].join(), await first());
     const completed = (await sent('challenge_complete')).map((e) => e.challenge_id);
     check('challenge_complete が、全部の問題で 1 回ずつ', completed.join() === problems.join(), completed);
     const keys = [...new Set([...(await first()), ...done, ...(await sent('challenge_complete'))].flatMap(Object.keys))].sort().join();
@@ -1870,9 +1899,17 @@ const wrapped = async () => {
     await shot('wrapped-changed');
 };
 
-// ほかのコース・コース 1 と 2・ふだんの画面（あとで、この画像とくらべる）
+// ほかのコース・コース 1〜4・ふだんの画面で、同じ操作をして撮る（変える前と後の画像をくらべる）。baseline usual・baseline answers に分けられる
 const baseline = async () => {
-    for (const [name, query] of [
+    const both = async (name) => {
+        for (const [width, height] of [[1024, 600], [1366, 650]]) {
+            await page.setViewportSize({ width, height });
+            await page.mouse.move(0, height - 1);
+            await page.waitForTimeout(500);
+            await shot(`baseline-${name}-${width}`);
+        }
+    };
+    const usual = [
         ['code', 'tab=code'],
         ['ruby', 'tab=ruby&ruby_version=2'],
         ['japanese', 'tab=japanese'],
@@ -1881,15 +1918,32 @@ const baseline = async () => {
         ['lesson-ruby', 'lesson=kyou-kara-programmer-ruby/ruby1-l1/ruby1-l1-read'],
         ['lesson-koshien', 'lesson=koshien-ni-chousen/koshien-l1/koshien-l1-connect'],
         ['lesson-chat', 'lesson=chat-wo-tsukurou/chat-l1/chat-l1-ask-answer'],
-        ...['trace-table-l1-table', 'trace-table-l2-blank', 'array-index-l1-table', 'array-index-l3-edit'].map((problem) => [problem, `lesson=${pathOf(problem)}`]),
-    ]) {
-        for (const [width, height] of [[1366, 650], [1024, 600]]) {
-            await page.setViewportSize({ width, height });
-            await goto(query);
-            await page.waitForSelector('[role="tab"]', { timeout: 60000 });
-            await page.waitForTimeout(3000);
-            await shot(`baseline-${name}-${width}`);
-        }
+    ];
+    for (const [name, query] of process.argv[3] === 'answers' ? [] : usual) {
+        await goto(query);
+        await page.waitForSelector('[role="tab"]', { timeout: 60000 });
+        await page.waitForTimeout(3000);
+        await both(name);
+        if (name !== 'japanese') continue;
+        // ふだんの日本語タブ: 書いて、▶ で動かす
+        await write('a = 3\ni を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    a = a + i\n表示する(a)');
+        await page.click(RUN);
+        await page.waitForTimeout(2500);
+        const printed = await page.locator(byId('smalruby-console-line')).allTextContents();
+        check('ふだんの日本語タブ: 書いて ▶ で動く', printed.join() === '9', printed);
+        await both('japanese-run');
+    }
+    const answers = ['trace-table-l1-table', 'trace-table-l1-count', 'trace-table-l2-blank', 'array-index-l3-edit', 'nested-loops-l4-count', 'time-model-l1-table'];
+    for (const problem of process.argv[3] === 'usual' ? [] : answers) {
+        await open(problem);
+        await page.waitForTimeout(700);
+        await both(problem);
+        await page.click(id('reveal'));
+        await page.waitForTimeout(1500);
+        await both(`${problem}-seen`);
+        await page.click(byId('lesson-task-bar-end'));
+        await page.waitForTimeout(1200);
+        await both(`${problem}-end`);
     }
 };
 

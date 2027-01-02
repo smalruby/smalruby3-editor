@@ -7,7 +7,11 @@ import { IntlProvider } from 'react-intl';
 import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.jsx';
 import { earlierAnswers } from '../../../src/lib/lessons/answer-problems/earlier-answers';
 import { FULL_PRACTICE } from '../../../src/lib/lessons/answer-problems/full-practice';
-import { publishLessonProgram, setLessonRunner } from '../../../src/lib/lessons/answer-problems/lesson-program';
+import {
+    getLessonProgram,
+    publishLessonProgram,
+    setLessonRunner,
+} from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
 import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
@@ -95,6 +99,9 @@ describe('a table and a question, with no program (問 1)', () => {
         unmount();
         await open(<Harness step={TRACE_TABLE.lessons[0].steps[0]} />);
         expect(id('panel')).toHaveAttribute('data-scored', 'false');
+        // フォーカスの枠と、エディタへのフォーカスも、公開したコースでは前のまま
+        expect(id('panel')).toHaveAttribute('data-shows-focus', 'false');
+        expect(getLessonProgram().keepsFocus).toBe(false);
     });
 
     test('the empty fields are told by their marks', async () => {
