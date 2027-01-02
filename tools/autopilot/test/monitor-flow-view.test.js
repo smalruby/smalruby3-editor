@@ -56,8 +56,11 @@ test('設計を待つ EPIC は、ビューの順に開いて出し、始める�
     assert.ok(p.flow().indexOf('data-issue="3"') < p.flow().indexOf('data-issue="2"'));
     assert.match(p.flow(), /設計の順番 1 番め/);
     assert.ok(!/<button/.test(p.flow()));
-    // 作業机にも出ない
-    assert.ok(!/data-issue="[23]"/.test(p.el('inbox-wait').innerHTML));
+    // 作業机では「次に設計する EPIC」の欄だけに出て、ボタンは付かない（#6124）
+    const desk = p.el('inbox-wait').innerHTML;
+    const from = desk.indexOf('<section class="dq"');
+    assert.ok(!/data-issue="[23]"/.test(desk.slice(0, from) + desk.slice(desk.indexOf('</section>', from))));
+    assert.ok(!/<button[^>]*data-issue="[23]"/.test(desk));
     assert.strictEqual(p.start({ issue: 4, status: 'Backlog', kind: 'Issue', labels: [], designBlock: 2 }, []), false);
     assert.strictEqual(p.start({ issue: 4, status: 'Backlog', kind: 'Issue', labels: [], designBlock: null }, []), true);
 });

@@ -37,6 +37,9 @@ const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 const { DESK_CLIENT_FNS } = require('./monitor-desk');
 const { DESK_CSS, DESK_SCRIPT } = require('./monitor-desk-view');
 const { FLOW_CLIENT_FNS } = require('./monitor-flow');
+// 作業机の「次に設計する EPIC」（#6124）
+const { DESIGN_QUEUE_CLIENT_FNS } = require('./monitor-design-queue');
+const { DESIGN_QUEUE_CSS, DESIGN_QUEUE_SCRIPT } = require('./monitor-design-queue-view');
 const { BOARD_CLIENT_FNS } = require('./monitor-board');
 const { FINISHED_CLIENT_FNS } = require('./monitor-finished');
 const { FLOW_CSS, FLOW_SCRIPT } = require('./monitor-flow-view');
@@ -68,7 +71,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -748,7 +751,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${DESIGN_QUEUE_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -1930,6 +1933,7 @@ ${DESK_SCRIPT}
 ${HOST_SCRIPT}
 ${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
+${DESIGN_QUEUE_SCRIPT}
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
 // 題名の中の当たった文字に薄い地の印を付ける（エスケープした上で 1 か所だけ）
@@ -3092,6 +3096,7 @@ document.addEventListener('click', (ev) => {
   if (act === 'rel-v') { setRelVerdict(t.dataset.id, t.dataset.v); return; }
   if (act === 'q-open') { openQuestion = openQuestion === issue ? null : issue; rerender(); return; }
   if (act === 'aside' || act === 'aside-back') { setAside(t.dataset.key, act === 'aside'); return; }
+  if (act === 'design-sync') { syncDesignQueue(t); return; }
   if (act === 'desk-undated') {
     deskFolds.notYet = true;
     rerender();

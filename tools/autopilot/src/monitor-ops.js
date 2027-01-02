@@ -40,6 +40,7 @@ const MONITOR_OPERATIONS = [
     { op: 'host-turn/check', label: 'GitHub を見直す', background: false },
     { op: 'finished/seen', label: '済みを見たと覚える', background: false },
     { op: 'aside', label: '「いまはやらない」に移す・戻す', background: false },
+    { op: 'design-order/sync', label: '設計の順番を読み直す', background: false },
     { op: 'tick', label: 'tick を走らせる', background: true },
     { op: 'resolve-conflict', label: 'コンフリクトを解消する', background: false },
     { op: 'later', label: 'あとでやるを切りかえる', background: false },
