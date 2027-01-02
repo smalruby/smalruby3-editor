@@ -58,7 +58,7 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
      triage・understand・decompose・discuss・review・address-review は軽い。
      resolve-conflict は重い（develop が進むと一度にたくさん始まるため。下の「コンフリクトの解消を始める数」）
   - 動いているあいだに手元の dev server（webpack）を起動した作業は、見立てが軽くても重いと数える（#5567）
-- **コンフリクトの解消を始める数**（`conflictCapacity`）: develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消は、
+- **コンフリクトの解消を始める数**（`conflictCapacity`）: develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消・小さなタスクの PR の自動の直しは、
   下の表の重い作業の上限・空きメモリ・負荷で始めてよいかを決める。始められないものは待たせ、次の tick で見直す。
   待っているあいだは、新しく始める重い作業の枠を 1 つ減らして空ける（先に走る dispatch に先を越され続けないため）。
   モニターの「解消」ボタンは人間が頼んだものなので、待たせずに始める。
