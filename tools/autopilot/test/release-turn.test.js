@@ -98,5 +98,7 @@ test('P1: 本番へのデプロイが失敗したら、確認の画面でも「�
     const t = answerTurn(null, { finished: { mergedAt: 1, doneAt: null, toProd: true, failed: [{ where: 'site', projects: [], url: 'u' }] } });
     assert.deepStrictEqual([t.key, t.open, t.code], ['waiting', false, 'merged']);
     assert.match(t.note, /本番へのデプロイが止まっているかもしれません/);
-    assert.doesNotMatch(t.note, /本番に出ます|することはありません/);
+    assert.doesNotMatch(t.note, /本番に出ます|することはありません|見ないまま/);
+    const unseen = answerTurn(null, { finished: { mergedAt: 1, doneAt: null, toProd: true, unseen: true, failed: [{ where: 'site', projects: [], url: 'u' }] } });
+    assert.match(unseen.note, /画面は見ないまま出すものです。本番へのデプロイが止まっているかもしれません/);
 });

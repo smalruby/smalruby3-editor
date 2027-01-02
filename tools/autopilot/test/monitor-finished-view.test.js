@@ -74,6 +74,7 @@ test('D76: 板をまだ読めていないあいだも、控えにあるマージ
     await new Promise(setImmediate);
     assert.match(p.flow(), /GitHub を読んでいます[\s\S]*data-issue="1" data-who="done"[\s\S]*止まっているかもしれません/);
     assert.deepStrictEqual(p.flow().match(/data-stage="\d"/g), ['data-stage="3"']);
+    assert.match(p.flow(), /<h3>リリース<span>—<\/span>/); // 板の EPIC は読めていないので、数を言い切らない
     assert.strictEqual(p.posts.length, 1);
     const none = page();
     none.render({ ...board([]), updatedAt: null });

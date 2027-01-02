@@ -23,7 +23,7 @@ function answerTurn(item, o) {
     const gone = !item || item.status === 'Close' || item.status === 'Done';
     const f = gone ? o.finished : null; // 開き直して板に戻ったものは、板の行が正（D25）
     if (f && f.doneAt) return shut('done', '済み', 'done', (f.toProd === false ? 'マージしました。本番へは出ない変更です。' : '本番に出ました。') + 'することはありません。', 'merged');
-    if (f && f.failed) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。本番へのデプロイが止まっているかもしれません。見に行く先は、モニターの「EPIC の流れ」か「小さなタスクのいま」にあります。', 'merged');
+    if (f && f.failed) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。' + (f.unseen ? '画面は見ないまま出すものです。' : '') + '本番へのデプロイが止まっているかもしれません。見に行く先は、モニターの「EPIC の流れ」か「小さなタスクのいま」にあります。', 'merged');
     if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。' + (f.unseen ? '画面は見ないまま出すものです。' : '') + '授業の時間の外に、本番に出ます。することはありません。', 'merged');
     if (gone) return shut('closed', '終わり', 'idle', 'この Issue は閉じています。答えは送れません。', 'closed');
     // 子が残ったままマージされた EPIC は、板には残る（作業机の［EPIC を閉じる］・#6080 の D25）

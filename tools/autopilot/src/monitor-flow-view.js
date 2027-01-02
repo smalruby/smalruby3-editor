@@ -79,7 +79,7 @@ function flowHtml(d) {
     // 設計の順番は、次に何を設計するかを決める所。リリースの待ちは、マージしたものが本番へ出るのを見る所。どちらも、はじめから開いておく
     const open = deskFolds[key] == null ? i === 0 || i === 3 : deskFolds[key];
     const label = i === 0 ? '設計を待っている（' + (known ? 'ビューの順' : '番号の順') + '）' : '待っている';
-    return '<div class="fl-st" data-testid="flow-stage" data-stage="' + i + '"><h3>' + FLOW_STAGES[i] + '<span>' + s.count + '</span></h3>'
+    return '<div class="fl-st" data-testid="flow-stage" data-stage="' + i + '"><h3>' + FLOW_STAGES[i] + '<span>' + (blind ? '—' : s.count) + '</span></h3>'
       + s.on.map(flowCard).join('') + (i === 0 ? note : '') + (i === 3 && m.doneNote ? '<div class="fl-gone" data-testid="flow-gone">' + esc(m.doneNote) + '</div>' : '')
       + (s.wait.length ? '<details class="fy-fold" data-fold="' + key + '" data-testid="flow-wait"' + (open ? ' open' : '') + '><summary>' + label + ' · ' + s.wait.length + '</summary>'
         + s.wait.map(flowCard).join('') + '</details>' : '')
