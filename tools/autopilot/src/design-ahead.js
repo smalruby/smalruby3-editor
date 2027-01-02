@@ -8,7 +8,7 @@
  * 段を移すのは design.js の `designStep` で、ここはその中身の判断。I/O・時計を持ち込まない。
  */
 const { agreedOf } = require('./design-verify');
-const { isStale } = require('./design-back');
+const { isStale, isStuck, unreadNote } = require('./design-back');
 
 const isOpen = (r) => Boolean(r) && r.turn !== 'done' && !r.rest;
 const isReady = (r) => r.turn === 'human' && Boolean(r.draft) && !r.stopped;
@@ -56,7 +56,7 @@ function toRecheck(rec, draft, at) {
 /**
  * 頼まれたとき、どう受けるか。画面のボタン（{@link askView}）と daemon が同じものを使う。
  * @param {object|null} rec いまの記録（渡したものは null）
- * @param {{epic:number, recs:object[], stale?:boolean}} o
+ * @param {{epic:number, recs:object[], stale?:boolean}} o stale は、AI の番のまま止まっている（長く動いていない・GitHub を長く読めない）
  * @returns {{why?:string, code?:string, ahead?:boolean, open?:boolean}} ahead はストーリーの案まで。open は、案だけだったものを、そのまま相談にする
  */
 function askPlan(rec, { epic, recs, stale }) {
@@ -96,18 +96,19 @@ function waitText(epic, o) {
 function aheadView(rec, o) {
     const stale = isStale(rec, o.now, o.staleMs);
     const ready = isReady(rec);
+    const stuck = isStuck(rec, o);
     const talks = talksOf(o.recs, rec.epic);
-    const again = !o.hostOnly && (stale || Boolean(rec.stopped));
+    const again = !o.hostOnly && (stuck || Boolean(rec.stopped));
     const wait = o.paused ? 'autopilot を再開すると自動で始まります。' : waitText(rec.epic, o) || 'AI の手が空くと、自動で始まります。';
     const note = stale ? 'AI が長く動いていません。止まっているかもしれません'
-        : rec.stopped ? `AI がストーリーの案を作れませんでした。${rec.stopped.reason}`
+        : unreadNote(rec, o, waitText(rec.epic, o)) || (rec.stopped ? `AI がストーリーの案を作れませんでした。${rec.stopped.reason}`
             : ready ? isHostPage(rec) ? 'ホストに頼みたいことがあります' : 'ストーリーの案ができています'
                 : rec.seed ? `先の相談で決まったことに合わせて、AI がストーリーの案を${rec.startedAt ? '直しています' : `直します。${wait}`}`
-                    : rec.startedAt ? 'AI が、ストーリーの案を作っています' : `ストーリーの案を頼んであります。${wait}`;
-    const plan = askPlan(rec, { epic: rec.epic, recs: o.recs, stale });
+                    : rec.startedAt ? 'AI が、ストーリーの案を作っています' : `ストーリーの案を頼んであります。${wait}`);
+    const plan = askPlan(rec, { epic: rec.epic, recs: o.recs, stale: stuck });
     const ask = !o.hostOnly && !again && (ready || !talks.length) ? { label: '設計を頼む', why: plan.why ? `${talkText(talks)}で開けます` : '', code: plan.code || '' } : null;
     // ホストに移ったものは、ここでは開けないので、人間の番に出さない
-    return { state: stale || rec.stopped ? 'stopped' : ready ? 'ready' : 'making', human: again || (!o.hostOnly && ready && !talks.length), again, run: rec.run, note, ask };
+    return { state: stuck || rec.stopped ? 'stopped' : ready ? 'ready' : 'making', human: again || (!o.hostOnly && ready && !talks.length), again, run: rec.run, note, ask };
 }
 
 /**
