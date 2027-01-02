@@ -67,6 +67,8 @@ function hitlNeeds(it, ctx) {
 /** 1 件の用。worker が走っているあいだは、決められないので null */
 function itemNeeds(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
+    // モニターから頼んだ設計（#6126）。次の回の案は、別の用
+    if (it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status)) return it.design.turn === 'human' ? [`design-${it.design.again ? 'stopped' : it.design.stage}#${it.design.run}`] : [];
     if (AWAY.includes(it.status)) return [];
     const q = ctx.open.find((x) => x.issue === it.issue) || null;
     const host = hostRowOf(it, q && q.assist && q.assist.kind === 'host' ? q : null);

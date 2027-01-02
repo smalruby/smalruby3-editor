@@ -293,6 +293,30 @@ daemon の tick が、担当の Kind=Task（終端と Icebox を除く。ほか�
 - `failed` の次の予定は 1 時間後（cron の次の予定のほうが早ければそちら・`nextRunAfterResult`）。🙋 は付けない。
 - `running` の目印は書かない。どれも何度動かしても同じ結果になるので、途中で落ちたら同じ回を動かしなおす。
 
+## 設計の段と番（モニターから頼む設計・#6126）
+
+作業机の［設計を頼む］で始まる設計は、Status / AI Status とは**別の記録**で動く。GitHub の Project の選択肢は増やさない。
+移り方は `design.js` の `designStep` の 1 か所だけが決める。記録は EPIC ごとに `tmp/autopilot-state/design/<EPIC>.json`（git に入らない）。
+
+段は `story`（ストーリー）→ `criteria`（見本と基準）→ `verify`（検証）→ `handoff`（autopilot に渡す）。番は `ai` / `human` / `done`（渡した）。
+いま動くのは `story` の「人間の番」まで。
+
+| 起きること | AI の番（待っている） | AI の番（動いている） | 人間の番（案がある） | 人間の番（止まった） |
+|---|---|---|---|---|
+| 頼む（`ask`） | 断る | 断る（120 分動いていなければ、次の回を始める） | 断る | 同じ段の次の回を始める。答えは残る |
+| 始める（`start`） | 動いているになる | 断る | 断る | 断る |
+| AI の結果（`result`） | 捨てる | 回と段が合い、案の形がよければ人間の番。前の決めが欠けるなど形が悪ければ、理由を添えて次の回（3 回続いたら止まる）。回か段が違えば捨てる | 捨てる | 捨てる |
+| AI の失敗（`fail`） | 次の回（外の人の文があるときは、すぐ止まる） | 次の回。3 回続いたら止まる | 捨てる | 捨てる |
+| daemon の起動（`restart`） | そのまま | 前の回を捨て、同じ段を次の回で始める（失敗に数えない） | そのまま | そのまま |
+| EPIC が閉じる・`合意:` の行が書かれる（`close`） | 記録を消す | 記録を消す。あとから届いた結果は捨てる | 記録を消す | 記録を消す |
+| 答え・戻す・やめる・検証・渡す | まだ受け取らない（`STEPS` に足す） | 同じ | 同じ | 同じ |
+
+設計中の EPIC と、まだ始まっていない子は、triage・understand・discuss・decompose・implement に動かさない（`isDesignHeld`。巡回の候補と
+`dispatch` の入口の両方で止める）。「始める」ボタンと `/delegate`・`/answer`・`/inject` は、これまでどおり `epic-design-gate.js` が断る。
+
+会話で進める設計の印（`autopilot-turn` のコメント・`epic-turn.js`）とは、**互いに書きかえない**。モニターの設計は GitHub に何も書かず、
+印があれば頼む前に知らせる。両方があるときは、モニターの設計の番を見せる。
+
 ## 不変条件（テストで担保）
 
 `tools/autopilot/test/state-machine.test.js` が Status × AI Status × HITL × Kind ×

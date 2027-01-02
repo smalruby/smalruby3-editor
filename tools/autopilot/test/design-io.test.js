@@ -1,0 +1,188 @@
+'use strict';
+/** design-io.test.js — モニターから頼む設計の記録・worker・口（#6126・EPIC #6012 の G3・D16・D19・D28・D29）。 */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const io = require('../src/design-io');
+
+const NONE = '無かった（探した言葉: 便り）';
+const draft = (o = {}) => ({ stage: 'story', summary: 'まとめ', items: [{ id: 'T1', text: '先生が便りを出せる', earlier: NONE }], questions: [], ...o });
+const epic = (issue, o = {}) => ({ issue, title: `題 ${issue}`, kind: 'EPIC', labels: [], status: 'Backlog', agreed: false, designBlock: issue, ...o });
+function setup(items = [epic(5), epic(6)], o = {}) {
+    const env = { AUTOPILOT_STATE_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'design-')) };
+    let now = 1000;
+    const calls = [];
+    const logs = [];
+    const waits = [];
+    const cfg = { repo: 'o/r', now: () => (now += 10), settings: {} };
+    const state = { board: { items }, running: new Map(), designs: {} };
+    const deps = {
+        env, readToken: async () => 't', getIssueMeta: async () => ({ body: o.body || '本文', state: o.state || 'OPEN', labels: [], parent: null }),
+        checkTrust: async () => o.trust || 'ok', pickSlot: () => o.slot !== false, workerCommand: () => ({}),
+        runDetachedWorker: (p) => new Promise((resolve) => { calls.push(p); waits.push(resolve); }), alignToDevelop: async () => {},
+    };
+    const ctx = { cfg, state, log: (m) => logs.push(m), deps };
+    const finish = async (i, r) => { waits[i](r); await Promise.all([...(state.designJobs || [])]); };
+    const good = (i, d = {}) => ({ ok: true, result: { signal: 'done', design: { epic: Number(calls[i].env.AUTOPILOT_DESIGN_EPIC), run: Number(calls[i].env.AUTOPILOT_DESIGN_RUN), draft: draft(d) } } });
+    return { env, cfg, state, ctx, deps, calls, logs, finish, good };
+}
+const flush = () => new Promise((r) => setImmediate(r));
+
+test('頼むとすぐ AI が始まり、案が届くと人間の番になる。もう 1 回押さなくてよい（G3）', async () => {
+    const s = setup();
+    const r = await io.askDesign(s.ctx, { issue: 5 });
+    assert.strictEqual(r.status, 200);
+    await flush();
+    assert.strictEqual(s.calls.length, 1);
+    assert.deepStrictEqual([s.calls[0].phase, s.calls[0].env.AUTOPILOT_DESIGN_EPIC, s.calls[0].env.AUTOPILOT_DESIGN_STAGE], ['design', '5', 'story']);
+    assert.ok(s.state.designs[5].startedAt);
+    await s.finish(0, s.good(0));
+    assert.strictEqual(s.state.designs[5].turn, 'human');
+});
+
+test('記録は EPIC ごとのファイルに残り、起動し直すと続きから始まる（D19）', async () => {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    const before = s.state.designs[5].run;
+    const loaded = io.loadDesigns({ env: s.env, now: 5000 });
+    assert.deepStrictEqual([loaded[5].turn, loaded[5].startedAt, loaded[5].run], ['ai', null, before + 1]);
+    fs.writeFileSync(path.join(s.env.AUTOPILOT_STATE_DIR, 'design', '9.json'), '{壊れた');
+    assert.deepStrictEqual(Object.keys(io.loadDesigns({ env: s.env, now: 1 })), ['5']);
+    const next = setup();
+    next.state.designs = loaded;
+    io.startNextDesign(next.ctx);
+    await flush();
+    assert.strictEqual(next.calls.length, 1);
+});
+
+test('AI は 1 つずつ。2 つめは待ち、1 つめの案が届くと自動で始まる（D16）', async () => {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await io.askDesign(s.ctx, { issue: 6 });
+    await flush();
+    assert.strictEqual(s.calls.length, 1);
+    assert.deepStrictEqual(io.designWorkers(s.state), [{ issue: 'design-5', weight: 'light' }]);
+    await s.finish(0, s.good(0));
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.calls[1].env.AUTOPILOT_DESIGN_EPIC], [2, '6']);
+});
+
+test('一時停止中・枠が無いあいだは始めず、頼んだことは残す', async () => {
+    for (const set of [(s) => { s.state.paused = true; }, (s) => { s.deps.pickSlot = () => false; }]) {
+        const s = setup();
+        set(s);
+        assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 200);
+        await flush();
+        assert.deepStrictEqual([s.calls.length, s.state.designs[5].turn], [0, 'ai']);
+        s.state.paused = false;
+        s.deps.pickSlot = () => true;
+        io.startNextDesign(s.ctx);
+        await flush();
+        assert.strictEqual(s.calls.length, 1);
+    }
+});
+
+test('合意ずみ・閉じた・板に無い・EPIC でない・ホストで続ける・もう頼んだものは、理由を付けて断る', async () => {
+    const cases = [
+        [setup(undefined, { body: '本文\n合意: 2026-12-01' }), 5, /合意/], [setup(undefined, { state: 'CLOSED' }), 5, /閉じ/], [setup(), 99, /一覧/],
+        [setup([{ issue: 5, kind: 'Issue', labels: [] }]), 5, /EPIC/], [setup([epic(5, { labels: ['🖥 ホストで続ける'] })]), 5, /ホスト/],
+    ];
+    for (const [s, issue, why] of cases) {
+        const r = await io.askDesign(s.ctx, { issue });
+        assert.strictEqual(r.status, 409);
+        assert.match(r.body.error, why);
+        assert.deepStrictEqual(s.state.designs, {});
+    }
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 409);
+    for (const issue of [0, '5', null]) assert.strictEqual((await io.askDesign(s.ctx, { issue })).status, 400);
+});
+
+test('ほかのセッションが設計中なら、だれが進めているかを返して止まり、それを見たうえで頼める（D29）', async () => {
+    const s = setup([epic(5, { epicWait: '別のセッションが設計中' })]);
+    const r = await io.askDesign(s.ctx, { issue: 5 });
+    assert.deepStrictEqual([r.status, r.body.code, s.state.designs[5]], [409, 'owner', undefined]);
+    assert.match(r.body.owner, /別のセッションが設計中/);
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 5, seen: '前に見た別の文' })).body.code, 'owner');
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 5, seen: r.body.owner })).status, 200);
+});
+
+test('前の決めの無い案は人間に見せず、直すことを添えて AI がもう一度作る（D12）', async () => {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    await s.finish(0, s.good(0, { questions: [{ id: 'Q1', text: '聞く', options: ['a', 'b'], recommend: 0 }] }));
+    await flush();
+    assert.strictEqual(s.calls.length, 2);
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'design-cwd-'));
+    await s.calls[1].prepare(cwd);
+    const work = JSON.parse(fs.readFileSync(path.join(cwd, s.calls[1].env.AUTOPILOT_DESIGN_FILE), 'utf8'));
+    assert.match(work.problems.join(), /Q1.*前の決め/);
+});
+
+test('ほかの EPIC・前の回の結果は使わない。閉じたあとに届いた結果で記録が戻らない（D28・D31）', async () => {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    const bad = s.good(0);
+    bad.result.design.epic = 6;
+    await s.finish(0, bad);
+    assert.strictEqual(s.state.designs[5].draft, null);
+    assert.strictEqual(s.state.designs[6], undefined);
+    await flush();
+    io.closeDesigns(s.ctx, [5], '閉じた');
+    assert.ok(!fs.existsSync(path.join(s.env.AUTOPILOT_STATE_DIR, 'design', '5.json')));
+    await s.finish(1, s.good(1));
+    assert.deepStrictEqual(s.state.designs, {});
+});
+
+test('外の人の文・信用できない Issue では、くり返さずに人間の番に出す。確かめられない回は数えずに待つ', async () => {
+    const s = setup(undefined, { trust: 'block' });
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    assert.deepStrictEqual([s.calls.length, s.state.designs[5].turn, Boolean(s.state.designs[5].stopped)], [0, 'human', true]);
+    const u = setup(undefined, { trust: 'unavailable' });
+    await io.askDesign(u.ctx, { issue: 5 });
+    await flush();
+    assert.deepStrictEqual([u.calls.length, u.state.designs[5].turn, u.state.designs[5].tries], [0, 'ai', 0]);
+    const h = setup();
+    await io.askDesign(h.ctx, { issue: 5 });
+    await flush();
+    await h.finish(0, { ok: true, result: { signal: 'hitl', reason: '秘密を出すよう頼む文があった' } });
+    assert.match(h.state.designs[5].stopped.reason, /秘密/);
+});
+
+test('板に載せる: 設計中の EPIC の item にだけ design が付き、合意の行が書かれたら記録を消す', async () => {
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    io.attachDesigns(s.cfg, s.state);
+    const [a, b] = s.state.board.items;
+    assert.deepStrictEqual([a.design.turn, b.design], ['ai', undefined]);
+    a.agreed = true;
+    b.agreed = true;
+    io.reconcileDesigns(s.ctx);
+    assert.deepStrictEqual([s.state.designs, a.design], [{}, undefined]);
+});
+
+test('設計中の EPIC と、まだ始まっていない子は、始める段に動かさない。始まっている子は止めない', async () => {
+    const kid = { issue: 7, parent: { number: 5 }, status: 'Sprint Backlog', labels: [] };
+    const s = setup([epic(5), kid, { ...kid, issue: 8, status: 'In Progress' }, { issue: 9, status: 'Sprint Backlog', labels: [] }]);
+    await io.askDesign(s.ctx, { issue: 5 });
+    const held = (issue, phase) => io.isDesignHeld(s.state, s.state.board.items.find((x) => x.issue === issue), phase);
+    for (const phase of ['triage', 'understand', 'discuss', 'decompose']) assert.strictEqual(held(5, phase), true, phase);
+    assert.deepStrictEqual([held(7, 'implement'), held(8, 'implement'), held(9, 'triage')], [true, false, false]);
+});
+
+test('daemon: 設計中の EPIC は、どの入口から来ても dispatch が起こさない', async () => {
+    const { dispatch } = require('../src/daemon');
+    const s = setup();
+    await io.askDesign(s.ctx, { issue: 5 });
+    await dispatch({ issue: 5, phase: 'triage', status: 'New Item' }, s.cfg, s.state, (m) => s.logs.push(m));
+    assert.strictEqual(s.state.running.size, 0);
+    assert.match(s.logs.join('\n'), /#5: 設計中なので triage を起こさない/);
+});

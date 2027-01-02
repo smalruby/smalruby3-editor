@@ -38,13 +38,13 @@ const board = (items, order = {}) => ({ updatedAt: 1, items, running: [], monito
     designOrder: { view: 5, url: VIEW, numbers: [3, 2], at, error: null, failedAt: null, ...order } });
 const issues = (html) => [...html.matchAll(/data-testid="design-queue-row" data-issue="(\d+)"/g)].map((m) => Number(m[1]));
 
-test('題・番号・順番を 1 行ずつ、ビューの順に出す。［設計を頼む］はまだ置かない（G1）', () => {
+test('題・番号・順番を 1 行ずつ、ビューの順に出す。どの行にも［設計を頼む］を置く（G1）', () => {
     const p = page();
     p.render(board([epic(2), epic(3), epic(1)]));
     assert.match(p.queue(), /次に設計する EPIC/);
     assert.deepStrictEqual(issues(p.queue()), [3, 2, 1]);
     assert.match(p.queue(), /題 3[\s\S]*#3[\s\S]*ビューのいちばん上[\s\S]*題 2[\s\S]*上から 2 番め[\s\S]*題 1[\s\S]*ビューに無い/);
-    assert.ok(!p.queue().includes('設計を頼む'));
+    assert.strictEqual(p.queue().split('>設計を頼む</button>').length - 1, 3);
 });
 
 test('［同期］と、設定したビューを新しいタブで開く［GitHub で並べかえる］、読んだ時刻を出す（G2）', () => {

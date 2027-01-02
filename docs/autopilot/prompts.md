@@ -38,6 +38,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `release-check` | EPIC のリリース確認 | 段ごとに `release-check-collect` / `-verify` / `-result` |
 | `recheck`・`task` | 外のものの確かめ直し・タスクの Issue | — |
 | `learnings`・`learnings-review` | 学びを PR にする・PR の前に見直す | — |
+| `design` | モニターから頼まれた EPIC の設計を 1 段だけ進める（GitHub に書かない・#6126） | — |
 | `current-status`・`release-answer` | 現在地のページ・確認ページの答えを写す（Issue に属さない job） | — |
 
 | parts | 読むとき |
