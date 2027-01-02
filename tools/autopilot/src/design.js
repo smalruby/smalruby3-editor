@@ -128,8 +128,9 @@ const STEPS = {
     start(rec, ev) {
         if (rec.rest) return { why: 'この設計はやめてあります' };
         if (rec.stage === 'handoff' && handoffHold(rec)) return { why: 'ホストの結果を待っています' };
-        if (rec.stage === 'handoff' && rec.handoff && rec.handoff.step === 'write') return !rec.startedAt && writeDue(rec, ev.at) ? { rec: { ...rec, startedAt: ev.at, aiAt: ev.at } } : { why: 'いまは書く番ではない' };
-        return rec.turn === 'ai' && !rec.startedAt ? { rec: { ...rec, startedAt: ev.at, aiAt: ev.at } } : { why: 'AI の番ではないか、もう動いています' };
+        if (rec.stage === 'handoff' && rec.handoff && rec.handoff.step === 'write') return !rec.startedAt && writeDue(rec, ev.at) ? { rec: { ...rec, startedAt: ev.at, stalledAt: null, aiAt: ev.at } } : { why: 'いまは書く番ではない' };
+        // 前の回の止まりは、もう数えてある。この回の止まりは別に数える
+        return rec.turn === 'ai' && !rec.startedAt ? { rec: { ...rec, startedAt: ev.at, stalledAt: null, aiAt: ev.at } } : { why: 'AI の番ではないか、もう動いています' };
     },
     result(rec, ev) {
         const why = notMine(rec, ev);
@@ -335,7 +336,7 @@ function designView(rec, o) {
                     : o.paused ? `${got}autopilot を一時停止しているので、再開すると自動で始まります。` : `${got}AI の手が空くと、自動で始まります。`;
     return {
         epic: rec.epic, title: rec.title, stage: rec.stage, turn, who: WHO[turn], stale, stopped: Boolean(rec.stopped), again, note,
-        canQuit: !locked, locked: rec.turn === 'done' ? locked : '', redo: page && Boolean(rec.redo), hostText: again && stalls >= HOST_AFTER_STALLS ? hostText(rec, DESIGN_STAGES) : '', stalls,
+        canQuit: !locked, locked, redo: page && Boolean(rec.redo), hostText: again && stalls >= HOST_AFTER_STALLS ? hostText(rec, DESIGN_STAGES) : '', stalls,
         stages: DESIGN_STAGES.map((s, i) => ({ key: s.key, label: s.label, state: i < at ? 'done' : i === at ? 'now' : 'todo' })),
         ...(rec.doneAt ? { doneOn: dayOf(rec.doneAt) } : {}),
         page, samples: page && Boolean((rec.draft.samples || []).length || rec.draft.items.some((x) => x.html || x.htmlBefore)), form: page ? rec.form || emptyForm(rec.run) : null, run: rec.run, aiAt: rec.aiAt,

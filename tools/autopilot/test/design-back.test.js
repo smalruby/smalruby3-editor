@@ -94,6 +94,7 @@ test('渡したあと・GitHub に書いているあいだは、戻す・やめ�
             assert.ok(!r.ok && /GitHub/.test(r.why), `${ev.type}: ${r.why}`);
         }
         assert.ok(view(rec).history.every((x) => !x.canBack) && !view(rec).canQuit);
+        assert.match(view(rec).locked, /GitHub/, 'ボタンが無いわけを、画面にも出す');
     }
     assert.ok(back(h, h.answers[0].run).ok, '渡す前の確かめのあいだは戻せる');
 });
@@ -162,4 +163,12 @@ test('閉じられた EPIC の設計は、消さずに休む。知らせを見�
     assert.ok(seen.rest.seen);
     assert.strictEqual(step(seen, { type: 'ask', epic: 5 }).rec.stage, 'criteria');
     assert.strictEqual(step({ ...s, turn: 'done' }, { type: 'closed' }).rec, null, '渡したあとの記録は、閉じたら要らない');
+});
+
+test('止まったあとに失敗で次の回へ進んだら、次の止まりは別に数え、動いている印で前の回の分を取り消さない（D19・D37）', () => {
+    const s = fx.start(fx.answer(fx.atStory()));
+    const stalled = step(s, { type: 'stall', staleMs: 10 }).rec;
+    const next = fx.start(step(stalled, { type: 'fail', run: s.run, reason: 'x' }).rec);
+    assert.strictEqual(step(next, { type: 'beat', run: next.run }).rec.stalls, 1);
+    assert.strictEqual(step(next, { type: 'stall', staleMs: 10 }).rec.stalls, 2);
 });

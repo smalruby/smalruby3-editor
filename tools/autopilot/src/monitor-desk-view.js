@@ -305,7 +305,7 @@ function renderInbox(d) {
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
     // 設計中の EPIC（#6126）と、次に設計する EPIC（#6124）。数に入れない。［同期］と並べかえの入口があるので、たたまない
-    + designClosedHtml(d) + queue
+    + designClosedHtml(d) + queue + designClosedSeenHtml(d)
     // 人間が外したもの（#6033）。数に入れない
     + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')
     + deskSmall(m.small)

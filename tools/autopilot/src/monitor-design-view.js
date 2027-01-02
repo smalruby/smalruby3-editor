@@ -45,7 +45,7 @@ let designAsking = null; // 「ほかで設計が進んでいます」と知ら�
 function designAskBtn(issue, strong, label) {
   const key = opKey('design/ask', issue);
   return '<button type="button" class="' + (strong ? 'vbtn a-check' : 'ibtn') + '" data-act="design-ask" data-issue="' + issue + '" data-op-key="' + key + '" data-testid="design-ask"'
-    + (busyOps.has(key) ? ' disabled' : '') + ' title="コンテナの AI が、ストーリーの案を作り始める。GitHub の Issue は書きかえない">' + esc(label || '設計を頼む') + '</button>';
+    + (busyOps.has(key) ? ' disabled' : '') + ' title="' + (label ? '答えと作りかけを残したまま、続きから始める' : 'コンテナの AI が、ストーリーの案を作り始める。GitHub の Issue は書きかえない') + '">' + esc(label || '設計を頼む') + '</button>';
 }
 // 頼む前の知らせ（D29）。だれが進めているかを見てから、頼むかを選ぶ
 function designAskConfirm(issue) {
@@ -101,8 +101,15 @@ function designClosedHtml(d) {
     + ilink(x.epic) + '<span class="dk-title">' + esc(shortTitle(x.title)) + '</span></div>'
     + '<div class="dsg-note human" role="status">設計中に EPIC が GitHub で閉じられたので、AI を止めました。作りかけ（' + esc(x.label) + '）は残してあります。続けるなら、GitHub で開き直してから［続きから頼む］を押してください。</div>'
     + '<div class="dk-acts">' + designAskBtn(x.epic, false, '続きから頼む')
-    + '<button type="button" class="ibtn" data-act="design-seen" data-issue="' + x.epic + '" data-op-key="' + opKey('design/seen', x.epic) + '" data-testid="design-seen" title="この知らせを消す。作りかけは 30 日残る">分かった</button></div></section>';
-  return (d.designClosed || []).map(row).join('');
+    + '<button type="button" class="ibtn" data-act="design-seen" data-issue="' + x.epic + '" data-op-key="' + opKey('design/seen', x.epic) + '" data-testid="design-seen" title="この知らせをたたむ。作りかけは 30 日残る">分かった</button></div>' + designAskConfirm(x.epic) + '</section>';
+  return (d.designClosed || []).filter((x) => !x.seen).map(row).join('');
+}
+// 知らせを見たあとも、開き直したときに続きを頼めるように、たたんで残す（D48）
+function designClosedSeenHtml(d) {
+  const row = (x) => '<div class="dk-row" data-issue="' + x.epic + '"><div class="dk-title">' + esc(shortTitle(x.title)) + '</div><div class="dk-meta">' + ilink(x.epic) + '<span class="kind c-idle">作りかけあり（' + esc(x.label) + '）</span>'
+    + '<span class="acts-r">' + designAskBtn(x.epic, false, '続きから頼む') + '</span></div>' + designAskConfirm(x.epic) + '</div>';
+  const seen = (d.designClosed || []).filter((x) => x.seen);
+  return seen.length ? '<details class="fy-fold" data-fold="designClosed" data-testid="design-closed-seen"' + (deskFolds.designClosed ? ' open' : '') + '><summary>閉じられた設計 · ' + seen.length + '</summary><div class="dk-hint">続けるなら、GitHub で開き直してから［続きから頼む］を押してください。閉じてから 30 日で消えます</div>' + seen.map(row).join('') + '</details>' : '';
 }
 // 設計中の EPIC を 1 つずつ。人間の番 → AI の番 → 渡したもの。渡した次の日からは、場所を取らないようにたたむ（#6136）
 function designCardsHtml(d) {
@@ -170,7 +177,7 @@ async function quitDesign(issue, later, btn) {
   await refresh();
 }
 async function seenDesign(issue, btn) {
-  await runOp({ op: 'design/seen', issue, btn, body: { issue }, ok: () => '#' + issue + ' の知らせを消しました。作りかけは残っています', err: (m) => '#' + issue + ' の知らせを消せませんでした: ' + m });
+  await runOp({ op: 'design/seen', issue, btn, body: { issue }, ok: () => '#' + issue + ' の知らせをたたみました。作りかけは「閉じられた設計」に残っています', err: (m) => '#' + issue + ' の知らせを消せませんでした: ' + m });
   await refresh();
 }
 async function copyDesignHost(issue) {

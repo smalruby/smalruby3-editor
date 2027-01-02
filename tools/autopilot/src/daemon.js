@@ -3560,7 +3560,8 @@ async function applyAutoArchive(items, cfg, state, log, deps = {}) {
     const targets = selectArchivableItems(items, {
         now,
         afterDays: cfg.archiveAfterDays != null ? cfg.archiveAfterDays : archiveAfterDays(process.env.AUTOPILOT_ARCHIVE_AFTER_DAYS),
-        running: new Set(state.running ? state.running.keys() : []),
+        // 設計の途中で閉じられ、作りかけを残している EPIC も外す（#6137）
+        running: new Set([...(state.running ? state.running.keys() : []), ...designIo.closedEpics(state)]),
         skipUntil: state.archiveSkipUntil,
     });
     if (!targets.length) return [];

@@ -261,13 +261,14 @@ async function askDesign(ctx, body) {
     // やめてあるあいだに、会話で設計が始まっていることがある
     const owner = open && !rec.rest ? null : designOwner(it);
     if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
+    // 記録を動かす前に戻す。戻しているあいだに巡回が来ると、閉じたままとみなしてまた休ませてしまう
+    if (['Close', 'Done'].includes(it.status)) await reopenOnBoard(ctx, it);
     // 渡したあとで合意の行が消えた EPIC。前の設計の仕様書・試作を、新しい設計に混ぜない
     if (rec && !open) closeDesigns(ctx, [issue], '新しく頼み直した');
     const stale = open && viewOf(cfg, state, rec).stale;
     const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale, firstRun: firstRunAt(cfg.now()) });
     if (!r.ok) return no(r.why);
     asideIo.forgetAside(state, issue, log, { env: deps.env });
-    if (['Close', 'Done'].includes(it.status)) await reopenOnBoard(ctx, it);
     startNextDesign(ctx);
     // 答える途中だったページがあれば、AI を待たずにそのページから（D26・D48）
     return { status: 200, body: { ok: true, issue, page: r.rec.turn === 'human', waiting: state.designBusy !== issue } };
@@ -403,10 +404,14 @@ function designsClosed(ctx, epics) {
 /** 渡す途中で、続けられないと分かった。閉じたなら休ませ、会話の設計で合意していたら消す */
 function overDesign(ctx, epic, r) { if (r.closed) designsClosed(ctx, [epic]); else closeDesigns(ctx, [epic], r.over); }
 
-/** 設計中に閉じられて、人間がまだ見ていないもの。板に出なくなった EPIC も出す */
+const isClosedRest = (r) => Boolean(r.rest) && r.rest.why === 'closed';
+/** 設計中に閉じられたもの。板に出なくなった EPIC も出す。知らせを見たもの（seen）も、開き直したときに続きを頼めるよう残す（D48）。並びに戻ったものは、並びの行から頼める */
 function closedDesigns(state) {
-    return records(state).filter((r) => r.rest && r.rest.why === 'closed' && !r.rest.seen).map(designKeptView).sort((a, b) => a.epic - b.epic);
+    const queued = (r) => { const it = itemOf(state, r.epic); return Boolean(it) && !['Close', 'Done'].includes(it.status); };
+    return records(state).filter((r) => isClosedRest(r) && !(r.rest.seen && queued(r))).map(designKeptView).sort((a, b) => a.epic - b.epic);
 }
+/** 閉じて休んでいる設計の EPIC。板に無いと続きを頼めないので、残しているあいだは Project のアーカイブから外す */
+const closedEpics = (state) => records(state).filter(isClosedRest).map((r) => r.epic);
 
 /** 板を読み直したあとに呼ぶ。会話の設計で合意の行が書かれた EPIC の記録を消し、閉じた EPIC の設計を休ませ、見え方を載せる。
  * 渡した設計の答えは、EPIC が終わるまで残す。渡す途中で自分が書いた合意の行（sent）では消さない */
@@ -417,7 +422,8 @@ function reconcileDesigns(ctx) {
         return it && it.agreed === true && r.turn !== 'done' && !(r.handoff && r.handoff.sent);
     });
     closeDesigns(ctx, over.map((r) => r.epic), '合意の行が書かれた');
-    designsClosed(ctx, records(state).filter((r) => ['Close', 'Done'].includes((itemOf(state, r.epic) || {}).status)).map((r) => r.epic));
+    // 板に出なくなったものも見る。残しておく長さを過ぎたら消すため
+    designsClosed(ctx, records(state).filter((r) => { const it = itemOf(state, r.epic); return it ? ['Close', 'Done'].includes(it.status) : isClosedRest(r); }).map((r) => r.epic));
     attachDesigns(cfg, state);
 }
 
@@ -449,4 +455,4 @@ function handleDesignHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { loadDesigns, designWorkers, startNextDesign, askDesign, saveDesignDraft, answerDesign, backDesign, quitDesign, seenDesign, attachDesigns, closeDesigns, designsClosed, closedDesigns, reconcileDesigns, isDesignHeld, handleDesignHttp };
+module.exports = { loadDesigns, designWorkers, startNextDesign, askDesign, saveDesignDraft, answerDesign, backDesign, quitDesign, seenDesign, attachDesigns, closeDesigns, designsClosed, closedDesigns, closedEpics, reconcileDesigns, isDesignHeld, handleDesignHttp };

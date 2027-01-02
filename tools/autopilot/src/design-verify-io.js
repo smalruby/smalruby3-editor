@@ -4,7 +4,7 @@
  * design-verify-io.js — 設計の検証（design-verify.js）のファイルの置き場・worker への渡し方・流し方（#6131・EPIC #6012）。
  *
  * 置き場は `<状態の置き場>/design/<EPIC>-verify/`（git の外）。正はここだけで、worker には要るものだけを worktree の `tmp/design-verify/` に写し、
- * 終わったら取りこんで worktree から消す。EPIC が閉じたら置き場ごと消す。
+ * 終わったら取りこんで worktree から消す。設計の記録を消すときに、置き場ごと消す。
  * 場面を書く worker（e4）には、仕様書と、自分が前に書いた場面だけを写す。別の worktree を使い、EPIC の番号も教えない。
  */
 const fs = require('fs');

@@ -141,7 +141,13 @@ test('閉じた知らせは［分かった］で消える。作りかけは残�
     const s = setup(fx.atCriteria());
     io.designsClosed(s.ctx, [5]);
     assert.strictEqual(io.seenDesign(s.ctx, { issue: 5 }).status, 200);
+    // ［分かった］のあとも、たたんだ一覧から続きを頼める。並びに戻ったもの（Status が Close でない）は、並びの行から頼む
     assert.deepStrictEqual(io.closedDesigns(s.state), []);
+    s.state.board.items[0].status = 'Close';
+    assert.deepStrictEqual(io.closedDesigns(s.state).map((x) => [x.epic, x.seen]), [[5, true]]);
+    s.state.board.items.shift();
+    assert.strictEqual(io.closedDesigns(s.state).length, 1, '板に出なくなっても、続きを頼む所が残る');
+    s.state.board.items.unshift(epic(5));
     assert.ok(s.state.designs[5].draft);
     s.state.board.items[0].agreed = true;
     io.reconcileDesigns(s.ctx);
@@ -155,4 +161,24 @@ test('板で閉じたと分かったときも、渡す前なら休ませ、渡�
         io.reconcileDesigns(s.ctx);
         assert.strictEqual(Object.keys(s.state.designs).length, left);
     }
+});
+
+test('閉じて休んでいる設計は、30 日たったら、板に出なくなっていても記録を消す。それまでは Project のアーカイブから外す（D48）', () => {
+    const s = setup(fx.atCriteria(), [epic(5, { status: 'Close' })]);
+    io.reconcileDesigns(s.ctx);
+    assert.deepStrictEqual(io.closedEpics(s.state), [5]);
+    s.state.board.items = [epic(6)];
+    io.reconcileDesigns(s.ctx);
+    assert.ok(s.state.designs[5], '30 日までは残す');
+    s.wait(31 * 24 * 3600_000);
+    io.reconcileDesigns(s.ctx);
+    assert.deepStrictEqual([s.state.designs, fs.existsSync(s.file), io.closedEpics(s.state)], [{}, false, []]);
+});
+
+test('開き直して頼むときは、Status を戻してから始める。戻しているあいだの巡回で、また閉じたことにしない（D48）', async () => {
+    const s = setup(fx.answer(fx.atStory()), [epic(5, { status: 'Close', itemId: 'I5' })]);
+    io.reconcileDesigns(s.ctx);
+    s.deps.setField = async () => { io.reconcileDesigns(s.ctx); };
+    assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 200);
+    assert.strictEqual(s.state.designs[5].rest, undefined);
 });

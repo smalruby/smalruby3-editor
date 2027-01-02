@@ -145,3 +145,20 @@ test('続きから頼んだときは、ページが出たか・AI が始めた�
         assert.match(p.toasts.join(), want);
     }
 });
+
+test('［分かった］を押した閉じられた設計は、たたんだ中に残り、そこから続きを頼める（D48）', () => {
+    const p = page();
+    const kept = { ...designKeptView(designStep(fx.atCriteria(), { type: 'closed', at: 9 }).rec), seen: true };
+    p.render(board([epic(2)], { designClosed: [kept] }));
+    assert.ok(!p.html().includes('data-testid="design-closed"'), '知らせは出さない');
+    const fold = p.html().slice(p.html().indexOf('data-testid="design-closed-seen"'));
+    assert.match(fold, /閉じられた設計 · 1[\s\S]*data-act="design-ask" data-issue="5"[\s\S]*続きから頼む/);
+});
+
+test('閉じられた設計の続きを頼んで、ほかで設計が進んでいるときは、その場に知らせを出す（D29）', async () => {
+    const p = page(() => { throw Object.assign(new Error('x'), { status: 409, body: { code: 'owner', owner: 'AI のセッションが進めています' } }); });
+    const kept = designKeptView(designStep(fx.atCriteria(), { type: 'closed', at: 9 }).rec);
+    p.render(board([epic(2)], { designClosed: [kept] }));
+    await p.ask(5, null);
+    assert.match(part(p.html(), 'design-closed'), /data-testid="design-ask-confirm"[\s\S]*AI のセッション[\s\S]*それでも頼む/);
+});
