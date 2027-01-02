@@ -28,6 +28,8 @@
 <div id="relview" role="dialog" aria-modal="true" aria-label="確認の画面">
     <div class="rv-top"><button type="button" id="relviewback">← 番の一覧に戻る</button>
         <a id="relviewpage" target="_blank" rel="noopener noreferrer" hidden>claude.ai で開く ↗</a></div>
+    <!-- つながらないあいだだけ出す（desk.js の tellView） -->
+    <div id="relviewoff" class="note warn" hidden></div>
     <iframe id="relviewframe" title="確認の画面" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="about:blank"></iframe>
 </div>
 </body>

@@ -34,6 +34,15 @@ const button = (cls, text, run) => {
     b.addEventListener('click', run);
     return b;
 };
+/** つながるのを待つボタン。終わるまで押せない形にし、待っていると分かる言葉にする */
+const waitButton = (cls, text, doing, run) => {
+    const b = button(cls, text, async () => {
+        Object.assign(b, { disabled: true, textContent: doing });
+        await run();
+        Object.assign(b, { disabled: false, textContent: text });
+    });
+    return b;
+};
 const linkTo = (cls, text, url) => {
     const a = make('a', cls, text);
     a.href = url;
@@ -59,6 +68,8 @@ const clock = (ms) => {
     return `${day}${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+const seenAt = () => `見えているのは ${clock(lastBoard.updatedAt)} の様子です。`;
+
 /** モニターに 1 回聞く。つながらなければ state は off。use は phone-gate.md の「通す口」 */
 async function askMonitor(door, more, use) {
     let out;
@@ -71,6 +82,9 @@ async function askMonitor(door, more, use) {
     if (out.state === 'unknown') { // 忘れさせた・期限が切れた
         if (out.wipe) wipeKept();
         show('unknown');
+    } else if (deskOn && door !== 'GET /release-check/shot') { // 絵は、形がおかしいだけでも断られる
+        online = linked(out);
+        tellView();
     }
     return out;
 }
@@ -84,7 +98,6 @@ async function readBoard(use) {
     const out = await askMonitor('GET /board', {}, use);
     if (!deskOn) return false;
     const ok = out.state === 'ok';
-    online = ok;
     if (ok) {
         lastBoard = out.data;
         syncReleaseView(lastBoard);
@@ -115,9 +128,9 @@ function drawList(connected) {
     if (now === drawn) return;
     drawn = now;
     const out = [];
-    if (note) out.push(make('p', 'note warn', connected ? note.text : `Mac につながりません。${note.blind ? '' : `見えているのは ${clock(lastBoard.updatedAt)} の様子です。`}GitHub でなら、いま答えられます。`));
+    if (note) out.push(make('p', 'note warn', connected ? note.text : `Mac につながりません。${note.blind ? '' : seenAt()}GitHub でなら、いま答えられます。`));
     if (!connected) {
-        out.push(linkTo('btn wide', 'GitHub で答える', $('github').href), button('wide', 'もう一度つなぐ', () => refresh('act')));
+        out.push(linkTo('btn wide', 'GitHub で答える', $('github').href), waitButton('wide', 'もう一度つなぐ', 'つないでいます…', () => refresh('act')));
     }
     if (kept.length) {
         const list = make('section', 'pt');
@@ -217,11 +230,10 @@ async function saveAnswers(issue, use = 'act') {
     const out = await askMonitor('POST /answer', { data: answerBody(d, Date.now(), false) }, use);
     saving.delete(issue);
     if (!deskOn) return;
-    online = linked(out);
     const now = keepGet('answer', issue);
     if (out.state === 'ok' && out.status === 200) {
         if (now && !now.pending) keepPut('answer', issue, applySaved(now, d, out.data.answers));
-    } else if (online) refused.add(d.id);
+    } else if (linked(out)) refused.add(d.id);
     if (!asked || asked.issue !== issue || deskScreen !== 'ask') return;
     fillAsk();
     tellOffline();
@@ -241,8 +253,7 @@ async function deliver(issue, use) {
         return { done: true, data };
     }
     if (out.state === 'unknown') return {};
-    online = linked(out);
-    if (!online || data.error === 'already proceeding') return { wait: true };
+    if (!linked(out) || data.error === 'already proceeding') return { wait: true };
     const now = keepGet('answer', issue);
     if (mine(now)) {
         const why = data.code === 'draft-changed' ? 'ほかの画面で、答えが書き直されていました。まだ送っていません。いまの中身を確かめてから、もう一度押してください。'
@@ -268,11 +279,13 @@ const copyButton = (words, note) => button('main', '言葉を写す', async () =
     } catch { note.textContent = '写せませんでした。下の言葉を長押しして、写してください。'; }
 });
 
+const resendButton = (text, issue) => waitButton('main', text, '送っています…', () => resend(issue));
+
 /** 板を読めたら、残した答えを 1 つずつ片づける: 届いていれば消す・送り直す・聞く・言葉を残して選び直してもらう */
 async function settleAnswers() {
     for (const { issue } of keepAll('answer')) {
         const d = keepGet('answer', issue);
-        if (!deskOn) return;
+        if (!deskOn || !online) return; // 途中で切れた。残りは、つながってから
         if (!d || sending.has(issue)) continue;
         const here = () => Boolean(asked) && asked.issue === issue && ['ask', 'kept'].includes(deskScreen);
         const step = stepOf(d);
@@ -335,8 +348,8 @@ function drawKept(issue, kind) {
     }[kind]);
     note.setAttribute('role', 'status');
     const rewrite = () => { keepPut('answer', issue, { ...d, pending: false }); openAsk(issue); };
-    if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', () => resend(issue)), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', rewrite));
-    else if (kind === 'confirm') acts.append(button('main', '送る', () => resend(issue)), button('', 'いいえ', rewrite));
+    if (kind === 'wait') acts.append(resendButton('つなぎ直して送る', issue), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', rewrite));
+    else if (kind === 'confirm') acts.append(resendButton('送る', issue), button('', 'いいえ', rewrite));
     else if (words.length) {
         acts.append(copyButton(words, note), button('', '消す', () => { keepDrop('answer', issue); openList(); }));
     }
@@ -365,7 +378,28 @@ function assistHow(a) {
 /** 質問の画面の、つながり・残したことの知らせ */
 function tellOffline() {
     $('net').textContent = online ? 'つながっています' : 'つながっていません';
-    if (deskScreen === 'ask') $('ask-off').hidden = online;
+    if (deskScreen !== 'ask') return;
+    $('ask-off').textContent = offWords();
+    $('ask-off').hidden = online;
+}
+const offWords = () => `つながっていません。書いた言葉は、このスマホに残っています。つながったら、送る前に確かめます。${lastBoard ? seenAt() : ''}`;
+/** 確認の画面の、つながりの知らせ。上の帯（#net）は確認の画面に隠れるので、別に出す。同じなら描き直さない（押しているボタンを消さない） */
+let viewOff = '';
+function tellView() {
+    const issue = relViewIssue;
+    const bar = $('relviewoff');
+    const kept = issue == null ? null : keepGet('look', issue);
+    const unsent = Boolean(kept && kept.send);
+    const words = online || issue == null ? '' : `つながっていません。${lastBoard ? seenAt() : ''}${unsent ? 'まだ送れていません。答えは、このスマホに残っています。' : ''}`;
+    bar.hidden = !words;
+    if (viewOff === words) return;
+    viewOff = words;
+    if (!words) { bar.replaceChildren(); return; }
+    const note = make('p', '', words);
+    note.setAttribute('role', 'status');
+    const acts = make('div', 'actions');
+    acts.append(unsent ? resendButton('つなぎ直して送る', issue) : waitButton('', 'もう一度つなぐ', 'つないでいます…', () => refresh('act')), linkTo('btn', 'GitHub で答える', $('github').href));
+    bar.replaceChildren(note, acts);
 }
 function tellKept(entry) {
     const d = keepGet('answer', entry.issue);
@@ -389,7 +423,7 @@ function drawAsk(renewed) {
     };
     const renew = draft.carried || renewed;
     const notes = [
-        top('ask-off', 'つながっていません。書いた言葉は、このスマホに残っています。つながったら、送る前に確かめます。', online),
+        top('ask-off', offWords(), online),
         top('ask-new', `質問が新しくなりました。前の答えは送っていません。${draftWords(draft).length ? '書いた言葉は、下に残しました。' : ''}`, !renew),
     ];
     const go = button('main', '答えて、先へ進める', () => sendAnswer(entry));
@@ -433,7 +467,11 @@ function drawAsk(renewed) {
     const long = top('ask-long', `ひとことが長すぎます。${MAX_NOTE} 字までにすると、送れます。`, true);
     const acts = make('div', 'actions');
     acts.append(go, button('', 'あとで', openList));
-    card.append(kept, long, why, acts);
+    const wait = make('p', 'sub', '送っています…　Mac が GitHub に書き終わるまで、少しかかることがあります。');
+    wait.id = 'ask-sending';
+    wait.setAttribute('role', 'status');
+    wait.hidden = true;
+    card.append(kept, long, why, acts, wait);
     const item = findItem(entry.issue) || {};
     const more = make('section', 'about');
     if (item.title) more.append(make('p', 'sub', shortTitle(item.title)));
@@ -454,6 +492,7 @@ async function sendAnswer(entry) {
     if (sending.has(issue) || !answerOf(entry).ok || tooLong(draftOf(entry))) return;
     keepPut('answer', issue, { ...draftOf(entry), pending: true, why: '' });
     for (const x of $('desk').querySelectorAll('button, textarea')) x.disabled = true;
+    $('ask-sending').hidden = false;
     const r = await deliver(issue, 'act');
     if (!deskOn || !asked || asked.issue !== issue) return; // 送っているあいだに、忘れさせた・閉じた
     if (r.done) { await drawDone(issue, r.data); return; }
@@ -480,6 +519,7 @@ let viewLoad = 0;
 let viewPage = null; // 枠に渡すもの
 async function loadReleaseView(issue, byHand = false) {
     const mine = ++viewLoad;
+    tellView();
     const kept = keepGet('look', issue);
     if (kept && kept.patch && !relDrafts[issue]) relDrafts[issue] = kept.patch; // 中の画面が開くと、戻して保存する
     if (kept && kept.why && byHand) putLook(issue, { ...kept, why: '' });
@@ -592,7 +632,7 @@ async function mirrorLook({ issue, patch }) {
 }
 async function settleLooks() {
     for (const k of keepAll('look')) {
-        if (!deskOn) return;
+        if (!deskOn || !online) return;
         if (relSending) continue;
         if (!k.send) { await mirrorLook(k); continue; }
         if ((lastBoard.deliveredAnswers || []).some((x) => x.issue === k.issue && x.ids.includes(k.id))) {
@@ -626,9 +666,9 @@ function drawLook(issue) {
     note.setAttribute('role', 'status');
     const back = () => { putLook(issue, { ...k, send: null, ask: false }); openReleaseView(issue); };
     const acts = make('div', 'actions');
-    if (kind === 'confirm') acts.append(button('main', '送る', () => resend(issue)), button('', 'いいえ', back));
+    if (kind === 'confirm') acts.append(resendButton('送る', issue), button('', 'いいえ', back));
     else if (kind === 'elsewhere') acts.append(copyButton(k.words, note), button('', '消す', () => { putLook(issue, { ...k, words: null, why: '' }); openList(); }), button('', '画面を開く', () => openReleaseView(issue)));
-    else if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', () => resend(issue)), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', back));
+    else if (kind === 'wait') acts.append(resendButton('つなぎ直して送る', issue), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', back));
     else acts.append(button('main', '画面を開く', () => openReleaseView(issue)));
     const card = make('section', 'pt');
     card.append(make('h2', '', '画面の確かめの答え'), ...lookWords(k).map((t) => make('p', 'sub words', t)), acts);
@@ -660,6 +700,7 @@ function leaveDesk() {
     clearTimeout(saveTimer);
     pressed.clear();
     lastBoard = null;
+    tellView();
     viewPage = null;
     asked = null;
     deskScreen = 'list';
@@ -673,6 +714,7 @@ function leaveDesk() {
 function keepDesk() {
     if (!deskOn || !lastBoard) return false;
     online = false;
+    tellView();
     if (deskScreen === 'list') drawList(false);
     else tellOffline();
     return true;

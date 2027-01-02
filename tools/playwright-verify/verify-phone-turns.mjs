@@ -81,6 +81,7 @@ store.setQuestions(6030, {phase: 'implement', round: 1, assist: {kind: 'host', w
 const token = crypto.randomBytes(16).toString('hex');
 const got = []; // モニターに届いた書きこみ
 let down = false;
+let slowMs = 0; // GitHub に書き終わるまでの時間
 let loseReply = false; // 届いたのに、返事だけが戻らない
 const proceeded = []; // 先へ進んだ答え（1 回だけのはず）
 const ctx = {
@@ -112,7 +113,7 @@ const monitor = http.createServer((req, res) => {
         send(200, {...state.board, monitorQuestions: questions, deliveredAnswers: store.deliveredView(), running: [], aside: [], humanWait: humanWaitRows(state.board.items, {running: [], questionIssues: asked}), desk: {learn: null, tasks: {issues: []}, blocked: []}});
         return;
     }
-    if (handleAnswerHttp(req, res, url, {store, onProceed: async (n, entry, plan) => { proceeded.push([n, entry.round, plan.records.map(x => [x.key, x.note])]); Object.assign(state.board.items.find(x => x.issue === n), {hitl: false, status: 'In Progress'}); return {status: 200, body: {released: true}}; }})) return;
+    if (handleAnswerHttp(req, res, url, {store, onProceed: async (n, entry, plan) => { await new Promise(done => setTimeout(done, slowMs)); proceeded.push([n, entry.round, plan.records.map(x => [x.key, x.note])]); Object.assign(state.board.items.find(x => x.issue === n), {hitl: false, status: 'In Progress'}); return {status: 200, body: {released: true}}; }})) return;
     if (handleReleaseViewHttp(req, res, url, ctx)) return;
     const parts = [];
     req.on('data', d => parts.push(d)).on('end', () => {
@@ -367,9 +368,74 @@ try {
     await phone.getByRole('button', {name: 'もう一度つなぐ'}).tap();
     await phone.getByText('の様子です').waitFor({state: 'detached'});
 
-    // ---- 送ったあと ----
+    // ---- つながりは切れずに、返事だけが来ない（#6202）。中継へ行く通信を、途中で止める ----
+    const hang = () => mine.route('**/api/**', () => {});
+    const unhang = () => mine.unroute('**/api/**');
+    const within = async (sec, what, locator) => {
+        const from = Date.now();
+        await locator.first().waitFor({timeout: sec * 1000});
+        ok(`返事が来ないまま: ${what}（${Math.round((Date.now() - from) / 1000)} 秒）`);
+    };
+    const band = text => phone.locator('#net', {hasText: text});
     ask(6, BACK);
     await look();
+    await row(5786).getByRole('button', {name: '答える'}).waitFor();
+    await hang();
+    await within(20, '一覧', phone.getByText('の様子です'));
+    await band('つながっていません').waitFor();
+    await unhang();
+    await within(20, '戻すと、一覧は自分でつながる', band('つながっています'));
+    await openAsk();
+    await phone.getByRole('button', {name: /課題の画面に残る/}).tap();
+    await note().fill(NOTE);
+    await hang();
+    await within(20, '質問', phone.locator('#ask-off', {hasText: 'の様子です'}));
+    await band('つながっていません').waitFor();
+    await shot('hang-ask');
+    await send().tap();
+    await phone.getByText('送っています…').waitFor();
+    await shot('hang-sending');
+    await within(20, '答えを送る', phone.getByText('まだ送れていません'));
+    for (const name of ['つなぎ直して送る', 'GitHub で答える']) await phone.locator('#desk').getByText(name, {exact: true}).waitFor();
+    assert.equal(proceeded.length, 4);
+    await unhang();
+    await within(25, '戻すと、読み直さなくても届く', phone.getByText('答えを受け取りました'));
+    assert.deepEqual([proceeded.length, await kept()], [5, []]);
+
+    // GitHub が遅いだけなら待つ。受けたあとで返事が止まり、あとから書き終わっても、答えは 1 つ
+    const pick = async round => {
+        ask(round, BACK);
+        await open();
+        await openAsk();
+        await phone.getByRole('button', {name: /課題の画面に残る/}).tap();
+        await send().tap();
+    };
+    slowMs = 16000; // つながりが止まったと分かるまで（13 秒）より長い
+    await pick(7);
+    for (let i = 0; i < 14; i++) {
+        await phone.waitForTimeout(1000);
+        assert.equal(await phone.getByText('まだ送れていません').count(), 0, `早すぎる（${i + 1} 秒）`);
+        assert.equal(await phone.getByText('送っています…').isVisible(), true);
+    }
+    await phone.getByText('答えを受け取りました').waitFor();
+    assert.equal(proceeded.length, 6);
+    const before = got.filter(x => x === '/answer').length;
+    await pick(8);
+    await until('daemon が受けた', () => got.filter(x => x === '/answer').length > before && proceeded.length === 6);
+    await phone.waitForTimeout(1000);
+    await hang();
+    await within(20, '受けたあとの返事', phone.getByText('まだ送れていません'));
+    assert.equal(proceeded.length, 6, 'まだ書いている途中');
+    await unhang();
+    await within(40, '遅れて書き終わった答え', phone.getByText('答えを受け取りました'));
+    await phone.waitForTimeout(3000);
+    assert.deepEqual([proceeded.length, await kept()], [7, []]);
+    slowMs = 0;
+    ok('GitHub が遅いだけなら待つ。待つのをやめたあとで届いた答えも、1 つだけ');
+
+    // ---- 送ったあと ----
+    ask(9, BACK);
+    await open();
     await openAsk();
     await phone.getByRole('button', {name: /課題の画面に残る/}).tap();
     await send().tap();
@@ -413,7 +479,18 @@ try {
     assert.equal(draftOf(state, 6021).results.R1.verdict, 'ok');
     await view.getByRole('button', {name: /答えを送る/}).first().scrollIntoViewIfNeeded();
     await shot('look-send', false);
+    // 返事が来ないまま送る（#6202）。帯の下に出て、戻すと自分で届く
+    await hang();
+    const bar = phone.locator('#relviewoff');
+    await within(20, '確認の画面', bar.getByText('の様子です'));
     await view.getByRole('button', {name: /答えを送る/}).first().tap();
+    await within(20, '確認の答えを送る', bar.getByText('まだ送れていません'));
+    for (const b of await bar.locator('button, a').all()) await fits(b);
+    await shot('hang-look', false);
+    await phone.setViewportSize({width: 320, height: 640});
+    await shot('hang-look-320', false);
+    await phone.setViewportSize({width: 390, height: 760});
+    await unhang();
     await view.getByText('AI が答えを読んでいます').first().waitFor();
     assert.deepEqual(got.filter(x => typeof x === 'object').map(x => [x.issue, x.round, x.seen.results.R1.verdict, x.seen.results.R2.verdict]), [[6021, 5, 'ok', 'ok']]);
     await phone.locator('#relviewback').tap();

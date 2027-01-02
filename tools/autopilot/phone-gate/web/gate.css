@@ -101,6 +101,7 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
 ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
 #ask-why, #ask-long { margin-top: 12px; }
 #ask-kept { margin-top: 6px; }
+#ask-sending { margin-top: 10px; }
 .picked { margin-bottom: 0; }
 p.words { white-space: pre-line; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
@@ -111,4 +112,6 @@ p.words { white-space: pre-line; }
     display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 12px;
     padding-top: max(8px, env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--line);
 }
+#relviewoff { border-radius: 0; }
+#relviewoff .actions { margin-top: 8px; }
 #relviewframe { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; }
