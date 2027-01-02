@@ -96,8 +96,8 @@ function decideSort({ areas, facts, prior }) {
 
 /**
  * この PR を分けるか。EPIC の子は、topic 宛て（D25）も、develop へ単独で出るもの（D45）も分けない。
- * @param {{epicFlow:boolean, pr:(number|null), parent:({number:number, item:(object|null)}|null)}} p item は親の Project の item。
- *   見つからなければ EPIC とみなす（作業机の大きさの印 deskSize と同じ）
+ * @param {{epicFlow:boolean, pr:(number|null), parent:({number:number, item:(object|null)}|null)}} p item は親の Project の item
+ *   （一覧に無ければ、ラベルだけのもの）。分からなければ EPIC とみなす
  * @returns {boolean}
  */
 function sortTarget({ epicFlow, pr, parent }) {

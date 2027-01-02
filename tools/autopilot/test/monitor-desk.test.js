@@ -292,4 +292,6 @@ test('C6: 「PR を見る」の行に、分けた先・理由・いつ本番に�
     assert.strictEqual(desk([review(2, 21, { screenSort })]).next.sort, null);
     const kid = desk([review(2, 20, { screenSort, parent: { number: 1 } }), item(1, { kind: 'EPIC', hitl: false, status: 'In Progress', aiStatus: 'EPIC Decomposed', subIssues: { total: 2, completed: 0 } })]);
     assert.strictEqual([kid.next, ...kid.after].find((r) => r && r.issue === 2).sort, null);
+    // 親が閉じて板に無い後続の PR には出す（EPIC の子なら、daemon が分けを書かない）
+    assert.deepStrictEqual(desk([review(2, 20, { screenSort, parent: { number: 1 } })]).next.sort, screenSort);
 });

@@ -143,16 +143,18 @@ function deskWords(w, it) {
 
 /**
  * 「PR を見る」の行に足す、画面の確認の分け（#6117）。言葉は daemon が載せる（screen-sort.js の sortView）。
- * EPIC の子と、始める前からある PR（分けが無い）は null。
+ * EPIC の子と、始める前からある PR（分けが無い）は null。親が板に無いものは、閉じた小さなタスクの後続かもしれないので、
+ * 分けがあれば出す（EPIC の子なら、daemon が分けを書かない）。
  * @param {object} w forYouModel の行
  * @param {object} it board item
- * @param {{key:string}|null} size deskSize の結果
+ * @param {Object<number, object>} byIssue
  * @returns {{pr:number, kind:string, label:string, reason:string, when:string}|null}
  */
-function deskSort(w, it, size) {
+function deskSort(w, it, byIssue) {
     const s = it.screenSort;
+    const size = deskSize(it, byIssue);
     const pr = (w.prs || []).find((p) => p.state === 'OPEN');
-    return s && pr && pr.number === s.pr && w.kind === 'check' && size && size.key === 'small' ? s : null;
+    return s && pr && pr.number === s.pr && w.kind === 'check' && (size.key === 'small' || (size.key === 'kid' && !byIssue[size.parent])) ? s : null;
 }
 
 /**
@@ -189,7 +191,7 @@ function deskModel(o) {
     const wait = (w, extra) => {
         const it = byIssue[w.issue] || {};
         const words = deskWords(w, it);
-        return make('wait', w.issue, Object.assign({ w, sort: deskSort(w, it, deskSize(it, byIssue)), title: w.title, url: w.url && w.act === 'open' ? it.url : w.url, prs: w.prs || [], later: w.later }, words, extra));
+        return make('wait', w.issue, Object.assign({ w, sort: deskSort(w, it, byIssue), title: w.title, url: w.url && w.act === 'open' ? it.url : w.url, prs: w.prs || [], later: w.later }, words, extra));
     };
     const rows = [];
     const out = { handed: [], notYet: [], design: [], idle: [], start: [] };

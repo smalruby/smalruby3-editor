@@ -13,7 +13,11 @@ PR のコメントに残す。worker はそのコメントを書かない）。�
 
 ## 1. エディタか公開のページが変わるかを、ファイルで見る
 
-`bin/bot-gh pr diff "$PR" --repo "$AUTOPILOT_REPO" --name-only | node scripts/release-gate.mjs` の `deployedFiles` が空なら、画面の確認は無し:
+```bash
+bin/bot-gh api --paginate "repos/$AUTOPILOT_REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' | node scripts/release-gate.mjs
+```
+
+（名前を変えたファイルは、元の場所も見る。）`deployedFiles` が空なら、画面の確認は無し:
 `kind:"none"`・`adds`/`fixes`/`student` は `false`・`points` は `[]`。サーバー（`infra/`）の変更で**画面に出る文や数が変わる**ときは、
 `reason` にどの画面の何が変わるかを書く（確認は出ない。1 行で伝わるだけ）。使い方のページのもとの文書（`docs/docs-site/README.md` の表）は、
 空でもページとみなし、下の 2 で決める。

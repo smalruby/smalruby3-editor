@@ -1804,7 +1804,7 @@ async function paginateJson(ghFn, path, token, caller = 'paginateJson') {
  * REST も 3000 件までなので、`changedFiles` と比べて足りなければ planReleaseMerge が断る。
  * @param {object} [opts] `{files: false}` でファイルの一覧を読まない（マージ済みかを見るだけのとき）
  * @returns {Promise<object>} `{number, state, isDraft, baseRefName, headRefName, headRefOid, mergeable, statusCheckRollup,
- *   changedFiles, labels:[{name}], files:[{path}]}`（labels はリリースの分類を頼みに添えるため・#4297）
+ *   changedFiles, labels:[{name}], files:[{path, previous?}]}`（labels はリリースの分類を頼みに添えるため・#4297。previous は名前を変える前の場所・#6117）
  */
 async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const ghFn = deps.gh || gh;
@@ -1813,7 +1813,7 @@ async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const facts = JSON.parse(out);
     if (opts.files === false) return facts;
     const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token, 'getEpicMergeFacts');
-    return { ...facts, files: files.map((f) => ({ path: String((f && f.filename) || '') })).filter((f) => f.path) };
+    return { ...facts, files: files.map((f) => ({ path: String((f && f.filename) || ''), ...(f && f.previous_filename ? { previous: String(f.previous_filename) } : {}) })).filter((f) => f.path) };
 }
 
 /**

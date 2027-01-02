@@ -79,6 +79,35 @@ test('EPIC の子・ほかの段・区切り・失敗では、何も書かない
     assert.deepStrictEqual([epic.comments, w.comments], [[], []]);
 });
 
+test('親が閉じて一覧に無いときは、親のラベルで見分ける。EPIC（🧭）の子だけを外す', async () => {
+    for (const [labels, want] of [[['🤖 autopilot'], 1], [['🧭 tracking'], 0]]) {
+        const w = world({ parent: 50 });
+        w.deps.getIssueMeta = async (repo, n) => { assert.strictEqual(n, 50); return { labels }; };
+        await w.run({ screenSort: human }, {}, { itemsCache: { items: [] } });
+        assert.strictEqual(w.comments.length, want, labels.join());
+    }
+});
+
+test('エディタから外へ動かしたファイルは、元の場所でも見る（「画面の確認なし」に倒さない）', async () => {
+    const w = world();
+    w.deps.getPrFacts = async () => ({ headRefOid: 'aaaaaaa1', changedFiles: 1, files: [{ path: 'docs/old/gui.jsx', previous: GUI }] });
+    await w.run({ screenSort: human });
+    const s = latestSort(w.comments);
+    assert.deepStrictEqual([s.kind, s.when], ['human', 'after-school']);
+    // 元の場所の分を、読めたファイルの数に入れない
+    w.deps.getPrFacts = async () => ({ headRefOid: 'bbbbbbb1', changedFiles: 2, files: [{ path: 'docs/b.md', previous: 'docs/a.md' }] });
+    await w.run({ screenSort: human });
+    assert.match(latestSort(w.comments).reason, /全部は読めなかった/);
+});
+
+test('理由も見る点も、秘密らしい文字を伏せてから GitHub に書く', async () => {
+    const w = world();
+    const secret = `ghp_${'a1'.repeat(18)}`;
+    await w.run({ screenSort: { ...human, reason: `理由 ${secret}`, points: [{ title: `題 ${secret}`, files: [`packages/${secret}`] }] } });
+    assert.strictEqual(w.comments.length, 1);
+    assert.ok(!w.comments[0].body.includes(secret));
+});
+
 test('GitHub の失敗は投げない（run の反映を止めない）', async () => {
     const w = world();
     w.deps.getPrFacts = async () => { throw new Error('boom'); };

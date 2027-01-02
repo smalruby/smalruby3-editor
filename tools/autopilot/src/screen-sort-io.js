@@ -35,11 +35,13 @@ async function siteFileTest(repoRoot) {
 
 const sortsOf = (state) => { if (!(state.screenSorts instanceof Map)) state.screenSorts = new Map(); return state.screenSorts; };
 
+/** 親の Issue と、EPIC かを見分ける材料。閉じてアーカイブされた親は一覧に無いので、ラベル（分解した EPIC には 🧭 が残る）を読む */
 async function parentOf(issue, cfg, state, deps, readToken) {
     const known = state.parents instanceof Map ? state.parents.get(issue) : null;
     const number = known || await (deps.getParentIssueNumber || project.getParentIssueNumber)(cfg.repo, issue, readToken);
     if (!number) return null;
-    return { number, item: ((state.itemsCache && state.itemsCache.items) || []).find((x) => x.issue === number) || null };
+    const item = ((state.itemsCache && state.itemsCache.items) || []).find((x) => x.issue === number);
+    return { number, item: item || { kind: null, labels: (await (deps.getIssueMeta || project.getIssueMeta)(cfg.repo, number, readToken)).labels } };
 }
 
 /**
@@ -50,7 +52,7 @@ async function parentOf(issue, cfg, state, deps, readToken) {
  * @param {object} cfg { repo, repoRoot, now }
  * @param {object} state screenSorts（PR → 分け）と板の行を書く
  * @param {Function} log
- * @param {object} [deps] { readToken, token, getParentIssueNumber, getPrFacts, applyCommentPlans }
+ * @param {object} [deps] { readToken, token, getParentIssueNumber, getIssueMeta, getPrFacts, applyCommentPlans }
  */
 async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps = {}) {
     if (!['review', 'address-review'].includes(result.phase) || result.signal === 'error' || isCheckpointResult(result)) return;
@@ -60,10 +62,12 @@ async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps 
         if (!sortTarget({ epicFlow, pr, parent: await parentOf(item.issue, cfg, state, deps, readToken) })) return;
         const errors = result.screenSort == null ? ['screenSort が無い'] : screenSortErrors(result.screenSort);
         if (errors.length) log(`#${item.issue}: 画面の確認の分け方を読めない（${sanitizeForSurface(errors.join('; '), 200)}）`);
-        const facts = errors.length ? null : { ...result.screenSort, reason: sanitizeForSurface(result.screenSort.reason) };
+        const clean = (p) => ({ title: sanitizeForSurface(p.title), files: (p.files || []).map((f) => sanitizeForSurface(f)) });
+        const facts = errors.length ? null : { ...result.screenSort, reason: sanitizeForSurface(result.screenSort.reason), points: (result.screenSort.points || []).map(clean) };
         const pull = await (deps.getPrFacts || project.getEpicMergeFacts)(cfg.repo, pr, readToken);
-        const files = (pull.files || []).map((f) => f.path);
-        const fileCount = { listed: files.length, changed: pull.changedFiles || 0 };
+        // 名前を変えた・動かしたファイルは、元の場所でも分ける（エディタから外へ出したものを見落とさない。release-gate.yml と同じ）
+        const files = (pull.files || []).flatMap((f) => (f.previous ? [f.path, f.previous] : [f.path]));
+        const fileCount = { listed: (pull.files || []).length, changed: pull.changedFiles || 0 };
         const gate = await loadGate(cfg.repoRoot);
         const areas = fileAreas(files, { isSite: await siteFileTest(cfg.repoRoot), incomplete: fileCount.listed < fileCount.changed });
         const when = releaseWhen(gate.releaseDecision({ files, now: new Date(cfg.now()), pathsIgnore: pathsIgnoreOf(gate, cfg.repoRoot), fileCount }), { page: areas.site.length > 0 });
