@@ -10,6 +10,7 @@
 const TALK_SHAPE_CSS = `
   #talkscroll .tk-options .ibtn { display: block; width: 100%; text-align: left; margin-top: 8px; background: var(--ap-surface); }
   .tk-options .tk-sub { display: block; font-weight: 400; }
+  .tk-form + .tk-sub { margin-top: 12px; }
   .tk-parts { margin: 6px 0 0; padding: 0; list-style: none; }
   .tk-parts li { border-top: 1px solid var(--ap-line); padding: 8px 0; overflow-wrap: anywhere; }
   .tk-parts li:last-child { padding-bottom: 0; }
@@ -36,7 +37,20 @@ function tkDropAnswer(id) { tkKeepAnswer(id, ''); delete tkAnswerImages[id]; }
 // 画像を付ける所。答えを渡し終えて欄が無くなっていたら、上の書く欄に付ける（黙って消さない）
 function tkImagesFor(to) {
   const t = to && getTalk(to);
-  return t && t.phase === 'read' && talkPlace(t) && talkPlace(t).kind === 'which' ? tkAnswerImages[to] || (tkAnswerImages[to] = []) : tkImages;
+  return t && talkAsk(t) ? tkAnswerImages[to] || (tkAnswerImages[to] = []) : tkImages;
+}
+
+// 答えを渡さないまま話を終えたとき。書きかけを黙って消さず、上の書く欄に残す
+function tkSaveUnsent(id) {
+  const text = (tkAnswers[id] || '').trim();
+  const images = tkAnswerImages[id] || [];
+  tkDropAnswer(id);
+  if (!text && !images.length) return;
+  const box = tkEl('talkbox');
+  box.value = [box.value, text].filter((x) => x.trim()).join('\n\n');
+  tkImages = tkImages.concat(images);
+  tkSaveBox(); paintImages(); tkSaveImages();
+  toast('書きかけの答えは、渡していません。上の欄に残しました', true, { list: false });
 }
 
 // 人間の言葉の下に出すもの: 分ける前の言葉の全部・聞かれて答えたこと
@@ -47,12 +61,12 @@ function tkMoreWordsHtml(t) {
 // いっしょに分けたもの。もとのもの・分けたもののどれからも、ほかへ行ける
 function tkFamilyHtml(t) {
   if (!t.family) return '';
-  return '<div class="tk-form" data-testid="talk-family"><h4>' + (t.split ? 'いっしょに分けたもの' : '分けたもの') + '</h4>' + (t.afterNote ? '<p class="tk-sub" data-testid="talk-after">' + lr(t.afterNote) + '</p>' : '')
+  return '<div class="tk-form" data-testid="talk-family"><h4>' + (t.result && t.result.kind === 'split' ? '分けたもの' : 'いっしょに分けたもの') + '</h4>' + (t.afterNote ? '<p class="tk-sub" data-testid="talk-after">' + lr(t.afterNote) + '</p>' : '')
     + '<ul class="tk-parts">' + t.family.map((x) => '<li><b>' + Number(x.n) + '. ' + lr(x.title) + '</b><span class="tk-sub">' + esc(x.label) + ' · ' + (x.id === t.id ? 'いま見ているもの' : esc(x.state) + (x.issue ? ' ' + lr('#' + x.issue) : '')) + '</span>'
       + (x.id === t.id ? '' : tkBtn('tk-show', '開く', { id: x.id })) + '</li>').join('') + '</ul></div>';
 }
 
-// ---- 何のことですか ----
+// ---- AI が聞いたことに答える（何のことですか・欄を書く前に知りたいこと） ----
 function tkAnswerHtml(t) {
   const images = tkAnswerImages[t.id] || [];
   return '<div class="tk-form" data-testid="talk-answer"><label class="tk-l" for="tkans">' + lr(t.reply.ask) + '</label>'
@@ -60,7 +74,7 @@ function tkAnswerHtml(t) {
     + '<div class="tk-imgs">' + images.map((im, i) => '<figure><img alt="答えに付けた画像 ' + (i + 1) + '" src="data:' + esc(im.type) + ';base64,' + esc(im.data) + '">'
       + tkBtn('tk-ansdrop', '外す', { id: t.id, to: String(i), attr: ' aria-label="画像 ' + (i + 1) + ' を外す"' }) + '</figure>').join('') + '</div>'
     + '<div class="tk-acts">' + tkBtn('tk-answer', '答えを渡す', { id: t.id, op: true, cls: 'vbtn a-check tk-main' }) + tkBtn('tk-ansattach', '画像を付ける', { id: t.id }) + '</div>'
-    + '<p class="tk-sub">答えると、AI がもう一度読みます。答えは GitHub に出しません。</p></div>';
+    + '<p class="tk-sub">答えると、AI がもう一度読みます。答えは GitHub に出しません。' + (talkPlace(t).kind === 'epic' ? '答えなくても作れます（設計で決めます）。' : '') + '</p></div>';
 }
 
 // ---- 案から選ぶ・分ける ----

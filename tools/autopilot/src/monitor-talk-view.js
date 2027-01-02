@@ -264,9 +264,9 @@ function tkOneHtml(t) {
     + '<p class="tk-sub">' + esc(talkFirst(t).on ? tkFirstNote(t) : w.note) + '</p>'
     // 言葉と大きさの食い違い・できないという見立ては、AI の選んだ行き先についての言葉。人間が替えたあとは、食い違いを出さない
     + (mine ? '' : line(r.mismatch, 'talk-mismatch')) + (!open && r.cannot ? line('autopilot だけではできない見こみです: ' + r.cannot, 'talk-cannot-note') : '')
-    + (r.ask && (makes || !mine) && place.kind !== 'which' ? line((makes ? 'AI が知りたいこと: ' : '') + r.ask, 'talk-ask') : '')
+    + (talkAsk(t) ? tkAnswerHtml(t) : r.ask && (makes || !mine) ? line((makes ? 'AI が知りたいこと: ' : '') + r.ask, 'talk-ask') : '')
     + (place.kind === 'send' && (r.targets || []).length ? '<p class="tk-sub" data-testid="talk-targets">' + lr(r.targets.map((n) => '#' + n).join('・')) + ' への返事に見えます</p>' : '')
-    + (place.kind === 'which' ? tkAnswerHtml(t) : place.kind === 'vague' ? tkOptionsHtml(t) : place.kind === 'split' ? tkSplitHtml(t) + tkMarksHtml(t) : '')
+    + (place.kind === 'vague' ? tkOptionsHtml(t) : place.kind === 'split' ? tkSplitHtml(t) + tkMarksHtml(t) : '')
     + tkSimilarHtml(t)
     + (makes ? tkFormHtml(t) + tkFirstHtml(t) + tkMarksHtml(t) + (talkMake(t) || tkAddOf(t) ? tkMakeHtml(t) : tkTaskHtml(t)) : t.paste ? tkPasteHtml(t, true) : '')
     + '<div class="tk-acts">' + (t.paste ? tkHandButtons(t) : place.kind === 'split' ? tkSplitButtons(t) : tkMakeButtons(t)) + (place.kind === 'vague' ? tkBtn('tk-stop', 'やめる', { id: t.id, op: true }) : tkEnd(t)) + '</div>' + (makes ? TK_READY : ''));
@@ -433,6 +433,7 @@ async function talkOp(op, id, extra, o, focus) {
     onErr: (e) => { if (e && e.body && e.body.talk) { putTalk(e.body.talk); changed = true; } } };
   const r = await op(Object.assign(send, o));
   if (r || changed) tkMore = null;
+  if (r && r.talk && r.talk.state === 'done') tkSaveUnsent(id); // 答えなくても作れる・渡せるもの
   rerender();
   if (tkShown) {
     renderTalk();

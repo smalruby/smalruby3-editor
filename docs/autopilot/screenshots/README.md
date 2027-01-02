@@ -64,6 +64,7 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-talk-host-light.png` / `monitor-talk-host-dark.png` / `monitor-talk-host-phone.png` | ホストの Claude に貼る文（1470×830・ダーク・スマホの幅） |
 | `monitor-task-last-light.png` / `monitor-task-last-dark.png` / `monitor-task-last-phone.png` | 用意ができたあと、最後に人間・ホストがすることの窓 |
 | `monitor-talk-hand-compare.png` | 合意した絵（左）と、定期タスク・最後が人間のもの・貼る文の実装（右） |
+| `monitor-talk-ask-light.png` | 種類は小さなタスクと分かっていて、「ここ」がどこかを先に聞く所 |
 | `monitor-talk-vague-light.png` / `monitor-talk-which-light.png` / `monitor-talk-split-light.png` / `monitor-talk-split-phone.png` / `monitor-talk-split-one.png` | 案から選ぶ / 何のことかを聞く / 頼みを分ける（スマホの幅も）/ 分けたあとの 1 つめ |
 | `monitor-talk-first-light.png` / `monitor-talk-first-dark.png` / `monitor-talk-first-phone.png` / `monitor-talk-first-wait.png` | 作る前の案。届いたところ（窓の全部・ダーク・スマホの幅）/ 待っているところ |
 | `monitor-talk-first-1470.png` / `monitor-talk-shape-compare.png` / `monitor-talk-shape-compare-phone.png` | 案が届いたところ（1470×830）/ 合意した絵（左）と実装（右） |

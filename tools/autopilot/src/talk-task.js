@@ -10,7 +10,7 @@
  * `TALK_TASK_CLIENT_FNS` はブラウザへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（monitor-talk.js・talk-public.js の関数は呼んでよい）。
  * HTML のコメントの始まりを分けて書くわけは talk-public.js と同じ。I/O・時計を持ち込まない（`now` は引数）。
  */
-const { talkPlace, talkFields, talkReady, talkFirst, talkFirstWhy } = require('./monitor-talk');
+const { talkAskWhy, talkPlace, talkFields, talkReady, talkFirst, talkFirstWhy } = require('./monitor-talk');
 const { talkSwap, talkQuote, talkName, talkProposalLines } = require('./talk-public');
 
 /**
@@ -164,12 +164,13 @@ function talkTaskMake(t, now) {
     const place = talkPlace(t);
     if (!place || place.kind !== 'task' || ['done', 'stopped', 'closed'].indexOf(t.state) >= 0) return null;
     const r = talkReady(t);
-    const wait = talkFirstWhy(t);
+    const ask = talkAskWhy(t);
+    const wait = ask || talkFirstWhy(t);
     if (r.missing.length) return { ok: false, why: wait || '「教えてください」の所（' + r.missing.join('・') + '）を書くと、押せます', when: '' };
     const value = (name) => talkFields(t).find((f) => f.name === name).value;
     const w = talkWhen(value('from'), value('every'));
     const past = w.at && Date.parse(w.at.replace(' ', 'T') + ':00+09:00') <= now;
-    return { ok: w.ok && !past && !r.marks && !wait, when: w.label, why: !w.ok ? w.why : past ? '「いつから」の日時を、もう過ぎています。先の日時を書いてください。' : wait || (r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '') };
+    return { ok: w.ok && !past && !r.marks && !wait, when: w.label, why: ask ? ask : !w.ok ? w.why : past ? '「いつから」の日時を、もう過ぎています。先の日時を書いてください。' : wait || (r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '') };
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */

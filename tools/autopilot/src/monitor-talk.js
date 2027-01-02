@@ -113,7 +113,23 @@ function talkFields(t) {
 }
 
 /**
- * 作ってよいか（D2）。欄が全部そろい、公開しないほうがよい言葉の印が残っていないとき。GitHub に作る続きの子が、押せるかと受け口の両方で使う。
+ * AI が聞いていて、人間がまだ答えていないこと（H17・#6232）。無ければ空。答えると返事（`reply`）が作り直されるので、残っているものは答えていない。
+ * 行き先を替えても残る。「ホストに相談」などに替えたときは聞かない（D73）。案・分けた形を出しているときは、それを選ぶことが答えになる。
+ */
+function talkAsk(t) {
+    const r = t.reply || {};
+    const place = talkPlace(t);
+    if (t.state !== 'read' || t.made || t.making || !r.ask || ['vague', 'split'].indexOf(r.kind) >= 0) return '';
+    return !t.picked || talkFieldDefs(place.kind, place.form).length ? r.ask : '';
+}
+
+/** 聞いたことに答えていなくて作れないわけ。止めないときは空。EPIC は、設計で決められるので止めない */
+function talkAskWhy(t) {
+    return talkAsk(t) && ['small', 'task'].indexOf(talkPlace(t).kind) >= 0 ? 'AI が聞いていることに答えると、押せます' : '';
+}
+
+/**
+ * 作ってよいか（D2）。先に聞いたことに答えていて、欄が全部そろい、公開しないほうがよい言葉の印が残っていないとき。GitHub に作る続きの子が、押せるかと受け口の両方で使う。
  * @returns {{ok:boolean, makes:boolean, missing:string[], marks:number}} makes は、作れる行き先か
  */
 function talkReady(t) {
@@ -121,7 +137,7 @@ function talkReady(t) {
     const missing = fields.filter((f) => f.missing).map((f) => f.label);
     const marks = (t.marks || []).filter((m) => m.state === 'open').length;
     const live = ['done', 'stopped', 'closed'].indexOf(t.state) < 0;
-    return { ok: live && fields.length > 0 && !missing.length && !marks, makes: fields.length > 0, missing, marks };
+    return { ok: live && fields.length > 0 && !missing.length && !marks && !talkAskWhy(t), makes: fields.length > 0, missing, marks };
 }
 
 /** 「AI も意見して」「提案して」と書いてあるか（H18）。AI がほかの種類と見たあと、小さなタスクに替えたときにも使う（D78） */
@@ -189,7 +205,7 @@ function talkDeskRow(t) {
     const r = talkReady(t);
     if (t.paste) return { title, now: talkPlaceWords(place).label + ' · 文をコピーして、ホストの Claude に渡す', late: false, ready: true, host: true };
     if (t.opening && place.kind === 'task') return { title, now: '定期タスク · GitHub で作るのを待っています', late: false, ready: true };
-    const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : place.kind === 'vague' ? '近い案を選んでください' : place.kind === 'split' ? '分けてよいか決めてください' : first.state === 'read' ? '案が返りました。よいか決めてください' : r.ok && !first.ready ? '作る前に、案を見せてもらうところです' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
+    const more = talkAsk(t) ? talkAsk(t) : place.kind === 'vague' ? '近い案を選んでください' : place.kind === 'split' ? '分けてよいか決めてください' : first.state === 'read' ? '案が返りました。よいか決めてください' : r.ok && !first.ready ? '作る前に、案を見せてもらうところです' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
     return { title, now: talkPlaceWords(place).label + (more ? ' · ' + more : ''), late: false, ready: r.ok };
 }
 
@@ -234,9 +250,9 @@ function talkIntro() {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const TALK_CLIENT_FNS = [talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkAiFields, talkFields, talkReady, talkAsks, talkBasis, talkFirst, talkFirstWhy, talkOptions, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro];
+const TALK_CLIENT_FNS = [talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkAiFields, talkFields, talkAsk, talkAskWhy, talkReady, talkAsks, talkBasis, talkFirst, talkFirstWhy, talkOptions, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro];
 
 module.exports = {
-    talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkAiFields, talkFields, talkReady, talkAsks, talkBasis, talkFirst, talkFirstWhy, talkOptions, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro,
+    talkFieldDefs, talkPlace, talkPlaceKey, talkPlaceWords, talkChoices, talkDoubt, talkAiFields, talkFields, talkAsk, talkAskWhy, talkReady, talkAsks, talkBasis, talkFirst, talkFirstWhy, talkOptions, talkText, talkDeskRow, talkState, talkSearch, talkClock, talkIntro,
     TALK_CLIENT_FNS,
 };

@@ -122,3 +122,45 @@ test('話を消すと、渡す前の答えもブラウザに残らない', async
     await p.act('tk-remove', { dataset: { talk: ID } });
     assert.equal(p.store['autopilot:talkAnswers'], '{}');
 });
+
+const askSmall = (o = {}) => talk({ reply: reply({ kind: 'small', title: '直す', fields: FIELDS, ask: `どのページ${EVIL}`, ...o }) });
+
+test('#6232: 行き先が分かっていて聞くことがあるときも、欄より上に答える欄が出る。答えるまで押せず、わけが出る', async () => {
+    const sent = [];
+    const t = askSmall();
+    const p = page({ fetch: async (url, o) => { sent.push([url, JSON.parse(o.body)]); return res({ ok: true, talk: { ...t, state: 'reading', phase: 'reading', reply: null, rev: 3, seq: 3 } }); } });
+    p.set([t]);
+    p.open(ID);
+    const at = (x) => p.body().indexOf(`data-testid="${x}"`);
+    assert.ok(at('talk-answer') > 0 && at('talk-answer') < at('talk-form'));
+    assert.ok(has(p, 'tk-ansattach') && !p.body().includes('<img src=x'));
+    assert.equal(p.el('tkmake').disabled, true);
+    assert.match(p.el('talkready').textContent, /答える/);
+    run(p, `tkImagesFor('${ID}').push({ type: 'image/png', data: 'YQ==' })`);
+    assert.equal(p.images().length, 0, '答えに付けた画像は、答えに付く');
+    p.el('tkans').value = '一覧';
+    await p.act('tk-answer', { dataset: { talk: ID } });
+    assert.deepEqual(sent.at(-1), ['/talks/answer', { id: ID, rev: 2, text: '一覧', images: [{ data: 'YQ==' }] }]);
+    assert.match(p.body(), /読みました/);
+});
+
+test('#6232: 聞いているあいだは「案を見せてもらう」を出さない（先に聞く → 案）', () => {
+    const p = page();
+    p.set([askSmall({ first: true })]);
+    p.open(ID);
+    assert.ok(!has(p, 'tk-propose') && has(p, 'tk-make') && has(p, 'tk-answer'));
+});
+
+test('#6232: EPIC では答える欄が出るが、答えなくても押せる。書きかけの答えは、作ったあと上の書く欄に残る', async () => {
+    const t = talk({ reply: reply({ kind: 'epic', title: '直す', fields: FIELDS, ask: 'どのページ' }) });
+    const p = page({ fetch: async () => res({ ok: true, talk: { ...t, state: 'done', phase: 'done', rev: 3, seq: 3, result: { issue: 9, kind: 'epic' } } }) });
+    p.set([t]);
+    p.open(ID);
+    assert.ok(has(p, 'tk-answer'));
+    assert.equal(p.el('tkmake').disabled, false);
+    run(p, `tkKeepAnswer('${ID}', '書きかけ')`);
+    await p.act('tk-make', { dataset: { talk: ID } });
+    assert.equal(p.store['autopilot:talkAnswers'], '{}');
+    assert.match(p.el('talkbox').value, /書きかけ/);
+    assert.ok(p.toasts.some((m) => /渡していません/.test(m)));
+});

@@ -12,7 +12,7 @@
  * `TALK_PUBLIC_CLIENT_FNS` はブラウザへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（monitor-talk.js の関数と、一緒に埋め込むものは呼んでよい）。
  * I/O・時計を持ち込まない。
  */
-const { talkPlace, talkPlaceKey, talkFields, talkReady, talkFirst, talkFirstWhy, talkText } = require('./monitor-talk');
+const { talkAskWhy, talkPlace, talkPlaceKey, talkFields, talkReady, talkFirst, talkFirstWhy, talkText } = require('./monitor-talk');
 
 const ENDS = ['done', 'stopped', 'closed'];
 /** 言い換えた言葉の長さ */
@@ -151,7 +151,7 @@ function talkMake(t) {
     const label = place && { epic: 'EPIC にして、設計を待つ', small: good ? 'よい。この案で、作ってもらう' : '小さなタスクにして、作ってもらう', bug: good ? 'よい。この案で、直してもらう' : '小さなタスクにして、直してもらう' }[talkPlaceKey(place)];
     if (!label || ['done', 'stopped', 'closed'].indexOf(t.state) >= 0) return null;
     const r = talkReady(t);
-    const wait = talkFirstWhy(t);
+    const wait = talkAskWhy(t) || talkFirstWhy(t);
     return { label, ok: r.ok && !wait, why: wait || (r.missing.length ? '「教えてください」の所（' + r.missing.join('・') + '）を書くと、押せます' : r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '') };
 }
 

@@ -61,7 +61,7 @@ async function openTaskPage({ cfg, state, log }, body, deps = {}) {
 function linkTaskTalk(state, issue, body, cfg, log) {
     const id = state.talkStore && TI.talkIdOfTask(body);
     const t = id && state.talkStore.get(id);
-    if (!t || T.ENDS.includes(t.state) || !t.opening || talkPlace(t).kind !== 'task' || (state.talkMaking && state.talkMaking.has(id))) return;
+    if (!t || T.ENDS.includes(t.state) || !t.opening || (talkPlace(t) || {}).kind !== 'task' || (state.talkMaking && state.talkMaking.has(id))) return;
     try {
         state.talkStore.put({ ...T.endTalk(t, 'done', cfg.now()), result: { issue, kind: 'task' } });
         log(`talk ${id}: task #${issue} was made`);

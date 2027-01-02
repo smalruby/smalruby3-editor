@@ -62,8 +62,9 @@ function tkMakeButtons(t) {
   const add = tkAddOf(t);
   if (add) return tkBtn('tk-add', 'この文を #' + add.issue + ' に足す', { id: t.id, to: String(add.issue), op: true, cls: 'vbtn a-check tk-main', attr: ' id="tkadd" data-testid="talk-add"' }) + tkBtn('tk-addback', '足さずに戻る', { id: t.id });
   const f = talkFirst(t);
-  // 案を待たせているあいだは、作るボタンの代わりに、案のボタンだけを出す
-  return (f.ready ? (tkIsTask(t) ? tkTaskButton(t) : tkMakeButton(t)) : '') + tkFirstButtons(t) + talkAdds(t).map((x) => tkBtn('tk-addto', '#' + x.issue + ' に足す', { id: t.id, to: String(x.issue), attr: ' data-testid="talk-addto"' })).join('');
+  const asking = Boolean(talkAskWhy(t));
+  // 案を待たせているあいだは、作るボタンの代わりに、案のボタンだけを出す。先に聞いていることがあれば、案はそのあと
+  return (f.ready || asking ? (tkIsTask(t) ? tkTaskButton(t) : tkMakeButton(t)) : '') + (asking ? '' : tkFirstButtons(t)) + talkAdds(t).map((x) => tkBtn('tk-addto', '#' + x.issue + ' に足す', { id: t.id, to: String(x.issue), attr: ' data-testid="talk-addto"' })).join('');
 }
 const tkMakeButton = (t) => (talkMake(t) ? tkBtn('tk-make', talkMake(t).label, { id: t.id, op: true, cls: 'vbtn a-check tk-main', attr: ' id="tkmake" data-testid="talk-make"' }) : '');
 /** now は、書きかけの欄を重ねた話。task は、定期タスクの作る画面に入る文のとき */

@@ -9,7 +9,7 @@
  * 何を組み合わせるとどうなるかの表は `docs/autopilot/talk.md` の「案を先に見る」。I/O・時計を持ち込まない。
  */
 const T = require('./talk');
-const { talkFirst } = require('./monitor-talk');
+const { talkFirst, talkAskWhy } = require('./monitor-talk');
 
 const PROPOSAL_MAX = 4000;
 const live = (t) => !T.ENDS.includes(t.state);
@@ -22,10 +22,10 @@ function setFirst(t, on) {
     return { ...t, ...T.pressed(t), first: on, proposal: t.proposal && t.proposal.state === 'read' ? t.proposal : null };
 }
 
-/** 案を頼む。読めた案があれば、いまの欄で頼み直す。待っているあいだは受けない */
+/** 案を頼む。先に聞いたことがあれば、答えてから。読めた案があれば、いまの欄で頼み直す。待っているあいだは受けない */
 function askProposal(t, { now, waiting, limits }) {
     const f = talkFirst(t);
-    if (!f.on || t.state !== 'read' || (t.proposal && t.proposal.state === 'reading')) return null;
+    if (!f.on || talkAskWhy(t) || t.state !== 'read' || (t.proposal && t.proposal.state === 'reading')) return null;
     const no = (t.proposed || 0) + 1;
     return { ...t, ...T.pressed(t), proposed: no, proposal: { state: 'reading', try: no, since: no, ...eta(now, waiting, limits), text: null, basis: null, readAt: null } };
 }
