@@ -629,7 +629,10 @@ const RubyTab = (props) => {
         if (editorRef.current && monacoRef.current) {
             monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), 'smalruby', []);
             // The Japanese mode keeps the focus where it is, so the run button shows the read mode (Issue #2553).
-            closeMarkerNavigation(editorRef.current, { focusEditor: focusEditor && !dnclModeRef.current });
+            // A lesson whose answers keep the focus (the full practice) too: its next question is a new project.
+            closeMarkerNavigation(editorRef.current, {
+                focusEditor: focusEditor && !dnclModeRef.current && !isFocusKeptByLesson(),
+            });
         }
         if (rubyCode.errors.length > 0) {
             updateRubyCodeErrorsState([]);

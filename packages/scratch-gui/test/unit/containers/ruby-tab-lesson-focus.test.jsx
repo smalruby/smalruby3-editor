@@ -20,6 +20,8 @@ const mockAnything = () => {
         construct: () => stub,
         get: (_target, name) => {
             if (name === 'focus') return mockFocus;
+            // 誤りの窓を閉じる（MarkerController の close(focusEditor)）。true なら、エディタへフォーカスを移す
+            if (name === 'close') return (focusEditor) => focusEditor && mockFocus();
             if (name === 'getValue') return () => '';
             if (name === Symbol.iterator) return () => [][Symbol.iterator]();
             if (name === Symbol.toPrimitive) return () => 0;
@@ -109,7 +111,7 @@ const showAgain = async (lesson) => {
         },
         locales: { locale: 'ja' },
     };
-    const store = createStore(() => state);
+    const store = createStore((now = state, { next }) => next || now);
     const screenOf = (isVisible) => (
         <Provider store={store}>
             <IntlProvider locale="ja" onError={() => {}}>
@@ -130,6 +132,17 @@ const showAgain = async (lesson) => {
     await settle(() => view.rerender(screenOf(false)));
     mockFocus.mockClear();
     await settle(() => view.rerender(screenOf(true)));
+    return { settle, state, store };
+};
+
+// 新しい作品のプログラムに替わる。コードタブを通るあいだなので、日本語モードはまだ入っていない
+const startNext = async ({ settle, state, store }) => {
+    const { scratchGui } = state;
+    const next = (changes) => ({ next: { ...state, scratchGui: { ...scratchGui, ...changes } }, type: 'next' });
+    const dnclMode = { ...scratchGui.dnclMode, dnclMode: false };
+    await settle(() => store.dispatch(next({ dnclMode })));
+    mockFocus.mockClear();
+    await settle(() => store.dispatch(next({ dnclMode, rubyCode: { ...scratchGui.rubyCode, code: 'b = 2' } })));
 };
 
 beforeAll(() => {
@@ -157,5 +170,15 @@ test('the editor takes the focus outside a lesson, and in the problems without p
 
 test('the editor leaves the focus to the answers when the problem asks for it', async () => {
     await showAgain({ ...LESSON, keepsFocus: true });
+    expect(mockFocus).not.toHaveBeenCalled();
+});
+
+test('the editor takes the focus with the program of the next project, as before', async () => {
+    await startNext(await showAgain(LESSON));
+    expect(mockFocus).toHaveBeenCalled();
+});
+
+test('the editor leaves the focus to the answers with the program of the next project', async () => {
+    await startNext(await showAgain({ ...LESSON, keepsFocus: true }));
     expect(mockFocus).not.toHaveBeenCalled();
 });
