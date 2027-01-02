@@ -189,6 +189,7 @@ const { handleScreenViewHttp } = require('./screen-view-http');
 const screenCheckIo = require('./screen-check-io');
 const { runCiFix } = require('./screen-fix-io');
 const finishedIo = require('./finished-io');
+const mergedIo = require('./merged-io');
 const mergeTidy = require('./merge-tidy');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
@@ -2750,6 +2751,8 @@ async function tidyIo(cfg, state, log, deps) {
         writeStatus: async (item, intents, kind) => {
             const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
             const applied = await applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, intents, token);
+            // 板より先に片づけても「受け取りました」を出す（#6166）。板の行の 🙋 と PR を見るので、行を書きかえる前に呼ぶ
+            if (kind === 'merged') mergedIo.noteProgressed(item.issue, cfg, state, log, deps);
             // 状態の変化を board キャッシュにも live 反映（#888・GraphQL は増やさない）
             patchBoardCache(state, item.issue, intents);
             log(`#${item.issue}: ${kind === 'merged' ? 'PR merged' : 'closed issue'} → ${applied.join(', ')}`);
@@ -3908,6 +3911,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         return;
     }
     state.boardRefreshing = true;
+    const startedAt = nowOf(cfg);
     try {
         // ボードは読み取り専用。read（個人）トークンの GraphQL 予算に一点集中させないため、
         // 既定で Bot の GraphQL 予算へ振り分ける（project.boardToken / C）。
@@ -3947,20 +3951,23 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
             partial = e;
+            // 入れ直したあと、PR を一度も読めていない。マージしたかもしれない行を並べない（#6166・D34）
+            if (!state.board) { rememberBoardError(cfg, state, 'partial', e.message); return; }
             for (const x of (state.board && state.board.items) || []) {
                 enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null, agreed: x.agreed, topicPr: x.topicPr || null };
             }
         }
+        let unread = 0;
+        const rowBefore = new Map(((state.board && state.board.items) || []).map((x) => [x.issue, x]));
         const enriched = [];
         const titleOf = new Map(items.map((x) => [x.issue, x.title]));
         const boardPriorityByIssue = new Map(items.map((x) => [x.issue, x.priority || null]));
         for (const it of boardItems) {
             const extra = enrichment[it.issue] || { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [] };
             // close リンクに PR が出ない（非デフォルト base 宛て等）item は head ブランチで補完
-            if (!extra.prs.length && PR_SYNC_STATUSES.has(it.status) && !isTrackerItem(it) && !isTaskItem(it)) {
-                try { extra.prs = await listHeadPrs(cfg.repo, it.issue, token); }
-                catch (e) { log(`#${it.issue}: board head pr lookup failed: ${e.message}`); }
-            }
+            const found = await mergedIo.completePrs(cfg, { ...it, hitl: Boolean(it.hitlLabel) }, extra.prs, rowBefore.get(it.issue) || null, { listHeadPrs, token, log });
+            extra.prs = found.prs;
+            if (found.unread && it.hitlLabel) unread++;
             let continuationRemaining = null;
             if (it.aiStatus === AWAITING_CONTINUATION_STATUS) {
                 continuationRemaining = await readContinuationRemainingCount(it.issue, log, deps);
@@ -4008,13 +4015,16 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 owner: itemOwner(it),
                 subIssues: extra.subIssues,
                 prs: extra.prs,
+                // PR を一度も読めていない（#6166・D34）
+                ...(found.unread ? { prsUnread: true } : {}),
                 // GitHub で閉じているか（停止中の片づけが見る・#6190）
                 issueState: extra.issueState || null,
                 // EPIC の topic → develop の PR（#6142）。読めなかったときは番号だけ。prs に混ぜると、PR を見てボタンや段を決める所の判断が変わる
                 topicPr: releaseCheckHttp.topicPrRow(topicPrs[it.issue], extra.topicPr),
                 // EPIC ごとにまとめる材料（#2388）。priority は #2386 が Project の Priority を載せる
                 // 親の題名は、外の人のものを隠したあとの一覧から取る（#6032）
-                parent: extra.parent ? { number: extra.parent.number, title: titleOf.get(extra.parent.number) || '' } : null,
+                // epic は、親が EPIC か（#6149）。分からなければ載せない
+                parent: extra.parent ? { ...mergedIo.parentWithKind(state, extra.parent, items), title: titleOf.get(extra.parent.number) || '' } : null,
                 // 本文に合意の行があるか（EPIC だけ。読めていなければ null・#6029）
                 agreed: extra.agreed == null ? null : extra.agreed,
                 // リリース確認（#2430）のプレビュー。段の結果か「確認の結果を書く」で知ったものだけ（定期では取らない）
@@ -4034,6 +4044,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             attachReply(enriched[enriched.length - 1], extra.releaseComments, cfg, state,
                 partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
         }
+        mergedIo.attachMerged(enriched, cfg, state, startedAt);
         // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める
         const blocks = epicDesignGate.designBlocks(enriched);
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
@@ -4041,10 +4052,12 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         await screenSortIo.attachSorts(enriched, cfg, state, log, { ...deps, token });
         await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
+        mergedIo.attachMerged(enriched, cfg, state, startedAt); // 下の読み取りのあいだに戻ってきた回も拾う
         state.board = { updatedAt: cfg.now(), items: enriched };
         designIo.reconcileDesigns(designContext(cfg, state, log));
         state.boardError = null;
-        if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
+        mergedIo.reconcileBoard(cfg, state, log, deps);
+        if (partial || unread) rememberBoardError(cfg, state, 'partial', partial ? partial.message : `${unread} 件の PR を読めていません`);
     } catch (e) {
         log(`board refresh failed: ${e.message}`);
         rememberBoardError(cfg, state, 'github', e.message);
@@ -4307,6 +4320,8 @@ function boardResponse(cfg, state) {
         history: state.history || [],
         // マージしたもの。本番へ出るのを待っている・済み（#6031）
         finished: publicFinished(state.finished),
+        // 人間のマージを受け取った知らせ（#6166）
+        merged: mergedIo.mergedView(cfg, state),
         // マージした・閉じたあとの片づけが、まだ残っているもの（#6190）。stuck は、3 回続けて閉じられなかった
         mergeTidies: mergeTidy.tidyView(state),
         // 作業机の「いまはやらない」に外したものと、いまの用（#6033）
@@ -4571,6 +4586,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (hostTurnHttp.handleHostTurnHttp(req, res, url, { cfg, state, log })) return;
         // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）
         if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
+        // GitHub の画面から戻ったときに、次の 1 件の PR だけを読み直す（POST /desk/reread・#6166）
+        if (mergedIo.handleMergedHttp(req, res, url, { cfg, state, log })) return;
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
         // 設計の順番の［同期］（POST /design-order/sync・#6124）
@@ -5035,6 +5052,7 @@ async function main(opts = {}) {
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
     // マージしたものと、人間が済みを見た日（#6031）
     state.finished = finishedIo.loadFinished();
+    state.merged = mergedIo.loadMerged();
     // 途中で止まった、マージしたものの片づけ（#6190）
     state.mergeTidy = mergeTidy.loadTidies();
     // 人間が「いまはやらない」に外したもの（#6033）

@@ -30,7 +30,7 @@ const DESK_CSS = `
   .dk-meta .dk-now { overflow-wrap: anywhere; min-width: 0; }
   .dk-meta .acts-r { flex-wrap: wrap; justify-content: flex-end; }
   .dk-meta .vbtn { font-size: var(--ap-font-sm); min-height: 28px; }
-  .dk-meta > .ilink, .dk-now .ilink, .dk-sub .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .dk-meta > .ilink, .dk-now .ilink, .dk-sub .ilink, .dk-ask .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .dk-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .dk-sort > span:first-child { min-width: 0; }
   .dk-aside { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 4px; }
@@ -283,9 +283,12 @@ function setDeskHtml(el, html) {
 function renderInbox(d) {
   const items = (d.items || []).map((it) => Object.assign({}, it, { later: effectiveLater(it, laterPending) }));
   const withLater = Object.assign({}, d, { items });
-  lastInbox = inboxModel(withLater, lastLearn);
+  const note = deskReadNote(d, deskOffline);
+  // 板を一度も読めていないあいだは、質問・学び・タスクの行も出さない（D76・#6166）。マージずみのものがまざっているかもしれない
+  const blind = Boolean(note && note.blind);
+  lastInbox = blind ? inboxModel({}, null) : inboxModel(withLater, lastLearn);
   const desk = { board: withLater, inbox: lastInbox, forYou: forYouModel(withLater, { repoUrl, now: Date.now() }),
-    blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery(), aside: asideList(d) };
+    blocked: deskBlocked, tasks: blind ? null : lastTasks, today: deskToday(), query: findQuery(), aside: asideList(d) };
   const m = deskModel(desk);
   lastDeskAll = m.filtered ? deskModel(Object.assign({}, desk, { query: '' })) : m;
   const small = smallModel({ board: withLater, desk: m, blocked: deskBlocked, today: deskToday(), query: findQuery() });
@@ -300,12 +303,11 @@ function renderInbox(d) {
   if (fyHandOver != null && !rows.some((r) => r.issue === fyHandOver)) fyHandOver = null;
   renderRail();
   renderHostGuide();
-  const note = deskReadNote(d, deskOffline);
   const noteEl = document.getElementById('desknote');
   noteEl.textContent = note ? note.text : '';
   noteEl.hidden = !note;
   document.getElementById('inboxcount').innerHTML = (m.filtered ? '当たったもの ' : 'いま動けるもの ')
-    + '<b data-testid="desk-count">' + (note && note.blind ? '—' : m.count) + '</b>';
+    + '<b data-testid="desk-count">' + (blind ? '—' : m.count) + '</b>';
   const el = document.getElementById('inbox-wait');
   // メモを書いている途中は描き直さない（5 秒ごとの読み直しでカーソルが飛ぶのを防ぐ）
   const a = document.activeElement;
@@ -314,9 +316,18 @@ function renderInbox(d) {
   const undated = m.undated && !m.filtered && !note && undatedNotice()
     ? '<div class="dk-ask" data-testid="desk-undated"><span>日を決めていない作業が ' + m.undated + ' 件あります。日を決めてください</span>'
       + '<button type="button" class="ibtn" data-act="desk-undated">見る</button></div>' : '';
+  // 人間のマージを受け取った知らせ（M1・#6166）。行は消えているので、ここで 1 行だけ伝える。数には入れない
+  // 閉じられないもの（D27）と、サーバーの本番への作業が失敗したもの（D73）は、文を替える。後者の見に行く先は「EPIC の流れ」と「小さなタスクのいま」に出る
+  const got = (state, id, words) => {
+    const list = m.filtered || blind ? [] : (d.merged || []).filter((x) => (x.stuck ? 'stuck' : x.stopped ? 'stopped' : '') === state).map((x) => '#' + x.issue);
+    return list.length ? '<div class="dk-ask" role="status" data-testid="' + id + '"><span>' + lr(list.join('・') + words) + '</span></div>' : '';
+  };
+  const merged = got('stuck', 'desk-merged-stuck', ' を閉じられません。GitHub で閉じてください')
+    + got('stopped', 'desk-merged-stopped', ' は、本番へのデプロイが止まっているかもしれません')
+    + got('', 'desk-merged', ' のマージを受け取りました。することはありません');
   const designing = designCardsHtml(d);
   const queue = designing + designQueueHtml(d);
-  const html = (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
+  const html = merged + (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
     + (!m.next && !m.after.length && (m.filtered ? !queue : !m.blocked) ? deskEmpty(m, items, note) : '')
     + undated
     + (m.after.length ? '<div class="dk-h" data-testid="desk-after-head">' + (m.filtered ? '当たったもの' : 'そのあと') + ' · ' + m.after.length + '</div>'
@@ -343,8 +354,32 @@ function renderInbox(d) {
   lastQuestionsHtml = html;
   restoreTipFocus(focusTip);
 }
+// GitHub の画面から戻ったら、次の 1 件の PR だけを読み直してもらう（M5・#6166）。番が変わったら、次の 1 件も続けて見る（5 件まで）。
+// 読む間隔（同じ PR は 30 秒に 1 回）と、読まないほうがよいときは daemon が決める
+let deskReturning = false;
+async function deskReturn() {
+  if (deskReturning || document.visibilityState !== 'visible' || deskOffline || !lastBoard) return;
+  deskReturning = true;
+  try {
+    const seen = [];
+    while (seen.length < 5) {
+      const n = deskRereadTarget(lastDeskAll, lastBoard);
+      if (n == null || seen.indexOf(n) >= 0) break;
+      seen.push(n);
+      const j = await runOp({ op: 'desk/reread', key: opKey('desk/reread', n), query: { issue: n }, body: {}, ok: () => null, err: () => null });
+      if (!j || !j.read) break;
+      await refresh();
+    }
+  } finally { deskReturning = false; }
+}
 // いま画面に出ている行（たたんだ欄の中も）
 const deskRows = (m) => [m.next].concat(m.after, m.hosting, m.handed, m.aside, m.notYet, m.design, m.idle, m.start).filter(Boolean);
 `;
 
-module.exports = { DESK_CSS, DESK_SCRIPT };
+/** ページのイベントの断片（起動の所に差しこむ） */
+const DESK_EVENTS = String.raw`
+document.addEventListener('visibilitychange', deskReturn);
+window.addEventListener('focus', deskReturn);
+`;
+
+module.exports = { DESK_CSS, DESK_SCRIPT, DESK_EVENTS };

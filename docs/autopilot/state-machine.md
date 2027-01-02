@@ -56,7 +56,8 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 > Status=Close + AI Status クリアだけで、🙋 は face sync が外す）。PR 本文に `Closes` が無いと GitHub が
 > Issue を閉じず closed-reconcile も効かないため、Blocked をここで拾わないと Blocked のまま残る。
 > PR 前の Status（New Item / Backlog / Sprint Backlog。Discussing はこの Status 上の AI Status）・
-> 終端（Close / Done）・保留（Icebox）は問い合わせない（API 予算）。EPIC・🧭 tracking は子 PR の merge で
+> 終端（Close / Done）・保留（Icebox）は問い合わせない（API 予算）。開いている PR があれば進めない。無ければ、
+> いちばん新しい PR がマージ済みのときだけ進める（マージのあとに出した PR を、マージせずに閉じたら止まる。`hasMergedHeadPr`）。EPIC・🧭 tracking は子 PR の merge で
 > 閉じないので対象外（#16 / #18 の closed-reconcile が出口）。
 
 > **stuck 検知は 🙋 HITL 付きの item を対象外にする（#915）**。decompose/triage の提案系フェーズ

@@ -11,6 +11,7 @@
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { deskSize, deskPriority, deskDateLabel } = require('./monitor-desk');
 const { matchesQuery } = require('./monitor-inbox');
+const { prFate } = require('./human-action');
 
 /** 済んでから消えるまでの日数。画面の文・消すしくみ・記録を残す日数（finished.js の KEEP_DAYS）は、どれもここから決まる（G1） */
 function finishedDays() {
@@ -99,6 +100,8 @@ function smallModel(o) {
         // 着手すると Status は In Progress になるので、撮っている最中は AI Status と実行中の一覧で見分ける
         if (it.aiStatus === 'Running DoD' && (runs || it.status === 'DoD')) say('ai', runs ? 'AI が画面を撮っています' : 'AI が画面を撮る順番を待っています');
         else if (runs) say('ai', 'AI が作業中');
+        else if (prFate(it).state === 'merged') say('wait', 'マージを受け取りました。片づけを待っています');
+        else if (it.prsUnread && it.hitl) say('wait', 'まだ GitHub を読めていません');
         else if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) say('wait', ((it.waitingOn || []).map((n) => '#' + n).join('・') || 'ほかの Issue') + ' のあと');
         else if (labels.indexOf('🚀 after-release') >= 0) say('wait', 'リリースのあとに始めます');
         else if (answered.indexOf(it.issue) >= 0) say('ai', 'AI が答えを読んでいます');

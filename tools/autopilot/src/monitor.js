@@ -35,7 +35,7 @@ const { SPLIT_CLIENT_FNS } = require('./monitor-split');
 const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 // 作業机の「次の 1 件」と「そのあと」: 並べ方の判断と見た目（#6028）
 const { DESK_CLIENT_FNS } = require('./monitor-desk');
-const { DESK_CSS, DESK_SCRIPT } = require('./monitor-desk-view');
+const { DESK_CSS, DESK_SCRIPT, DESK_EVENTS } = require('./monitor-desk-view');
 const { FLOW_CLIENT_FNS } = require('./monitor-flow');
 // 作業机の「次に設計する EPIC」（#6124）
 const { DESIGN_QUEUE_CLIENT_FNS } = require('./monitor-design-queue');
@@ -2894,10 +2894,17 @@ async function loadSide() {
   if (l) lastLearn = l;
   if (t) lastTasks = t;
 }
+// 板を頼んだ順の番号と、いま出している板の番号。時刻で比べると、時計が戻ったときに板が止まる
+let boardAsked = 0;
+let boardShown = 0;
 async function refresh() {
   try {
     const askedAt = Date.now();
+    const turn = ++boardAsked;
     const [d] = await Promise.all([fetch('/board').then((r) => r.json()), loadSide()]);
+    // 先に頼んだ返事があとから届いても、新しい板を古い板で上書きしない（戻ったときの読み直しと、5 秒ごとの読み直しが重なる・#6166）
+    if (turn < boardShown) return;
+    boardShown = turn;
     lastBoard = d;
     deskOffline = false;
     // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
@@ -3233,6 +3240,7 @@ function findFromHash() {
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 ${HOST_EVENTS}
+${DESK_EVENTS}
 ${RELEASE_VIEW_EVENTS}
 ${DESIGN_EVENTS}
 findFromHash();

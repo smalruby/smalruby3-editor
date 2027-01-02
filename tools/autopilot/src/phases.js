@@ -79,18 +79,21 @@ function autopilotHeadBranch(issueNumber, prefix = AUTOPILOT_BRANCH_PREFIX) {
 /**
  * Issue にひも付く PR の一覧から「マージ済み」とみなすか（純粋関数・#831 / #2498）。
  *
- * マージ済みの PR が 1 つでもあれば true。ただし **open の PR が 1 つでもあれば false**。
+ * **open の PR が 1 つでもあれば false**。無ければ、番号がいちばん大きい（いちばん新しい）PR がマージ済みかで決める（#6166・D32）。
  * 同じ head ブランチ（`topic/autopilot-<N>`）で PR を分けて出す Issue では、前の PR がマージ済みでも
  * いま開いている PR が本物で、人間のレビュー待ち。前の PR を見て Close へ進めると Issue を
- * 早く閉じてしまう（#1934 で起きた）。CLOSED（マージせずに閉じた）PR は判断に使わない。
- * 入力は `gh pr list --json state` の `{state}` でも、GraphQL の `{merged, state}` でもよい。
+ * 早く閉じてしまう（#1934 で起きた）。マージのあとに出した PR を、マージせずに閉じたものも、続けるかを人間が決めるまで終わりではない。
+ * 番号の無いものがまざるときは、新しさを比べられないので、マージ済みが 1 つでもあれば true。作業机の `prFate`（human-action.js）と同じ決まり。
+ * 入力は `gh pr list --json number,state` の `{state}` でも、GraphQL の `{merged, state}` でもよい。
  * @param {Array<{state?:string, merged?:boolean}>} prs
  * @returns {boolean}
  */
 function hasMergedHeadPr(prs) {
     const list = (Array.isArray(prs) ? prs : []).filter(Boolean);
     if (list.some((p) => p.state === 'OPEN')) return false;
-    return list.some((p) => p.state === 'MERGED' || p.merged === true);
+    const merged = (p) => p.state === 'MERGED' || p.merged === true;
+    if (!list.every((p) => Number.isInteger(p.number))) return list.some(merged);
+    return list.length > 0 && merged(list.reduce((a, b) => (b.number > a.number ? b : a)));
 }
 
 /**
@@ -3168,7 +3171,9 @@ function normalizeBoardEnrichment(node) {
             .map((c) => ({ body: c.body, user: c.author, createdAt: c.createdAt })),
         // 親の EPIC（#2388。EPIC ごとにまとめるため。無ければ null）
         parent: node && node.parent && Number.isInteger(node.parent.number)
-            ? { number: node.parent.number, title: node.parent.title || '' } : null,
+            ? { number: node.parent.number, title: node.parent.title || '',
+                // 親が EPIC か（#6149）。親が閉じて板から消えていても分かるように、ラベルを見る。読めなければ載せない
+                ...(node.parent.labels ? { epic: (node.parent.labels.nodes || []).some((l) => l && l.name === TRACKING_LABEL) } : {}) } : null,
         subIssues: {
             total: summary.total || 0,
             completed: summary.completed || 0,
@@ -3192,6 +3197,8 @@ function normalizeBoardPr(n) {
         base: n.baseRefName || null,
         // 先頭の commit（#6078。人間の確認のあいだに版が変わったかを、追加の読み取りなしで見る）
         ...(n.headRefOid ? { head: n.headRefOid } : {}),
+        // GitHub の Approve の判定（#6166・APPROVED / REVIEW_REQUIRED / CHANGES_REQUESTED）。push で外れた Approve も分かる
+        ...(n.reviewDecision ? { review: n.reviewDecision } : {}),
     };
 }
 
