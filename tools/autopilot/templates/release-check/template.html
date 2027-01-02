@@ -508,6 +508,9 @@ function markNeedChip(n, need) {
 }
 // 送れない理由を全部並べ、押すとその観点・決定待ちへ飛ぶ（#3909。1 件目だけでは、どこを直せばよいか分かっても辿り着けなかった）
 function renderWhy(why, pr) {
+  // モニターの中では、答えるたびに少しあとで「保存しました」が届く。中身が同じなら作り直さない（作り直すと、リンクにいたフォーカスが消える）
+  const now = HOSTED && pr.length ? JSON.stringify(pr) : ''; if (now && why.dataset.list === now) return;
+  why.dataset.list = now;
   why.textContent = '';
   if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : unsaved ? '保存できるまで、送れません（押すと、もう一度保存します）' : '1 回押すと、AI に届きます')); return; }
   if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }
@@ -515,7 +518,7 @@ function renderWhy(why, pr) {
   const ul = el('ul', 'why-list'); ul.dataset.testid = 'release-page-why';
   for (const p of pr.slice(0, WHY_MAX)) {
     const li = el('li');
-    if (p.id) li.append(button(p.text + ' →', 'linkish', null, () => jumpTo(p.id, p.field)));
+    if (p.id) li.append(button(p.text + ' →', 'linkish', null, (e) => jumpTo(p.id, p.field, e)));
     else li.append(p.text);
     ul.append(li);
   }
@@ -530,7 +533,7 @@ function firstField(n) {
   return null;
 }
 // 観点・決定待ちへ飛ぶ。閉じた群と行を開き、field なら入力の欄へフォーカスする
-function jumpTo(id, field) {
+function jumpTo(id, field, e) {
   const x = decisions().find((d) => d.id === id);
   if (x && tierOf(x) === 'any') open.add('any');
   if (points().some((p) => p.id === id && Number.isInteger(p.carriedFrom))) open.add('carried');
@@ -542,19 +545,32 @@ function jumpTo(id, field) {
   // focus は preventScroll にする（ふつうの focus は瞬時にスクロールし、なめらかなスクロールを打ち消す）
   const f = field ? firstField(node) : null;
   (f || node).scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (f) f.focus({ preventScroll: true });
+  if (f) f.focus({ preventScroll: true }); else if (byKey(e)) focusStill(node);
 }
 function button(label, cls, pressed, onClick) {
   const b = el('button', cls, label); b.type = 'button';
   if (pressed != null) b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
   b.onclick = onClick; return b;
 }
+// 描き直したあとに同じボタンを探す目印（pressedButton で読む）
+function keyed(key, b) { b.dataset.v = key; return b; }
 function segButton(label, cls, pressed, onClick) { const b = button(label, cls, pressed, onClick); b.disabled = locked(); return b; }
 function noteBox(value, placeholder, onInput) {
   const t = el('textarea'); t.value = value || ''; t.placeholder = placeholder; t.disabled = locked();
   t.oninput = () => { onInput(t.value); scheduleSave(); }; return t;
 }
-function toggle(id) { if (open.has(id)) open.delete(id); else open.add(id); render(); }
+function toggle(id, e) { if (open.has(id)) open.delete(id); else open.add(id); render(); refocus(e, id, 'fold'); }
+// render() は画面を作り直すので、押したボタンごとフォーカスが消え、次の Tab でページのいちばん上へ飛ぶ。モニターの中で、キーボードで押した
+// とき（click の detail が 0）だけ戻す。マウスや指で押したときは戻さない（言葉の欄に移すと、指ではキーボードが開く）
+function byKey(e) { return Boolean(HOSTED && e && !e.detail); }
+function focusStill(n) { if (!n) return; if (!['BUTTON', 'TEXTAREA', 'INPUT', 'SELECT'].includes(n.tagName)) n.tabIndex = -1; n.focus({ preventScroll: true }); }
+// 観点の hostedAnswer と同じく、［別の案］・［コメント］を選んだら言葉の欄、ほかは押したボタン。替わっていれば開け閉めのボタン、それも無ければカードそのもの
+function refocus(e, id, key) {
+  if (!byKey(e)) return;
+  const card = document.querySelector('[data-id="' + id + '"]'); const a = ans.decisions[id] || {};
+  const field = key === a.choice && key !== 'recommended' ? firstField(card) : null; const fold = pressedButton(card, 'fold');
+  focusStill(field || pressedButton(card, key) || (fold && !fold.hidden ? fold : card));
+}
 // ---- 人間の回: はじめる・待っててね・続ける ----
 // 押すと人間が得をするボタンにして、確認にかかった時間を自動で残す（測るために人間に作業を頼まない）。
 // 答えの下書きは文書ごと書き直すので、時刻は別の文書（db の timing/round-N）に置き、送る答えに写す（timing）。
@@ -1155,11 +1171,11 @@ function renderPersonaPoint(p, a, c) {
   return c;
 }
 // ---- 決定待ち ----
-function pick(x, v) {
+function pick(x, v, e) {
   const a = ans.decisions[x.id] || {};
   ans.decisions[x.id] = Object.assign({}, a, { choice: a.choice === v ? null : v });
   if (v === 'recommended') open.delete(x.id);
-  scheduleSave(); render();
+  scheduleSave(); render(); refocus(e, x.id, v);
 }
 function refs(x) {
   const r = el('div', 'links small');
@@ -1206,21 +1222,21 @@ function renderDecisionCard(x) {
   const r0 = refs(x); if (r0.childNodes.length) c.append(r0);
   // 足りないもの・長すぎるものがあるカードは、開き直したあとでも畳まない（直す欄が見えないまま止まらない・#3909・#6104）
   const long = tooLong(x);
-  if (a.choice && !open.has(x.id) && !need && !long) { c.append(button('開く', 'linkish', null, () => toggle(x.id))); return c; }
+  if (a.choice && !open.has(x.id) && !need && !long) { c.append(keyed('fold', button('開く', 'linkish', null, (e) => toggle(x.id, e)))); return c; }
   if (x.recommendation) { const r = el('div', 'rec'); r.append(el('div', 'small muted', 'AI の推奨'), linked('p', null, x.recommendation)); c.append(r); }
   if (x.adopted && x.adopted !== x.recommendation) c.append(linked('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(linked('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
   appendEvaluation(x, c, 'small muted');
   if (HOSTED && !turn.open) return c;
   const seg = el('div', 'seg');
-  seg.append(segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', () => pick(x, 'recommended')),
-    segButton('🔀 別の案', 'pick', a.choice === 'alternative', () => pick(x, 'alternative')),
-    segButton('💬 コメント', 'pick', a.choice === 'comment', () => pick(x, 'comment')));
+  seg.append(keyed('recommended', segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', (e) => pick(x, 'recommended', e))),
+    keyed('alternative', segButton('🔀 別の案', 'pick', a.choice === 'alternative', (e) => pick(x, 'alternative', e))),
+    keyed('comment', segButton('💬 コメント', 'pick', a.choice === 'comment', (e) => pick(x, 'comment', e))));
   c.append(seg);
   if (a.choice === 'alternative') c.append(alternativeInput(x, a));
   if (a.choice && a.choice !== 'recommended') c.append(decisionNote(x, a));
   // 長すぎるあいだは押しても畳めないので、縮めるまで出さない。モニターの中では、欄があるために開いていたカードも 1 回で畳む
-  if (a.choice) { const f = button('たたむ', 'linkish', null, () => { if (HOSTED) { open.delete(x.id); render(); } else toggle(x.id); }); f.dataset.testid = 'release-page-fold'; f.hidden = long; c.append(f); }
+  if (a.choice) { const f = keyed('fold', button('たたむ', 'linkish', null, (e) => { if (HOSTED) { open.delete(x.id); render(); refocus(e, x.id, 'fold'); } else toggle(x.id); })); f.dataset.testid = 'release-page-fold'; f.hidden = long; c.append(f); }
   return c;
 }
 // できれば・おまかせ: 1 行で並べ、👍 だけで答えられる
@@ -1235,11 +1251,11 @@ function renderDecisionRow(x) {
   const acts = el('div', 'acts');
   const talking = a.choice === 'comment' || a.choice === 'alternative';
   if (!HOSTED || turn.open) {
-    acts.append(segButton('👍', 'mini', a.choice === 'recommended', () => pick(x, 'recommended')),
-      segButton('💬', 'mini c', talking, () => { open.add(x.id); pick(x, 'comment'); }));
+    acts.append(keyed('recommended', segButton('👍', 'mini', a.choice === 'recommended', (e) => pick(x, 'recommended', e))),
+      keyed('comment', segButton('💬', 'mini c', talking, (e) => { open.add(x.id); pick(x, 'comment', e); })));
     acts.firstChild.title = '推奨でよい'; acts.childNodes[1].title = 'コメント';
   }
-  acts.append(button(open.has(x.id) ? '▴' : '▾', 'mini', null, () => toggle(x.id))); acts.lastChild.title = 'くわしく';
+  acts.append(keyed('fold', button(open.has(x.id) ? '▴' : '▾', 'mini', null, (e) => toggle(x.id, e)))); acts.lastChild.title = 'くわしく';
   row.append(acts);
   // 別の案・コメントの答えは、行を開いていなくても（開き直したあとでも）メモ欄を出す。くわしい中身は開いたときだけ（#3909）
   const write = talking && (!HOSTED || turn.open);
@@ -1265,9 +1281,11 @@ function renderTier(k) {
   const left = items.filter((x) => !choiceOf(x));
   gh.append(el('h2', null, T.name), el('span', 'count', items.length + ' 件・のこり ' + left.length));
   if (k !== 'now' && left.length && !locked()) {
-    gh.append(button('残り ' + left.length + ' 件をまとめて 👍 推奨でよい', 'bulk', null, () => {
+    gh.append(button('残り ' + left.length + ' 件をまとめて 👍 推奨でよい', 'bulk', null, (e) => {
       for (const x of left) ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { choice: 'recommended' });
       scheduleSave(); render();
+      // 押したボタンは無くなるので、次の Tab がこの群の先頭へ進むよう、群の見出しに戻す
+      if (byKey(e)) focusStill(findIn(document.getElementById('sec-' + k), (n) => n.tagName === 'H2'));
     }));
   }
   gh.append(el('p', 'why', T.why));
@@ -1394,7 +1412,7 @@ function renderApprove(app) {
   const acts = el('div', 'acts');
   const go = button(opening ? '確かめています…' : 'GitHub を開く', 'go github', null, () => { opening = true; notice = ''; tell({ type: 'autopilot:github' }); render(); });
   go.disabled = thinking || opening || sending || !(check && check.ok); go.dataset.testid = 'release-page-github';
-  const no = button('まだ出さない', 'plain', asking, () => { asking = !asking; render(); const t = document.getElementById('notyet'); if (asking && t) t.focus(); });
+  const no = button('まだ出さない', 'plain', asking, (e) => { asking = !asking; render(); const t = document.getElementById('notyet'); if (asking && t) t.focus(); else if (byKey(e)) focusStill(findIn(document.getElementById('app'), (n) => Boolean(n.dataset) && n.dataset.testid === 'release-page-not-yet')); });
   no.disabled = thinking || sending; no.dataset.testid = 'release-page-not-yet'; acts.append(go, no); c.append(acts);
   if (asking && !thinking) {
     const l = el('label', null, 'まだ出さない理由'); l.htmlFor = 'notyet';

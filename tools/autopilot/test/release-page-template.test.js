@@ -1253,6 +1253,71 @@ test('印の付いた絵・claude.ai のページの絵も、閉じると開い�
     shot.click(); page.doc.dispatchKey('Escape');
     assert.equal(page.doc.activeElement, shot);
 });
+// ---- 決定待ちのボタンをキーボードで押したあとのフォーカス（#6107） ----
+// ブラウザと同じく、画面から外れたものはフォーカスを失う。キーボードで押すと click の detail は 0、マウスでは 1 以上
+const press = (p, b, detail = 0) => { p.doc.activeElement = b; b.onclick({ target: b, detail }); };
+const focused = (p) => { const f = p.doc.activeElement; return [...p.doc.body.walk()].includes(f) ? f : null; };
+const where = (p) => { const f = focused(p); let n = f; while (n && !n.dataset.id) n = n.parentNode; return f && [n && n.dataset.id, f.tagName === 'BUTTON' ? f.textContent : f.tagName]; };
+const pressIn = (p, id, label, detail) => press(p, p.buttons(decisionNode(p, id), label)[0], detail);
+test('モニターの中: 大きいカードのボタンをキーボードで押すと、同じカードにフォーカスが残る（B3・#6107）', async () => {
+    const p = await hosted();
+    const steps = [['👍 推奨でよい', '開く'], ['開く', 'たたむ'], ['たたむ', '開く'], ['開く', 'たたむ'], ['👍 推奨でよい', '👍 推奨でよい'],
+        ['💬 コメント', 'TEXTAREA'], ['💬 コメント', '💬 コメント'], ['🔀 別の案', 'SELECT'], ['たたむ', 'たたむ'], ['🔀 別の案', '🔀 別の案']];
+    for (const [i, [label, next]] of steps.entries()) { pressIn(p, 'D1', label); assert.deepEqual(where(p), ['D1', next], `${i + 1}. ${label}`); }
+});
+test('モニターの中: 1 行で出る決定待ちと、おまかせの群の中でも、同じ行にフォーカスが残り、群は閉じない（#6107）', async () => {
+    const d = monitorData().decisions[1];
+    const p = await hosted({ decisions: [{ ...d, id: 'D2', tier: 'soon' }, { ...d, id: 'D3' }] });
+    const group = () => p.find(p.box('release-page-tier-any'), (n) => n.tagName === 'DETAILS');
+    group().open = true; group().ontoggle();
+    for (const id of ['D2', 'D3']) {
+        for (const [label, next] of [['👍', '👍'], ['👍', '👍'], ['▾', '▴'], ['▴', '▾'], ['💬', 'TEXTAREA'], ['▴', '▾'], ['💬', '💬']]) { pressIn(p, id, label); assert.deepEqual(where(p), [id, next], `${id} ${label}`); }
+        assert.equal(group().open, true);
+    }
+});
+test('モニターの中: 答える所の無い番で［開く］を押すと、カードそのものにフォーカスが残る（#6107）', async () => {
+    const p = await hosted({}, { results: {}, decisions: { D1: { choice: 'recommended', alternative: '', note: '' } }, comment: '' }, SHUT);
+    pressIn(p, 'D1', '開く');
+    assert.deepEqual([where(p), focused(p).tabIndex], [['D1', 'DIV'], -1]);
+});
+test('モニターの中: まとめて 👍 を押すと、その群の見出しにフォーカスが残る（#6107）', async () => {
+    const d = monitorData().decisions[1];
+    const p = await hosted({ decisions: [{ ...d, tier: 'soon' }, { ...d, id: 'D3' }] });
+    for (const k of ['soon', 'any']) {
+        const sec = () => p.box('release-page-tier-' + k);
+        press(p, p.buttons(sec(), '残り 1 件をまとめて 👍 推奨でよい')[0]);
+        assert.ok(focused(p) && focused(p) === p.find(sec(), (n) => n.tagName === 'H2'), k);
+        assert.equal(focused(p).tabIndex, -1);
+    }
+});
+test('モニターの中: 足りないもののリンクを押しても、［まだ出さない］を閉じても、フォーカスが残る（#6107）', async () => {
+    const p = await hosted();
+    press(p, p.buttons(p.doc.body, '決定待ちの D1 に答える →')[0]);
+    assert.deepEqual(where(p), ['D1', 'DIV']);
+    const turn = { key: 'approve', label: '人間の番', tone: 'human', note: '', open: false };
+    const a = await hosted({ monitor: { ...monitorData().monitor, turn, approve: { round: 3, pr: 9, version: 'abcdef1', words: [], asks: [], dropped: false, reason: '' } } });
+    press(a, a.box('release-page-not-yet')); assert.equal(focused(a).id, 'notyet');
+    press(a, a.box('release-page-not-yet')); assert.ok(focused(a) && focused(a) === a.box('release-page-not-yet'));
+});
+test('モニターの中: 足りないもののリンクにいるときに「保存しました」が届いても、フォーカスが残る（#6107）', async () => {
+    const p = await hosted();
+    for (const ok of [true, false]) {
+        const b = p.buttons(p.doc.body, '決定待ちの D1 に答える →')[0]; p.doc.activeElement = b;
+        p.hear({ type: 'autopilot:saved', ok, message: '保存できませんでした' }); assert.equal(focused(p), b, String(ok));
+    }
+    pressIn(p, 'D1', '👍 推奨でよい');
+    assert.equal(p.buttons(p.doc.body, '決定待ちの D1 に答える →').length, 0);
+});
+test('モニターの中: フォーカスを戻すときは縦の位置を動かさない。マウスで押したとき・claude.ai のページでは、いままでどおり戻さない（#6107）', async () => {
+    const p = await hosted(); const calls = [];
+    const make = p.doc.createElement; p.doc.createElement = (t) => { const n = make(t); const f = n.focus; n.focus = (o) => { calls.push(o); f.call(n); }; return n; };
+    pressIn(p, 'D1', '👍 推奨でよい'); pressIn(p, 'D1', '開く');
+    assert.deepEqual(calls.map((o) => o && o.preventScroll), [true, true]);
+    for (const label of ['💬 コメント', '👍 推奨でよい', '開く']) { pressIn(p, 'D1', label, 1); assert.ok(!focused(p), label); }
+    const d = monitorData(); delete d.monitor; d.humanRound = false; d.timingDoc = null; const db = makeDb(); const page = await openPage(d, db);
+    db.emit('answers/round-3');
+    for (const label of ['👍 推奨でよい', '開く', 'たたむ']) { pressIn(page, 'D1', label); assert.ok(!focused(page), label); }
+});
 test('「撮った版」は、絵があるときだけ出す。訳だけのとき・何も無いときは出さない（R2）', async () => {
     const open = (now, before) => { const d = monitorData().monitor; d.points.R1 = { ...d.points.R1, now, before, fixed: Boolean(before) }; return hosted({ monitor: d }); };
     const why = 'まだ撮れていません（音なので）';
