@@ -52,6 +52,8 @@ test('epicStage: 設計 → 実装 → topic の確認 → develop', () => {
     assert.equal(epicStage({ status: 'Done' }, { done: 3, total: 3 }), 'develop');
     assert.equal(epicStage({ status: 'Review', prs: [{ state: 'MERGED' }] }, { done: 3, total: 3 }), 'develop');
     assert.equal(epicStage(null, { done: 1, total: 2 }), 'implement');
+    // 分解の前に付いた子が済んでいても、topic の確認ではない（#5553）
+    assert.equal(epicStage({ kind: 'EPIC', labels: [], status: 'Backlog', aiStatus: null }, { done: 1, total: 1 }), 'design');
 });
 
 test('estimateNextInterview: 残り × 1 件の時間 ÷ 並列（並列は残りを超えない）', () => {

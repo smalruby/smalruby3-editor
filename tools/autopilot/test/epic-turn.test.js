@@ -73,6 +73,8 @@ test('作る段で付いた確かめの印は無視する。設計の印は無�
     assert.strictEqual(isConfirming({ aiStatus: 'Release Check' }), true);
     assert.strictEqual(isConfirming({ aiStatus: 'EPIC Decomposed', subIssues: { total: 2, completed: 2 } }), true);
     assert.strictEqual(isConfirming({ aiStatus: 'EPIC Decomposed', subIssues: { total: 2, completed: 1 } }), false);
+    // 分解の前に付いた子が済んでいても、受け入れ確認ではない（#5553）
+    assert.strictEqual(isConfirming({ kind: 'EPIC', labels: [], status: 'Sprint Backlog', aiStatus: null, subIssues: { total: 1, completed: 1 } }), false);
 });
 
 test('全部 OK のあとで直したら、確かめ直すまでマージへ進めない（D48）', () => {
