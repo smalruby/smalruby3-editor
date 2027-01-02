@@ -12,7 +12,7 @@ const { sanitizeForSurface, HITL_LABEL } = require('./phases');
 const { draftReleasePageData } = require('./release-page');
 const { askedItemCount } = require('./release-timing');
 const { takeFreshTurn } = require('./epic-turn-http');
-const { talkTurn, answerTurn } = require('./release-turn');
+const { talkTurn, answerTurn, githubTurn } = require('./release-turn');
 const { turnFor, openDraft, draftOf, putDraft } = require('./release-draft-io');
 const d = require('./release-draft');
 const { unknownMarks } = require('./release-marks');
@@ -96,7 +96,8 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
         const view = releaseCheckView(comments);
         if (!view.check || view.check.round !== round) return refuse('stale-round', '観点が新しくなっています。送りませんでした。開き直して、いまの観点に答えてください。書いたものは残っています。');
         if (pr && pr.merged) { turn = answerTurn(null, { finished: {} }); return shut(); }
-        if (meta.state === 'CLOSED') { turn = answerTurn(null, {}); return shut(); }
+        const seenOnGithub = (hitl) => githubTurn(turn, onBoard(), { closed: meta.state === 'CLOSED', hitl, boardAt: (state.board && state.board.updatedAt) || 0 });
+        if (meta.state === 'CLOSED') { turn = seenOnGithub(true); return shut(); }
         // 読んでいるあいだに板が読み直されていることがあるので、いまの板の行に印を映す
         item = onBoard();
         if (!item) { turn = turnFor(state, issue); return shut(); }
@@ -108,7 +109,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
         const before = reviewOf(comments, round);
         // 答えを書いたあと 🙋 を外す途中で落ちた回は、片方だけ外れていることがある。続きは進める
         if (!before && !(meta.labels || []).includes(HITL_LABEL)) {
-            turn = answerTurn({ ...item, hitl: false }, {});
+            turn = seenOnGithub(false);
             return refuse('not-release-check', '送りませんでした。GitHub で 🙋 がもう外れていて、AI の番になっています。書いたものは残っています。');
         }
         const talk = talkTurn(turn, { human, reviewed: Boolean(before) });

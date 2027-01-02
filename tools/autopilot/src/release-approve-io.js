@@ -14,7 +14,7 @@ const { shortVersion, sameVersion, touchedPoints } = require('./release-version'
 const { changeBetween } = require('./release-version-io');
 const { turnFor, draftOf, putDraft } = require('./release-draft-io');
 const { takeFreshTurn } = require('./epic-turn-http');
-const { answerTurn } = require('./release-turn');
+const { answerTurn, githubTurn } = require('./release-turn');
 const { withNotYet } = require('./release-draft');
 const http = require('./release-check-http');
 const a = require('./release-approve');
@@ -140,7 +140,8 @@ async function notYetOnce(ctx, body, deps = {}) {
             [comments, meta, pr] = await Promise.all([io.listIssueComments(cfg.repo, issue, token), io.getIssueMeta(cfg.repo, issue, token), io.getPrInfo(cfg.repo, onBoard().releaseMerge.pr, token)]);
         } catch (e) { return broken(e, 'いま GitHub を読めないので、送りませんでした。書いた理由は残っています。少し待ってから、もう一度押してください。'); }
         if (pr.merged) { turn = answerTurn(null, { finished: {} }); return shut(); }
-        if (meta.state === 'CLOSED') { turn = answerTurn(null, {}); return shut(); }
+        const seenOnGithub = (hitl) => githubTurn(turn, onBoard(), { closed: meta.state === 'CLOSED', hitl, boardAt: (state.board && state.board.updatedAt) || 0 });
+        if (meta.state === 'CLOSED') { turn = seenOnGithub(true); return shut(); }
         // 読んでいるあいだに板が読み直されていることがあるので、いまの板の行で番を決め直す
         const item = onBoard();
         if (item) takeFreshTurn(ctx, item, comments);
@@ -149,7 +150,7 @@ async function notYetOnce(ctx, body, deps = {}) {
         const { result: round } = releaseCheckRounds(comments);
         if (round !== req.round) return refuse('stale-round', '確認が新しくなっています。送りませんでした。開き直してください。書いた理由は残っています。');
         if (!(meta.labels || []).includes(HITL_LABEL)) {
-            turn = answerTurn({ ...item, hitl: false }, {});
+            turn = seenOnGithub(false);
             return refuse('not-release-check', '送りませんでした。GitHub で 🙋 がもう外れていて、AI の番になっています。書いた理由は残っています。');
         }
         const head = pr.headSha;

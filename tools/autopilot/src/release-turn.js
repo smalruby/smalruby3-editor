@@ -90,7 +90,21 @@ function talkTurn(turn, v) {
     return turn;
 }
 
+/**
+ * GitHub を読み直して分かった番。板は数分古いことがあるので、閉じた・🙋 が外れたは GitHub のほうを使う（R4）。
+ * 返す番の `boardAt` は、そのときの板の時刻。窓は、これより新しい板を見るまで、古い板の番に戻さない（戻すと、断った理由が消える）。
+ * @param {object} turn 板から決めた番
+ * @param {object|null} item 板の行
+ * @param {{closed:boolean, hitl:boolean, boardAt:number}} g closed は Issue が閉じているか、hitl は 🙋 が付いているか
+ * @returns {object} 変わらなければ turn
+ */
+function githubTurn(turn, item, g) {
+    if (g.closed) return turn.key === 'closed' ? turn : { ...answerTurn(null, {}), boardAt: g.boardAt };
+    if (g.hitl || !item || !item.hitl || turn.tone !== 'human') return turn;
+    return { ...answerTurn({ ...item, hitl: false }, {}), boardAt: g.boardAt };
+}
+
 /** モニターの HTML に埋め込む関数 */
 const TURN_CLIENT_FNS = [answerTurn];
 
-module.exports = { answerTurn, talkTurn, TURN_CLIENT_FNS };
+module.exports = { answerTurn, talkTurn, githubTurn, TURN_CLIENT_FNS };

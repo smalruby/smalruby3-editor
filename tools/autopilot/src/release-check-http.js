@@ -981,7 +981,7 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
     }
     if (req.method !== 'POST') { send(405, { error: 'method not allowed' }); return true; }
     readJson(req, 512 * 1024, (err, body) => {
-        if (err) return send(400, { error: `bad body: ${err.message}` });
+        if (err) return send(400, { error: `bad body: ${err.message}`, message: '書いた言葉が長すぎて、受け取れませんでした。短くしてください。書いたものは、この画面に残っています。' });
         if (url.pathname === '/release-check/draft') { const r = require('./release-draft-io').draftOnce(ctx, body); return send(r.status, r.body); }
         const issue = url.searchParams.get('issue');
         const run = url.pathname === '/release-check/merge-check' ? releaseMergeCheckOnce(ctx, issue, ctx.deps)
