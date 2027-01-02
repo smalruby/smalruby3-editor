@@ -692,7 +692,7 @@ async function runOp(o) {
 // ---- 確認の画面の書きかけと答えを、このスマホに残す（#6129）。窓（RELEASE_VIEW_CORE）が呼ぶ ----
 // 設計の相談（design.js）も同じ形で残す（as が 'design'）。
 // 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳, words: ほかで答えずみで送らなかった言葉,
-//   設計だけ: over: 送らなかったわけ（DESIGN_OVERS）, from: その言葉を書いたページの回, mine: その回の答えは自分が届けた, tried: 届いたか分からない答えを書き直した,
+//   設計だけ: over: 送らなかったわけ（DESIGN_OVERS）, from: その言葉を書いたページの回, mine: その回の答えは自分が届けた, tried: 届いたか分からない答えを書き直した, bare: 書き直すと押しただけで、何も書いていない,
 //   got・redone: いま書いている回の mine・tried}
 let autoLook = null; // 自動で送り直している Issue
 const lookWrote = new Map(); // 最後に選んだ・書いた時刻
@@ -804,11 +804,11 @@ function drawLook(issue, as = 'look') {
     say(`#${issue}`, online);
     const kind = lookKind(k);
     const words = lookWords(k);
-    const how = k.over === 'mine' ? '答えは届いています。あとから書き足した言葉は、送っていません。' : `${isDesign ? lookTitle({ words, over: k.over }, as) : LOOK_TITLES.elsewhere}。${k.mine ? '書き足した言葉' : 'この答え'}は送っていません。`;
+    const how = k.bare && k.over !== 'again' ? `${DESIGN_OVERS[k.over]}。前に送った答えは、届いていることがあります。` : k.over === 'mine' ? '答えは届いています。あとから書き足した言葉は、送っていません。' : `${isDesign ? lookTitle({ words, over: k.over }, as) : LOOK_TITLES.elsewhere}。${k.mine ? '書き足した言葉' : 'この答え'}は送っていません。`;
     const over = `${how}${words.length ? '書いた言葉は、下に残しました。' : ''}`;
     const note = make('p', 'note warn', { confirm: `${clock(k.at)} に書いた答えが、まだ送れていません。送ってよいですか。`, wait: 'まだ送れていません。答えは、このスマホに残っています。', elsewhere: over, failed: k.why }[kind]);
     note.setAttribute('role', 'status');
-    const open = () => (isDesign ? openDesign : openReleaseView)(issue);
+    const open = () => (isDesign ? openDesign(issue, kind === 'wait' ? k.round : undefined) : openReleaseView(issue));
     const back = () => { putLook(issue, { ...k, send: null, ask: false }, as); open(); };
     const acts = make('div', 'actions');
     if (kind === 'confirm') acts.append(resendButton('送る', issue), button('', 'いいえ', back));

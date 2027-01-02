@@ -5,7 +5,7 @@
  */
 'use strict';
 const DRAFT_MS = 500; // 書いてから、Mac にも写すまで
-let designOpen = null; // 開いている相談のページ {issue, run, rev: 枠に出ている書きかけの番号, hosts: 枠に出ている頼みの様子, ready: 枠の中が動き出した}
+let designOpen = null; // 開いている相談のページ {issue, run, rev: 枠に出ている書きかけの番号, hosts: 枠に出ている頼みの様子, ready: 枠の中が動き出した, redone: 届いたか分からない答えを［書き直す］で開いた}
 const designSending = new Set();
 const designRefused = new Map(); // 写すのを断られた書きかけ（同じものを送り続けない）
 let designChain = Promise.resolve();
@@ -41,9 +41,10 @@ function designHow(issue, { from, mine, tried }, code) {
     return v && !code ? 'again' : 'gone'; // again は、やめた設計を続きから頼み、同じページが出たもの
 }
 /** その回の書きかけ。got は自分の答えが届いた印、redone は届いたか分からない答えを書き直した印で、回が替わったら引きつがない */
-const designDraft = (issue, run) => { const k = keepGet('design', issue) || {}; return k.round === run ? k : { ...k, got: false, redone: false }; };
+const designDraft = (issue, run) => { const k = keepGet('design', issue) || {}; const same = k.round === run; return { ...k, got: same && k.got, redone: designOpen.redone || (same && k.redone) }; };
 
-function openDesign(issue) {
+/** @param {number} [sent] 届いたか分からない答えを［書き直す］で開くときの、その答えの回 */
+function openDesign(issue, sent) {
     const k = keepGet('design', issue);
     if (k && k.send) { drawLook(issue, 'design'); toTop(); return; }
     const v = designNow(issue);
@@ -51,7 +52,7 @@ function openDesign(issue) {
     if (k && k.patch && k.round !== v.run) { designOver(issue, undefined, true); return; }
     if (k && k.why) putDesign(issue, { ...k, why: '' });
     lookGone = null;
-    designOpen = { issue, run: v.run, rev: 0, hosts: '', ready: false };
+    designOpen = { issue, run: v.run, rev: 0, hosts: '', ready: false, redone: v.run === sent };
     loadDesign(true);
     $('relviewpage').hidden = true;
     $('relview').classList.add('open');
@@ -157,9 +158,11 @@ async function deliverDesign(issue, use) {
     const say = (m) => { if (isDesignHere(issue)) tellDesign({ type: 'monitor:sent', ...m }); };
     const refuse = (k, message, form) => {
         const here = isDesignHere(issue);
-        putDesign(issue, { ...k, send: null, ask: false, why: here ? '' : message });
+        const { patch = null, wrote } = keepGet('design', issue) || k; // 送っているあいだに書いたものも残す
+        putDesign(issue, { ...k, patch, wrote, send: null, ask: false, why: here ? '' : message });
         if (here && form) designOpen.rev = form.rev;
         say({ ok: false, message, form });
+        if (here && form && patch) tellDesign({ type: 'monitor:pending', patch });
     };
     try {
         const saved = await flushDesign(issue, use);
@@ -176,14 +179,23 @@ async function deliverDesign(issue, use) {
             const seen = isDesignSeen(issue);
             const now = keepGet('design', issue);
             // 送る前に全部写してあるので、いま残っている patch は、送っているあいだに書いたもの。消さずに残し、次に板を読んだときに designOver が見せる
-            if (now) putDesign(issue, { ...now, got: true, ...(now.id === k.id ? { send: null, ask: false, why: '' } : {}) });
+            if (now) {
+                // 同じページで前に残した言葉のうち、いまの答えで送ったものは消す。残りは「ほかで」と言わない
+                const again = now.words && now.from === k.round;
+                const sent = again ? lookWords({ send: k.send }) : [];
+                const words = (now.words || []).filter((w) => !sent.includes(w));
+                putDesign(issue, { ...now, got: true, words: words.length ? words : null, ...(again ? { tried: true } : {}), ...(now.id === k.id ? { send: null, ask: false, why: '' } : {}) });
+            }
             closeDesign();
             if (seen) drawDone(issue, {});
         } else if (['sent', 'moved'].includes(data.code) || !isSameRun(issue, k.round)) {
             boardOld = true;
             designOver(issue, data.code || 'moved');
             refresh();
-        } else refuse({ ...k, redone: k.redone && !data.code }, data.message || data.error || '送れませんでした。少し待ってから、もう一度送ってください。', data.form);
+        } else {
+            if (data.code && isDesignHere(issue)) designOpen.redone = false; // 受け口が中身を見て断ったので、前の答えは届いていない
+            refuse({ ...k, redone: k.redone && !data.code }, data.message || data.error || '送れませんでした。少し待ってから、もう一度送ってください。', data.form);
+        }
     } finally {
         designSending.delete(issue);
         tellView();
@@ -193,9 +205,11 @@ async function deliverDesign(issue, use) {
 /** ほかで答えた・やめた・ページが新しくなった。前の答えは当てず、言葉だけを残して、そう出す（D17・D20） */
 function designOver(issue, code, show = isDesignSeen(issue)) {
     const k = keepGet('design', issue) || {};
-    const from = isDesignHere(issue) ? designOpen.run : k.round;
+    const here = isDesignHere(issue);
+    const from = here ? designOpen.run : k.round;
     const words = [...new Set([...(k.words || []), ...lookWords({ ...k, words: null })])];
-    const rec = { issue, round: from, from, words, mine: k.got, tried: k.redone };
+    const tried = k.redone || (here && designOpen.redone);
+    const rec = { issue, round: from, from, words, mine: k.got, tried, bare: Boolean(tried) && !k.patch && !k.send && !words.length };
     rec.over = designHow(issue, rec, code);
     putDesign(issue, { ...rec, words: words.length ? words : null });
     closeDesign();
