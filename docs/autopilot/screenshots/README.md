@@ -35,6 +35,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-heading-icon.png` | 上の行の見出しのアイコン（虹色の ∞ + A・ダーク・3 倍に拡大）（#2413） |
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |
 | `monitor-desk-sort-light.png` / `monitor-desk-sort-dark.png` / `monitor-desk-sort-phone.png` | 作業机の「PR を見る」の行に、画面の確認の分け・理由・いつ本番に出るかが出たところ（見本のデータ） |
+| `monitor-desk-screen-light.png` / `-dark.png` / `-phone.png` | 作業机の［画面を見る］の行と、「小さなタスクのいま」の撮る順番を待つ行（見本のデータ） |
+| `monitor-screen-check-light.png` / `-dark.png` / `-phone.png` / `-three.png` | 小さな PR の確認の画面。見る点 1 つと、3 つ（前がある・もともと無い・撮れなかった。見本のデータ） |
 | `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |
 | `monitor-aside-empty.png` | 全部を「いまはやらない」に外したとき |
 | `monitor-aside-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

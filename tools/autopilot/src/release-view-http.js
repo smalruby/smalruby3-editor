@@ -71,6 +71,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     // EPIC を作らない小さな PR は、前の画面とあとの画面を並べる（#6118）
     const small = screenView(ctx, item, { turn: first, theme: q.theme });
     if (small) return render(small);
+    if (first.key === 'shooting') return notice(409, first.note); // 再起動のあとで、見る点をまだ覚えていない
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };
     const pr = topicPrOf(item);
     let comments;

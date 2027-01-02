@@ -63,6 +63,15 @@ test('「もともと無い」「撮れなかった」「まだ撮れていな�
     assert.strictEqual(m.R1.now.look, 'a', '撮れないときは、何を見るかを書く');
 });
 
+test('撮っているあいだも、覚えている見る点で開く。覚えていなければ、撮っていると伝える', async () => {
+    const w = world({ hitl: false, aiStatus: 'Running DoD', screenSort: null });
+    const r = await w.view();
+    assert.strictEqual(r.status, 409);
+    assert.match(r.html, /撮っています/);
+    w.ctx.state.screenSorts = new Map([[9, { kind: 'human', reason: 'r', when: 'next', points: [point('見出し')], head: 'bbbbbbb' }]]);
+    assert.strictEqual(dataOf((await w.view()).html).monitor.turn.key, 'shooting');
+});
+
 test('絵は題で探す。点の番号が振り直されても、別の点の絵を出さない', () => {
     const rec = (o) => ({ round: 1, version: 'bbbbbbb', point: 'R1', file: 'R1-000000000000.png', caption: '', missing: '', takenAt: 1, title: '古い点', ...o });
     const d = screenPageData({ sort: sortOf(), item: itemOf(), after: [rec()], before: [rec({ version: 'aaaaaaa' })], previewUrl: null });

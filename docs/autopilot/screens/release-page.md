@@ -27,6 +27,8 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 窓・作業机に戻る・claude.ai の確認ページを開く | 戻る（Esc でも）と、開いた行のボタンへ戻る | `release-view`・`release-view-close`・`release-view-page` |
 | だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版 | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す。閉じると、開いた絵のボタンにフォーカスが戻る（画面は動かない） | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
+| 前の画面といまの画面 | 小さな PR（[`../small-pr-check.md`](../small-pr-check.md)）のとき。「合意した絵」の代わりに、撮った版を付けた前の画面が並ぶ。無いときは「もともとありません」「撮れませんでした」の訳と、プレビューを開く入口。題は「画面の確認: 」で、答える所は出ない | `release-page-pair` |
+| 変わる理由 | 小さな PR のとき。理由・いつ本番に出るか・前の画面をどこで撮ったか | `release-page-small-why` |
 | 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
 | 版が変わった知らせ | 確認のあいだ・前の回の答えのあとで版が変わったとき。どの版からどの版へ・見直す観点 | `release-page-changed` |
 | もう一度見る観点の札 | 前に答えた観点が戻ってきたとき。「直した所」「まだ直っていない所がある」「もう一度見る」 | `release-page-back-chip` |
@@ -83,6 +85,13 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 ![「確認の結果を書く」のダイアログ](../screenshots/monitor-release-check-dialog-light.png)
 
 ## モニターの中の確認の画面
+
+小さな PR の前の画面といまの画面（見本のデータ）:
+
+![小さな PR（ライト）](../screenshots/monitor-screen-check-light.png)
+![小さな PR（ダーク）](../screenshots/monitor-screen-check-dark.png)
+![小さな PR（スマホの幅）](../screenshots/monitor-screen-check-phone.png)
+![見る点が 3 つ。前がある・もともと無い・撮れなかった](../screenshots/monitor-screen-check-three.png)
 
 ![確認の画面](../screenshots/release-view-light.png)
 
