@@ -284,6 +284,20 @@ test('たたんだ欄の見出しと、決めてもらう文は、選べる道�
     assert.match(add, /data-act="wk-add"/);
 });
 
+test('選べる道が無い合意を変える頼みでは、いまある 2 つのボタンを案内する。止めているあいだも、選べないものの名前を出さない（D20・D55）', async () => {
+    const NONE = { ...WAYS, design: false, later: false, designText: '', laterText: '' };
+    const show = async (ways, place, o = {}) => { const p = setup({ ...(place ? { place } : {}), talks: [wayTalk({ ways, ...o })] }); await p.work.open(10); return p.body(); };
+    const none = await show(NONE);
+    assert.match(none, /<p class="tk-sub">言い直すか、ホストに貼る文にするかを選んでください。選ぶまで/);
+    for (const s of ['data-act="wk-redo"', 'data-act="wk-pick"']) assert.ok(none.includes(s), s);
+    const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: true } };
+    const back = (x) => show({ ...NONE, ...x }, place);
+    assert.match(await back({ later: true, laterText: 'あと', sumText: 'まとめ' }), /もう設計に戻してあります。まとめを本文に足すか、あとの EPIC に入れるかを選んでください/);
+    assert.match(await back({ sumText: 'まとめ' }), /もう設計に戻してあります。まとめを本文に足すかを選んでください/);
+    const small = { ...place, returned: { ...place.returned, small: true } };
+    assert.match(await show({ ...NONE, later: true, laterText: 'あと', sumText: 'まとめ' }, small, { small: true }), /もう EPIC にしてあります。まとめを本文に足すか、別の小さなタスクにするかを選んでください/);
+});
+
 test('止まった EPIC の所に、止まっていることと「続きから動かす」が出て、番号と文を送る', async () => {
     const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: false } };
     const p = setup({ place, talks: [wayTalk({ phase: 'returned', ways: { ...WAYS, design: false, later: false, sumText: 'まとめの文' } })] });

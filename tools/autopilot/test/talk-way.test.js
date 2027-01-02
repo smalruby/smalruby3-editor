@@ -159,6 +159,13 @@ test('選べる道の表。設計待ちの EPIC への頼みは、本文に足�
     }
 });
 
+test('設計しなおした頼みを、作っている AI が「合意が変わる」と返すと、どちらの道も無い（画面は、ほかの選び方を案内する）', () => {
+    const s = setup({ redone: true });
+    require('../src/talk-fix-io').routeTalks(s.state, s.ctx.cfg, () => {});
+    const { ways, phase } = talkIo.talkView(s.get(), s.ctx.cfg, false, s.state);
+    assert.deepEqual([phase, ways.design, ways.later], ['changes', false, false]);
+});
+
 test('設計待ちの EPIC への頼みでは、どちらの受け口も断り、GitHub に何も書かない（D18）', async () => {
     const s = setup({}, { status: 'Backlog', agreed: false, subIssues: { total: 0, completed: 0 } });
     require('../src/talk-fix-io').routeTalks(s.state, s.ctx.cfg, () => {});
