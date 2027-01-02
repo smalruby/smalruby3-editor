@@ -736,3 +736,103 @@ test('待つボタンは、途中で失敗しても、押せる形に戻る', as
     await assert.rejects(b.on.click());
     assert.deepEqual([b.disabled, b.textContent], [false, 'つなぐ']);
 });
+
+// ---- 届いたあとの残りの数（#6203） ----
+/** 番を n 件にして、1 件目の質問に答えるところまで */
+async function turns(n) {
+    const s = await start();
+    for (let i = 1; i < n; i++) s.mon.ask(1, 5 + i);
+    await s.p.poll();
+    assert.equal(s.p.title(), `人間の番 ${n} 件`);
+    await write(s.p);
+    return s;
+}
+const nextWords = (p) => p.find('button', '番').textContent;
+
+for (const [n, words] of [[1, '番の一覧へ'], [2, '次の番へ（あと 1 件）'], [3, '次の番へ（あと 2 件）']]) {
+    test(`J8: 切れて、自動の送り直しで届いたあとの残りの数は、一覧へ進んだときの件数と同じ（番 ${n} 件）`, async () => {
+        const { mon, p } = await turns(n);
+        mon.up = false;
+        await p.press('答えて、先へ進める');
+        mon.up = true;
+        await p.poll();
+        assert.match(p.text(), /答えを受け取りました/);
+        assert.equal(nextWords(p), words);
+        await p.press(words);
+        assert.equal(p.title(), `人間の番 ${n - 1} 件`);
+        assert.equal(mon.got.length, 1);
+    });
+}
+
+test('じかに送ったときの残りの数は、板を 1 回読むだけで出る', async () => {
+    const { mon, p } = await turns(3);
+    mon.doors.length = 0;
+    await p.press('答えて、先へ進める');
+    assert.equal(nextWords(p), '次の番へ（あと 2 件）');
+    assert.deepEqual(mon.doors.map((d) => d[0]), ['POST /answer', 'GET /board']);
+});
+
+test('10 秒ごとの読み直しの途中で、じかに送って届いても、答えた番を数えない', async () => {
+    const { mon, p } = await turns(3);
+    const free = hold(mon, 'GET /board');
+    await p.run('refresh(); 0');
+    await p.press('答えて、先へ進める');
+    assert.equal(nextWords(p), '番の一覧へ', 'まだ読めていないあいだ');
+    await p.run('0', free());
+    assert.equal(nextWords(p), '次の番へ（あと 2 件）');
+});
+
+test('残した答えが 2 件とも自動で届いたら、2 件とも数えない', async () => {
+    const { mon, p } = await turns(3);
+    mon.up = false;
+    await p.press('答えて、先へ進める');
+    await p.run('openAsk(6)');
+    await p.press('案B');
+    await p.press('答えて、先へ進める');
+    await p.run('openAsk(5)');
+    mon.up = true;
+    await p.poll();
+    assert.equal(mon.got.length, 2);
+    assert.equal(nextWords(p), '次の番へ（あと 1 件）');
+});
+
+test('一覧を見ているあいだに自動で届いたら、答えた番は、次の読み直しを待たずに一覧から消える', async () => {
+    const { mon, p } = await turns(2);
+    mon.up = false;
+    await p.press('答えて、先へ進める');
+    await p.run('openList()');
+    mon.up = true;
+    await p.poll();
+    assert.equal(mon.got.length, 1);
+    assert.equal(p.title(), '人間の番 1 件');
+});
+
+test('届いたあとの読み直しで切れたら、古い板では数えず「番の一覧へ」のままにする', async () => {
+    const { mon, p } = await turns(2);
+    mon.up = false;
+    await p.press('答えて、先へ進める');
+    mon.up = true;
+    const real = mon.send;
+    mon.send = async (body) => {
+        const out = await real(body);
+        if (body.door === 'POST /answer') mon.up = false;
+        return out;
+    };
+    await p.poll();
+    assert.match(p.text(), /答えを受け取りました/);
+    assert.equal(nextWords(p), '番の一覧へ');
+    assert.equal(p.net(), 'つながっていません');
+});
+
+test('確認の画面の答えが自動で届いたあとも、届いたあとの板を読む', async () => {
+    const { mon, p, draft, press } = await look();
+    await draft();
+    mon.up = false;
+    await press();
+    mon.up = true;
+    mon.doors.length = 0;
+    await p.poll();
+    assert.equal(mon.reviews.length, 1);
+    const doors = mon.doors.map((d) => d[0]);
+    assert.ok(doors.lastIndexOf('GET /board') > doors.indexOf('POST /release-check/review'), doors.join());
+});

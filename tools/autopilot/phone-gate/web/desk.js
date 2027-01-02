@@ -19,6 +19,7 @@ const refused = new Set(); // 写すのを断られた書きかけの番号（�
 const pressed = new Set(); // 人間が［送る］を押した Issue（10 分を超えても、もう聞かない・D23）
 let saveTimer = 0;
 let reading = null;
+let boardOld = false; // 板を頼んだあとで答えが届いた（ほかで答えずみだと分かったときも）。いまの板は、その番をまだ数えている
 let drawn = ''; // 前に描いた一覧。同じなら描き直さない（押している途中のボタンを消さない）
 const busyOps = new Set();
 
@@ -92,12 +93,20 @@ async function askMonitor(door, more, use) {
     return out;
 }
 
-/** 板を読み直す。重ねて頼んだら、いま読んでいるものを待つ */
+/** 板を読み直す。重ねて頼んだら、いま読んでいるものを待つ。途中で答えが届いたら、読み終わるのは、届いたあとの板を読んでから */
 function refresh(use = 'auto') {
     if (!reading) reading = readBoard(use).finally(() => { reading = null; });
     return reading;
 }
 async function readBoard(use) {
+    let ok;
+    do {
+        boardOld = false;
+        ok = await readOnce(use);
+    } while (ok && deskOn && online && boardOld);
+    return ok && !boardOld;
+}
+async function readOnce(use) {
     const out = await askMonitor('GET /board', {}, use);
     if (!deskOn) return false;
     const ok = out.state === 'ok';
@@ -110,7 +119,7 @@ async function readBoard(use) {
     if (!ok) { pressed.clear(); return ok; }
     await settleAnswers();
     await settleLooks();
-    if (deskOn && deskScreen === 'list') drawList(online);
+    if (deskOn && deskScreen === 'list' && !(online && boardOld)) drawList(online);
     return ok;
 }
 
@@ -253,10 +262,12 @@ async function deliver(issue, use) {
     const mine = (x) => Boolean(x) && x.id === d.id;
     if (out.state === 'ok' && out.status === 200) {
         if (mine(keepGet('answer', issue))) keepDrop('answer', issue);
+        boardOld = true;
         return { done: true, data };
     }
     if (out.state === 'unknown') return {};
     if (!linked(out) || data.error === 'already proceeding') return { wait: true };
+    if (['answered', 'new-round'].includes(data.code)) boardOld = true;
     const now = keepGet('answer', issue);
     if (mine(now)) {
         const why = data.code === 'draft-changed' ? 'ほかの画面で、答えが書き直されていました。まだ送っていません。いまの中身を確かめてから、もう一度押してください。'
@@ -581,7 +592,7 @@ async function runOp(o) {
     busyOps.delete(key);
     if (out.state === 'unknown') return; // 残してある分は keep.js にある。忘れさせたあとに、もう一度残さない
     const body = out.data || {};
-    if (out.state === 'ok' && out.status < 400) { if (o.onOk) o.onOk(body); return; }
+    if (out.state === 'ok' && out.status < 400) { if (o.op === 'release-check/review') boardOld = true; if (o.onOk) o.onOk(body); return; }
     const status = out.state === 'ok' ? out.status : out.state === 'not-allowed' ? 403 : 0;
     if (o.onErr) o.onErr({ status, body, message: body.message || body.error || 'スマホからは送れません。' });
 }
