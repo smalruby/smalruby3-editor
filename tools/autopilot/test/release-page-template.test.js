@@ -1121,3 +1121,70 @@ test('認める: 保存できずに窓が持っている言葉も、「書きか
     p.hear({ type: 'autopilot:pending', patch: { round: 3, results: { R2: { verdict: 'ng', note: '長い言葉' } } } });
     assert.equal(areas(p.box('release-page-leftover'))[0].value, '前の分\n「音」: 長い言葉');
 });
+
+// ---- 終わった画面の長い言葉・絵を閉じたあと・撮った版（#6100） ----
+const overData = (leftover) => ({ round: null, points: [], decisions: [], monitor: { ...monitorData().monitor, points: {}, leftover } });
+const LONG = 'x'.repeat(20001);
+test('終わったあとに開き直しても、窓が持っている長い言葉が、欄の種類によらず「書きかけがあります」に出る（R16・D34）', async () => {
+    const patch = { round: 3, results: { R2: { verdict: 'ng', note: LONG, title: '音' }, R1: { verdict: 'ok', note: '隠れた言葉', title: '例題' } }, decisions: { D1: { choice: 'comment', alternative: '', note: LONG, title: '決めて' } }, comment: LONG, notYet: LONG };
+    const all4 = `「音」: ${LONG}\n「決めて」: ${LONG}\n${LONG}\n${LONG}`;
+    for (const key of ['waiting', 'done', 'closed']) {
+        for (const leftover of ['', '「例題」: 短い言葉']) {
+            const p = await hosted(overData(leftover), null, { key, label: 'x', tone: 'idle', note: 'x', open: false });
+            p.hear({ type: 'autopilot:pending', patch });
+            assert.equal(areas(p.box('release-page-leftover'))[0].value, (leftover ? leftover + '\n' : '') + all4, `${key} ${leftover}`);
+        }
+    }
+    // 開いたときに、会話を読んでから終わりと分かった画面（回の番号がある）でも、理由まで出る
+    const same = await hosted({ decisions: [] }, null, { key: 'waiting', label: 'x', tone: 'idle', note: 'x', open: false });
+    same.hear({ type: 'autopilot:pending', patch: { round: 3, results: { R2: { verdict: 'ng', note: LONG, title: '音' } }, notYet: 'まだ早い' } });
+    assert.equal(areas(same.box('release-page-leftover'))[0].value, `「音」: ${LONG}\nまだ早い`);
+});
+test('答える所のある画面では、前の回の言葉を「書きかけがあります」にも重ねない', async () => {
+    const p = await hosted({ decisions: [] });
+    p.hear({ type: 'autopilot:pending', patch: { round: 2, results: { R1: { verdict: 'ng', note: '前の回', title: '例題' } }, notYet: '前の理由' } });
+    p.hear({ type: 'autopilot:turn', turn: { key: 'waiting', label: 'x', tone: 'idle', note: 'x', open: false } });
+    assert.equal(p.box('release-page-leftover'), null);
+});
+const CLOSERS = { Esc: (p) => p.doc.dispatchKey('Escape'), '✕ 閉じる': (p) => p.press(p.doc.getElementById('viewer'), '✕ 閉じる'), 外側: (p) => p.doc.getElementById('viewer').click() };
+test('大きく出した絵は、どの閉じ方でも、開いた絵のボタンにフォーカスを戻す（R2）', async () => {
+    for (const [name, close] of Object.entries(CLOSERS)) {
+        for (const steps of [0, 1]) {
+            const p = await hosted(); const shot = pics(p.card('R1'))[1];
+            let opts = null; shot.focus = (o) => { opts = o; p.doc.activeElement = shot; };
+            shot.click();
+            for (let i = 0; i < steps; i++) p.doc.dispatchKey('ArrowRight');
+            close(p);
+            assert.equal(p.doc.activeElement, shot, `${name} ${steps}`);
+            assert.equal(opts.preventScroll, true, '画面を動かさない');
+        }
+    }
+});
+test('開いているあいだに画面が作り直されても、同じ観点の同じ絵のボタンにフォーカスを戻す（R2）', async () => {
+    const p = await hosted(); const old = pics(p.card('R1'))[1];
+    old.click();
+    p.hear({ type: 'autopilot:turn', turn: SHUT });
+    p.doc.dispatchKey('Escape');
+    const now = pics(p.card('R1'))[1];
+    assert.notEqual(now, old);
+    assert.equal(p.doc.activeElement, now);
+});
+test('印の付いた絵・claude.ai のページの絵も、閉じると開いたボタンに戻る（R2）', async () => {
+    const b = await backed({ talk: [SAID] }); const mark = b.buttons(b.card('R1'), '印 2 つ')[0];
+    mark.click(); b.doc.dispatchKey('Escape');
+    assert.equal(b.doc.activeElement, mark);
+    const db = makeDb(); const page = await openPage(personaData(), db);
+    db.emit('answers/round-3'); db.emit('shots/round-3', HUMAN_SHOTS);
+    const shot = pics(page.card('R1'))[0];
+    shot.click(); page.doc.dispatchKey('Escape');
+    assert.equal(page.doc.activeElement, shot);
+});
+test('「撮った版」は、絵があるときだけ出す。訳だけのとき・何も無いときは出さない（R2）', async () => {
+    const open = (now, before) => { const d = monitorData().monitor; d.points.R1 = { ...d.points.R1, now, before, fixed: Boolean(before) }; return hosted({ monitor: d }); };
+    const why = 'まだ撮れていません（音なので）';
+    for (const [now, shown] of [[{ shots: [], version: null, why }, false], [{ shots: [], version: '1234567', why }, false], [{ shots: [{ src: shotUrlOf('n.png'), caption: '' }], version: '1234567', why: '' }, true]]) {
+        assert.equal((await open(now)).card('R1').textContent.includes('撮った版'), shown, JSON.stringify(now));
+    }
+    const gone = await open({ shots: [], version: null, why }, { shots: [], version: 'a1b2c3d', why: '答えたときの画面は、残っていません' });
+    assert.ok(!gone.card('R1').textContent.includes('撮った版'), '直す前の絵が無いときも同じ');
+});

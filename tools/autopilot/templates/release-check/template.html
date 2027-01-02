@@ -446,6 +446,8 @@ function onParent(e) {
   }
   if (m.type === 'autopilot:pending' && m.patch && HOSTED.approve && typeof m.patch.notYet === 'string') { HOSTED.approve.reason = m.patch.notYet; asking = Boolean(m.patch.notYet); render(); }
   if (m.type === 'autopilot:saved') { unsaved = m.ok ? '' : m.message || '書きかけを保存できませんでした'; setStatus(unsaved || '書きかけを保存しました', unsaved ? 'stop' : ''); updateSend(); }
+  // 終わった画面（マージ済み・閉じた）は会話を読まずに作るので、回の番号が無いことがある。答える所が無いので、回を見ずに受け取り、写せるように見せる
+  if (m.type === 'autopilot:pending' && m.patch && isOver() && m.patch.round !== DATA.round) { held = m.patch; heldApart = true; render(); }
   // 前の回の書きかけは、番号が別の観点を指すので重ねない（親が保存すると、気づきの欄に移る）
   if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { held = m.patch; Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
   if (m.type === 'autopilot:sent') {
@@ -732,18 +734,19 @@ function pairOf(p, c) {
     const d = el('div'); const h = el('h4', null, name); if (extra) h.append(el('span', 'small muted', extra)); d.append(h);
     s.shots.forEach((q, i) => {
       const u = shotSrc(q); if (!u) return;
-      const f = el('figure'); const b = button('', 'shot-open', null, null); b.dataset.testid = 'release-page-shot';
+      const f = el('figure'); const b = button('', 'shot-open', null, null); b.dataset.testid = 'release-page-shot'; b.dataset.pic = p.id + ' ' + u;
       const img = el('img'); img.src = u; img.alt = p.id + ' の' + name + (q.caption ? '（' + q.caption + '）' : '');
-      picture(b, img, p.id, q, () => openViewer(p.id, from + i), frames);
+      picture(b, img, p.id, q, () => openViewer(p.id, from + i, b), frames);
       f.append(b); if (q.caption) f.append(linked('figcaption', null, q.caption)); d.append(f);
     });
     if (s.why) { const n = el('div', 'none'); n.append(linked('p', 'muted', s.why)); if (s.look) n.append(linked('p', null, '見ること: ' + s.look)); d.append(n); }
     return d;
   };
-  const taken = (v) => (v ? '撮った版 ' + v : ''); const n = x.agreed.shots.length;
+  // 絵が無いのに版を書くと、撮ったように見える
+  const taken = (v) => (v.version && v.shots.length ? '撮った版 ' + v.version : ''); const n = x.agreed.shots.length;
   pair.append(side('合意した絵', x.agreed, '', 0));
-  if (before) pair.append(side(was, before, taken(before.version), n));
-  pair.append(side(before && x.fixed ? '直したあと' : 'いまの画面', x.now, taken(x.now.version), n + (before ? before.shots.length : 0)));
+  if (before) pair.append(side(was, before, taken(before), n));
+  pair.append(side(before && x.fixed ? '直したあと' : 'いまの画面', x.now, taken(x.now), n + (before ? before.shots.length : 0)));
   c.append(pair);
   if (x.unchanged) { const same = el('p', 'same', '画面は変わっていません。見た目に出ない直しなら、下のやりとりに書いてあります。'); same.dataset.testid = 'release-page-unchanged'; c.append(same); }
 }
@@ -766,7 +769,7 @@ function renderTalk(list, into, name) {
       if (e.wordsFrom) body.append(el('p', 'small muted', '前の版（' + e.wordsFrom + '）で書いた言葉'));
       if (e.marks) {
         const seen = (e.shots || []).filter((s) => shotSrc(s));
-        if (seen.length) { const b = button('印 ' + e.marks + ' つ', 'linkish', null, () => openMarked(name || '', seen)); b.title = '印を付けた絵を開く'; b.dataset.testid = 'release-page-talk-marks'; body.append(b); }
+        if (seen.length) { const b = button('印 ' + e.marks + ' つ', 'linkish', null, () => openMarked(name || '', seen, b)); b.dataset.pic = [name, e.round].concat(seen.map(shotSrc)).join(' '); b.title = '印を付けた絵を開く'; b.dataset.testid = 'release-page-talk-marks'; body.append(b); }
         if (seen.length < (e.shots || []).length) body.append(el('p', 'small muted', '印 ' + e.shots.filter((s) => !shotSrc(s)).reduce((a, s) => a + s.pins.length, 0) + ' つの絵は残っていません'));
       }
     }
@@ -776,7 +779,8 @@ function renderTalk(list, into, name) {
 }
 const talkOf = (id) => ((HOSTED.points || {})[id] || {}).talk;
 // 送り終えた印は、付けたときの絵の上に重ねて見せる（動かせない）
-function openMarked(name, list) {
+function openMarked(name, list, from) {
+  opener = from;
   viewer = { id: name, i: 0, list: list.map((s) => ({ src: s.src, name: '印を付けた画面' + (s.version ? '（撮った版 ' + s.version + '）' : ''), pins: s.pins,
     caption: s.pins.map((m) => '印 ' + m.n + ': ' + placeOf(m)).join('・') + (s.caption ? ' — ' + s.caption : '') })) };
   renderViewer();
@@ -1021,7 +1025,7 @@ function renderShotImages(p, x, c) {
     const g = el('div', 'shots'); g.dataset.testid = 'release-page-shots';
     x.shots.forEach((s, i) => {
       const u = shotUrl(s.asset); if (!u) return;
-      const f = el('figure'); const b = button('', 'shot-open', null, () => openViewer(p.id, i));
+      const f = el('figure'); const b = button('', 'shot-open', null, () => openViewer(p.id, i, b)); b.dataset.pic = p.id + ' ' + u;
       b.title = '大きく出す'; b.dataset.testid = 'release-page-shot';
       const img = el('img'); img.src = u; img.alt = s.caption || p.id + ' の画面'; img.loading = 'lazy';
       b.append(img); f.append(b); if (s.caption) f.append(el('figcaption', null, s.caption)); g.append(f);
@@ -1042,7 +1046,14 @@ function viewerList() {
   const list = h ? name(h.agreed.shots, '合意した絵').concat(h.before ? name(h.before.shots, (h.fixed ? '直す前' : '前に答えたときの画面') + (h.before.version ? '（撮った版 ' + h.before.version + '）' : '')) : [], name(h.now.shots, (h.before && h.fixed ? '直したあと' : 'いまの画面') + (h.now.version ? '（撮った版 ' + h.now.version + '）' : ''))) : (shots[viewer.id] || {}).shots || [];
   return list.filter(shotSrc);
 }
-function openViewer(id, i) { viewer = { id, i }; renderViewer(); }
+// 開いたボタン。閉じたらフォーカスを戻す（戻さないと、次の Tab でページのいちばん上へ飛ぶ）。画面が作り直されてボタンが替わっていれば、同じ目印（pic）のものを探す
+let opener = null;
+function openViewer(id, i, from) { opener = from; viewer = { id, i }; renderViewer(); }
+function focusOpener() {
+  const from = opener; opener = null; const app = from && document.getElementById('app'); if (!app) return;
+  const b = findIn(app, (n) => n === from) || findIn(app, (n) => Boolean(n.dataset) && n.dataset.pic === from.dataset.pic);
+  if (b) b.focus({ preventScroll: true });
+}
 function closeViewer() { viewer = null; renderViewer(); paintMarks(); }
 function moveViewer(d) { const n = viewerList().length; if (!viewer || n < 2) return; viewer.i = (viewer.i + d + n) % n; renderViewer(); }
 function renderViewer() {
@@ -1052,7 +1063,7 @@ function renderViewer() {
   const was = document.activeElement; const keep = was && was.dataset && /^release-page-viewer-/.test(was.dataset.testid || '') ? was.dataset.testid : null;
   root.textContent = ''; bigFrames = []; lists = lists.filter((l) => !l.big);
   const list = viewerList();
-  if (!viewer || !list.length) { viewer = null; root.hidden = true; document.body.classList.remove('noscroll'); return; }
+  if (!viewer || !list.length) { viewer = null; root.hidden = true; document.body.classList.remove('noscroll'); focusOpener(); return; }
   if (viewer.i >= list.length) viewer.i = list.length - 1;
   const s = list[viewer.i];
   root.hidden = false; document.body.classList.add('noscroll');
@@ -1323,11 +1334,12 @@ function appendDecisionTiers(app) {
   }
 }
 // モニターの中の画面: だれの番か・題・見ている版 → 閉じている訳の帯 → 観点と答え → 決定待ち → 気づきの欄と［答えを送る］
+function isOver() { return ['done', 'waiting', 'closed'].includes(turn.key); }
 const TURN_CHIP = { human: ' ask', ai: ' ai', done: ' ans' };
 function renderHosted(app, d) {
   const approving = Boolean(HOSTED.approve) && ['approve', 'thinking'].includes(turn.key);
   frames = []; lists = lists.filter((l) => l.big);
-  const over = ['done', 'waiting', 'closed'].includes(turn.key); // マージしたもの・閉じたものは、番だけを出す
+  const over = isOver(); // マージしたもの・閉じたものは、番だけを出す
   const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
   if (turn.label) top.append(el('span', 'chip' + (TURN_CHIP[turn.tone] || ''), turn.label));
   top.append(linked('h1', null, '受け入れ確認: ' + (d.title || '')));
@@ -1388,13 +1400,19 @@ function renderApprove(app) {
 }
 // 送っていない書きかけ（D29・D34）。AI には届かないので、写せるようにして見せる
 let held = {}; // daemon が保存できず、親の窓だけが持っている言葉
+let heldApart = false; // 回が違うので、答え（ans）には重ねていない
 function unsentWords() {
   const approving = turn.key === 'approve' || turn.key === 'thinking';
-  const of = (list, map, hidden, key) => list.map((x) => { const a = map[x.id] || {}; const w = [a.alternative, a.note].filter((s) => s && s.trim()).join('\n'); return w && a[key] !== hidden ? '「' + (x.title || x.id) + '」: ' + w : ''; });
+  // 終わった画面には観点が無いので、窓が持っている言葉は、いっしょに届いた題で書く
+  const of = (list, map, hidden, key) => list.concat(Object.keys(map).filter((id) => !list.some((x) => x.id === id)).map((id) => ({ id }))).map((x) => {
+    const a = map[x.id] || {}; const w = [a.alternative, a.note].filter((s) => s && s.trim()).join('\n');
+    return w && a[key] !== hidden ? '「' + (a.title || x.title || x.id) + '」: ' + w : '';
+  });
   const words = (v) => of(points(), v.results || {}, 'ok', 'verdict').concat(of(decisions(), v.decisions || {}, 'recommended', 'choice'), (v.comment || '').trim());
   // 理由の欄が出ている「認める」では、理由を重ねて出さない
-  const reason = approving ? '' : ((HOSTED.approve || {}).reason || '').trim();
-  return (HOSTED.leftover || approving ? [HOSTED.leftover].concat(words(held)) : words(ans)).concat(reason).filter(Boolean).join('\n');
+  const reason = approving ? '' : ((HOSTED.approve ? HOSTED.approve.reason : held.notYet) || '').trim();
+  const mine = HOSTED.leftover || approving ? [HOSTED.leftover].concat(words(held)) : words(ans).concat(heldApart ? words(held) : []);
+  return mine.concat(reason).filter(Boolean).join('\n');
 }
 function leftoverBox(app, over) {
   const words = unsentWords(); if (!words) return;

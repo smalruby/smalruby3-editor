@@ -187,7 +187,10 @@ test('長すぎる言葉だけを外して、ほかは保存できる。どこ�
     assert.deepStrictEqual([p.ok, p.long.map((x) => x.id)], [true, ['R2', 'D1', 'comment', 'notYet']]);
     const rest = d.withoutLong(p);
     assert.deepStrictEqual([Object.keys(rest.results), Object.keys(rest.decisions), rest.comment, rest.notYet], [['R1'], [], null, undefined]);
-    assert.match(d.longText(p.long), /R2・決定待ちの D1・ほかに気づいたこと・［まだ出さない］の理由 .*長すぎて保存できません.*20000 字まで/);
+    const at = (max) => `（送れるのは ${max} 字まで。いま ${d.MAX_DRAFT_TEXT + 1} 字）`;
+    assert.ok(d.longText(p.long).startsWith(`言葉が長すぎて保存できません: R2${at(2000)}・決定待ちの D1${at(2000)}・ほかに気づいたこと${at(4000)}・［まだ出さない］の理由${at(2000)}。短くしてください。`), d.longText(p.long));
+    const alt = d.cleanPatch({ issue: 7, round: 5, decisions: { D1: { choice: 'alternative', alternative: long, note: long } } }, 1);
+    assert.ok(d.longText(alt.long).includes(`決定待ちの D1${at(2000)}・決定待ちの D1 の別の案${at(500)}`), d.longText(alt.long));
     const edge = d.cleanPatch({ issue: 7, round: 5, comment: 'x'.repeat(d.MAX_DRAFT_TEXT) }, 1);
     assert.deepStrictEqual([edge.long, d.longText(edge.long)], [[], '']);
 });

@@ -104,7 +104,7 @@ function draftOnce(ctx, body) {
             message: '観点が新しくなりました。開き直してください。書いた言葉は「ほかに気づいたこと」に移してあります。' } };
     }
     if (p.long.length) {
-        return { status: 400, body: { error: 'too long to keep', code: 'too-long', notNow: true, issue: p.issue, long: p.long.map((x) => x.id), message: d.longText(p.long), turn } };
+        return { status: 400, body: { error: 'too long to keep', code: 'too-long', notNow: true, issue: p.issue, long: [...new Set(p.long.map((x) => x.id))], message: d.longText(p.long), turn } };
     }
     return { status: 200, body: { ok: true, issue: p.issue, turn } };
 }
