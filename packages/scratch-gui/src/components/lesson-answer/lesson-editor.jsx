@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { useIntl } from 'react-intl';
 import { promiseLineCount, toEditorLine, toProgramLine } from '../../lib/lessons/answer-problems/program-lines';
 import { answerMessage } from './answer-messages';
-import BlankSelect from './blank-select.jsx';
+import BlankSelect, { blankOptionText } from './blank-select.jsx';
 import FollowPanel, { useFollow } from './follow-panel.jsx';
 import styles from './lesson-answer.css';
 
@@ -52,7 +52,20 @@ export const blankSize = (texts, { full, half }) => {
 const stop = (event) => event.stopPropagation();
 
 // 空欄 1 つを、エディタの中（content widget）に置く。同じ id を返し続けないと、Monaco が場所を見失う
-const BlankWidget = ({ column, editor, fontInfo, id, line, name, onChange, options, program, value = '', width }) => {
+const BlankWidget = ({
+    column,
+    editor,
+    fontInfo,
+    id,
+    line,
+    name,
+    onChange,
+    options,
+    program,
+    showsName,
+    value = '',
+    width,
+}) => {
     const node = useMemo(() => {
         const element = document.createElement('div');
         // 選ぶあいだのキーとマウスを、エディタ（カーソルを動かす）と VM（keyup の既定の動きを止める）に渡さない
@@ -79,6 +92,7 @@ const BlankWidget = ({ column, editor, fontInfo, id, line, name, onChange, optio
             line={toProgramLine(program, line)}
             name={name}
             options={options}
+            showsName={showsName}
             value={value}
             onChange={onChange}
         />,
@@ -96,13 +110,25 @@ BlankWidget.propTypes = {
     onChange: PropTypes.func.isRequired,
     options: PropTypes.arrayOf(PropTypes.string).isRequired,
     program: PropTypes.string.isRequired,
+    showsName: PropTypes.bool.isRequired,
     value: PropTypes.string,
     width: PropTypes.number.isRequired,
 };
 
 const LessonEditor = ({ editor, lesson, monaco, onHeightChange, onOpen }) => {
     const intl = useIntl();
-    const { blanks, follow, id, isEditable, markedLine, onBlank, onMove, program, values } = lesson;
+    const {
+        blanks,
+        follow,
+        id,
+        isEditable,
+        markedLine,
+        onBlank,
+        onMove,
+        program,
+        showsNames = false,
+        values,
+    } = lesson;
     const { currentLine, goToLine, lastLine, move } = useFollow(follow, onMove);
 
     // 問題を開いたら、元に戻す記録ごと入れかえる（前の問題や作品が、元に戻すで出てこないように）。
@@ -124,9 +150,10 @@ const LessonEditor = ({ editor, lesson, monaco, onHeightChange, onOpen }) => {
         const char = { full: fontInfo.typicalFullwidthCharacterWidth, half: fontInfo.typicalHalfwidthCharacterWidth };
         return findBlankPlaces(program, blanks).map((place) => {
             const choose = intl.formatMessage(answerMessage('chooseBlank'), { name: place.name });
-            return { ...place, ...blankSize([choose, ...place.options], char) };
+            const texts = place.options.map((option) => blankOptionText(place.name, option, showsNames));
+            return { ...place, ...blankSize([choose, ...texts], char) };
         });
-    }, [blanks, fontInfo, intl, program]);
+    }, [blanks, fontInfo, intl, program, showsNames]);
 
     const collectionRef = useRef(null);
     useEffect(() => {
@@ -229,6 +256,7 @@ const LessonEditor = ({ editor, lesson, monaco, onHeightChange, onOpen }) => {
                     name={name}
                     options={options}
                     program={program}
+                    showsName={showsNames}
                     value={values[name]}
                     width={width}
                     onChange={onBlank}
@@ -263,6 +291,8 @@ LessonEditor.propTypes = {
         onBlank: PropTypes.func.isRequired,
         onMove: PropTypes.func.isRequired,
         program: PropTypes.string.isRequired,
+        // 選んだあとも、空欄の記号を見せるか
+        showsNames: PropTypes.bool,
         values: PropTypes.objectOf(PropTypes.string).isRequired,
     }).isRequired,
     monaco: PropTypes.object.isRequired,

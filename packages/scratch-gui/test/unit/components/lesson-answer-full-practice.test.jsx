@@ -185,6 +185,17 @@ describe('the carried blanks and questions (問 3)', () => {
         expect(blank('サ')).toHaveFocus();
     });
 
+    // 引き継いだ空欄は初めから入っているので、選んだあとも記号が要る（まちがいの文も、記号で知らせる）
+    test.each([
+        ['問 2', BLANK, { ク: BLANK.key.ク }],
+        ['問 3', EXTEND, {}],
+    ])('%s: a filled blank still shows its mark', async (_name, step, picks) => {
+        await open(<Harness step={step} />);
+        choose(picks);
+        expect(blank('ク').selectedOptions[0]).toHaveTextContent(`ク ${BLANK.key.ク}`);
+        expect(blank('ク')).toHaveValue(BLANK.key.ク);
+    });
+
     test('all right', async () => {
         const onCompleted = jest.fn();
         await open(<Harness step={EXTEND} onCompleted={onCompleted} />);

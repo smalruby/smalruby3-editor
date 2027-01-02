@@ -28,6 +28,7 @@ const Program = ({ lesson }) => {
                 line={line}
                 name={name}
                 options={blanks[name]}
+                showsName={lesson.showsNames}
                 value={lesson.values[name]}
                 onChange={onBlank}
             />

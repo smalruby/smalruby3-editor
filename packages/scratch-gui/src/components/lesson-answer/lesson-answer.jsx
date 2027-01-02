@@ -340,6 +340,8 @@ const LessonAnswer = ({
             program,
             promises,
             runLocked: hasProgram ? kind.runLocked || 'runLocked' : 'nothingToRun',
+            // 点の付く問題は、ほかの問や結果が空欄を記号で呼ぶので、選んだあとも記号を見せる
+            showsNames: Boolean(step.points),
             values: answer.values,
         };
     }, [
@@ -526,6 +528,8 @@ LessonAnswer.propTypes = {
         note: PropTypes.string.isRequired,
         // 右の列に足す図や道具（answer-panels.jsx）
         panels: PropTypes.arrayOf(PropTypes.shape({ kind: PropTypes.string.isRequired })),
+        // 欄の記号ごとの点
+        points: PropTypes.objectOf(PropTypes.number),
         probe: PropTypes.shape({ line: PropTypes.number.isRequired }),
         probeOf: PropTypes.string,
         // 題材の文（たたんで出す）
