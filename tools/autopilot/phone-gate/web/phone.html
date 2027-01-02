@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>autopilot</title>
+<link rel="stylesheet" href="/gate.css">
+<script src="/signed-text.js" defer></script>
+<script src="/phone.js" defer></script>
+</head>
+<body class="phone">
+<header class="bar"><span id="title">autopilot</span><small id="net"></small></header>
+<main>
+    <p class="note" id="note" role="status" hidden></p>
+    <p class="digits" id="digits" hidden></p>
+    <p class="sub" id="sub" hidden></p>
+    <!-- 人間の番の一覧は、次の子で通す。それまでは押せない形にする -->
+    <button class="main wide" id="go" type="button" disabled hidden>人間の番を見る</button>
+    <button class="wide" id="again" type="button" hidden>もう一度つなぐ</button>
+</main>
+</body>
+</html>

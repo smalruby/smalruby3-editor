@@ -1,0 +1,65 @@
+/* スマホの入口（Mac のページと iPhone のページ）。色と形は、合意した絵（EPIC #6007）のもの。MIT License */
+:root {
+    color-scheme: light dark;
+    --bg: light-dark(#f4f6f7, #0f1418);
+    --surface: light-dark(#fff, #161d23);
+    --ink: light-dark(#17202a, #e3e8ec);
+    --muted: light-dark(#5a6672, #9aa6b1);
+    --line: light-dark(#d9dfe4, #2a353e);
+    --check: light-dark(#0b7a75, #62c9c3);
+    --check-bg: light-dark(#e3f4f2, #14302f);
+    --done: light-dark(#2e7553, #7cc79e);
+    --done-bg: light-dark(#e0f0e7, #173025);
+    --hand: light-dark(#8a5200, #e0b063);
+    --hand-bg: light-dark(#fbf0dd, #33270f);
+    --idle: light-dark(#5a6672, #9aa6b1);
+    --idle-bg: light-dark(#eceff2, #222b33);
+    font: 15px/1.7 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+h1, h2 { font-size: 17px; line-height: 1.5; margin: 0 0 6px; }
+p { margin: 0; }
+button, .btn {
+    font: inherit; font-weight: 700; color: inherit; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px 18px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-block;
+}
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--check); outline-offset: 2px; }
+.main { color: var(--check); background: var(--check-bg); border-color: currentColor; padding: 8px 24px; }
+.sub { color: var(--muted); font-size: 14px; }
+.note { border-radius: 6px; padding: 10px 14px; }
+.note.ok { color: var(--done); background: var(--done-bg); }
+.note.warn { color: var(--hand); background: var(--hand-bg); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* Mac の「スマホの入口」 */
+.mac { max-width: 900px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+.pair { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.pair > div { flex: 1 1 320px; }
+.qr { width: 190px; height: 190px; flex: none; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+.digits { font-size: 1.25em; letter-spacing: .3em; margin-right: -.3em; color: var(--ink); }
+.title { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tag { border-radius: 999px; padding: 0 12px; font-size: 14px; color: var(--idle); background: var(--idle-bg); }
+.tag.on { color: var(--done); background: var(--done-bg); }
+.phones { list-style: none; margin: 0; padding: 0; }
+.phones li { border-top: 1px solid var(--line); padding: 10px 0; }
+.phones strong, .phones small { display: block; }
+.phones small { color: var(--muted); font-size: 13.5px; }
+.steps { margin: 10px 0; padding-left: 1.6em; }
+.steps li { margin: 6px 0; }
+
+/* iPhone のページ（幅 390） */
+.phone { max-width: 430px; margin: 0 auto; }
+.bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 18px;
+    padding-top: max(12px, env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--line); font-weight: 700;
+}
+.bar small { font-weight: 400; color: var(--muted); }
+.phone main { padding: 14px; display: grid; gap: 14px; }
+.phone .digits { font-size: 40px; font-weight: 700; text-align: center; margin: 0; padding-left: .3em; line-height: 1.4; }
+.wide { width: 100%; }

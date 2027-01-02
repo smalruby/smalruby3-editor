@@ -14,6 +14,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-board-two-line-light.png` | 欄が約 440px より狭いとき。「いま」を題名の下の 2 行目に回す（#2934） |
 | `monitor-board-priority-menu-dark.png` | 行の ⋯ の「優先度」。P0〜P3 の 4 つのボタンで、いまの値を押した形（#2934） |
 | `monitor-board-solo-priority.png` | Issues の並び。EPIC に属さない Issue は優先度ごとのまとまりにし、同じ優先度の EPIC の下に置く（P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC → EPIC に属さない · P3）（#2411） |
+| `phone-gate-pair.png`・`phone-gate-not-trusted.png`・`phone-gate-door.png`・`phone-gate-paired.png`（と `-dark.png`） | スマホの入口。Mac の QR コードと 4 けた・証明書を信じなかったとき・一覧・iPhone の覚えたあと。撮り方は `tools/playwright-verify/verify-phone-gate.mjs`（#6123） |
+| `phone-gate-compare.png` | スマホの入口の、合意した絵（左）と実装した画面（右）（#6123） |
 | `monitor-flow-light.png` / `monitor-flow-dark.png` / `monitor-flow-phone.png` | 右の「EPIC の流れ」。4 つの段の列（1470×830・スマホの幅）（#6029） |
 | `monitor-flow-table.png` | ［表］に切りかえたとき（#6029） |
 | `monitor-flow-compare.png` | 合意した絵（左）と実装した画面（右）。上から PC・ダーク・スマホ（#6029） |

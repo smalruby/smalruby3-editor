@@ -47,6 +47,8 @@ autopilot は公開リポジトリの文を読んで動くので、**動いて�
 | ホストの Claude のセッションへのメッセージ | コンテナの Claude から、送る道具を外した（`.devcontainer/claude-managed-settings.json`。コンテナからは変えられない） |
 | ホストの Chrome | トンネルも MCP の登録も作らない。コンテナでは headless でできるところまで確かめ、残りはホストの AI のセッションに引き継ぐ |
 
+ホストで動く「スマホの入口」の中継は、ホスト用の clone のコードだけを動かし、コンテナから操作できる口を持たない（[`phone-gate.md`](./phone-gate.md)）。
+
 人間が別の端末から指示する Remote Control は残す。どれも、起動のたびに `bin/devcontainer-verify-egress` が外から確かめる
 （Chrome は、ホストのポートに届かないこと）。操られた worker が、道具を使わずに Claude のログインを直接使う道は残る。
 
