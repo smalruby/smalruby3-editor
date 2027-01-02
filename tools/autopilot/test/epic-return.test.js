@@ -30,6 +30,9 @@ test('人間が設計に戻せるのは、作っている途中・確かめる�
     const rows = [
         ['作っている途中', epic(), talk(), {}, true],
         ['確かめる番', epic({ status: 'DoD' }), talk(), {}, true],
+        ['「認める」を押して、マージを待つ', epic({ aiStatus: 'Release Check', releaseMerge: { pr: 9 } }), talk(), {}, true],
+        ['GitHub で止めた', epic({ status: 'Blocked', hitl: true }), talk(), {}, true],
+        ['マージずみで、閉じるのを待つ', epic({ aiStatus: 'EPIC Decomposed', epicCloseOffer: { pr: 9 } }), talk(), {}, false],
         ['済んだ', epic({ status: 'Done' }), talk(), {}, false],
         ['閉じた', epic({ status: 'Close' }), talk(), {}, false],
         ['合意の前', epic({ agreed: false }), talk(), {}, false],

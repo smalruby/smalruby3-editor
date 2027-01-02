@@ -284,6 +284,23 @@ test('たたんだ欄の見出しと、決めてもらう文は、選べる道�
     assert.match(add, /data-act="wk-add"/);
 });
 
+test('マージずみで閉じるのを待つ EPIC では、daemon が渡す道のまま描いても「設計に戻す」のボタンも名前も出ない（#6347）', async () => {
+    const { wayView } = require('../src/talk-way');
+    const show = async (item, t) => {
+        const state = { board: { items: [item] }, returns: {} };
+        const p = setup({ talks: [{ ...t, ways: wayView({ ...t, state: 'read' }, state) }], d: board({ items: [item] }) });
+        await p.work.open(10);
+        return p.body();
+    };
+    const merged = { ...ITEMS[0], epicCloseOffer: { pr: 9 } };
+    for (const t of [wayTalk({ result: null }), asked({ phase: 'fixing', result: null }, { state: 'waiting' })]) {
+        assert.match(await show(ITEMS[0], t), /設計に戻す/);
+        const html = await show(merged, t);
+        assert.doesNotMatch(html, /設計に戻す|wk-return/);
+        assert.match(html, /data-act="wk-later"/);
+    }
+});
+
 test('選べる道が無い合意を変える頼みでは、いまある 2 つのボタンを案内する。止めているあいだも、選べないものの名前を出さない（D20・D55）', async () => {
     const NONE = { ...WAYS, design: false, later: false, designText: '', laterText: '' };
     const show = async (ways, place, o = {}) => { const p = setup({ ...(place ? { place } : {}), talks: [wayTalk({ ways, ...o })] }); await p.work.open(10); return p.body(); };

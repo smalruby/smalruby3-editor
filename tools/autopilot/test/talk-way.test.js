@@ -12,6 +12,7 @@ const { workHold } = require('../src/monitor-work');
 const ret = require('../src/epic-return-io');
 const { hasAgreementLine } = require('../src/epic-design-gate');
 const W = require('../src/talk-way');
+const { humanAction } = require('../src/human-action');
 
 function setup(over = {}, epic = {}) {
     const env = { AUTOPILOT_STATE_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'talk-way-')) };
@@ -138,6 +139,41 @@ test('済んだ EPIC では「あとの EPIC に入れる」だけが残る（D2
     assert.equal((await s.go(W.laterTalk)).status, 200);
 });
 
+// topic → develop の PR はマージずみで、［EPIC を閉じる］を待つだけの EPIC（#6347）
+const MERGED = { aiStatus: 'EPIC Decomposed', epicCloseOffer: { pr: 9 } };
+const kept = (s) => JSON.stringify([s.gh.revs, s.state.board.items, s.state.returns, s.killed, s.calls, s.get()]);
+
+test('マージずみで閉じるのを待つ EPIC では「あとの EPIC に入れる」だけが残り、設計に戻す受け口は何も書かずに断る（D20・#6347）', async () => {
+    const s = setup({}, MERGED);
+    assert.deepEqual(W.waysOf(s.get(), s.state), { design: false, later: true });
+    const before = kept(s);
+    assert.equal((await s.go(W.returnTalk)).status, 409);
+    assert.equal(kept(s), before);
+    assert.equal(humanAction(s.state.board.items[0], {}).act, 'close-epic', '作業机の行は［EPIC を閉じる］のまま');
+    assert.equal((await s.go(W.laterTalk)).status, 200);
+});
+
+test('話を開いたあとでマージされたら、見えていたボタンを押しても断る（#6347）', async () => {
+    const s = setup();
+    const { design, designText } = W.wayView(s.get(), s.state);
+    assert.equal(design, true);
+    Object.assign(s.state.board.items[0], MERGED);
+    const before = kept(s);
+    assert.equal((await s.go(W.returnTalk, { text: designText })).status, 409);
+    assert.equal(kept(s), before);
+});
+
+test('設計に戻してある EPIC があとからマージされたら、閉じたときに止めが外れて話が終わる（#6347）', async () => {
+    const s = setup();
+    assert.equal((await s.go(W.returnTalk)).status, 200);
+    s.state.board.items[0].epicCloseOffer = { pr: 9 };
+    ret.settleReagreed(s.ctx, s.state.board.items, 900);
+    assert.equal(ret.isReturned(s.state, 11), true, '閉じるまでは止まったまま');
+    s.state.board.items[0].status = 'Close';
+    ret.settleReagreed(s.ctx, s.state.board.items, 901);
+    assert.deepEqual([ret.isReturned(s.state, 11), s.get().state, s.get().result], [false, 'done', { kind: 'closed' }]);
+});
+
 test('選べる道の表。設計待ちの EPIC への頼みは、本文に足すだけなので、どちらの道も出さない（D18）', () => {
     const fits = { kind: 'request', request: '題名を消す', fits: true, saw: [], unsure: [], found: [], plan: [], outside: [] };
     const WAITING = { status: 'Backlog', agreed: false, subIssues: { total: 0, completed: 0 } };
@@ -146,6 +182,9 @@ test('選べる道の表。設計待ちの EPIC への頼みは、本文に足�
         ['設計待ち', WAITING, ['add', 'add'], false, false],
         ['作っている', {}, ['changes', 'fixing'], true, true],
         ['確かめる番', { aiStatus: 'Release Check', hitl: true, subIssues: { total: 1, completed: 1 } }, ['changes', 'fixing'], true, true],
+        ['「認める」を押して、マージを待つ', { aiStatus: 'Release Check', releaseMerge: { pr: 9 }, subIssues: { total: 1, completed: 1 } }, ['changes', 'fixing'], true, true],
+        ['GitHub で止めた', { status: 'Blocked', hitl: true }, ['changes', 'fixing'], true, true],
+        ['マージずみで、閉じるのを待つ', MERGED, ['changes', 'fixing'], false, true],
         ['済んだ', { status: 'Done' }, ['changes', 'late'], false, true],
         ['小さなタスク', small, ['changes', 'fixing'], true, true],
         ['済んだ小さなタスク', { ...small, status: 'Done' }, ['changes', 'late'], false, true],
