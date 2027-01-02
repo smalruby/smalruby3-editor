@@ -172,9 +172,14 @@ function runGate(argv, env, deps) {
             const found = G.collectGraphqlTexts(docs, call.text);
             if (found.unknown) return refuse('だれが書いた文か分からない問い合わせは使えない。author{__typename login} と number を足す');
             const texts = [...found.texts];
-            for (const n of found.numbers) texts.push(...thread(n, false));
-            const stop = stopIfOutside(texts);
-            return stop === null ? emit(out) : stop;
+            for (const n of found.numbers) texts.push(...thread(n.number, false).map((t) => ({ ...t, listed: n.listed })));
+            const stop = stopIfOutside(texts.filter((t) => !t.listed));
+            if (stop !== null) return stop;
+            // 一覧に混ざっただけなら、中身を見せずに断り、作業は続けさせる（`gh pr list` と同じ扱い）
+            const listed = texts.filter((t) => t.listed);
+            const mixed = [...new Set(G.outsideTexts(listed, permsOf(listed)).map((f) => f.number))];
+            if (mixed.length) return refuse(`外の人のもの（#${mixed.join('・#')}）が混ざる一覧なので、見せない。gh pr list・gh issue list で取り直し、外の人のものは開かない`);
+            return emit(out);
         }
         if (call.list) {
             const rowsOf = (d) => (Array.isArray(d) ? d.flatMap((x) => (Array.isArray(x) || (x && Array.isArray(x.items)) ? rowsOf(x) : [x])) : d.items || []);

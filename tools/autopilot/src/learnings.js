@@ -23,7 +23,7 @@
  */
 
 const {
-    touchedRuleAreas, RULE_AREA_PATH_PREFIXES, sanitizeForSurface, isAutopilotMarkerComment, isTrustedHuman, handledInstructionIds,
+    touchedRuleAreas, RULE_AREA_PATH_PREFIXES, sanitizeForSurface, escapeMarkers, isAutopilotMarkerComment, isTrustedHuman, handledInstructionIds,
 } = require('./phases');
 
 /** 学びをためる置き場（repo 相対・gitignore 済みの tmp/ 配下） */
@@ -650,7 +650,7 @@ function learningsReviewIssueBody(entries, opts) {
         const refs = learningIssueRefs(e);
         const where = refs.length ? `（もとの場面: ${refs.map(link).join('・')}）` : '';
         lines.push(`- **L${i + 1}**（${kindLabel[e.kind] || kindLabel.intent}・${normalizeAreas(e.areas).join(', ')}）${where}`);
-        lines.push(`  ${String(e.text || '').replace(/\s*\n\s*/g, ' ').slice(0, 400)}`);
+        lines.push(`  ${escapeMarkers(String(e.text || '').replace(/\s*\n\s*/g, ' ').slice(0, 400))}`);
     });
     lines.push('', '🤖 autopilot', '');
     return lines.join('\n');
@@ -956,7 +956,7 @@ function learningReasonText(item) {
 
 /** 公開の場所（ADR・PR のコメント）に写す 1 項目。秘密を伏せ、機械の目印になる HTML コメントを崩す */
 function publicSnippet(s) {
-    return draftSnippet(s, 1000).replace(/<!--/g, '&lt;!--');
+    return escapeMarkers(draftSnippet(s, 1000));
 }
 
 /**
@@ -1120,7 +1120,7 @@ function planLearningsReviewOutcome(rec, run, ctx) {
             round === 1 ? `学びの見直しのページを作った: ${url}` : `学びの見直しのページを直した（${round} 回目・前の答えとコメントは残してある）: ${url}`,
             '',
             'ページで学びごとに「採る・直して採る・考え直して・捨てる」を選び、「答えを送る」を押してから、モニターの「📨 答えを送った」を押してください。',
-            r.summary ? `\n${String(r.summary).slice(0, 600)}` : '',
+            r.summary ? `\n${escapeMarkers(String(r.summary).slice(0, 600))}` : '',
         ].join('\n');
         return { rec: { ...base, stage: 'waiting', url, round, lastError: null }, action: 'comment', comment };
     }

@@ -307,6 +307,43 @@ describe('the first answer is counted once (first_answer_ok / first_answer_ng)',
         expect(sent().map((e) => [e.action, e.from_assignment])).toEqual([['first_answer_ng', true]]);
     });
 
+    // 「途中の値」の問い（1 つめは回数、2 つめが途中の値）。[正しい答え, 最後の値を書いたまちがい]
+    test.each([
+        ['nested-loops-l1-count', ['6', '3'], ['6', '6']],
+        ['time-model-l3-count', ['1', '8'], ['1', '0']],
+    ])(
+        '%s: a value on the way is counted as the others, without what was written',
+        async (challenge, right, last) => {
+            const answer = (values) => {
+                const fields = document.querySelectorAll('[data-testid="lesson-answer-panel"] input[data-field]');
+                values.forEach((value, index) => fireEvent.change(fields[index], { target: { value } }));
+                check();
+            };
+            const { unmount } = await setup(challenge, { fromAssignment: true });
+            answer(right);
+            answer(last);
+            unmount();
+            expect(sent()).toEqual([
+                {
+                    category: 'lessons',
+                    action: 'first_answer_ok',
+                    label: challenge,
+                    course_id: challenge.replace(/-l\d-count$/, ''),
+                    lesson_id: challenge.replace(/-count$/, ''),
+                    challenge_id: challenge,
+                    from_assignment: true,
+                    page: undefined,
+                    seconds: undefined,
+                },
+            ]);
+            window.localStorage.clear();
+            analytics.event.mockClear();
+            await setup(challenge);
+            answer(last);
+            expect(sent().map((e) => e.action)).toEqual(['first_answer_ng']);
+        },
+    );
+
     test('an empty field and a word are not an answer', async () => {
         await setup(TABLE);
         check();

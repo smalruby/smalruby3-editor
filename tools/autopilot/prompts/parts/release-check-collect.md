@@ -25,6 +25,10 @@
      **人間に開けない URL を「確かめる場所」として渡さない**。結果の `previewUrl` は null にする。
    - `state:"conflict"` のときは、daemon が develop を topic に取り込む PR を作る（`applyEpicTopicSync`）。
      自分で merge・push しない。
+2.5 **前の人間の回の返事がそろっているか**（#6079）: 前の round に人間の答え（結果のコメント）があれば、`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply check "$N" --round "<前の round>"` を流す。
+   `left` が残っていれば（前の run が途中で終わった）、先に `parts/release-check-result.md` の 4.2 のとおり、残りの返事を書く。
+   書いたあと、［気になる］が前の回に 1 つも無く、見直す観点も無い（気づきの返事だけが残っていた）なら、新しい観点を書かずに、
+   2. の 5.・6. の「人間の回で全部 OK」の形で返す（前の round の結果のコメントの目印を `allOk` つきに PATCH する）。
 3. **観点を集める**（読むだけ）:
    - EPIC の本文と、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`）の決めたこと。まとめに書けなかった分の
      コメント（`<!-- autopilot-decisions-unsaved -->`・Bot が書いたもの）があれば、下書きに入らないので、その中身を観点に入れる
@@ -75,20 +79,33 @@
      - 書いたら `rc.carryOverProblems(rc.parseReleaseCheckPoints(<本文>), <上の JSON>)` が
        `{"resolvedNotCarried":[],"reaskedDecisions":[]}` になることを確かめる（解決済みの観点に引き継ぎの行が無い・答え済みの決定待ちを
        判断を求める言い方で聞いている、のどちらも残さない）。
-     その NG から作った直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、
+     **引き継ぐかどうかは、道具が決める**（#6078。モニターの確認の画面と同じ決め方。答えたときの版から、いまの版までに変わったファイルと、
+     観点の `- 関わるファイル:` の行を突き合わせる。手で決め直さない。決められない変更は、見直す側に入る）:
+
+     ```bash
+     HEAD_SHA=$(bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
+     "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-related carry --comments "tmp/release-check-comments-$N.json" --round "<これから書く round（0. の出力の round）>" --to "$HEAD_SHA"
+     # → [{"id":"R1","title":"…","round":5,"version":"a1b2c3d","carry":true,"why":"変わった所に関わらない"}, …]
+     ```
+
+     `round` は、人間がその観点に最後に答えた round。引き継いだ回には答えが入らないので、1 つ前の round とは限らない（出力の値をそのまま使う）。
      解決済みでない観点ごとに次のどれかにする:
      - **「今回は確かめない」だった**（`unverified`）→ OK ではないので引き継がない。`- 本物が要る:` の行を付けてもう一度載せる。
-     - **OK で、直しが画面に触れていない** → OK を引き継ぐ。観点の見出しと `- OK:` は前のままにし、本文に
-       `rc.carryOverLine(R)`（`- 引き継ぎ: round R で OK`）の行を足す（手で書かない）。開く・するは短くしてよい。
+     - **`carry:true`** → OK を引き継ぐ。観点の見出しと `- OK:` は前のままにし、本文に
+       出力の `round` を R として `rc.carryOverLine(R)`（`- 引き継ぎ: round R で OK`）の行を足す（手で書かない）。開く・するは短くしてよい。
        ペルソナの問いの行は前のまま残す（`missingPersonaQuestions` は引き継いだ観点にも問いを求める）。
-       確認ページはこの観点の答えを初めから OK で埋める（人間はそのまま送れる。変えたいときだけ変える）。
-     - **OK だが、直しが画面に触れた** → **変わった条件だけ**を確かめる観点にする（観点の全文を載せ直さない）。
+       モニターの確認の画面は「前の版で、よいと答えた」と出してたたむ。claude.ai の確認ページは、初めから OK で埋める。
+     - **OK だが `carry:false`** → **変わった条件だけ**を確かめる観点にする（観点の全文を載せ直さない）。
        `- 出どころ:` に、触れた直しの sub-issue と PR を書く。引き継ぎの行は書かない。
-     - **NG だった** → 直しが効いたかの条件だけを観点にする。セッションの AI や worker が直しを確かめた結果
+     - **NG だった** → **いつも、もう一度観点に出す**（直したファイルに関わらず。「直さない」と返事したものも）。**題は 1 字も変えない**
+       （やりとりと直す前の絵は、題でつながる）。引き継ぎの行は書かない。書く前に、次が終了コード 0（`"missing":[]`）になることを確かめる:
+       `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply again --comments "tmp/release-check-comments-$N.json" --round "<これから書く round>" --body <本文のファイル>`。
+       `fix` と返事したものは、いまの版で画面を撮り直して置く（`release-shots add`。直す前の絵と並ぶ。前の絵は消さない）。直し切れていなければ、
+       `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply add "$N" --round "<人間が答えた round>" --point <そのときの番号> --kind left --text "<直っていない所>"` を足してから返す。
+       直した PR の番号が分かれば、`--kind fix` の返事を `--pr` つきで書き直す。
+       観点の本文は、直しが効いたかの条件だけにする。セッションの AI や worker が直しを確かめた結果
        （直しの Issue・PR のコメント。信用する書き手のものだけ）があれば、`- 確かめた結果: <要約と URL>` の行で観点に添える。
-     - 「触れたか」は、直しの PR の変えたファイルと、観点の出どころ（Issue・PR）から決める。画面のファイル
-       （`packages/scratch-gui/src/**`・`static/**`・CSS・文言の locale など）が観点の画面と重なるか、出どころの Issue・PR と
-       同じ部分を変えたものは「触れた」。**迷うものは確かめる側に入れる**（抜けより重複を選ぶ）。
+     - 道具が `carry:false` にしたものを、手で引き継ぎに変えない。`carry:true` でも、直しで動きが変わると分かっているなら、見直す側に入れてよい。
      - 前の round で答えた決定待ちは、もう聞かない。確認ページは前の答えを初めの値にし、「↩ round R で答え済み」の札を付ける
        （round のあとに増えた決定待ちには「🆕 新しい」。`release-page.js` の `applyPreviousDecisionAnswers`）。観点のコメントで
        「推奨のままで送ってよい」と書くだけにしない。
@@ -127,6 +144,9 @@
    - する: <操作>
    - OK: <どうなれば OK か>
    - 出どころ: <#sub-issue の DoD / EPIC の決定 / 見送った指摘 など>
+   - 合意した絵: <画面の観点だけ。EPIC の本文の「合意した画面の絵」の表にある名前を `human-pc.png` の形で。表に無ければ行ごと省く>
+   - 関わるファイル: <`packages/scratch-gui/src/components/x/**`・`packages/scratch-gui/src/lib/y.js` の形。全部の観点に書く>
+   - 見ること: <合意した絵が無い画面の観点だけ。何を見ればよいかを 1 行で>
    - 本物が要る: <本物のアカウント（Google / Microsoft のログインなど）が要る観点だけ。何が要るか>
 
    - 問い（先生・操作性・分かる）: <round が 2 以上のときだけ。下の「ペルソナの問い」>
@@ -135,6 +155,15 @@
    ### R2. ...
    ```
 
+   - **`- 関わるファイル:` を、全部の観点に書く**（#6078）。版が変わったとき、ここに当たる観点だけを人間がもう一度見る。無い観点は、
+     画面に出る変更があるたびに見直しになる。出どころの PR の変えたファイル（`bin/bot-gh pr view <PR> --json files`）から、
+     **変わると、この観点の OK の条件が変わりうるもの**を選ぶ。バッククォートで囲み、`・` で区切る。`*` は 1 つの名前の中、`**` はフォルダをまたぐ。
+     `x.{js,jsx}`・`[a-z]`・`!`・「なし」は読めない（行が無いのと同じ扱い）。`x.js`・`x.jsx` のように分けて書く。
+     - 画面全体で 1 つの CSS は、**見た目を OK の条件にする観点にだけ**書く（全部に書くと、どの直しでも全部が戻る）。
+     - 文言のファイル（`src/locales/**`）・テスト・docs は書かない。topic が文言を変えたときは、どれに関わるか決められないので、全部が見直しになる。
+     - 「全体を通して見る」観点は、画面のフォルダごと書く（戻ってよい）。サーバーの観点には `infra/<プロジェクト>/**` を書く。
+     - 迷うファイルは書く（抜けより重複を選ぶ）。どの観点にも書いていない画面のファイルが変わると、全部が見直しになる。
+     書く前に `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-related points --body <本文のファイル>` が `[]` になることを確かめる。
    - **round が 2 以上なら、観点ごとにペルソナの問いを 2〜4 つ付ける**（#3418。1 回目は付けない）。先に
      `docs/personas/README.md`（先生・生徒・3 つの観点）を読み、その観点で効く問いを `release-check.js` の
      `PERSONA_QUESTIONS` の key から選ぶ（機能性・安全性・操作性の分かる / 慣れる / 見つける × 先生 / 生徒。全部は並べない）。
@@ -189,7 +218,8 @@
    ```bash
    bin/bot-gh api "repos/$REPO/issues/$N/comments" --paginate | jq -s 'add // []' > tmp/release-check-comments-$N.json
    node "$AUTOPILOT_RELEASE_PAGE_RENDER" --comments tmp/release-check-comments-$N.json --epic "$N" --title "<EPIC の題>" \
-     --repo "$REPO" --pr <topic → develop の PR の番号（無ければ省く）> --draft tmp/release-page-data-$N.json
+     --repo "$REPO" --pr <topic → develop の PR の番号（無ければ省く）> \
+     --version "$(bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)" --draft tmp/release-page-data-$N.json
    ```
 
    - 送ったあとの「モニターで開く ↗」の URL（`monitorUrl`）は、daemon が渡す `AUTOPILOT_MONITOR_URL` から下書きに入る
@@ -230,7 +260,7 @@
    ```
 
    - `artifactUrl` は publish の結果に出た URL（更新でも書く）。daemon が覚えて、次の round の `AUTOPILOT_ARTIFACT_URL` と
-     モニターの「確認ページを開く」に使う。ページを作れなかったときは `artifactUrl` を省き、トラッカーに理由を 1 行書く
+     モニターの「確かめる」（中の確認の画面）と ⋯ の「確認ページを開く」に使う。ページを作れなかったときは `artifactUrl` を省き、トラッカーに理由を 1 行書く
      （人間はモニターの「確認の結果を書く」で送れる）。
 
 ## License

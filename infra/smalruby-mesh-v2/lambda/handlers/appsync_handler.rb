@@ -72,7 +72,8 @@ def handle_create_group(arguments)
     name: arguments["name"],
     host_id: arguments["hostId"],
     domain: arguments["domain"],
-    use_websocket: arguments.key?("useWebSocket") ? arguments["useWebSocket"] : true
+    use_websocket: arguments.key?("useWebSocket") ? arguments["useWebSocket"] : true,
+    unlisted: arguments["unlisted"] == true
   )
 
   # AppSync形式にフォーマット

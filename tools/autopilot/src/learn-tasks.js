@@ -738,11 +738,11 @@ async function runRecheck(cfg, state, log, deps = {}) {
         // 目印の日はいつも本文の日より後なので、本文の日が来ていなければコメントを読まない（API を節約）。
         // そのときの予定は本文の日のまま（目印はまだ無い）
         if (!R.isRecheckDue(directive.at, nowMs)) {
-            waiting.push({ issue: f.number, title: f.title, status: item.status, what: directive.what, schedule: R.recheckSchedule(directive, null) });
+            waiting.push({ issue: f.number, title: item.title || f.title, status: item.status, what: directive.what, schedule: R.recheckSchedule(directive, null) });
             continue;
         }
         const comments = await io.listIssueComments(cfg.repo, f.number, readTok);
-        const c = { issue: f.number, status: item.status, hitlLabel: Boolean(item.hitlLabel), itemId: item.itemId, title: f.title, directive,
+        const c = { issue: f.number, status: item.status, hitlLabel: Boolean(item.hitlLabel), itemId: item.itemId, title: item.title || f.title, directive,
             schedule: R.recheckSchedule(directive, R.latestRecheckRecord(comments)) };
         candidates.push(c);
         waiting.push({ issue: c.issue, title: c.title, status: c.status, what: directive.what, schedule: c.schedule });

@@ -28,8 +28,11 @@ import {
     closeTeacherModal,
     clearClassroomSession,
     setTeacherSelection,
+    clearTeacherPlaySource,
     clearTeacherSelection,
+    setPlayShare,
     setTeacherLoggedIn,
+    setTeacherPlayShareEnabled,
     setTeacherLastSelection,
     clearTeacherNavigation,
     setTeacherHasUnsavedWork,
@@ -150,6 +153,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         forgetClassWork();
         setMemberDrafts({});
         dispatch(clearTeacherSelection());
+        dispatch(clearTeacherPlaySource());
+        dispatch(setPlayShare('teacher', null));
     };
 
     // Go back to login screen (used as error action for session expiry). It keeps the
@@ -159,6 +164,17 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         teacher.setIdToken(null);
         setPhase('teacher-login');
     }, [teacher]);
+
+    // 「作品をスマホで見せる」 of the opened work follows its class's setting (EPIC #5707). This stays mounted
+    // while hidden, so the setting saved after opening the work counts too.
+    const playSource = useSelector((state) => state.scratchGui.classroom.teacherPlaySource);
+    const playGroupId = playSource && playSource.groupId;
+    const playGroup = playGroupId && (teacher.groups || []).find((g) => g.groupId === playGroupId);
+    const playShareEnabled = Boolean(playGroup && playGroup.playShare?.enabled === true);
+    useEffect(() => {
+        // Every opened work starts as not offered, also the next one of the same class
+        if (playSource) dispatch(setTeacherPlayShareEnabled(playShareEnabled));
+    }, [playSource, playShareEnabled, dispatch]);
 
     // Sync teacher's selectedClassroom into Redux so the Mesh v2 binding
     // (mesh-v2-classroom-binding.jsx) and the connection modal can react to it.

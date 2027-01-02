@@ -25,6 +25,24 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
         answer: 2,
         explanation: { id: 'test.quiz.explanation', defaultMessage: 'Because C.' },
     };
+    // 課題の文の言葉と条件の組があるチャレンジ（#5858）。レッスンの並びには入れない
+    const parts = makeChallenge('parts-challenge', 'Parts');
+    parts.taskParts = [{ words: { ja: 'a', 'ja-Hira': 'a', en: 'a' }, goal: parts.goal }];
+    // ペアの役で条件がちがう言葉があるチャレンジ（#5947）。シマラビの役は「言う」、シマネコの役は「考える」
+    const rolesChallenge = makeChallenge('roles-challenge', 'Roles');
+    rolesChallenge.roles = true;
+    rolesChallenge.taskParts = [
+        {
+            words: { ja: 'a', 'ja-Hira': 'a', en: 'a' },
+            goal: rolesChallenge.goal,
+            goalAsShimacat: [{ ...rolesChallenge.goal[0], blocks: ['looks_think'] }],
+        },
+        // まだのまま残る言葉（「できた！」で見張りが外れないように）
+        {
+            words: { ja: 'b', 'ja-Hira': 'b', en: 'b' },
+            goal: [{ ...rolesChallenge.goal[0], blocks: ['motion_movesteps'] }],
+        },
+    ];
     // レッスン 0（warmup）: 1 回もまちがえずに答えたらレッスンを飛ばせる「どこでしょう？」と、もう 1 つ
     const warmup = {
         id: 'w',
@@ -79,6 +97,8 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
         courseLessons: (c) => [...(c.warmupLessons || []), ...c.lessons],
         lessonNumberOf: (c, l) => (l.warmup ? 0 : c.lessons.indexOf(l) + 1),
         findChallenge: (id) => {
+            const extra = [parts, rolesChallenge].find((c) => c.id === id);
+            if (extra) return { course, lesson, challenge: extra };
             const owner = [warmup, lesson].find((l) => l.challenges.some((c) => c.id === id));
             return owner ? { course, lesson: owner, challenge: owner.challenges.find((c) => c.id === id) } : null;
         },
@@ -97,7 +117,7 @@ const makeVm = () => {
     };
     runtime.targets = [sprite];
     runtime.getTargetForStage = () => null;
-    runtime._primitives = { looks_say: () => {} };
+    runtime._primitives = { looks_say: () => {}, looks_think: () => {}, motion_movesteps: () => {} };
     runtime.getOpcodeFunction = function (opcode) {
         return this._primitives[opcode];
     };
@@ -121,9 +141,9 @@ const renderWatcher = (props) =>
         </IntlProvider>,
     );
 
-const runFlagScript = (vm) => {
+const runFlagScript = (vm, opcode = 'looks_say') => {
     const thread = { topBlock: 'hat', target: vm.sprite, blockContainer: vm.sprite.blocks };
-    vm.runtime.getOpcodeFunction('looks_say')({ MESSAGE: 'hi' }, { thread, target: vm.sprite });
+    vm.runtime.getOpcodeFunction(opcode)({ MESSAGE: 'hi' }, { thread, target: vm.sprite });
     vm.runtime.emit('BEFORE_STEP');
 };
 
@@ -183,6 +203,43 @@ describe('LessonGoalWatcher', () => {
         expect(vm.runtime.listenerCount('BEFORE_STEP')).toBe(0);
         runFlagScript(vm);
         expect(onCompleted).not.toHaveBeenCalled();
+    });
+
+    // 始めなおし（hintSession が変わる）と役の変更では、前の見張りの記録を持ちこさない（#5856）
+    test.each([
+        ['the same challenge is started again', { hintSession: 1 }, { hintSession: 2 }],
+        ['the role changes', { role: 'shimaraby' }, { role: 'shimacat' }],
+    ])('watches again from the start when %s', (name, before, after) => {
+        const vm = makeVm();
+        const onCompleted = jest.fn();
+        const watcher = (props) => (
+            <IntlProvider locale="en">
+                <LessonGoalWatcher
+                    vm={vm}
+                    challengeId="test-challenge"
+                    justCompletedId={null}
+                    onCompleted={onCompleted}
+                    onDismiss={jest.fn()}
+                    onNextChallenge={jest.fn()}
+                    onSubmitAssignment={jest.fn()}
+                    progress={noProgress}
+                    {...props}
+                />
+            </IntlProvider>
+        );
+        const { rerender } = render(watcher(before));
+        runFlagScript(vm);
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        // 「できた！」のあとは見張りが外れている
+        rerender(watcher(before));
+        runFlagScript(vm);
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        rerender(watcher(after));
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        runFlagScript(vm);
+        expect(onCompleted).toHaveBeenCalledTimes(2);
+        expect(vm.runtime.listenerCount('BEFORE_STEP')).toBe(0);
     });
 
     test('shows the toast for the just-completed challenge and dismisses it', () => {
@@ -647,5 +704,44 @@ describe('LessonGoalWatcher', () => {
             expect(getByTestId('lesson-completed-toast')).toHaveAttribute('data-assignment-cleared', 'true');
             expect(onDismiss).not.toHaveBeenCalled();
         });
+    });
+
+    test('tells which phrases are done and that the student ran it in vain (#5858)', () => {
+        const vm = makeVm();
+        const onTaskPartsDone = jest.fn();
+        const onNotYet = jest.fn();
+        renderWatcher({ vm, challengeId: 'parts-challenge', justCompletedId: null, onTaskPartsDone, onNotYet });
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onTaskPartsDone).toHaveBeenLastCalledWith('parts-challenge', [false]);
+        expect(onNotYet).not.toHaveBeenCalled();
+        // ハットが無く、旗を押しても何も始まらない
+        vm.runtime.emit('PROJECT_START');
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onNotYet).toHaveBeenCalledTimes(1);
+        expect(onNotYet).toHaveBeenCalledWith('parts-challenge');
+    });
+
+    // 画面では challengeForRole を通さない課題がここに届く。役の条件に入れかえるのは見張りの仕事（#5947）
+    test.each([
+        [null, 'looks_say', 'looks_think'],
+        ['shimaraby', 'looks_say', 'looks_think'],
+        ['shimacat', 'looks_think', 'looks_say'],
+    ])('uses the conditions of the role %s for the phrases', (role, right, wrong) => {
+        const vm = makeVm();
+        const onTaskPartsDone = jest.fn();
+        renderWatcher({ vm, challengeId: 'roles-challenge', justCompletedId: null, onTaskPartsDone, role });
+        runFlagScript(vm, wrong);
+        expect(onTaskPartsDone).toHaveBeenLastCalledWith('roles-challenge', [false, false]);
+        runFlagScript(vm, right);
+        expect(onTaskPartsDone).toHaveBeenLastCalledWith('roles-challenge', [true, false]);
+    });
+
+    test('tells nothing for a challenge without the phrases', () => {
+        const vm = makeVm();
+        const onNotYet = jest.fn();
+        renderWatcher({ vm, challengeId: 'test-challenge', justCompletedId: null, onNotYet });
+        vm.runtime.emit('PROJECT_START');
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onNotYet).not.toHaveBeenCalled();
     });
 });

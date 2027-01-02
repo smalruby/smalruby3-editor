@@ -2292,28 +2292,34 @@ $seat-tile-min: 36px;
     font-weight: $font-weight-bold;
 }
 
+/* The code (and the words above and below it, free to run on to the right), the box of the mesh, the counts.
+   The first and last row share the height left, so the three lines stay together in the middle. */
 .projection-top {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto auto auto 1fr;
     align-items: center;
-    justify-content: space-between;
-    gap: 2rem;
     flex-shrink: 0;
-}
-
-.projection-code-block {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
 }
 
 .projection-label,
 .projection-hint {
+    grid-column: 1 / 3;
     font-size: $font-size-projection-body;
     color: $color-text-muted;
 }
 
+.projection-label {
+    grid-row: 2;
+}
+
+.projection-hint {
+    grid-row: 4;
+}
+
 /* The code is the largest thing: min() keeps it inside a narrow / low screen. */
 .projection-code {
+    grid-area: 3 / 1;
     font-family: monospace;
     font-size: min($font-size-projection-code, 15vw, 20vh);
     font-weight: $font-weight-bold;
@@ -2323,7 +2329,117 @@ $seat-tile-min: 36px;
     user-select: text;
 }
 
+.projection-mesh-button {
+    flex: none;
+    min-width: 11.875rem;
+}
+
+.projection-mesh-button-on,
+.projection-mesh-button-on:hover,
+.projection-mesh-button-on:active {
+    background-color: $color-mesh-background;
+    border-color: $color-mesh-border;
+    color: $color-mesh-text;
+}
+
+.projection-mesh-failed {
+    flex: none;
+    color: $color-attention-action;
+    font-size: $font-size-small;
+}
+
+/* Between the code and the counts, above the hint. `size`: what is inside never changes the size of the rows, so
+   the code and the seats stay where they are. */
+.projection-mesh-area {
+    grid-area: 2 / 2 / 4 / 3;
+    align-self: stretch;
+    container-type: size;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+}
+
+/* All sizes are in the size of the numbers (em). Narrow: the numbers in 4 rows of 5. */
+.projection-mesh {
+    box-sizing: border-box;
+    width: 8.6em;
+    height: 6.9em;
+    padding: 0.2em 0.3em;
+    overflow: hidden;
+    border: 2px solid $color-mesh-border;
+    border-radius: $radius-medium;
+    background-color: $color-mesh-surface;
+    color: $color-text;
+    font-size: min(2.5rem, calc((100cqw - 1rem) / 8.6), calc(100cqh / 7));
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.projection-mesh-count,
+.projection-mesh-label {
+    display: block;
+}
+
+.projection-mesh-count {
+    color: $color-mesh-text;
+    font-size: 0.82em;
+    font-weight: $font-weight-bold;
+}
+
+.projection-mesh-label {
+    font-size: 0.62em;
+    line-height: 1.3;
+}
+
+.projection-mesh-numbers {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    color: $color-mesh-text;
+    font-weight: $font-weight-bold;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.projection-mesh-people {
+    color: $color-mesh-text;
+    font-weight: $font-weight-bold;
+    line-height: 1.3;
+}
+
+/* Wide enough for 2 rows of 10. */
+@container (min-width: 25rem) {
+    .projection-mesh {
+        width: 16em;
+        height: 4.28em;
+        padding: 0.2em 0.4em;
+        font-size: min(2.5rem, 4.83vh, calc((100cqw - 1rem) / 16));
+        line-height: 1.3;
+    }
+
+    .projection-mesh-head {
+        display: flex;
+        align-items: baseline;
+        gap: 0.6em;
+        height: 1.05em;
+        line-height: 1.05em;
+    }
+
+    .projection-mesh-count {
+        font-size: 0.72em;
+    }
+
+    .projection-mesh-label {
+        line-height: inherit;
+    }
+
+    .projection-mesh-numbers {
+        grid-template-columns: repeat(10, 1fr);
+    }
+}
+
 .projection-counts {
+    grid-area: 1 / 3 / 6 / 4;
+    margin-left: 2rem;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -5055,6 +5171,8 @@ $seat-tile-min: 36px;
     position: sticky;
     bottom: 0;
     z-index: 1;
+    /* No room above it, so that the form still fits 1300x600 with the conditions of an AI open (EPIC #5707) */
+    margin-top: 0;
     padding: 0.5rem 0;
     background: white;
     box-shadow: 0 -0.5rem 0.5rem -0.5rem hsla(0, 0%, 0%, 0.15);
@@ -5846,6 +5964,7 @@ $seat-tile-min: 36px;
     cursor: pointer;
 }
 
+.topic-chip-remove:disabled,
 .topic-add-button:disabled {
     opacity: 0.5;
     cursor: default;
@@ -6186,6 +6305,12 @@ $seat-tile-min: 36px;
     border: 1px solid hsla(0, 0%, 0%, 0.15);
     border-radius: 0.25rem;
     font-size: 0.9rem;
+}
+
+/* 共同管理者には変えられない欄（一覧を変えられるのは持ち主だけ） */
+.class-settings-co-teachers input:disabled {
+    background-color: $color-disabled;
+    color: $color-disabled-text;
 }
 
 .class-settings-row {
@@ -7243,6 +7368,41 @@ $seat-tile-min: 36px;
     font-size: 0.8rem;
 }
 
+/* 説明の右に、メッシュの数（#5764）。出ても行の高さを変えず、席を動かさない。
+   行の幅は席の枠と同じにし、広い画面でも数を席の右端の上に置く。 */
+.presence-head {
+    max-width: $teacher-form-max-width;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.presence-head .presence-lead {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.presence-mesh-count,
+.presence-mesh-failed {
+    flex: none;
+    margin-block: -0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+}
+
+.presence-mesh-count {
+    padding: 0 0.5rem;
+    border-radius: 0.75rem;
+    background: $color-mesh-background;
+    color: $color-mesh-text;
+    font-weight: $font-weight-bold;
+}
+
+.presence-mesh-failed {
+    color: $color-attention-action;
+}
+
 /* 席の列の数は枠の幅から決まる。本文の幅をそろえても、席の並びは変えない（#5833。並びを変えるのは #5786）。 */
 .presence-grid-frame {
     max-width: $teacher-form-max-width;
@@ -7292,6 +7452,29 @@ $seat-tile-min: 36px;
 .presence-seat-number {
     font-size: 0.7rem;
     font-weight: $font-weight-bold;
+}
+
+.presence-seat .presence-seat-number {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    white-space: nowrap;
+}
+
+/* メッシュにつながっていない席の札（#5764）。上下の余白を引いて、席の高さを変えない。 */
+.presence-mesh-off {
+    flex: none;
+    margin-block: -0.125rem;
+    padding: 0 0.3rem;
+    border: 1.5px solid $color-mesh-text;
+    border-radius: 0.5rem;
+    background: white;
+    color: $color-mesh-text;
+    font-size: 0.625rem;
+    font-weight: $font-weight-bold;
+    line-height: 0.8125rem;
+    white-space: nowrap;
 }
 
 .presence-seat-name {

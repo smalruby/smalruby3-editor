@@ -6,6 +6,9 @@ import { IntlProvider } from 'react-intl';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
+// The projector screen reads the mesh (#5765): nobody is on it here.
+jest.mock('../../../src/lib/classroom-mesh-nodes.js', () => ({ fetchConnectedNodes: () => Promise.resolve([]) }));
+
 const classroom = (over = {}) => ({
     classroomId: 'c1',
     className: '2年1組',

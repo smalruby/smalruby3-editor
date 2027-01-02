@@ -37,8 +37,8 @@ PR の「Release Gate」のチェック（`.github/workflows/release-gate.yml`�
 - PR のファイルが多すぎて（GitHub は 3000 まで）全部を読めなかったときは、読めた分の分類によらず `🏫 release: after-school` にし、
   要約にそう書く（読めなかった先にエディタのファイルがあるかもしれないため）。
 - ラベルがまだ無い（チェックが終わっていない）ときは、終わるのを待ってから頼む。
-- autopilot は、リリース確認が全部 OK の EPIC の「GitHub で Approve してマージする」の確かめで、PR のラベルから分類を添える
-  （`tools/autopilot/src/release-merge.js` の `releaseCategoryNote`）。
+- autopilot は、リリース確認が全部 OK の EPIC の「認める」と作業机の行で、PR のラベルから分類を添える
+  （`tools/autopilot/src/release-approve.js` の `approveWords`）。
 
 ## マージしたのに、まだ出ていないとき
 

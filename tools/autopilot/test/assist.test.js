@@ -4,6 +4,7 @@
  * 状態は増やさない（Blocked + 🙋 のまま）。頼みは質問の置き場に「1 問の質問」として載せ、
  * 「済んだ」「AI のおすすめで進めて」は答えの道（POST /answer → AUTOPILOT_ANSWERS_FILE）をそのまま通る。
  */
+const { hostMark } = require('../src/host-turn');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateResult } = require('../src/contract');
@@ -12,7 +13,7 @@ const {
     renderMonitorAnswersForPrompt, ASSIST_QUESTION_ID, HITL_LABEL,
 } = require('../src/phases');
 const { createAnswerStore, recordHitlQuestions, answerOnce } = require('../src/monitor-answers');
-const { inboxModel, inboxAskCount, INBOX_CLIENT_FNS } = require('../src/monitor-inbox');
+const { inboxModel, INBOX_CLIENT_FNS } = require('../src/monitor-inbox');
 const { assistHandoffText, assistSummary, hostHandoffText, ASSIST_CLIENT_FNS } = require('../src/monitor-assist');
 const { resolveRunOutcome, HITL_KINDS, EPIC_CHILD_ALLOWED_HITL } = require('../src/epic-flow');
 const { VALID_HITL_KINDS } = require('../src/contract');
@@ -148,17 +149,6 @@ test('inboxModel: open assists go to their own list, not to questions', () => {
     assert.deepEqual(m.answered.map((x) => x.issue), [3]);
 });
 
-test('inboxAskCount: assists count toward the desk even when there are no questions', () => {
-    // 頼みだけのときに作業机が「載っているものはありません」・0 件にならない
-    const a = { issue: 2, status: 'open', questions: assistToQuestions(HUMAN), assist: HUMAN };
-    const q = { issue: 1, status: 'open', questions: [{ id: 'q1', text: 't', options: [] }], assist: null };
-    assert.equal(inboxAskCount(inboxModel({ items: [], monitorQuestions: [a] }, null)), 1);
-    assert.equal(inboxAskCount(inboxModel({ items: [], monitorQuestions: [a, q] }, null)), 2);
-    assert.equal(inboxAskCount(inboxModel({ items: [], monitorQuestions: [] }, null)), 0);
-    assert.equal(inboxAskCount(null), 0);
-    assert.ok(INBOX_CLIENT_FNS.includes(inboxAskCount));
-});
-
 test('assistSummary: one line with who and the estimate', () => {
     assert.deepEqual(assistSummary(HUMAN), { chip: '🤝 人間の手が要る', who: '人間向け', estimate: '約 5 分', tone: 'hand' });
     assert.deepEqual(assistSummary({ kind: 'session', what: 'x' }), { chip: '🤝 セッションで一緒に', who: 'セッション向け', estimate: '', tone: 'check' });
@@ -252,6 +242,8 @@ test('hostHandoffText: the prompt for the host Claude checks sha256 and shows th
     assert.match(t, /RESULT\.md/);
     assert.match(t, /秘密の値/);
     assert.match(t, /autopilot を動かさない/);
+    // モニターが「ホストで進めています」に替えるための目印（#6032）
+    assert.ok(t.includes(hostMark('working')) && t.includes('state=done'));
     // 埋め込める（モジュールの外を参照しない）
     assert.ok(ASSIST_CLIENT_FNS.includes(hostHandoffText));
     // eslint-disable-next-line no-new-func
@@ -263,7 +255,7 @@ test('monitor: the assist row has the host button and copies hostHandoffText for
     const { MONITOR_HTML } = require('../src/monitor');
     // 自前の HTML から script の中身を切り出す（正規表現で HTML を読まない）
     const script = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + '<script>'.length, MONITOR_HTML.lastIndexOf('</script>'));
-    assert.match(script, /data-testid="inbox-assist-host">ホストに頼む</);
+    assert.match(script, /data-testid="inbox-assist-host">引き継ぎの文の全部を見る</);
     assert.match(script, /function hostHandoffText/);
     assert.match(script, /kind === 'host' \? hostHandoffText : assistHandoffText/);
 });

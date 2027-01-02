@@ -19,7 +19,7 @@ const zlib = require('node:zlib');
 const {
     applyResult, keepSprintBacklogIntents, hitlDesireFromResult, isTrackerItem, isTaskItem, isHostOnlyItem, isCheckpointResult, isGateReleased,
     nextReviewFindingsRound,
-    isAutopilotMarkerComment,
+    isAutopilotMarkerComment, escapeMarkers,
 } = require('./phases');
 const { MAX_DEFER_RUNS, isDeferrableHitl } = require('./deferral');
 const { CONSULT_DECISION_KINDS, normalizeDecisionEvaluation, decisionEvaluationList } = require('./consultation');
@@ -424,7 +424,7 @@ function decisionGroupLines(list, isTitleOnly = () => false) {
         lines.push('', `### ${issue ? `#${issue}` : '（Issue 不明）'}${prs.length ? ` / PR ${prs.map((n) => `#${n}`).join(', ')}` : ''}`);
         for (const d of sorted) lines.push(...decisionLines(d, isTitleOnly(d)));
     }
-    return lines;
+    return lines.map(escapeMarkers);
 }
 
 /**

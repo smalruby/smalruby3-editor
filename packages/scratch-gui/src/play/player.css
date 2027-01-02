@@ -1,0 +1,25 @@
+/* 質問のボタンを重ねるための枠。大きさはステージと同じ */
+.stage {
+    position: relative;
+}
+
+/* ステージの中の重なりの順を、このページのボタンに関わらせない */
+.stage-body {
+    isolation: isolate;
+}
+
+/* containers/stage.jsx の枠と角の丸みは、画面いっぱいのときは要らない */
+.stage-body [class*='stage_stage_'] {
+    border: none;
+    border-radius: 0;
+}
+
+.stage-body [class*='stage_stage-overlays_'] {
+    top: 0;
+    left: 0;
+}
+
+/* コンソールのいちばん下の行が、質問のボタンに隠れない */
+.stage-body [data-testid='smalruby-console-lines'] {
+    padding-bottom: 66px;
+}
