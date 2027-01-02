@@ -551,8 +551,8 @@ const MIDWAY = [...BEFORE, 'Decomposing', 'Awaiting Continuation'];
 const UNSPLIT = {
     'New Item': [null, ...MIDWAY], Backlog: [null, ...MIDWAY], 'Sprint Backlog': [null, ...MIDWAY], Icebox: [null, ...MIDWAY],
     'In Progress': MIDWAY,
-    // 分解の途中で失敗したものは、手順を出して人間に見てもらう（#6071）
-    Blocked: [null, ...BEFORE],
+    // 分解の途中で失敗したものも、🙋 を外すと分解をやり直す（#6308）
+    Blocked: [null, ...MIDWAY],
 };
 
 test('#5553: 子が先に付いた EPIC でも、分解の前なら 🧭 を付けず、分解済みには付ける', () => {
@@ -591,6 +591,17 @@ test('#5553: 子が 1 つ付いた EPIC は、着手 → 分解案の承認 → 
     }
     // 分解を始める前に止まったものは、🙋 を外すと、子の無い EPIC と同じく triage から再開する
     for (const aiStatus of [null, 'Triaging']) assert.equal(tick({ status: 'Blocked', aiStatus }).phase, 'triage', String(aiStatus));
+    // 分解の途中で止まったものは、子の有無・済み・PR によらず分解をやり直す。分解済みのものは始まらない（#6308）
+    for (const aiStatus of ['Decomposing', 'Awaiting Continuation']) {
+        for (const subIssues of [{ total: 0, completed: 0 }, { total: 3, completed: 1 }, { total: 3, completed: 3 }]) {
+            for (const ctx of [{}, { pr: 9 }, { monitorReleased: true }]) {
+                assert.equal(tick({ status: 'Blocked', aiStatus, subIssues }, ctx).phase, 'decompose', `${aiStatus} ${JSON.stringify([subIssues, ctx])}`);
+            }
+            assert.equal(tick({ status: 'Blocked', aiStatus, subIssues, hitlLabel: true }).phase, null, '🙋 があるあいだは待つ');
+            assert.equal(tick({ status: 'Blocked', aiStatus, subIssues, labels: [TRACKING_LABEL] }).phase, null, '🧭 があれば分解済み');
+        }
+    }
+    assert.equal(phaseForItem({ issue: 1, status: 'Blocked', aiStatus: 'Decomposing', kind: 'Issue', hitlLabel: false, labels: [] }, {}), 'triage');
     for (const status of ['In Progress', 'Backlog', 'Sprint Backlog']) {
         const done = tick({ status, aiStatus: 'EPIC Decomposed' });
         assert.ok(done.labels.includes(TRACKING_LABEL), status);

@@ -11,7 +11,7 @@ const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = requi
 const { isWebpackServerProcess } = require('./dev-server');
 const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
 const { latestTurn } = require('./epic-turn');
-const { epicHalted, epicUnsplit } = require('./human-action');
+const { epicCut, epicHalted, epicUnsplit } = require('./human-action');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -111,15 +111,21 @@ function resolveBaseRef(base, defaultBase = DEFAULT_BASE_BRANCH) {
 }
 
 /**
+ * 手順（human-action.js の `restartSteps`）が、Status を動かすことを求めているか（純粋関数）。
+ * 分解の途中で止まった EPIC の手順は 🙋 を外すだけなので、「🙋 を取るだけでは動きません」と書かない（#6308）。
+ */
+const stepsMoveStatus = (steps) => /Status を /.test(steps || '');
+
+/**
  * 止まったときのコメントの「人間の対応」（純粋関数・#6071）。分解済みの EPIC は 🙋 を外すだけでは動かないので、モニターの
- * ツールチップと同じ手順（human-action.js の `restartSteps`）を書く。
- * @param {string|null} steps 分解済みの EPIC の手順。ほかは null
+ * ツールチップと同じ手順（human-action.js の `restartSteps`）を書く。分解の途中で止まった EPIC も同じ（#6308）。
+ * @param {string|null} steps 分解済みの EPIC と、分解の途中で止まった EPIC の手順。ほかは null
  * @param {string} usual ふつうの Issue の文
  * @param {string} [first] 手順の前に書く、そのコメントだけの確かめること
  * @returns {string}
  */
 function humanStepsText(steps, usual, first = '') {
-    return `**人間の対応**: ${steps ? `${first}この EPIC は、🙋 を取るだけでは動きません。${steps}。` : usual}`;
+    return `**人間の対応**: ${steps ? `${first}${stepsMoveStatus(steps) ? 'この EPIC は、🙋 を取るだけでは動きません。' : ''}${steps}。` : usual}`;
 }
 
 /**
@@ -1700,7 +1706,7 @@ function untrustedIssueBody(plan, steps = null) {
         : `この Issue は、${whom}が書きました。`;
     // 外部の人が書いた Issue は、本文を直して手順どおりに動かしても、書き手の確かめでまた止まる。手順は、本文の書き直しで済むときだけ書く
     const fixable = steps && plan && plan.reason === 'edit';
-    const retry = fixable ? '下の手順で動かすと' : steps ? '次の手順で動かすと（🙋 を取るだけでは動きません）、' : '🙋 を外すと';
+    const retry = fixable ? '下の手順で動かすと' : steps ? `次の手順で動かすと${stepsMoveStatus(steps) ? '（🙋 を取るだけでは動きません）' : ''}、` : '🙋 を外すと';
     const unknown = plan && !plan.known
         ? `\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、${retry}確かめ直します。${steps && !fixable ? `手順: ${steps}。` : ''}）`
         : '';
@@ -2025,6 +2031,8 @@ function phaseForItem(item, ctx = {}) {
     // にあった Issue を Backlog へ下げて止めることがある）。
     if (status === 'Blocked') {
         if (!isGateReleased(item, ctx)) return null;
+        // 分解の途中で止まった EPIC は、triage に回すと Backlog に下がって止まる。分解をやり直す（#6308）
+        if (epicCut(item)) return 'decompose';
         const resume = blockedResumePhase(item, ctx);
         if (resume) return resume;
         return ctx.pr ? 'address-review' : 'triage';
@@ -2034,9 +2042,10 @@ function phaseForItem(item, ctx = {}) {
     // 同フェーズへ再 dispatch）。元フェーズ名は Project フィールドに残せないため、daemon が
     // continuation ファイル（{@link parseContinuationFile}）から読んで ctx.continuation.phase
     // として渡す。無ければ implement にフォールバック（checkpoint は主に実装フェーズで発生）。
+    // EPIC は実装しないので decompose にする（ここに来る EPIC は 🧭 が無い = 分解の途中・#6308）。
     if (status === 'In Progress' && item.aiStatus === AWAITING_CONTINUATION_STATUS) {
         if (!isGateReleased(item, ctx)) return null;
-        return (ctx.continuation && ctx.continuation.phase) || 'implement';
+        return (ctx.continuation && ctx.continuation.phase) || (item.kind === 'EPIC' ? 'decompose' : 'implement');
     }
     // 実装前ディスカッション（discuss）: triage が方針提案を出し AI Status=Discussing で
     // 人間に渡した item は、人間が返信して 🙋 を外すたびにここへ戻ってくる。
