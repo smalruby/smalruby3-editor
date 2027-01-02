@@ -8,6 +8,7 @@ import { reauthenticateTeacher } from '../lib/classroom-teacher-reauth.js';
 import { saveTeacherToken, teacherLoginsEnded } from '../lib/classroom-teacher-session.js';
 import { captureStage } from '../lib/classroom-work-images.js';
 import { DEFAULT_TITLE_MESSAGE, workNameOf } from '../lib/classroom-work-name.js';
+import { stopSaveInLesson } from '../lib/lessons/answer-problems/lesson-save-stop.js';
 import log from '../lib/log.js';
 import { trackPlayShare } from '../lib/play-share-analytics.js';
 import {
@@ -205,6 +206,11 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
     };
 
     const issue = async (call, signal) => {
+        // 通し練習で時間を計っているあいだは、見せない。お知らせが見えるように、窓を閉じる
+        if (stopSaveInLesson(dispatch)) {
+            dispatch(closePlayShareModal());
+            return { done: false };
+        }
         // ルビーのタブで書いた所は、まだブロックになっていない。提出・保存と同じく、先に直す
         const converter = targetCodeToBlocks ? await targetCodeToBlocks(intl) : null;
         if (signal.aborted) return { done: false };

@@ -47,6 +47,7 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/answer-problems/problems.test.js': 7,
     'test/unit/lib/lessons/answer-problems/nested-loops.test.js': 8,
     'test/unit/lib/lessons/answer-problems/time-model.test.js': 6,
+    'test/unit/lib/lessons/answer-problems/full-practice.test.js': 9,
     // Estimated from a local run: they run the answers and the traps of the programs on a VM.
     'test/unit/components/lesson-answer-write.test.jsx': 8,
     'test/unit/components/lesson-answer-edit-words.test.js': 8,

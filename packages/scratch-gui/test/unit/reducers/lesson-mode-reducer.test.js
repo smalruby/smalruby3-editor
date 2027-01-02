@@ -22,6 +22,7 @@ import reducer, {
     isLessonMode,
     lessonModeInitialState,
     markChallengeCompleted,
+    markChallengesCompleted,
     openChallenge,
     reloadProgress,
     clearProgress,
@@ -766,6 +767,25 @@ describe('lesson-mode reducer: lessons library focus', () => {
             state = reducer(state, markChallengeCompleted('blocks-l1-quiz', '2026-11-15T00:05:00.000Z'));
             expect(state.justCompletedId).toBe('blocks-l1-quiz');
             expect(state.justCompletedNew).toBe(false);
+        });
+
+        test('markChallengesCompleted records them all, tells the last one, and remembers the others', () => {
+            const [first, second, third] = ['table', 'blank', 'extend'].map((name) => `full-practice-l1-${name}`);
+            let state = reducer(lessonModeInitialState, markChallengeCompleted(second, '2027-01-01T00:00:00.000Z'));
+            state = reducer(state, openChallenge(third));
+            state = reducer(state, markChallengesCompleted([first, second, third], '2027-01-02T00:00:00.000Z'));
+            expect(Object.keys(state.progress.challenges)).toEqual(expect.arrayContaining([first, second, third]));
+            expect(state.progress.challenges[second].completedAt).toBe('2027-01-01T00:00:00.000Z');
+            expect(JSON.parse(window.localStorage.getItem(LESSON_PROGRESS_STORAGE_KEY)).challenges).toEqual(
+                state.progress.challenges,
+            );
+            expect(state).toMatchObject({ justCompletedId: third, justCompletedNew: true });
+            expect(state.justCompletedWith).toEqual([
+                { id: first, isNew: true },
+                { id: second, isNew: false },
+            ]);
+            // 次に 1 つだけできたときに残さない
+            expect(reducer(state, markChallengeCompleted(third)).justCompletedWith).toEqual([]);
         });
 
         test('setLibraryAssignmentOnly is cleared when the library focus is cleared', () => {

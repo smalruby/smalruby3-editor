@@ -3,24 +3,27 @@
 // The problems themselves (the text, the program, the note) are Japanese data (trace-table.js and the others):
 // they are about programs written in Japanese. The ja names are made from the data.
 import { ARRAY_INDEX } from './array-index';
+import { FULL_PRACTICE } from './full-practice';
 import { NESTED_LOOPS } from './nested-loops';
 import { TIME_MODEL } from './time-model';
 import { TRACE_TABLE } from './trace-table';
 
-const COURSES = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL];
+const COURSES = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL, FULL_PRACTICE];
 
 /**
  * 問題のコースから、コース・レッスン・チャレンジの文言のキーを作る。
  * @param {function(object): string} nameOf - コースかレッスン → 名前。
  * @param {function(object): string} aboutOf - コース → 説明。
  * @param {function(object): {name: string, task: string}} stepOf - 問題 → 名前と課題の 1 行。
+ * @param {function(object): string} practiceOf - 通し練習のコース → 解き方を選ぶ所に出すひとこと。
  * @returns {object} 文言。
  */
-const names = (nameOf, aboutOf, stepOf) => {
+const names = (nameOf, aboutOf, stepOf, practiceOf) => {
     const strings = {};
     COURSES.forEach((course) => {
         strings[`gui.lessons.course.${course.id}.name`] = nameOf(course);
         strings[`gui.lessons.course.${course.id}.description`] = aboutOf(course);
+        if (course.practice) strings[`gui.lessons.course.${course.id}.practiceAbout`] = practiceOf(course);
         course.lessons.forEach((lesson) => {
             strings[`gui.lessons.lesson.${lesson.id}.name`] = nameOf(lesson);
             lesson.steps.forEach((step) => {
@@ -33,8 +36,11 @@ const names = (nameOf, aboutOf, stepOf) => {
     return strings;
 };
 
-// 課題の 1 行を引く名前。「途中の値」も答える回数の問題は、ほかの回数の問題と分ける
-const taskKindOf = ({ kind, questions = [] }) => (questions.some(({ of }) => of === 'value') ? 'value' : kind);
+// 課題の 1 行を引く名前。「途中の値」も答える回数の問題と、問いもいっしょに出す表・空欄の問題は、ほかと分ける
+const taskKindOf = ({ kind, questions = [] }) => {
+    if (kind === 'count') return questions.some(({ of }) => of === 'value') ? 'value' : kind;
+    return questions.length > 0 ? `${kind}Asked` : kind;
+};
 
 const NAMES_HIRA = {
     'trace-table': 'ひょうでおう',
@@ -55,12 +61,20 @@ const NAMES_HIRA = {
     'time-model-l1': 'せんたくきのじゅんばんまち',
     'time-model-l2': 'レジが 2 だい',
     'time-model-l3': 'ロープウェイのれつ',
+    'full-practice': 'とおしれんしゅう',
+    'full-practice-l1': 'だい 1 かい エレベーターのかいすう',
+    'full-practice-l2': 'だい 2 かい じてんしゃのかしだし',
+    'full-practice-l3': 'だい 3 かい ほんをよみおえるひ',
 };
 const ABOUT_HIRA = {
     'trace-table': 'にほんごでかかれたプログラムを、うごかすまえに、へんすうのひょうをかいてよむ',
     'array-index': '「なんばんめか」をいれたへんすうをつかって、はいれつからあたいをとりだす',
     'nested-loops': 'くりかえしのなかのくりかえしをおい、かいすうをかぞえ、ぶんをおくばしょをきめる',
     'time-model': 'はじまり・おわり・まちじかんをじゅんにけいさんし、あたいをかえてくらべる',
+    'full-practice': '3 つのといをつづけてとき、これまでにおぼえたよみかたをまとめてつかう',
+};
+const PRACTICE_ABOUT_HIRA = {
+    'full-practice': 'きょうつうテストのだい 3 もんとおなじ、25 てんのかたちです。',
 };
 // 名前は、種類（kind）ではなく日本語の名前で引く。同じ種類でも名前がちがう（書きかえる・直す・書き足す）ので、
 // 先生が名前で言ったチャレンジを、どの表示でも見つけられるようにする。
@@ -74,6 +88,9 @@ const STEP_NAMES_HIRA = {
     書き足す: 'かきたす',
     広げる: 'ひろげる',
     '広げて、直す': 'ひろげて、なおす',
+    '問 1 手で調べる': 'とい 1 てでしらべる',
+    '問 2 空欄を埋める': 'とい 2 くうらんをうめる',
+    '問 3 広げる': 'とい 3 ひろげる',
 };
 const STEP_TASKS_HIRA = {
     table: 'うごかすまえに、へんすうのひょうをうめましょう',
@@ -81,6 +98,8 @@ const STEP_TASKS_HIRA = {
     blank: 'くうらんをえらんで、めざすひょうじにしましょう',
     edit: 'プログラムをかきかえて、めざすひょうじにしましょう',
     value: 'ひょうをみながら、かいすうととちゅうのあたいをこたえましょう',
+    tableAsked: 'ひょうをうめて、といにこたえましょう',
+    blankAsked: 'くうらんをえらんで、といにこたえましょう',
 };
 
 const NAMES_EN = {
@@ -102,12 +121,20 @@ const NAMES_EN = {
     'time-model-l1': 'Waiting for the washing machine',
     'time-model-l2': 'Two cash registers',
     'time-model-l3': 'The line for the ropeway',
+    'full-practice': 'Full practice',
+    'full-practice-l1': 'Round 1: The trips of an elevator',
+    'full-practice-l2': 'Round 2: Bicycles for rent',
+    'full-practice-l3': 'Round 3: The day the book is finished',
 };
 const ABOUT_EN = {
     'trace-table': 'Read a program written in Japanese by filling in a table of its variables before running it',
     'array-index': 'Take values out of an array with a variable that holds a position',
     'nested-loops': 'Follow a loop inside a loop, count the runs, and choose where a line goes',
     'time-model': 'Work out the start, the end and the waiting time in order, and compare with other values',
+    'full-practice': 'Solve three questions in a row, with all the ways of reading you have learned',
+};
+const PRACTICE_ABOUT_EN = {
+    'full-practice': 'It has the form of question 3 of the Common Test, with 25 points.',
 };
 const STEP_NAMES_EN = {
     表を埋める: 'Fill in the table',
@@ -119,6 +146,9 @@ const STEP_NAMES_EN = {
     書き足す: 'Add to the program',
     広げる: 'Extend the program',
     '広げて、直す': 'Extend and fix the program',
+    '問 1 手で調べる': 'Question 1: Work it out by hand',
+    '問 2 空欄を埋める': 'Question 2: Fill in the blanks',
+    '問 3 広げる': 'Question 3: Extend the program',
 };
 const STEP_TASKS_EN = {
     table: 'Fill in the table of the variables before you run the program',
@@ -126,6 +156,8 @@ const STEP_TASKS_EN = {
     blank: 'Choose what goes into the blanks to print the goal',
     edit: 'Change the program so that it prints the goal',
     value: 'Look at the table and answer how many times a line runs and a value on the way',
+    tableAsked: 'Fill in the table and answer the question',
+    blankAsked: 'Choose what goes into the blanks and answer the questions',
 };
 
 export const ja = {
@@ -133,6 +165,7 @@ export const ja = {
         ({ title }) => title,
         ({ about }) => about,
         ({ title, task }) => ({ name: title, task }),
+        ({ practice }) => practice.about,
     ),
     'gui.lessons.answer.panel': '答えを書く欄',
     'gui.lessons.answer.program': 'プログラム',
@@ -220,6 +253,18 @@ export const ja = {
     'gui.lessons.answer.blankSeparator': '・',
     'gui.lessons.answer.sentenceEnd': '。',
     'gui.lessons.answer.wrongBlanks': '{count} か所ちがいます',
+    'gui.lessons.answer.nothingToRun': 'この問には、動かすプログラムがありません',
+    'gui.lessons.answer.story': '問題のはじめの文',
+    'gui.lessons.answer.yourTable': '{title}（あなたの答え）',
+    'gui.lessons.answer.emptyLabels': '{names} が、まだ空いています',
+    'gui.lessons.answer.notNumberLabel': '{name} に、数を書いてください',
+    'gui.lessons.answer.wrongFirstLabel': '{name} で、初めてずれました',
+    'gui.lessons.answer.wrongLabels': '{names} がちがいます',
+    'gui.lessons.answer.readAgain': '左の文を読みなおして、この行をもう一度考えましょう。',
+    'gui.lessons.answer.tableRight': '表は合っています。問いを読みなおして、もう一度考えましょう。',
+    'gui.lessons.answer.blanksRight': '空欄は合っています。表示と「1 行ずつ見る」の値を見て、もう一度考えましょう。',
+    'gui.lessons.answer.wrongCarried': '前の問と同じ空欄（{names}）に、ちがうものがあります。',
+    'gui.lessons.answer.goalByChance': '表示はめざすものと同じですが、まちがいが重なって、たまたま合っただけです。',
     'gui.lessons.answer.stoppedAt': '{line} 行目で止まりました',
     'gui.lessons.answer.stopped': '途中で止まりました',
     'gui.lessons.answer.unreadableAt': '{line} 行目を読めませんでした',
@@ -259,6 +304,61 @@ export const ja = {
     'gui.lessons.answer.answerProgramNote':
         '印の付いた行を見ながら、左のプログラムを同じ形に書きかえて、［動かす］を押しましょう。',
     'gui.lessons.answer.changedLine': '●',
+    'gui.lessons.answer.practice.startTask': '通し練習を始めましょう',
+    'gui.lessons.answer.practice.resultTask': '結果を見て、まちがえた所を確かめましょう',
+    'gui.lessons.answer.practice.about': '問 1〜{count} で {points} 点、めやすは {minutes} 分です。{note}',
+    'gui.lessons.answer.practice.timed': '時間を計って解く',
+    'gui.lessons.answer.practice.timedNote':
+        '答えは、最後にまとめて見ます。まちがえても大丈夫です。いまの力を知るためのものです。',
+    'gui.lessons.answer.practice.timedStart': '計って始める',
+    'gui.lessons.answer.practice.open': '答えを見ながら解く',
+    'gui.lessons.answer.practice.openNote':
+        '1 問ずつ答えを確かめながら進みます。まねて形を覚えてからでもかまいません。点は付きません。',
+    'gui.lessons.answer.practice.openStart': '答えを見ながら始める',
+    'gui.lessons.answer.practice.questions': '問の切りかえ',
+    'gui.lessons.answer.practice.question': '問 {number}',
+    'gui.lessons.answer.practice.questionPoints': '問 {number}（{points} 点）',
+    'gui.lessons.answer.practice.short': '1 分より短い',
+    'gui.lessons.answer.practice.time': '{minutes} 分たちました',
+    'gui.lessons.answer.practice.over': 'めやすをこえました',
+    'gui.lessons.answer.practice.overTold': 'めやすの {minutes} 分をこえました。このまま続けて大丈夫です。',
+    'gui.lessons.answer.practice.next': '問 {number} へ',
+    'gui.lessons.answer.practice.finish': '解き終わる',
+    'gui.lessons.answer.practice.emptyTitle': 'まだ答えていない所があります',
+    'gui.lessons.answer.practice.emptyPart': '問 {number}: {names}',
+    'gui.lessons.answer.practice.emptyNote': 'このまま終わるときは、もう一度［解き終わる］を押しましょう。',
+    'gui.lessons.answer.practice.stopsRunning': '時間を計っているあいだは、動かせません',
+    'gui.lessons.answer.practice.stopsRunningStart': '解き方を選んでから、始めましょう',
+    'gui.lessons.answer.practice.stopsRunningResult': '結果を見ているあいだは、動かせません',
+    'gui.lessons.answer.practice.saveStopped':
+        '時間を計っているあいだは、保存と提出ができません。［解き終わる］を押すと、できるようになります',
+    'gui.lessons.answer.practice.score': '{total} / {max} 点',
+    'gui.lessons.answer.practice.taken': 'かかった時間 {minutes} 分',
+    'gui.lessons.answer.practice.takenShort': 'かかった時間 1 分より短い',
+    'gui.lessons.answer.practice.perfect': '全部合っています。形を、よく覚えられています。',
+    'gui.lessons.answer.practice.good': '形は、よく覚えられています。まちがえた所だけ、もう一度見ましょう。',
+    'gui.lessons.answer.practice.tryAgain':
+        'まちがえても大丈夫です。似た形の問題を見てから、もう一度解いてみましょう。',
+    'gui.lessons.answer.practice.name': '空欄',
+    'gui.lessons.answer.practice.own': 'あなたの答え',
+    'gui.lessons.answer.practice.expected': '正しい答え',
+    'gui.lessons.answer.practice.unanswered': '答えていません',
+    'gui.lessons.answer.practice.similar': '似た形: コース {number}「{course}」の「{lesson}」',
+    'gui.lessons.answer.practice.again': 'もう一度解く',
+    'gui.lessons.answer.practice.review': '問 {number} を見直す',
+    'gui.lessons.answer.practice.backToResult': '結果に戻る',
+    'gui.lessons.answer.practice.compare': '第 {number} 回とくらべる（どちらも、初めて計って解いたとき）',
+    'gui.lessons.answer.practice.round': '第 {number} 回',
+    'gui.lessons.answer.practice.points': '{points} 点',
+    'gui.lessons.answer.practice.gained': '{points} 点伸びました。',
+    'gui.lessons.answer.practice.compareFirst': 'くらべるのは、初めて解いたときの点です。',
+    'gui.lessons.answer.practice.notKept': 'このブラウザには、点を残せませんでした。',
+    'gui.lessons.answer.practice.cannotKeep': 'このブラウザでは、ページを開き直すと、途中の答えと点が消えます。',
+    'gui.lessons.answer.practice.leaveTitle': '時間を計って解くのをやめますか',
+    'gui.lessons.answer.practice.leaveBody':
+        'ここでやめると、点は残りません。書いた答えも消えて、次は、解き方を選ぶ所から始まります。',
+    'gui.lessons.answer.practice.leaveConfirm': '点を残さずにやめる',
+    'gui.lessons.answer.practice.leaveCancel': '続ける',
 };
 
 export const jaHira = {
@@ -266,6 +366,7 @@ export const jaHira = {
         ({ id }) => NAMES_HIRA[id],
         ({ id }) => ABOUT_HIRA[id],
         (step) => ({ name: STEP_NAMES_HIRA[step.title], task: STEP_TASKS_HIRA[taskKindOf(step)] }),
+        ({ id }) => PRACTICE_ABOUT_HIRA[id],
     ),
     'gui.lessons.answer.panel': 'こたえをかくらん',
     'gui.lessons.answer.program': 'プログラム',
@@ -356,6 +457,20 @@ export const jaHira = {
     'gui.lessons.answer.blankSeparator': '・',
     'gui.lessons.answer.sentenceEnd': '。',
     'gui.lessons.answer.wrongBlanks': '{count} かしょちがいます',
+    'gui.lessons.answer.nothingToRun': 'このといには、うごかすプログラムがありません',
+    'gui.lessons.answer.story': 'もんだいのはじめのぶん',
+    'gui.lessons.answer.yourTable': '{title}（あなたのこたえ）',
+    'gui.lessons.answer.emptyLabels': '{names} が、まだあいています',
+    'gui.lessons.answer.notNumberLabel': '{name} に、かずをかいてください',
+    'gui.lessons.answer.wrongFirstLabel': '{name} で、はじめてずれました',
+    'gui.lessons.answer.wrongLabels': '{names} がちがいます',
+    'gui.lessons.answer.readAgain': 'ひだりのぶんをよみなおして、このぎょうをもういちどかんがえましょう。',
+    'gui.lessons.answer.tableRight': 'ひょうはあっています。といをよみなおして、もういちどかんがえましょう。',
+    'gui.lessons.answer.blanksRight':
+        'くうらんはあっています。ひょうじと「1 ぎょうずつみる」のあたいをみて、もういちどかんがえましょう。',
+    'gui.lessons.answer.wrongCarried': 'まえのといとおなじくうらん（{names}）に、ちがうものがあります。',
+    'gui.lessons.answer.goalByChance':
+        'ひょうじはめざすものとおなじですが、まちがいがかさなって、たまたまあっただけです。',
     'gui.lessons.answer.stoppedAt': '{line} ぎょうめでとまりました',
     'gui.lessons.answer.stopped': 'とちゅうでとまりました',
     'gui.lessons.answer.unreadableAt': '{line} ぎょうめをよめませんでした',
@@ -396,6 +511,63 @@ export const jaHira = {
     'gui.lessons.answer.answerProgramNote':
         'しるしのついたぎょうをみながら、ひだりのプログラムをおなじかたちにかきかえて、［うごかす］をおしましょう。',
     'gui.lessons.answer.changedLine': '●',
+    'gui.lessons.answer.practice.startTask': 'とおしれんしゅうをはじめましょう',
+    'gui.lessons.answer.practice.resultTask': 'けっかをみて、まちがえたところをたしかめましょう',
+    'gui.lessons.answer.practice.about': 'とい 1〜{count} で {points} てん、めやすは {minutes} ふんです。{note}',
+    'gui.lessons.answer.practice.timed': 'じかんをはかってとく',
+    'gui.lessons.answer.practice.timedNote':
+        'こたえは、さいごにまとめてみます。まちがえてもだいじょうぶです。いまのちからをしるためのものです。',
+    'gui.lessons.answer.practice.timedStart': 'はかってはじめる',
+    'gui.lessons.answer.practice.open': 'こたえをみながらとく',
+    'gui.lessons.answer.practice.openNote':
+        '1 といずつこたえをたしかめながらすすみます。まねてかたちをおぼえてからでもかまいません。てんはつきません。',
+    'gui.lessons.answer.practice.openStart': 'こたえをみながらはじめる',
+    'gui.lessons.answer.practice.questions': 'といのきりかえ',
+    'gui.lessons.answer.practice.question': 'とい {number}',
+    'gui.lessons.answer.practice.questionPoints': 'とい {number}（{points} てん）',
+    'gui.lessons.answer.practice.short': '1 ぷんよりみじかい',
+    'gui.lessons.answer.practice.time': '{minutes} ふんたちました',
+    'gui.lessons.answer.practice.over': 'めやすをこえました',
+    'gui.lessons.answer.practice.overTold': 'めやすの {minutes} ふんをこえました。このままつづけてだいじょうぶです。',
+    'gui.lessons.answer.practice.next': 'とい {number} へ',
+    'gui.lessons.answer.practice.finish': 'ときおわる',
+    'gui.lessons.answer.practice.emptyTitle': 'まだこたえていないところがあります',
+    'gui.lessons.answer.practice.emptyPart': 'とい {number}: {names}',
+    'gui.lessons.answer.practice.emptyNote': 'このままおわるときは、もういちど［ときおわる］をおしましょう。',
+    'gui.lessons.answer.practice.stopsRunning': 'じかんをはかっているあいだは、うごかせません',
+    'gui.lessons.answer.practice.stopsRunningStart': 'ときかたをえらんでから、はじめましょう',
+    'gui.lessons.answer.practice.stopsRunningResult': 'けっかをみているあいだは、うごかせません',
+    'gui.lessons.answer.practice.saveStopped':
+        'じかんをはかっているあいだは、ほぞんとていしゅつができません。［ときおわる］をおすと、できるようになります',
+    'gui.lessons.answer.practice.score': '{total} / {max} てん',
+    'gui.lessons.answer.practice.taken': 'かかったじかん {minutes} ふん',
+    'gui.lessons.answer.practice.takenShort': 'かかったじかん 1 ぷんよりみじかい',
+    'gui.lessons.answer.practice.perfect': 'ぜんぶあっています。かたちを、よくおぼえられています。',
+    'gui.lessons.answer.practice.good':
+        'かたちは、よくおぼえられています。まちがえたところだけ、もういちどみましょう。',
+    'gui.lessons.answer.practice.tryAgain':
+        'まちがえてもだいじょうぶです。にたかたちのもんだいをみてから、もういちどといてみましょう。',
+    'gui.lessons.answer.practice.name': 'くうらん',
+    'gui.lessons.answer.practice.own': 'あなたのこたえ',
+    'gui.lessons.answer.practice.expected': 'ただしいこたえ',
+    'gui.lessons.answer.practice.unanswered': 'こたえていません',
+    'gui.lessons.answer.practice.similar': 'にたかたち: コース {number}「{course}」の「{lesson}」',
+    'gui.lessons.answer.practice.again': 'もういちどとく',
+    'gui.lessons.answer.practice.review': 'とい {number} をみなおす',
+    'gui.lessons.answer.practice.backToResult': 'けっかにもどる',
+    'gui.lessons.answer.practice.compare': 'だい {number} かいとくらべる（どちらも、はじめてはかってといたとき）',
+    'gui.lessons.answer.practice.round': 'だい {number} かい',
+    'gui.lessons.answer.practice.points': '{points} てん',
+    'gui.lessons.answer.practice.gained': '{points} てんのびました。',
+    'gui.lessons.answer.practice.compareFirst': 'くらべるのは、はじめてといたときのてんです。',
+    'gui.lessons.answer.practice.notKept': 'このブラウザには、てんをのこせませんでした。',
+    'gui.lessons.answer.practice.cannotKeep':
+        'このブラウザでは、ページをひらきなおすと、とちゅうのこたえとてんがきえます。',
+    'gui.lessons.answer.practice.leaveTitle': 'じかんをはかってとくのをやめますか',
+    'gui.lessons.answer.practice.leaveBody':
+        'ここでやめると、てんはのこりません。かいたこたえもきえて、つぎは、ときかたをえらぶところからはじまります。',
+    'gui.lessons.answer.practice.leaveConfirm': 'てんをのこさずにやめる',
+    'gui.lessons.answer.practice.leaveCancel': 'つづける',
 };
 
 export const en = {
@@ -403,6 +575,7 @@ export const en = {
         ({ id }) => NAMES_EN[id],
         ({ id }) => ABOUT_EN[id],
         (step) => ({ name: STEP_NAMES_EN[step.title], task: STEP_TASKS_EN[taskKindOf(step)] }),
+        ({ id }) => PRACTICE_ABOUT_EN[id],
     ),
     'gui.lessons.answer.panel': 'Your answers',
     'gui.lessons.answer.program': 'Program',
@@ -492,6 +665,21 @@ export const en = {
     'gui.lessons.answer.blankSeparator': ', ',
     'gui.lessons.answer.sentenceEnd': '. ',
     'gui.lessons.answer.wrongBlanks': 'Not right yet: {count}',
+    'gui.lessons.answer.nothingToRun': 'This question has no program to run',
+    'gui.lessons.answer.story': 'The start of the problem',
+    'gui.lessons.answer.yourTable': '{title} (your answers)',
+    'gui.lessons.answer.emptyLabels': 'Still empty: {names}',
+    'gui.lessons.answer.notNumberLabel': 'Write a number for {name}',
+    'gui.lessons.answer.wrongFirstLabel': 'The first difference is at {name}',
+    'gui.lessons.answer.wrongLabels': 'Not right yet: {names}',
+    'gui.lessons.answer.readAgain': 'Read the text on the left again and think about this row once more.',
+    'gui.lessons.answer.tableRight': 'The table is right. Read the question again and think once more.',
+    'gui.lessons.answer.blanksRight':
+        'The blanks are right. Look at what is printed and at the values of “Follow line by line”, and think once more.',
+    'gui.lessons.answer.wrongCarried':
+        'Some of the blanks which were also in the question before ({names}) are not right.',
+    'gui.lessons.answer.goalByChance':
+        'It prints the goal, but only by chance, because the mistakes cancel each other.',
     'gui.lessons.answer.stoppedAt': 'It stopped at line {line}',
     'gui.lessons.answer.stopped': 'It stopped on the way',
     'gui.lessons.answer.unreadableAt': 'Line {line} could not be read',
@@ -532,4 +720,63 @@ export const en = {
     'gui.lessons.answer.answerProgramNote':
         'Look at the marked lines, change the program on the left in the same way, and press “Run”.',
     'gui.lessons.answer.changedLine': '●',
+    'gui.lessons.answer.practice.startTask': "Let's start the full practice",
+    'gui.lessons.answer.practice.resultTask': 'Look at the result and check what was wrong',
+    'gui.lessons.answer.practice.about':
+        'Questions 1 to {count} are worth {points, plural, one {# point} other {# points}}. Aim for about {minutes, plural, one {# minute} other {# minutes}}. {note}',
+    'gui.lessons.answer.practice.timed': 'Solve it with the time',
+    'gui.lessons.answer.practice.timedNote':
+        'You see the answers together at the end. Mistakes are fine: this shows what you can do now.',
+    'gui.lessons.answer.practice.timedStart': 'Start with the time',
+    'gui.lessons.answer.practice.open': 'Solve it with the answers',
+    'gui.lessons.answer.practice.openNote':
+        'You check the answer of each question as you go. You can also learn the form by copying first. There are no points.',
+    'gui.lessons.answer.practice.openStart': 'Start with the answers',
+    'gui.lessons.answer.practice.questions': 'Questions',
+    'gui.lessons.answer.practice.question': 'Question {number}',
+    'gui.lessons.answer.practice.questionPoints':
+        'Question {number} ({points, plural, one {# point} other {# points}})',
+    'gui.lessons.answer.practice.short': 'Less than 1 minute',
+    'gui.lessons.answer.practice.time': '{minutes, plural, one {# minute} other {# minutes}}',
+    'gui.lessons.answer.practice.over': 'Past the aim',
+    'gui.lessons.answer.practice.overTold':
+        'It is past the aim of {minutes, plural, one {# minute} other {# minutes}}. You can go on.',
+    'gui.lessons.answer.practice.next': 'To question {number}',
+    'gui.lessons.answer.practice.finish': 'I am done',
+    'gui.lessons.answer.practice.emptyTitle': 'Some answers are still empty',
+    'gui.lessons.answer.practice.emptyPart': 'Question {number}: {names}',
+    'gui.lessons.answer.practice.emptyNote': 'To end anyway, press "I am done" again.',
+    'gui.lessons.answer.practice.stopsRunning': 'You cannot run it while the time is measured',
+    'gui.lessons.answer.practice.stopsRunningStart': 'Choose how to solve it first',
+    'gui.lessons.answer.practice.stopsRunningResult': 'You cannot run it while you look at the result',
+    'gui.lessons.answer.practice.saveStopped':
+        'You cannot save or submit while the time is measured. You can after you press "I am done"',
+    'gui.lessons.answer.practice.score': '{total} / {max} points',
+    'gui.lessons.answer.practice.taken': 'Time: {minutes, plural, one {# minute} other {# minutes}}',
+    'gui.lessons.answer.practice.takenShort': 'Time: less than 1 minute',
+    'gui.lessons.answer.practice.perfect': 'Everything is right. You know the forms well.',
+    'gui.lessons.answer.practice.good': 'You know the forms well. Look again only at what was wrong.',
+    'gui.lessons.answer.practice.tryAgain':
+        'Mistakes are fine. Look at the lessons of the same form, then try again.',
+    'gui.lessons.answer.practice.name': 'Blank',
+    'gui.lessons.answer.practice.own': 'Your answer',
+    'gui.lessons.answer.practice.expected': 'Right answer',
+    'gui.lessons.answer.practice.unanswered': 'No answer',
+    'gui.lessons.answer.practice.similar': 'Same form: course {number} "{course}", "{lesson}"',
+    'gui.lessons.answer.practice.again': 'Solve it again',
+    'gui.lessons.answer.practice.review': 'Look at question {number} again',
+    'gui.lessons.answer.practice.backToResult': 'Back to the result',
+    'gui.lessons.answer.practice.compare': 'Compared with round {number} (both: the first time with the time)',
+    'gui.lessons.answer.practice.round': 'Round {number}',
+    'gui.lessons.answer.practice.points': '{points, plural, one {# point} other {# points}}',
+    'gui.lessons.answer.practice.gained': '{points, plural, one {# point} other {# points}} more.',
+    'gui.lessons.answer.practice.compareFirst': 'The points of the first time are compared.',
+    'gui.lessons.answer.practice.notKept': 'This browser could not keep your points.',
+    'gui.lessons.answer.practice.cannotKeep':
+        'In this browser, your answers and points are lost when you open the page again.',
+    'gui.lessons.answer.practice.leaveTitle': 'Stop solving it with the time?',
+    'gui.lessons.answer.practice.leaveBody':
+        'If you stop here, no points are kept. Your answers are lost too, and next time you start from choosing how to solve it.',
+    'gui.lessons.answer.practice.leaveConfirm': 'Stop without points',
+    'gui.lessons.answer.practice.leaveCancel': 'Go on',
 };

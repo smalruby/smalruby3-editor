@@ -4,19 +4,32 @@
 // 種類ごとのちがい（欄・答え合わせ・まちがいの文）は answer-kinds.jsx。問題のデータだけで動き、コースの名前は書かない。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { ANSWER_RESULTS } from '../../lib/lessons/answer-problems/judge-answers';
 import { limitsOf } from '../../lib/lessons/answer-problems/lesson-limits';
-import { publishLessonProgram, runLessonProgram } from '../../lib/lessons/answer-problems/lesson-program';
-import { fillBlanks, programOf, promisesOf, sourceOf } from '../../lib/lessons/answer-problems/problem-program';
+import { runLessonProgram } from '../../lib/lessons/answer-problems/lesson-program';
+import {
+    fillBlanks,
+    isOnlyComments,
+    programOf,
+    promisesOf,
+    sourceOf,
+} from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
 import KINDS from './answer-kinds.jsx';
 import { answerMessage } from './answer-messages';
 import { AnswerPanels, PANEL_PLACES } from './answer-panels.jsx';
+import {
+    AnswerPanel,
+    EarlierTable,
+    ProblemText,
+    moveToNextField,
+    prepareModel,
+    usePublishedProgram,
+} from './answer-parts.jsx';
 import AnswerProgram from './answer-program.jsx';
-import AnswerTable from './answer-table.jsx';
 import CompareTable from './compare-table.jsx';
 import styles from './lesson-answer.css';
 import { PROGRAM_KEY } from './program-kinds';
@@ -25,22 +38,6 @@ import { PROGRAM_KEY } from './program-kinds';
 const SEEN = 'seen';
 /** 動かす道具の側の失敗。答えたことにしない。 */
 const FAILED = 'failed';
-
-/** 右の列の幅（px）。ステージの「大」と同じ。レッスンのあいだだけこの幅にする。 */
-const COLUMN_WIDTH = 480;
-/** ステージの左右の枠の太さ（コンソールの場所と同じ。smalruby-console-slot.jsx）。 */
-const STAGE_BORDERS = '0.125rem';
-
-// 問題 → 答え合わせに使うもの（はじめのプログラムを VM で動かして求める）。ほかへ移って戻ったときに、もう一度動かさない
-const models = new WeakMap();
-const prepareModel = (kind, course, step) => {
-    if (!models.has(step)) {
-        const prepared = kind.prepare(course, step);
-        models.set(step, prepared);
-        prepared.catch(() => models.delete(step));
-    }
-    return models.get(step);
-};
 
 const scrollTo = (element) => {
     if (element && element.scrollIntoView) element.scrollIntoView({ block: 'nearest' });
@@ -59,6 +56,7 @@ const LessonAnswer = ({
     onNext,
     onSetAnswers,
     step,
+    tableValues = null,
 }) => {
     const intl = useIntl();
     const t = useCallback((key, params) => intl.formatMessage(answerMessage(key), params), [intl]);
@@ -66,9 +64,10 @@ const LessonAnswer = ({
     const firstProgram = useMemo(() => programOf(course, step), [course, step]);
     const written = kind.isEditable ? answer.values[PROGRAM_KEY] : null;
     const program = typeof written === 'string' ? written : firstProgram;
+    // 手で調べる問題では、題材の文だけを出し、動かすものが無い
+    const hasProgram = useMemo(() => !isOnlyComments(firstProgram), [firstProgram]);
     const promises = useMemo(() => promisesOf(course, step), [course, step]);
 
-    const screenRef = useRef(null);
     const messageRef = useRef(null);
     const footRef = useRef(null);
     const consoleRef = useRef(null);
@@ -97,8 +96,6 @@ const LessonAnswer = ({
         [],
     );
 
-    useEffect(() => screenRef.current.focus({ preventScroll: true }), []);
-
     // 動かす道具の側の失敗
     const failed = useCallback(
         (error) => {
@@ -110,14 +107,14 @@ const LessonAnswer = ({
     );
     useEffect(() => {
         let isOpen = true;
-        prepareModel(kind, course, step).then(
+        prepareModel(course, step).then(
             (prepared) => isOpen && setModel(prepared),
             (error) => isOpen && setResult(failed(error)),
         );
         return () => {
             isOpen = false;
         };
-    }, [course, failed, kind, step]);
+    }, [course, failed, step]);
     // 答えを欄に入れてすぐに頼んでも、入れたあとのプログラムを動かすように、描いたあとに動かす
     useEffect(() => {
         if (runAsked > 0) runLessonProgram();
@@ -236,11 +233,16 @@ const LessonAnswer = ({
         setConsoleShown(false);
     }, []);
 
+    // 前の問から引き継いだ空欄は、初めから入っている
+    const ownFields = useMemo(() => {
+        const carried = step.carried ? step.carried.names : [];
+        return model ? model.fields.filter(({ key }) => !carried.includes(key)) : [];
+    }, [model, step]);
     const handleAgain = useCallback(() => {
         onSetAnswers({});
         clearResult();
-        focusField(model.fields[0].key);
-    }, [clearResult, focusField, model, onSetAnswers]);
+        focusField(ownFields[0].key);
+    }, [clearResult, focusField, onSetAnswers, ownFields]);
 
     const handleChange = useCallback(
         (key, value) => {
@@ -274,21 +276,9 @@ const LessonAnswer = ({
         return () => observer.disconnect();
     }, [consoleShown, isSolved]);
 
-    // Enter で次の欄へ。最後の欄からは［答え合わせ］へ（変換を決める Enter では動かない）
-    const handleKeyDown = useCallback((e) => {
-        if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229 || e.target.tagName !== 'INPUT')
-            return;
-        e.preventDefault();
-        const inputs = [...e.currentTarget.querySelectorAll('input')];
-        const next = inputs[inputs.indexOf(e.target) + 1] || e.currentTarget.querySelector('[data-check]');
-        next.focus();
-    }, []);
-    // エディタは keyup の既定の動きを止める（lib/vm-listener-hoc.jsx）。この画面のボタンは Space でも押せるように届けない
-    const stopKeyUp = useCallback((e) => e.stopPropagation(), []);
-
     // 日本語タブのエディタに見せるもの
     const id = useId();
-    const canRun = Boolean(model && (kind.isEditable || answer.answered || completed));
+    const canRun = Boolean(hasProgram && model && (kind.isEditable || answer.answered || completed));
     const shown = useMemo(() => {
         const picks = Object.fromEntries(Object.entries(answer.values).filter(([, value]) => value));
         const { blanks = null } = step;
@@ -302,18 +292,23 @@ const LessonAnswer = ({
             fillsBlanks: Boolean(blanks) && Object.keys(blanks).some((name) => !picks[name]),
             firstProgram,
             follow,
+            hasProgram,
             id,
             isEditable: Boolean(kind.isEditable),
+            // 次の問題を始めたとき、フォーカスを右の列に残すか。公開したコースは、前のまま（エディタへ移る）
+            keepsFocus: Boolean(step.points),
             // このあいだ使えるタブなど（問題のデータに書く）
             limits: limitsOf(course, step),
-            markedLine: step.probe ? step.probe.line : null,
+            markedLine: step.probe && !step.probeOf ? step.probe.line : null,
             onBlank: handleChange,
             onMove: handleMove,
             onRun: handleRun,
             onWrite: handleWrite,
             program,
             promises,
-            runLocked: kind.runLocked || 'runLocked',
+            runLocked: hasProgram ? kind.runLocked || 'runLocked' : 'nothingToRun',
+            // 点の付く問題は、ほかの問や結果が空欄を記号で呼ぶので、選んだあとも記号を見せる
+            showsNames: Boolean(step.points),
             values: answer.values,
         };
     }, [
@@ -326,47 +321,36 @@ const LessonAnswer = ({
         handleMove,
         handleRun,
         handleWrite,
+        hasProgram,
         id,
         kind,
         program,
         promises,
         step,
     ]);
-    useLayoutEffect(() => publishLessonProgram(shown), [shown]);
-    useLayoutEffect(() => () => publishLessonProgram(null), []);
+    usePublishedProgram(shown);
 
     const { Fields = null } = kind;
-    const hasValues = Boolean(model) && model.fields.some(({ key }) => answer.values[key]);
+    const hasValues = ownFields.some(({ key }) => answer.values[key]);
     const compareTable = model && model.goal && (
         <CompareTable goal={model.goal} rows={(result && result.rows) || null} />
     );
     const panelProps = { model, panels: step.panels, values: answer.values, wrongKeys, onGoToField: focusField };
     return (
-        <section
-            // 開いたときにフォーカスを置くので、課題の 1 行を読み上げの名前にする
-            aria-label={step.task}
-            className={styles.panel}
-            data-testid="lesson-answer-panel"
-            ref={screenRef}
-            style={{ width: `calc(${COLUMN_WIDTH}px + ${STAGE_BORDERS})` }}
-            tabIndex={-1}
-            onKeyUp={stopKeyUp}
+        <AnswerPanel
+            isScored={Boolean(step.points)}
+            label={step.task}
+            showsFocus={Boolean(step.points)}
+            testId="lesson-answer-panel"
         >
-            {step.text.map((text, index) => (
-                <p className={styles.text} key={index}>
-                    {text}
-                </p>
-            ))}
+            <ProblemText step={step} />
             {!model && !result && <p className={styles.lead}>{t('preparing')}</p>}
             {model && <AnswerPanels {...panelProps} place={PANEL_PLACES.TOP} />}
             {model && model.filledTable && (
-                <div className={styles.filledTable}>
-                    <h2 className={styles.heading}>{t('filledTable')}</h2>
-                    <AnswerTable names={model.filledTable.names} rows={model.filledTable.rows} />
-                </div>
+                <EarlierTable table={model.filledTable} tableValues={tableValues} title={step.tableTitle} />
             )}
             {model && (
-                <div onKeyDown={handleKeyDown}>
+                <div onKeyDown={moveToNextField}>
                     {Fields && (
                         <Fields model={model} values={answer.values} wrongKeys={wrongKeys} onChange={handleChange} />
                     )}
@@ -445,7 +429,7 @@ const LessonAnswer = ({
                     </button>
                 )}
             </div>
-        </section>
+        </AnswerPanel>
     );
 };
 
@@ -472,16 +456,30 @@ LessonAnswer.propTypes = {
     onSetAnswers: PropTypes.func.isRequired,
     step: PropTypes.shape({
         blanks: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.string)),
+        // 前の問と同じ空欄（earlier-answers.js）
+        carried: PropTypes.shape({
+            from: PropTypes.string.isRequired,
+            names: PropTypes.arrayOf(PropTypes.string).isRequired,
+        }),
         // 空欄の正しい答え
         key: PropTypes.objectOf(PropTypes.string),
         kind: PropTypes.string.isRequired,
         note: PropTypes.string.isRequired,
         // 右の列に足す図や道具（answer-panels.jsx）
         panels: PropTypes.arrayOf(PropTypes.shape({ kind: PropTypes.string.isRequired })),
+        // 欄の記号ごとの点
+        points: PropTypes.objectOf(PropTypes.number),
         probe: PropTypes.shape({ line: PropTypes.number.isRequired }),
+        probeOf: PropTypes.string,
+        // 題材の文（たたんで出す）
+        story: PropTypes.arrayOf(PropTypes.string),
+        // いっしょに見せる表の見出し。省くと「埋めた表」
+        tableTitle: PropTypes.string,
         task: PropTypes.string.isRequired,
         text: PropTypes.arrayOf(PropTypes.string).isRequired,
     }).isRequired,
+    // いっしょに見せる表に出す、生徒が書いた値（earlier-answers.js）。null なら正しい表を出す
+    tableValues: PropTypes.objectOf(PropTypes.string),
 };
 
 export default LessonAnswer;

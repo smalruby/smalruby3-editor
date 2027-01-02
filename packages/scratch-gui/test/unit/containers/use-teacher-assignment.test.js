@@ -4,6 +4,7 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import useTeacherAssignment from '../../../src/containers/use-teacher-assignment.js';
+import { setSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop.js';
 
 const mockGetAssignment = jest.fn();
 const mockSetAssignment = jest.fn();
@@ -325,4 +326,26 @@ describe('useTeacherAssignment — 別の課題を開いた直後 (#5831)', () =
         act(() => hook.result.current.handleChangePageText(0, 'q2'));
         expect(hook.result.current.hasUnsavedChanges).toBe(true);
     });
+});
+
+// 通し練習で時間を計っているあいだ（ひな形に、選んでいない空欄の正しい答えが入る）
+test('保存と提出を止めているあいだは、いまの作品をひな形にせず、わけを伝える', async () => {
+    mockGetAssignment.mockReset().mockResolvedValue({ assignment: { pages: [{ text: 'p' }] } });
+    mockSetAssignment.mockReset();
+    const vm = { saveProjectSb3: jest.fn() };
+    const showError = jest.fn();
+    const hook = setup({ vm, showError });
+    await act(async () => {});
+    act(() => hook.result.current.handleUseCurrentProjectAsStarter());
+    setSaveStopped(true);
+    try {
+        await act(async () => {
+            await hook.result.current.handleSaveAssignment();
+        });
+    } finally {
+        setSaveStopped(false);
+    }
+    expect(vm.saveProjectSb3).not.toHaveBeenCalled();
+    expect(mockSetAssignment).not.toHaveBeenCalled();
+    expect(showError).toHaveBeenCalledWith(expect.stringContaining('時間を計っているあいだは'));
 });

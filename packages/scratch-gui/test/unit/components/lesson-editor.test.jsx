@@ -111,6 +111,19 @@ test('a blank is chosen in the editor; its keys do not go to the editor', () => 
     expect(heard).not.toHaveBeenCalled();
 });
 
+test('a chosen blank shows its mark only when asked to, and has room for it', () => {
+    const lesson = { blanks: { ア: ['i + 1', 's'] }, program: 'a = 【ア】', values: { ア: 's' } };
+    const { update } = open(lesson);
+    const select = screen.getByTestId('lesson-answer-blank-ア');
+    const widthOf = () => parseInt(select.parentElement.style.width, 10);
+    expect(select.selectedOptions[0].textContent).toBe('s');
+    const before = widthOf();
+    update({ showsNames: true });
+    expect([...select.options].map(({ textContent }) => textContent)).toEqual(['ア を選ぶ', 'ア i + 1', 'ア s']);
+    expect(select).toHaveValue('s');
+    expect(widthOf()).toBeGreaterThan(before);
+});
+
 test('the marked line and the next line are counted after the rules of the problem', async () => {
     const program = lines(RULE, 'a = 1', 'b = 2', '表示する(a)');
     const record = await runProgram(program);

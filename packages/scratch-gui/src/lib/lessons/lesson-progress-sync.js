@@ -38,7 +38,7 @@ const ANSWER_VALUES = Object.values(CONSENT_ANSWERS);
 
 // セッショントークンの短いハッシュ（FNV-1a 32bit）。参加した人を見分けるだけに使い、トークンそのものは
 // localStorage の答えのキーに残さない
-const shortHash = (text) => {
+export const shortHash = (text) => {
     let hash = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) {
         hash ^= text.charCodeAt(i);

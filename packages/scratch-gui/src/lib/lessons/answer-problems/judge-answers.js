@@ -12,15 +12,14 @@ export const ANSWER_RESULTS = Object.freeze({
 
 /**
  * 表の、生徒が書く欄（上の行から、左の列から）。
- * @param {{given: Array<Array<number>>, rows: Array<Array>}} table - problem-program.js の tableOf の表。
- * @returns {Array<{key: string, row: number, col: number, expected: *}>} 欄。
+ * @param {{given: Array<Array<?number>>, labels: ?Array<string>, rows: Array<Array>}} table - problem-program.js の tableOf の表。
+ * @returns {Array<{key: string, label: ?string, row: number, col: number, expected: *}>} 欄。記号（`label`）は、表に `labels` があるときだけ。
  */
-export const tableFields = ({ given, rows }) =>
-    rows.flatMap((cells, row) =>
-        cells
-            .map((expected, col) => ({ key: `${row}-${col}`, row, col, expected }))
-            .filter(({ col }) => !given[row][col]),
-    );
+export const tableFields = ({ given, labels = null, rows }) =>
+    rows
+        .flatMap((cells, row) => cells.map((expected, col) => ({ key: `${row}-${col}`, row, col, expected })))
+        .filter(({ row, col }) => given[row][col] === 0)
+        .map((field, index) => (labels ? { ...field, label: labels[index] } : field));
 
 /**
  * 回数と途中の値の問いの欄。

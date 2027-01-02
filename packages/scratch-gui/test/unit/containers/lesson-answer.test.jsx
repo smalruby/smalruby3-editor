@@ -31,6 +31,7 @@ import lessonMode, {
     showHint,
     startChallenge,
 } from '../../../src/reducers/lesson-mode';
+import lessonPractice, { PRACTICE_MODES, choosePractice } from '../../../src/reducers/lesson-practice';
 import smalrubyConsole, { addSmalrubyConsoleLine } from '../../../src/reducers/smalruby-console';
 import studuinoMode, { setStuduinoModeSettings } from '../../../src/reducers/studuino-mode';
 import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
@@ -50,6 +51,7 @@ const setup = async (challengeId, options = null, classroom = {}) => {
                 answerProblem,
                 editorTab,
                 lessonMode,
+                lessonPractice,
                 classroom: (s = classroom) => s,
                 modals: (s = {}) => s,
                 smalrubyConsole,
@@ -71,6 +73,12 @@ const setup = async (challengeId, options = null, classroom = {}) => {
             </IntlProvider>
         </Provider>,
     );
+    // 通し練習は、はじめに解き方を選ぶ（選ぶ所は lesson-practice.test.jsx）
+    if (screen.queryByTestId('lesson-practice-open')) {
+        act(() => {
+            store.dispatch(choosePractice(PRACTICE_MODES.OPEN));
+        });
+    }
     // 問題のプログラムを動かし終わる（答えを書ける）まで待つ
     if (id('panel')) await screen.findByTestId('lesson-answer-check');
     return { store, vm, state: () => store.getState().scratchGui, ...utils };
@@ -398,5 +406,59 @@ describe('the first answer is counted once (first_answer_ok / first_answer_ng)',
         writeAll(RIGHT);
         check();
         expect(sent()).toEqual([]);
+    });
+});
+
+describe('the course which goes on from one problem to the next (通し練習)', () => {
+    const TABLE = 'full-practice-l1-table';
+    const BLANK = 'full-practice-l1-blank';
+    const EXTEND = 'full-practice-l1-extend';
+    const valuesOf = (names) => names.map((name) => id(`blank-${name}`).value);
+    const choose = (name, value) => fireEvent.change(id(`blank-${name}`), { target: { value } });
+    const KEY = findChallenge(EXTEND).challenge.answerProblem.step.key;
+    const CARRIED = ['ク', 'ケ', 'コ'];
+    const WRONG = 'notta > teiin';
+
+    // 問 2 を開いて 1 つ選び、そのまま問 3 へ進む
+    const goOn = async () => {
+        const opened = await setup(BLANK);
+        choose('ク', WRONG);
+        act(() => {
+            opened.store.dispatch(openChallenge(EXTEND));
+        });
+        await waitFor(() => expect(id('blank-サ')).not.toBeNull());
+        return opened;
+    };
+
+    test('the third has the right blanks of the second, and choosing them again leaves the second as it was', async () => {
+        const { state } = await goOn();
+        expect(valuesOf([...CARRIED, 'サ'])).toEqual([...CARRIED.map((name) => KEY[name]), '']);
+        choose('ケ', '');
+        expect(valuesOf(CARRIED)).toEqual([KEY.ク, '', KEY.コ]);
+        expect(state().lessonPractice.answers[BLANK].values).toEqual({ ク: WRONG });
+    });
+
+    // 長い励ましは、初めて答えを書く人向け。最低の大きさの画面で、ボタンが隠れないようにもする
+    test('the first problem does not have the long words for beginners, as the other courses have', async () => {
+        const { unmount } = await setup(TABLE);
+        expect(id('panel')).not.toHaveTextContent(ja['gui.lessons.answer.leadFirst']);
+        unmount();
+        await setup('trace-table-l1-table');
+        expect(id('panel')).toHaveTextContent(ja['gui.lessons.answer.leadFirst']);
+    });
+
+    test('the first answer is not counted', async () => {
+        await setup(TABLE);
+        document
+            .querySelectorAll('[data-testid="lesson-answer-panel"] input[data-field]')
+            .forEach((field) => fireEvent.change(field, { target: { value: '1' } }));
+        document
+            .querySelectorAll('[data-testid="lesson-answer-panel"] select[data-field]')
+            .forEach((field) => fireEvent.change(field, { target: { value: field.options[1].value } }));
+        fireEvent.click(id('check'));
+        // 答え合わせはした（まちがいの欄に印が付く）
+        expect(document.querySelectorAll('[aria-invalid="true"]').length).toBeGreaterThan(0);
+        const actions = analytics.event.mock.calls.map(([event]) => event.action);
+        expect(actions.filter((action) => action.startsWith('first_answer'))).toEqual([]);
     });
 });

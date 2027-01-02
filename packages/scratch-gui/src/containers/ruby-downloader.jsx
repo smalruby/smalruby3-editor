@@ -4,6 +4,7 @@ import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { connect } from 'react-redux';
+import { stopSaveInLesson } from '../lib/lessons/answer-problems/lesson-save-stop';
 import { generateProjectCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { setKoshienFileHandle, clearKoshienFileHandle } from '../reducers/koshien-file';
@@ -110,6 +111,7 @@ class RubyDownloader extends React.Component {
         }
     }
     async downloadProject() {
+        if (this.props.onStopSaveInLesson()) return;
         // Validate and convert Ruby code to blocks before saving
         const valid = await this.validateAndConvert();
         if (!valid) return;
@@ -168,6 +170,7 @@ RubyDownloader.propTypes = {
     onSaveFinished: PropTypes.func,
     onSaveError: PropTypes.func,
     onSetKoshienFileHandle: PropTypes.func,
+    onStopSaveInLesson: PropTypes.func,
     projectFilename: PropTypes.string,
     rubyCode: rubyCodeShape,
     rubyVersion: PropTypes.string,
@@ -200,6 +203,7 @@ const mapDispatchToProps = (dispatch) => ({
     onSetKoshienFileHandle: (fileHandle) => dispatch(setKoshienFileHandle(fileHandle)),
     onClearKoshienFileHandle: () => dispatch(clearKoshienFileHandle()),
     onConvertedRubyCode: (code) => dispatch(convertedRubyCode(code)),
+    onStopSaveInLesson: () => stopSaveInLesson(dispatch),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(RubyDownloader);

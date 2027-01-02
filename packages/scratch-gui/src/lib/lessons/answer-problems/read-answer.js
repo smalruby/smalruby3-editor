@@ -36,10 +36,11 @@ const round = (value) => Number(value.toPrecision(12));
 
 /**
  * 値を、生徒が書く形の文字にする（表・変数・答えを見せるとき）。
- * @param {number|string|boolean|Array} value - 値。
+ * @param {?(number|string|boolean|Array)} value - 値。null（表の、空のままにする所）は空の文字。
  * @returns {string} 文字。
  */
 export const formatValue = (value) => {
+    if (value === null) return '';
     if (Array.isArray(value)) return `[${value.map(formatValue).join(', ')}]`;
     if (typeof value === 'number') return String(round(value));
     if (typeof value === 'boolean') return value ? '真' : '偽';

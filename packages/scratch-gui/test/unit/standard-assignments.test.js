@@ -1683,6 +1683,7 @@ print(json.dumps(out))
                     'array-index',
                     'nested-loops',
                     'time-model',
+                    'full-practice',
                 ],
             };
             SCHOOL_TYPES.forEach((type) => {

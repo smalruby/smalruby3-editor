@@ -24,10 +24,12 @@ const Program = ({ lesson }) => {
         if (!name || !blanks) return part;
         return (
             <BlankSelect
+                isLocked={lesson.isLocked}
                 key={index}
                 line={line}
                 name={name}
                 options={blanks[name]}
+                showsName={lesson.showsNames}
                 value={lesson.values[name]}
                 onChange={onBlank}
             />

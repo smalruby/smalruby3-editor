@@ -373,7 +373,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `webpack.config.js` | next lesson days | ビルドの環境変数 `NEXT_LESSON_DAYS`（次の時間を提案するまでの日数。`src/lib/classroom-today-assignment.js`） |
 | `src/lib/alerts/index.jsx` | Google Drive alerts | Google ドライブの読み込み・保存・ログインの失敗の知らせ（`googleDrive*`・`googleAuth*`。注意・閉じるボタン・時間では消さない）。文と id は `src/lib/google-drive-alerts.js`・`src/lib/google-auth-error.js`（`docs/google-drive/README.md`） |
 | `src/lib/alerts/index.jsx` | mesh v1 migration alert | 読み込んだ作品のメッシュ v1 を v2 に置き換えたお知らせ `meshV1AutoMigrated`（青・閉じるボタン。`src/lib/project-loader-utils.js` の `meshV1MigrationAlert` が出す・次の作品の読み込みで閉じる） |
-| `src/lib/alerts/index.jsx` | lesson tab lock alert | 答えを書く問題のあいだに、使えないタブを押したときのお知らせ `lessonTabLocked`（青・10 秒・閉じるボタン）の import と中身。文は問題のデータの `limits` から作る（`components/lesson-answer/tab-locked-message.jsx`）。空欄を残しておえたときの `lessonBlanksFilled` と、スマホで始めようとしたときの `lessonNeedsLargerScreen`、途中で画面が小さくなったときの `lessonScreenShrunk`（同じ色・秒。文は `answer-notice.jsx`） |
+| `src/lib/alerts/index.jsx` | lesson tab lock alert | 答えを書く問題のあいだに、使えないタブを押したときのお知らせ `lessonTabLocked`（青・10 秒・閉じるボタン）の import と中身。文は問題のデータの `limits` から作る（`components/lesson-answer/tab-locked-message.jsx`）。空欄を残しておえたときの `lessonBlanksFilled` と、スマホで始めようとしたときの `lessonNeedsLargerScreen`、途中で画面が小さくなったときの `lessonScreenShrunk`、通し練習で時間を計っているあいだに保存・提出をしようとしたときの `lessonSaveStopped`（同じ色・秒。文は `answer-notice.jsx`） |
 | `src/containers/gui.jsx` | lesson tab lock | コスチューム・音・ルビーのタブを開くアクションを `activateTabUnlessInLesson` に通す（`docs/lessons/answer-problems.md` の「使えるタブと命令一覧」） |
 | `src/components/stage/stage.jsx` | lesson mode | 答えを書く問題のあいだ、ステージを隠し（`hiddenForConsole`）、コンソールに `inLesson` を渡す（3 か所） |
 | `src/components/stage-header/stage-header.jsx` | lesson mode | 答えを書く問題のあいだ、ステージの上に旗と止めるボタン（`LessonControls`）だけを出す（import・hook・分岐） |
@@ -408,6 +408,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/connection-modal.jsx` | meshV2 initial step feature | `userChangedDomain`・`mapStateToProps` を関数の本体にした形（`mapStateToProps` 全体を 1 組で包み、upstream の形を注記。中に `meshV2 seat connect feature` のペア） |
 | `src/containers/menu.jsx` | menu item close on click | メニューの項目のクリックで閉じる（`data-close-on-click="false"` なら閉じない）・外のクリックは React の onClick のあとに閉じる。upstream の形を注記。中に `iPad menu item click fix` のペアがある |
 | `src/containers/sb3-downloader.jsx` | ruby to blocks before download | 保存の前に Ruby をブロックに変換する（import・`async downloadProject`・`intl` と `targetCodeToBlocks` の propType・export）。upstream の形を注記 |
+| `src/containers/sb3-downloader.jsx` | lesson save stop | 通し練習で時間を計っているあいだは保存せず、わけを知らせる（import・`downloadProject` の頭・propType・mapDispatchToProps。`lib/lessons/answer-problems/lesson-save-stop.js`） |
 | `src/containers/sb3-downloader.jsx` | save to computer file | 「コンピューターに保存する」を、使える環境では保存先と名前を選ぶ画面にして、保存したファイルにつなぐ（`lib/save-project-to-computer.js`）。`downloadProject({overwrite: true})`（Ctrl+S）は、つながったファイルに上書きする。import・`downloadProject` の引数・`vm` の propType と mapStateToProps。upstream の形（`saveProjectSb3` → `downloadBlob`）を注記（`docs/computer-file/README.md`・ADR 0009） |
 | `src/lib/define-dynamic-block.js` | build interpolation args | 引数の組み立てを関数 `buildInterpolationArgs` に切り出した（関数全体を 1 組で包む。中に `menu field support` のペア） |
 | `src/lib/define-dynamic-block.js` | blockinfo attribute case | mutation の `blockinfo` 属性を XML の要素で書き、読むときは小文字にも対応する。upstream の形を注記 |

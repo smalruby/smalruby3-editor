@@ -79,7 +79,7 @@
   レッスンの画面が大きく変わったら撮り直す。
 - 入口は、使い方の一覧と、標準課題の高校のページ（`site.json` の `studentGuide`）。
 
-![高校生向けの案内のページ（1300×650）](screenshots/0101-high-school-joho-1300x650.png)
+![高校生向けの案内のページ（1300×650 で開いた、ページの全体）](screenshots/0101-high-school-joho-1300x650.png)
 
 ## ページを足すとき
 

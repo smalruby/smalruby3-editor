@@ -3,7 +3,8 @@
 //
 // 種類の形:
 //   prepare(course, step) → Promise<model>   答え合わせと描くのに使うもの（プログラムを VM で動かして求める）:
-//     fields       答えの欄（judge-answers.js の形。［もう一度、自分で解く］で初めの欄へ移る）
+//     fields       答えの欄（judge-answers.js の形。［もう一度、自分で解く］で初めの欄へ移る）。`label` は欄の記号（ア）
+//     asked        表や空欄といっしょに出す問い（データの `questions`）の欄。`fields` の終わりにも入れる
 //     filledTable  問いの上にいつも見せる、正しく埋まった表
 //     goal         めざす表示。あれば、いまの表示と並べた表（compare-table.jsx）を出す
 //     answer       答えのプログラム（［答えを見て、まねる］で、欄に入れずに見せる）
@@ -29,13 +30,14 @@ import {
     tableFields,
 } from '../../lib/lessons/answer-problems/judge-answers';
 import { PROBLEM_KINDS } from '../../lib/lessons/answer-problems/problem-kinds';
-import { answerQuestions, tableOf } from '../../lib/lessons/answer-problems/problem-program';
+import { answerQuestions, askedAnswers, tableOf } from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
+import AnswerChoice from './answer-choice.jsx';
 import AnswerInput from './answer-input.jsx';
 import { answerMessage, lineLabel } from './answer-messages';
 import AnswerTable from './answer-table.jsx';
 import styles from './lesson-answer.css';
-import { blankKind, editKind } from './program-kinds';
+import { blankKind, describeUnread, editKind } from './program-kinds';
 
 const fieldsPropTypes = {
     model: PropTypes.object.isRequired,
@@ -46,22 +48,73 @@ const fieldsPropTypes = {
 
 const written = (values, key) => values[key].trim();
 
+// --- 表や空欄といっしょに出す問い ---
+
+const AskedFields = ({ model, onChange, values, wrongKeys }) => {
+    const intl = useIntl();
+    return model.asked.map(({ key, label, expected }, index) => {
+        const { options = null, text, unit = '' } = model.questions[index];
+        const shared = {
+            fieldKey: key,
+            isWrong: wrongKeys.includes(key),
+            label: `${label} ${text}`,
+            onChange,
+            value: values[key],
+        };
+        return (
+            <div className={styles.question} key={key}>
+                <p className={styles.questionText}>{`${label}\u3000${text}`}</p>
+                {options ? (
+                    <AnswerChoice
+                        {...shared}
+                        options={options}
+                        prompt={intl.formatMessage(answerMessage('chooseBlank'), { name: label })}
+                    />
+                ) : (
+                    <>
+                        <AnswerInput {...shared} isNumeric={typeof expected === 'number'} /> {unit}
+                    </>
+                )}
+            </div>
+        );
+    });
+};
+AskedFields.propTypes = fieldsPropTypes;
+
 // --- 表を埋める ---
 
 const TableFields = ({ model, onChange, values, wrongKeys }) => (
-    <AnswerTable
-        fields={model.fields}
-        names={model.table.names}
-        rows={model.table.rows}
-        values={values}
-        wrongKey={wrongKeys[0] || null}
-        onChange={onChange}
-    />
+    <>
+        <AnswerTable
+            fields={model.cells}
+            names={model.table.names}
+            rows={model.table.rows}
+            values={values}
+            wrongKey={wrongKeys[0] || null}
+            onChange={onChange}
+        />
+        <AskedFields model={model} values={values} wrongKeys={wrongKeys} onChange={onChange} />
+    </>
 );
 TableFields.propTypes = fieldsPropTypes;
 
-const describeTable = (intl, { fields, table }, { kind, keys }, values) => {
+// 記号の付いた表と問い。初めにまちがえた 1 か所だけを知らせる
+const describeLabelled = (t, { asked, fields }, judged, values) => {
+    const unread = describeUnread(t, fields, judged, values);
+    if (unread) return unread;
+    const { key, label: name } = fields.find((field) => field.key === judged.keys[0]);
+    if (asked.some((field) => field.key === key)) {
+        return { title: t('wrongLabels', { names: name }), notes: [t('tableRight')] };
+    }
+    const wrote = t(key === fields[0].key ? 'wroteFirst' : 'wrote', { value: written(values, key) });
+    return { title: t('wrongFirstLabel', { name }), notes: [wrote, t('readAgain')] };
+};
+
+const describeTable = (intl, model, judged, values) => {
     const t = (key, params) => intl.formatMessage(answerMessage(key), params);
+    const { fields, table } = model;
+    if (table.labels) return describeLabelled(t, model, judged, values);
+    const { kind, keys } = judged;
     // 上から見て、初めの 1 か所だけを知らせる
     const { key, row, col } = fields.find((field) => field.key === keys[0]);
     const place = { row: row + 1, name: table.names[col] };
@@ -143,7 +196,7 @@ const checkFields =
     };
 
 const checkTable = checkFields(describeTable, ({ fields, record }, { keys }) =>
-    startOfRow(record, fields.find(({ key }) => key === keys[0]).row),
+    record ? startOfRow(record, fields.find(({ key }) => key === keys[0]).row) : 0,
 );
 
 /**
@@ -160,7 +213,16 @@ const KINDS = {
     [PROBLEM_KINDS.TABLE]: {
         prepare: async (course, step) => {
             const table = await tableOf(course, step);
-            return { fields: tableFields(table), table, record: table.record };
+            const cells = tableFields(table);
+            const asked = await askedAnswers(course, step);
+            return {
+                asked,
+                cells,
+                fields: [...cells, ...asked],
+                questions: step.questions,
+                table,
+                record: table.record,
+            };
         },
         Fields: TableFields,
         check: checkFirstCell,
@@ -174,7 +236,7 @@ const KINDS = {
         Fields: CountFields,
         check: checkFields(describeCount, () => 0),
     },
-    [PROBLEM_KINDS.BLANK]: blankKind,
+    [PROBLEM_KINDS.BLANK]: { ...blankKind, Fields: AskedFields },
     [PROBLEM_KINDS.EDIT]: editKind,
 };
 

@@ -13,7 +13,7 @@ const WIDE_COLUMNS = 5;
 
 const AnswerTable = ({ fields = [], names, onChange = null, rows, values = {}, wrongKey = null }) => {
     const intl = useIntl();
-    const keys = new Set(fields.map(({ key }) => key));
+    const labels = new Map(fields.map(({ key, label = '' }) => [key, label]));
     const isNumeric = fields.every(({ expected }) => Number.isInteger(expected) && expected >= 0);
     return (
         <div className={styles.tableArea}>
@@ -35,20 +35,25 @@ const AnswerTable = ({ fields = [], names, onChange = null, rows, values = {}, w
                         <tr key={row}>
                             {cells.map((value, col) => {
                                 const key = `${row}-${col}`;
+                                const label = labels.get(key);
+                                const place = { row: row + 1, name: names[col] };
                                 return (
                                     <td key={col}>
-                                        {keys.has(key) ? (
-                                            <AnswerInput
-                                                fieldKey={key}
-                                                isNumeric={isNumeric}
-                                                isWrong={wrongKey === key}
-                                                label={intl.formatMessage(answerMessage('cell'), {
-                                                    row: row + 1,
-                                                    name: names[col],
-                                                })}
-                                                value={values[key]}
-                                                onChange={onChange}
-                                            />
+                                        {labels.has(key) ? (
+                                            <>
+                                                {label && <span className={styles.cellLabel}>{label}</span>}
+                                                <AnswerInput
+                                                    fieldKey={key}
+                                                    isNumeric={isNumeric}
+                                                    isWrong={wrongKey === key}
+                                                    label={`${label} ${intl.formatMessage(
+                                                        answerMessage('cell'),
+                                                        place,
+                                                    )}`.trim()}
+                                                    value={values[key]}
+                                                    onChange={onChange}
+                                                />
+                                            </>
                                         ) : (
                                             formatValue(value)
                                         )}
@@ -64,7 +69,8 @@ const AnswerTable = ({ fields = [], names, onChange = null, rows, values = {}, w
 };
 
 AnswerTable.propTypes = {
-    fields: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string.isRequired })),
+    // 書く欄。`label` は、欄の左に出す記号（ア）
+    fields: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string.isRequired, label: PropTypes.string })),
     names: PropTypes.arrayOf(PropTypes.string).isRequired,
     onChange: PropTypes.func,
     rows: PropTypes.arrayOf(PropTypes.array).isRequired,

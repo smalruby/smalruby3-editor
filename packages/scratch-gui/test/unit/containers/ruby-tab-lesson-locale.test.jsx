@@ -55,6 +55,7 @@ const ASSIGNMENT = {
 const LESSON = {
     blanks: null,
     canRun: false,
+    hasProgram: true,
     finalSource: 'a = 1',
     firstProgram: 'a = 1',
     follow: null,

@@ -1,8 +1,8 @@
 // 左のプログラムに答えを書く種類（空欄・書きかえ）。形は answer-kinds.jsx。
 import { EDIT_REASONS, checkEdit } from '../../lib/lessons/answer-problems/edit-judge';
-import { ANSWER_RESULTS } from '../../lib/lessons/answer-problems/judge-answers';
+import { ANSWER_RESULTS, judgeFields } from '../../lib/lessons/answer-problems/judge-answers';
 import { judgeBlanks } from '../../lib/lessons/answer-problems/judge-blanks';
-import { goalOf, tableOf } from '../../lib/lessons/answer-problems/problem-program';
+import { askedAnswers, goalOf, tableOf } from '../../lib/lessons/answer-problems/problem-program';
 import { RUN_ERRORS } from '../../lib/lessons/answer-problems/run-program';
 import { answerMessage, lineLabel } from './answer-messages';
 
@@ -25,22 +25,66 @@ const describeError = (t, { kind, line, message: unreadable, reason }) => {
     return { title: t(isUnreadable ? 'unreadableAt' : 'stoppedAt', { line: lineLabel(line) }), message };
 };
 
+/**
+ * 記号の付いた欄が、空いている・数でないときの文。
+ * @param {function(string, object): string} t - 文言の関数。
+ * @param {Array<{key: string, label: string}>} fields - 欄。
+ * @param {{kind: string, keys: Array<string>}} judged - 結果と、あてはまる欄。
+ * @param {object} values - 書いた答え。
+ * @returns {?{title: string, notes: Array<string>}} 文。ほかの結果なら null。
+ */
+export const describeUnread = (t, fields, { kind, keys }, values) => {
+    const names = fields.filter(({ key }) => keys.includes(key)).map(({ label }) => label);
+    if (kind === ANSWER_RESULTS.EMPTY) {
+        return { title: t('emptyLabels', { names: names.join(t('blankSeparator')) }), notes: [t('emptyNote')] };
+    }
+    if (kind === ANSWER_RESULTS.NOT_NUMBER) {
+        const note = t('notNumberNote', { value: values[keys[0]].trim() });
+        return { title: t('notNumberLabel', { name: names[0] }), notes: [note] };
+    }
+    return null;
+};
+
 // --- 空欄を選ぶ ---
 
-const checkBlanks = async ({ course, intl, step, values }) => {
+const checkBlanks = async ({ course, intl, model, step, values }) => {
     const t = translate(intl);
-    const { keys, reasons, record, wrongCount, ...judged } = await judgeBlanks(course, step, values);
-    if (judged.kind === ANSWER_RESULTS.EMPTY) {
-        const names = keys.join(t('blankSeparator'));
-        return { ...judged, keys, title: t('emptyBlanks', { names }), notes: [t('emptyNote')] };
+    const join = (names) => names.join(t('blankSeparator'));
+    const asked = judgeFields(model.asked, values);
+    const { keys, isByChance, isCarriedWrong, reasons, record, wrongCount, ...judged } = await judgeBlanks(
+        course,
+        step,
+        values,
+    );
+    const empty = [
+        ...(judged.kind === ANSWER_RESULTS.EMPTY ? keys : []),
+        ...(asked.kind === ANSWER_RESULTS.EMPTY ? asked.keys : []),
+    ];
+    if (empty.length > 0) {
+        const outcome = { kind: ANSWER_RESULTS.EMPTY, keys: empty };
+        if (model.asked.length > 0) return { ...outcome, ...describeUnread(t, model.fields, outcome, values) };
+        return { ...outcome, title: t('emptyBlanks', { names: join(empty) }), notes: [t('emptyNote')] };
     }
-    if (judged.kind === ANSWER_RESULTS.RIGHT) return { ...judged, record };
+    if (asked.kind === ANSWER_RESULTS.NOT_NUMBER) {
+        return { ...asked, ...describeUnread(t, model.fields, asked, values) };
+    }
+    const wrongAsked = asked.keys || [];
+    if (judged.kind === ANSWER_RESULTS.RIGHT && wrongAsked.length === 0) return { ...judged, record };
+    const askedWrong = t('wrongLabels', { names: join(wrongAsked) });
+    // 印を付けるのは問いだけ。空欄は、いくつちがうかだけを知らせる
+    const wrong = { ...judged, kind: ANSWER_RESULTS.WRONG, keys: wrongAsked, record };
+    if (wrongCount === 0) return { ...wrong, title: askedWrong, notes: [t('blanksRight')] };
     const error = record.error && describeError(t, record.error);
     return {
-        ...judged,
-        record,
-        title: t('wrongBlanks', { count: wrongCount }),
-        notes: [...(error ? [`${error.title}${t('sentenceEnd')}${error.message}`] : []), ...reasons],
+        ...wrong,
+        title: t('wrongBlanks', { count: wrongCount + wrongAsked.length }),
+        notes: [
+            ...(error ? [`${error.title}${t('sentenceEnd')}${error.message}`] : []),
+            ...(isByChance ? [t('goalByChance')] : []),
+            ...(isCarriedWrong ? [t('wrongCarried', { names: join(step.carried.names) })] : []),
+            ...reasons,
+            ...(wrongAsked.length > 0 ? [`${askedWrong}${t('sentenceEnd')}`] : []),
+        ],
     };
 };
 
@@ -48,11 +92,19 @@ export const blankKind = {
     runsProgram: true,
     checkLabel: 'checkBlanks',
     runLocked: 'runLockedBlanks',
-    prepare: async (course, step) => ({
-        fields: Object.keys(step.blanks).map((key) => ({ key, expected: step.key[key] })),
-        filledTable: await tableOf(course, step),
-        goal: await goalOf(course, step),
-    }),
+    prepare: async (course, step) => {
+        const asked = await askedAnswers(course, step);
+        return {
+            asked,
+            fields: [
+                ...Object.keys(step.blanks).map((key) => ({ key, label: key, expected: step.key[key] })),
+                ...asked,
+            ],
+            filledTable: await tableOf(course, step),
+            goal: await goalOf(course, step),
+            questions: step.questions,
+        };
+    },
     check: checkBlanks,
 };
 

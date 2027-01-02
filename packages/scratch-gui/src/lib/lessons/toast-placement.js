@@ -9,14 +9,18 @@ import { hintViewport } from './hint-targets.js';
 // スマホのサイドレールは toast より上の層にあるので、レールがあるときは、その右の範囲の真ん中に、範囲に収まる幅で
 // 置く（画面の真ん中に置くと、左の絵がレールの下に隠れる・#4943）。
 
-// 避けるもの: 練習用の基板のパネル（ひらいた・たたんだ）
+// 避けるもの: 練習用の基板のパネル（ひらいた・たたんだ）と、通し練習の右の列（結果・答えを見ながら解いた問題）
 export const AVOID_SELECTOR = [
     'studuino-practice-board',
     'studuino-practice-board-open',
     // Studuino モードの練習用の基板（右の列。たたむ・ひらくボタンは無い・#3103）
     'studuino-mode-practice-board',
+    // 通し練習の結果（右の列）。「課題クリア！」が、点と［もう一度解く］にかぶらないように
+    'lesson-practice-result',
 ]
     .map((id) => `[data-testid="${id}"]`)
+    // 点の付く問題だけ。公開したコースの答えを書く問題では、前のまま画面の真ん中に出す
+    .concat('[data-testid="lesson-answer-panel"][data-scored="true"]')
     .join(', ');
 // toast の最大の幅（lesson-completed-toast.css の max-width: min(92vw, 560px) と同じ）
 const MAX_WIDTH = 560;

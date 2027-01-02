@@ -263,3 +263,120 @@ describe('the figure of the bands of time', () => {
         ]);
     });
 });
+
+// 1 つの問に、表か空欄と、問いをいっしょに出す形（コース「通し練習」）
+describe('a table or blanks asked together with questions', () => {
+    const LAST = { key: 'イ', text: 'q', of: 'last', col: 'x', unit: '人' };
+    const PICK = { key: 'ウ', text: 'q', of: 'written', answer: 'a', options: ['a', 'b'] };
+    const first = { ...blank, questions: [LAST], points: { ア: 2, イ: 3 } };
+    const traced = {
+        ...table,
+        id: 'w-traced',
+        src: '# 題材の文',
+        probeOf: 'w-blank',
+        probe: { line: 2, cols: ['x', 'x + 1'] },
+        given: [[1, 0]],
+        labels: ['ア'],
+        questions: [{ ...PICK, key: 'イ', answer: 3, options: null, unit: '人' }, PICK],
+        points: { ア: 1, イ: 1, ウ: 1 },
+    };
+    const next = {
+        ...blank,
+        id: 'w-next',
+        src: 'x = 【ア】\ny = 【エ】\n表示する(x + 【ア】 + y)',
+        blanks: { ...blank.blanks, エ: ['3', '4'] },
+        key: { ...blank.key, エ: '4' },
+        carried: { from: 'w-blank', names: ['ア'] },
+        points: { エ: 1 },
+    };
+    const problemsOf = (step) => validateProblemCourse(courseOf(...(step.id === first.id ? [step] : [first, step])));
+
+    test.each([
+        ['blanks', first],
+        ['a table traced from the blanks', traced],
+        ['blanks carried from before', next],
+    ])('%s: nothing is wrong', async (_name, step) => {
+        expect(await problemsOf(step)).toEqual([]);
+    });
+
+    test.each([
+        ['the same name twice', { ...first, questions: [{ ...LAST, key: 'ア' }], points: null }, 'labels・blanks'],
+        ['a field without its points', { ...first, points: { ア: 2 } }, 'points'],
+        ['points of no field', { ...first, points: { ア: 2, イ: 3, エ: 1 } }, 'points'],
+        ['points of 0', { ...first, points: { ア: 2, イ: 0 } }, 'points'],
+        ['points of a carried blank', { ...next, points: { ア: 1, エ: 1 } }, 'points'],
+        ['a question without its name', { ...first, questions: [{ ...LAST, key: '' }], points: null }, 'questions'],
+        ['a question of another kind', { ...first, questions: [{ ...LAST, of: 'count' }] }, 'questions'],
+        ['a question without its unit', { ...first, questions: [{ ...LAST, unit: undefined }] }, 'questions'],
+        [
+            'a written answer that is no number',
+            { ...traced, questions: [traced.questions[0], { ...PICK, options: null }] },
+            'questions',
+        ],
+        [
+            'an answer which cannot be chosen',
+            { ...traced, questions: [traced.questions[0], { ...PICK, answer: 'c' }] },
+            'questions',
+        ],
+        ['a question about no variable', { ...first, questions: [{ ...LAST, col: 'z' }] }, 'questions の col'],
+        ['a question about the end of no program', { ...traced, questions: [LAST, PICK] }, 'questions の col'],
+        ['the table of no blanks', { ...traced, probeOf: 'w-table' }, 'probeOf'],
+        ['a traced table that shows a program', { ...traced, src: 'x = 1' }, 'src'],
+        ['names for other fields', { ...traced, labels: ['ア', 'エ'] }, 'labels の数'],
+        ['carried from nowhere', { ...next, carried: { from: 'nothing', names: ['ア'] } }, 'carried'],
+        ['carried with another key', { ...next, key: { ア: '1', エ: '4' } }, 'carried'],
+        ['carried with other choices', { ...next, blanks: { ア: ['2', '9'], エ: ['3', '4'] } }, 'carried'],
+    ])('%s', async (_name, step, field) => {
+        const problems = await problemsOf(step);
+        expect(problems.filter((problem) => problem.startsWith(`${step.id}: ${field}`))).toHaveLength(1);
+    });
+});
+
+describe('a course with the practice (通し練習)', () => {
+    const practice = { minutes: 15, about: 'a' };
+    const scored = { ...blank, points: { ア: 1 }, similar: 'trace-table-l1' };
+    const check = (step, settings = practice) =>
+        validateProblemCourse({
+            id: 'w',
+            title: 't',
+            about: 'a',
+            limits,
+            settings: { indexBase: 1 },
+            practice: settings,
+            lessons: [{ id: 'w-l1', title: 't', steps: [step] }],
+        });
+
+    test('needs the points, a lesson of the same form and no hints', async () => {
+        expect(await check(scored)).toEqual([]);
+        expect(await check(blank)).toEqual(['w-blank: practice のコースでは、points と similar が要ります']);
+        expect(await check({ ...scored, hints: ['a'] })).toEqual([
+            'w-blank: practice のコースでは、hints を書きません',
+        ]);
+    });
+
+    test('a round is compared only with an earlier round of the course', async () => {
+        const course = (first, second) =>
+            validateProblemCourse({
+                id: 'w',
+                title: 't',
+                about: 'a',
+                limits,
+                settings: { indexBase: 1 },
+                practice,
+                lessons: [
+                    { id: 'w-l1', title: 't', steps: [scored], ...first },
+                    { id: 'w-l2', title: 't', steps: [{ ...scored, id: 'w-blank2' }], ...second },
+                ],
+            });
+        expect(await course({}, { compareWith: 'w-l1' })).toEqual([]);
+        expect(await course({ compareWith: 'w-l2' }, {})).toEqual([
+            'w-l1: compareWith は、同じコースの前のレッスンにします',
+        ]);
+    });
+
+    test('needs the minutes and a word about it', async () => {
+        expect(await check(scored, { minutes: 0, about: 'a' })).toEqual([
+            'w: practice に、めやすの分（minutes）と、ひとこと（about）が要ります',
+        ]);
+    });
+});

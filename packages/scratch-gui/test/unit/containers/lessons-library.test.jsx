@@ -347,8 +347,8 @@ describe('LessonsLibrary container: reopened during a challenge (#3386)', () => 
     });
 });
 
-// 高校の「情報Ⅰ」の 4 つのコース。先生は「コース 4 のレッスン 1」のように、並びの順で指示する
-test('LessonsLibrary container: the four courses of 情報Ⅰ are in the Japanese courses, in order', () => {
+// 高校の「情報Ⅰ」の 5 つのコース。先生は「コース 4 のレッスン 1」のように、並びの順で指示する
+test('LessonsLibrary container: the five courses of 情報Ⅰ are in the Japanese courses, in order', () => {
     const { getByTestId, baseElement } = renderUnconnected({}, 'ja');
     fireEvent.click(getByTestId('lessons-library-tab-dncl'));
     const courses = [...baseElement.querySelectorAll('section[data-testid^="lessons-library-course-"]')];
@@ -357,6 +357,7 @@ test('LessonsLibrary container: the four courses of 情報Ⅰ are in the Japanes
         'array-index',
         'nested-loops',
         'time-model',
+        'full-practice',
     ]);
     courses.forEach((course) =>
         expect(within(course).getByTestId('lessons-library-course-audience')).toHaveTextContent('情報・高校 1 年生'),

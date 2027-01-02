@@ -537,6 +537,7 @@ describe('most of a course is done (course_mostly_done)', () => {
         ['array-index', 9, 7],
         ['nested-loops', 15, 11],
         ['time-model', 9, 7],
+        ['full-practice', 9, 7],
     ])('%s: of %i challenges, the %ith is the time', (courseId, total, goal) => {
         const ids = findCourse(courseId).lessons.flatMap((lesson) => lesson.challenges.map((c) => c.id));
         expect(ids).toHaveLength(total);
@@ -552,6 +553,44 @@ describe('most of a course is done (course_mostly_done)', () => {
 
     test('doing the 7th one again is not the time', () => {
         expect(lessonAnalyticsSnapshot(stateAfter(7, { justCompletedNew: false })).mostlyDoneCourseId).toBeNull();
+    });
+
+    // 通し練習を計って解くと、1 回分の 3 つが一度にできる。7 つめは、開いている 9 つめと同じときにできる
+    describe('when a whole lesson is completed at once', () => {
+        const [seventh, eighth] = challengeIds.slice(6);
+        const atOnce = (isNew, lessonMode = {}) =>
+            stateAfter(9, { justCompletedWith: [seventh, eighth].map((id) => ({ id, isNew })), ...lessonMode });
+
+        test('is the time, when the 7th is one of the others', () => {
+            expect(lessonAnalyticsSnapshot(atOnce(true)).mostlyDoneCourseId).toBe(course.id);
+        });
+
+        // 前に 5 つと、いま開いている 1 つができていて、ほかの 2 つが一度にできた
+        test('is the time, also when only the one which is open was done before', () => {
+            const justCompletedWith = challengeIds.slice(5, 7).map((id) => ({ id, isNew: true }));
+            const state = stateAfter(8, { justCompletedNew: false, justCompletedWith });
+            expect(lessonAnalyticsSnapshot(state).mostlyDoneCourseId).toBe(course.id);
+        });
+
+        test('is not the time when the others were done before', () => {
+            expect(lessonAnalyticsSnapshot(atOnce(false)).mostlyDoneCourseId).toBeNull();
+        });
+
+        test('challenge_complete is sent for each, with the seconds only for the one which is open', () => {
+            const done = lessonAnalyticsSnapshot(atOnce(true));
+            const before = { ...done, justCompletedId: null, mostlyDoneCourseId: null, completedWith: null };
+            const events = run([
+                [before, 0],
+                [done, 5000],
+            ]).slice(1);
+            expect(events.map(({ action, label, seconds }) => [action, label, seconds])).toEqual([
+                ['challenge_complete', seventh, undefined],
+                ['challenge_complete', eighth, undefined],
+                ['challenge_complete', done.challengeId, 5],
+                ['course_mostly_done', course.id, undefined],
+            ]);
+            expect(events[0]).toMatchObject({ challenge_id: seventh, course_id: course.id });
+        });
     });
 
     test('is sent after challenge_complete, with the course only', () => {
