@@ -34,10 +34,11 @@ function returnedEpic(recs, items, issue, parentOf = () => null) {
     return null;
 }
 
-/** 人間が「設計に戻す」を選べるか。AI の見立て（合意が変わるか）では決めない（D19） */
+/** 人間が「設計に戻す」を選べるか。AI の見立て（合意が変わるか）では決めない（D19）。
+ * topic → develop の PR がマージずみで［EPIC を閉じる］を待つもの（epicCloseOffer）は、GitHub で先に済んでいるので選べない（D20・#6347） */
 function canReturn(t, item, recs) {
     return Boolean(t && !ENDS.includes(t.state) && !t.way && isEpicLike(item) && item.agreed === true
-        && !t.redone && !['Done', 'Close'].includes(item.status) && !(recs && recs[item.issue]));
+        && !t.redone && !isOver(item) && !item.epicCloseOffer && !(recs && recs[item.issue]));
 }
 
 /** 止めた記録。`extra` は、小さなタスクを EPIC にしたとき（small-epic.js の smallExtra）に足すもの。`was` は取り消すときに戻す値、`lines` は効かなくした合意の行の数。`ai` は止めているあいだの AI Status で、
