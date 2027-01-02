@@ -247,3 +247,20 @@ test('変わったファイルは手元の git から読む。topic の変更と
     await assert.rejects(io.changeBetween(dir, 'f'.repeat(40), to), '取りに行く先が無い');
     assert.strictEqual(await io.changeBetween(dir, 'f'.repeat(40), to, { git: async (a) => { if (a[0] === 'cat-file' && a[2].startsWith('f')) throw new Error('no'); return ''; } }), null);
 });
+
+test('版が変わった知らせは、そのとき選んでいた答え・書いていた言葉に合う（答えていない・1 つだけ・全部）（B5）', async () => {
+    const CASES = [
+        ['答えていない', {}, /R1・R2 に関わる所が変わりました。いまの画面/],
+        ['1 つだけ', { R1: { verdict: 'ok', title: '1 行が出る' } }, /R1・R2 に関わる所が変わりました。R1 の選んだ答えを戻しました。いまの画面/],
+        ['全部', { R1: { verdict: 'ok', title: '1 行が出る' }, R2: { verdict: 'ng', note: '鳴らない', title: '音が鳴る' } }, /R1・R2 の選んだ答えを戻しました。R2 の印と言葉は残しています。いまの画面/],
+    ];
+    for (const [name, results, text] of CASES) {
+        const w = await moved(own('src/other.js'));
+        w.ctx.state.releaseDrafts = {}; if (Object.keys(results).length) w.save({ results });
+        w.to(V2);
+        assert.match((await w.open()).monitor.change.text, text, name);
+        // 確かめ直しのあとに、また変わっても、前に戻した答えを忘れない
+        w.change = own('docs/a.md'); w.to('c'.repeat(40));
+        assert.match((await w.open()).monitor.change.text, text, `${name}: 続けて変わった`);
+    }
+});

@@ -111,10 +111,14 @@ async function settleVersion(ctx, { issue, round, points, head }, deps = {}) {
     const sameRound = rec.round === round || rec.round == null;
     const change = { from: v.shortVersion(rec.version), to: v.shortVersion(head), points: ids };
     const draft = draftOf(ctx.state, issue);
+    // 戻した答え・残した言葉が本当にあった観点。画面の知らせの文を、あったことに合わせる
+    const mine = (id) => (draft && draft.round === round && draft.results[id]) || { note: '' };
+    const had = { reset: ids.filter((id) => mine(id).verdict), words: ids.filter((id) => mine(id).note.trim() || (mine(id).marks || []).length) };
     if (draft && draft.round === round) putDraft(ctx, issue, resetPoints(draft, ids, change.from));
     const join = (old) => ({ ...change, from: old ? old.from : change.from, points: points.map((p) => p.id).filter((id) => ids.includes(id) || (old && old.points.includes(id))) });
     const need = sameRound && !rec.ai && ids.length ? join(rec.recheck) : sameRound && !rec.ai && rec.recheck ? { ...rec.recheck, to: change.to } : null;
-    const note = sameRound ? (ids.length || !rec.note ? join(rec.note) : { ...rec.note, to: change.to }) : null;
+    const both = (old) => ({ ...join(old), ...Object.fromEntries(['reset', 'words'].map((k) => [k, [...new Set([...((old && old[k]) || []), ...had[k]])]])) });
+    const note = sameRound ? (ids.length || !rec.note ? both(rec.note) : { ...rec.note, to: change.to }) : null;
     putVersion(ctx, issue, { round, version: head, ...(note ? { note } : {}), ...(need ? { recheck: need } : {}) });
     ctx.log(`#${issue}: release check version ${change.from} -> ${change.to}: ${ids.length ? ids.join(',') : 'no point touched'}`);
     return change;

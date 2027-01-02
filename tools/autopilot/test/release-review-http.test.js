@@ -296,3 +296,45 @@ test('観点に無い気づきだけでも届く（B7・D4）', async () => {
     assert.strictEqual((await w.send({ seen })).status, 200);
     assert.strictEqual(rc.parseReleaseReview(w.posted[0]).comment, '題の字が小さい');
 });
+
+// ---- 送れなかったとき（R4・R10） ----
+test('GitHub を読んで分かった番には、そのときの板の時刻が付く。板が古いまま画面を読み直しても、人間の番に戻らない', async () => {
+    for (const [name, meta, code] of [['閉じた', { state: 'CLOSED' }, 'closed'], ['🙋 が外れた', { labels: [] }, 'not-release-check']]) {
+        const w = world(); w.fill(); w.ctx.state.board.updatedAt = 900; w.meta = { ...w.meta, ...meta };
+        const r = await w.send();
+        assert.deepStrictEqual([r.status, r.body.code, r.body.turn.open, r.body.turn.boardAt, w.posted.length], [409, code, false, 900, 0], name);
+        const m = (await w.open()).monitor;
+        assert.deepStrictEqual([m.turn.key, m.turn.open, m.turn.boardAt], [r.body.turn.key, false, 900], name);
+        assert.ok(JSON.stringify([m.answers, m.leftover]).includes('鳴らない'), `${name}: 言葉は残る`);
+        // 開き直した・🙋 を付け直した
+        w.meta = { ...w.meta, state: 'OPEN', labels: [HITL_LABEL] };
+        assert.strictEqual((await w.open()).monitor.turn.open, true, name);
+        assert.strictEqual((await w.send()).status, 200, `${name}: 続きを送れる`);
+    }
+    // 板から分かる番には付けない（AI が進んだら、板のとおりに変える）
+    const ai = world({ item: { turn: { state: 'fixing', at: 1, stale: false } } });
+    assert.strictEqual((await ai.send()).body.turn.boardAt, undefined);
+});
+test('🙋 だけが外れた途中の回（答えは届いている）は、読み直しても［続きを送る］のまま', async () => {
+    const w = world({ comments: [{ id: 2, body: review(), user: bot }] }); w.meta = { ...w.meta, labels: [] };
+    assert.strictEqual((await w.open()).monitor.turn.resume, true);
+});
+test('書きかけ: 長すぎる言葉だけを断り、ほかの観点は保存する。どれが何字までかを返す（R10）', async () => {
+    const w = world(); w.fill();
+    for (const [n, status] of [[2001, 200], [20000, 200], [20001, 400], [70000, 400]]) {
+        const r = w.save({ comment: '気づき' + n, results: { R1: { verdict: 'ng', note: 'a' + n, title: '1 行が出る' }, R2: { verdict: 'ng', note: 'あ'.repeat(n), title: '音が鳴る' } } });
+        const d = loadDrafts({ env: w.env })[7];
+        assert.deepStrictEqual([r.status, d.results.R1.note, d.comment], [status, 'a' + n, '気づき' + n], String(n));
+        if (status === 200) assert.strictEqual(d.results.R2.note.length, n);
+        else {
+            assert.deepStrictEqual([r.body.code, r.body.long, r.body.notNow, d.results.R2.note.length], ['too-long', ['R2'], true, 20000]);
+            assert.match(r.body.message, /R2 の言葉が長すぎて保存できません（20000 字まで/);
+        }
+    }
+});
+test('書きかけ: 古い回の画面で書いた長すぎる言葉も、気づきの欄に移して失わない', async () => {
+    const w = world(); w.fill(); w.comments.push({ id: 2, body: CHECK(6), user: bot }); await w.open();
+    const r = w.save({ results: { R1: { verdict: 'ng', note: 'い'.repeat(20001), title: '1 行が出る' } } });
+    assert.strictEqual(r.body.code, 'stale-round');
+    assert.ok(loadDrafts({ env: w.env })[7].comment.includes('い'.repeat(20001)));
+});

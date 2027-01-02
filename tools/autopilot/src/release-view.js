@@ -204,7 +204,7 @@ function changeOf(data, note, head) {
     const active = data.points.filter((p) => !Number.isInteger(p.carriedFrom));
     const say = (c, sent) => ({ ...c, text: changeText(c, { sent }) });
     if (note) {
-        const now = { from: note.from, to: note.to, points: note.points.filter((id) => data.points.some((p) => p.id === id)) };
+        const now = { ...note, points: note.points.filter((id) => data.points.some((p) => p.id === id)) };
         return say(now, now.points.some((id) => (data.points.find((p) => p.id === id) || {}).before));
     }
     const again = active.filter((p) => p.before && p.before.version);
@@ -216,7 +216,7 @@ function changeOf(data, note, head) {
  * 確認ページのデータに、モニターの中で出すための分（`monitor`）を足す。
  * @param {object} p `{data, issue, pictures, records, hasPicture, head, turn, answers, kept, pageUrl, theme}`。data は release-page.js の draftReleasePageData、
  *   turn は release-turn.js の番、answers は release-draft.js の visibleAnswers、
- *   kept はもう届いた答えで「よい」だった観点の番号、marks は印の決まり（release-marks.js の MARK_RULES）、
+ *   kept はもう届いた答えで「よい」だった観点の番号、marks は印の決まり（release-marks.js の MARK_RULES）、textMax は 1 つの欄に置いておける長さ、
  *   talk は release-reply.js の talkOf、approve は release-approve.js の approveOf（「認める」のときだけ）、leftover は送っていない書きかけの文
  * @returns {object}
  */
@@ -256,7 +256,7 @@ function releaseViewData(p) {
             version: shortVersion(p.head), change: back ? { text: back } : changeOf(p.data, p.note, p.head),
             more: talks.more.map(talkLine), gone: talks.gone.map((g) => ({ title: g.title, talk: g.talk.map(talkLine) })),
             theme: p.theme === 'dark' || p.theme === 'light' ? p.theme : null,
-            turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points, marks: p.marks || null,
+            turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points, marks: p.marks || null, textMax: p.textMax || null,
             approve: p.approve || null, leftover: p.leftover || '',
         },
     };

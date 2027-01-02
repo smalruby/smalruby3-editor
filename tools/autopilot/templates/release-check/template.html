@@ -386,10 +386,13 @@ function scheduleSave() {
 function tell(m) { if (window.parent) window.parent.postMessage(m, '*'); }
 function seenAnswers() {
   const r = {}; const ds = {};
-  for (const p of points()) { const a = ans.results[p.id] || {}; r[p.id] = { verdict: a.verdict || null, note: a.note || '', marks: marksOf(p.id), unverified: Boolean(a.unverified), resolved: Boolean(a.resolved) }; }
-  for (const x of decisions()) { const a = ans.decisions[x.id] || {}; ds[x.id] = { choice: a.choice || null, alternative: a.alternative || '', note: a.note || '' }; }
+  // 隠れている言葉が長すぎるときは、無いものとして渡す（見えないものが、保存と送信を止めないように）。この画面には残り、戻すとまた出る
+  const shown = (v, hidden) => (hidden && (v || '').length > TEXT_MAX ? '' : v || '');
+  for (const p of points()) { const a = ans.results[p.id] || {}; r[p.id] = { verdict: a.verdict || null, note: shown(a.note, a.verdict === 'ok'), marks: marksOf(p.id), unverified: Boolean(a.unverified), resolved: Boolean(a.resolved) }; }
+  for (const x of decisions()) { const a = ans.decisions[x.id] || {}; ds[x.id] = { choice: a.choice || null, alternative: shown(a.alternative, a.choice !== 'alternative'), note: shown(a.note, a.choice === 'recommended') }; }
   return { results: r, decisions: ds, comment: ans.comment || '' };
 }
+const TEXT_MAX = (HOSTED && HOSTED.textMax) || 20000; // 1 つの欄に置いておける長さ（release-draft.js の MAX_DRAFT_TEXT）
 let told = HOSTED ? seenAnswers() : null;
 // 変えたものだけを渡す。ほかの画面で書いた観点を、この画面の古い中身で上書きしないため
 function tellDraft() {
@@ -425,7 +428,9 @@ function onParent(e) {
   if (m.type === 'autopilot:turn' && m.turn) { if (m.turn.key !== turn.key) notice = ''; turn = m.turn; sending = false; render(); if (viewer) renderViewer(); }
   // 「認める」の自動の確かめの結果。押す直前にも確かめるので、そのたびに届く
   if (m.type === 'autopilot:approve' && m.result && HOSTED.approve) {
-    const A = HOSTED.approve; const r = m.result; opening = false; check = r; notice = m.blocked ? 'ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください。' : '';
+    const A = HOSTED.approve; const r = m.result; opening = false; check = r;
+    // 自動の確かめでも届くので、断った理由（notice）は消さない。番が変わったときだけ消す
+    if (m.blocked) notice = 'ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください。'; else if (r.turn && r.turn.key !== turn.key) notice = '';
     if (r.version && r.version !== A.version) { A.dropped = A.dropped || A.asks.length > 0; A.asks = []; A.version = r.version; HOSTED.version = r.version; }
     if (r.turn) turn = r.turn;
     // 打っている途中の理由の欄から、フォーカスを取らない
@@ -440,7 +445,7 @@ function onParent(e) {
     render();
   }
   if (m.type === 'autopilot:pending' && m.patch && HOSTED.approve && typeof m.patch.notYet === 'string') { HOSTED.approve.reason = m.patch.notYet; asking = Boolean(m.patch.notYet); render(); }
-  if (m.type === 'autopilot:saved') { if (m.ok) setStatus('書きかけを保存しました', ''); else setStatus(m.message || '書きかけを保存できませんでした', 'stop'); }
+  if (m.type === 'autopilot:saved') { unsaved = m.ok ? '' : m.message || '書きかけを保存できませんでした'; setStatus(unsaved || '書きかけを保存しました', unsaved ? 'stop' : ''); updateSend(); }
   // 前の回の書きかけは、番号が別の観点を指すので重ねない（親が保存すると、気づきの欄に移る）
   if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
   if (m.type === 'autopilot:sent') {
@@ -470,6 +475,8 @@ async function submit() {
   try { await ref.set(p); submitted = p; confirming = false; justSent = true; render(); }
   catch (e) { setStatus('送れませんでした（' + ((e && e.code) || 'error') + '）。もう一度押してください', 'stop'); if (btn) btn.disabled = false; }
 }
+let unsaved = ''; // 保存できていない訳。画面を作り直しても、保存できるまで出しておく
+function statusLine() { const st = el('p', 'status' + (unsaved ? ' stop' : ''), unsaved); st.id = 'status'; return st; }
 function setStatus(text, cls) { const s = document.getElementById('status'); if (s) { s.textContent = text; s.className = 'status' + (cls ? ' ' + cls : ''); } }
 // 送る欄の下に並べる理由の数。多いときは残りを「ほか N 件」にする
 const WHY_MAX = 5;
@@ -493,7 +500,7 @@ function markNeedChip(n, need) {
 // 送れない理由を全部並べ、押すとその観点・決定待ちへ飛ぶ（#3909。1 件目だけでは、どこを直せばよいか分かっても辿り着けなかった）
 function renderWhy(why, pr) {
   why.textContent = '';
-  if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : '1 回押すと、AI に届きます')); return; }
+  if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : unsaved ? '保存できるまで、送れません' : '1 回押すと、AI に届きます')); return; }
   if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }
   why.append(el('span', null, HOSTED ? '残り ' + pr.length + ' つ。［気になる］には、印か言葉を付けてください。' : pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
   const ul = el('ul', 'why-list'); ul.dataset.testid = 'release-page-why';
@@ -1374,7 +1381,7 @@ function renderApprove(app) {
     const send = button(sending ? '送っています…' : 'AI に伝える', 'go', null, () => { if (sending || !A.reason.trim()) return; sending = true; notice = ''; tell({ type: 'autopilot:notyet', round: A.round, reason: A.reason, version: A.version }); render(); });
     send.dataset.testid = 'release-page-not-yet-send'; send.disabled = sending || !A.reason.trim();
     t.oninput = () => { A.reason = t.value; send.disabled = sending || !t.value.trim(); tell({ type: 'autopilot:draft', patch: { round: DATA.round, notYet: t.value } }); };
-    c.append(l, t, send);
+    c.append(l, t, send, statusLine());
   }
   if (notice && !thinking) c.append(noticeLine());
   app.append(c);
@@ -1413,7 +1420,7 @@ function hostedSend() {
   const acts = el('div', 'acts'); const b = button('答えを送る', 'go', null, () => sendHosted(false)); b.id = 'send';
   const why = el('div', 'small muted'); why.id = 'why'; why.dataset.testid = 'release-page-why-box';
   acts.append(b, why); s.append(acts);
-  const st = el('p', 'status'); st.id = 'status'; s.append(st);
+  s.append(statusLine());
   if (HOSTED.pageUrl) { const p = el('p', 'small muted', 'claude.ai の確認ページでも答えられます（先に届いたほうを使います）。'); p.append(link(HOSTED.pageUrl, '確認ページを開く ↗')); s.append(p); }
   return s;
 }

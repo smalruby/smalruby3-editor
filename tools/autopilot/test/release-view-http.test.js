@@ -229,7 +229,7 @@ test('AI の番のあいだに返事が増えたら、開いたままの画面�
     const src = scriptOf(MONITOR_HTML);
     const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
     const ctx = vm.createContext({ loads: [], told: [] });
-    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('answerTurn'), cut('approveSig'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'), 'function loadReleaseView(n) { loads.push(n); } function showReleaseTurn(t) { told.push(t.key); relPageTurn = t; }',
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('answerTurn'), cut('approveSig'), cut('seenOnGithub'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'), 'function loadReleaseView(n) { loads.push(n); } function showReleaseTurn(t) { told.push(t.key); relPageTurn = t; }',
         'this.sync = (item) => syncReleaseView({ items: [item], running: [] }); this.start = (t, item) => { relPageTurn = t; relReply = replySeen({ items: [item] }, 7); loads.length = 0; };'].join('\n'), ctx);
     const reading = (left) => item({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: { round: 5, left, fix: [], stale: false } });
     ctx.start({ key: 'reading', open: false, note: 'x' }, reading(['R1', 'R2']));
@@ -248,7 +248,7 @@ test('「認める」のあいだにコンフリクトの様子だけが変わ�
     const src = scriptOf(MONITOR_HTML);
     const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
     const ctx = vm.createContext({ loads: [], checks: [] });
-    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('answerTurn'), cut('approveSig'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'),
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('answerTurn'), cut('approveSig'), cut('seenOnGithub'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'),
         'function loadReleaseView(n) { loads.push(n); } function checkReleaseApprove(n) { checks.push(n); } function showReleaseTurn(t) { relPageTurn = t; } function flushReleaseDraft() { return Promise.resolve(true); }',
         'this.start = (it) => { const d = { items: [it], running: [] }; relPageTurn = answerTurn(it, {}); relReply = replySeen(d, 7); relSig = approveSig(d, 7); }; this.sync = (it) => syncReleaseView({ items: [it], running: [] });'].join('\n'), ctx);
     const wait = (head, mergeable) => item({ releaseMerge: { round: 5, pr: 9, head: 'a' }, prs: [{ number: 9, state: 'OPEN', head, mergeable }] });
@@ -292,4 +292,85 @@ test('確かめのボタンは無い。作業机の行も、押したその場�
     assert.match(MONITOR_HTML, /await openMergePr\(w\.issue, btn\)/);
     const a = humanAction(item({ agreed: true, tracker: true, releaseMerge: { pr: 9, head: 'a'.repeat(40), round: 5 } }), { now: 1 });
     assert.deepStrictEqual([a.act, a.secondary.act], ['merge-epic', 'open-review']);
+});
+
+// ---- 送れなかったとき（R4・R10） ----
+const tick6 = async () => { for (let i = 0; i < 8; i++) await tick(); };
+const SHUT = (key, boardAt) => ({ key, label: 'x', tone: key === 'checking' ? 'ai' : 'idle', note: '訳', open: false, boardAt });
+test('窓: GitHub を読んで断った番は、板が古いあいだ戻さない。板が新しくなっても人間の番なら 1 回だけ読み直し、板も同じ番なら読み直さない（R4）', async () => {
+    const closed = { ...require('../src/release-turn').answerTurn(null, {}), boardAt: 100 };
+    const checking = { ...require('../src/release-turn').answerTurn(item({ hitl: false }), {}), boardAt: 100 };
+    for (const [turn, after] of [[closed, item({ status: 'Close' })], [closed, null], [checking, item({ hitl: false })]]) {
+        const p = answering((u) => (u.includes('review') ? { status: 409, body: { message: '送りませんでした。', turn } } : null));
+        p.say({ type: 'autopilot:send', round: 5, seen: SEEN }); await tick6();
+        assert.strictEqual(p.got.filter((m) => m.type === 'autopilot:sent').pop().turn.key, turn.key);
+        const frame = p.el('relviewframe'); frame.src = 'x'; p.got.length = 0;
+        const sync = (it, updatedAt) => p.sync({ updatedAt, items: it ? [it] : [], running: [], finished: [] });
+        sync(item(), 100); sync(item(), 100);
+        assert.deepStrictEqual([frame.src, p.got.length], ['x', 0], `${turn.key}: 板が古い`);
+        sync(after, 200); sync(after, 200);
+        assert.deepStrictEqual([frame.src, p.got.length], ['x', 0], `${turn.key}: 板も同じ番。理由を消さない`);
+        sync(item(), 300); sync(item(), 300);
+        assert.match(frame.src, /issue=7/, `${turn.key}: 板が人間の番に戻った`);
+        frame.src = 'x'; p.say({ type: 'autopilot:ready', turn: { ...turn, boardAt: 300 } }); sync(item(), 300);
+        assert.strictEqual(frame.src, 'x', 'GitHub では、まだ閉じている。同じ板では繰り返さない');
+    }
+});
+test('窓: 断ったあとで AI が進んだら、板が古くても、その番を伝える', async () => {
+    const p = answering((u) => (u.includes('review') ? { status: 409, body: { message: 'x', turn: SHUT('checking', 100) } } : null));
+    p.say({ type: 'autopilot:send', round: 5, seen: SEEN }); await tick6(); p.got.length = 0;
+    p.sync({ updatedAt: 100, items: [item({ turn: { state: 'fixing', stale: false, at: 1 } })], running: [], finished: [] });
+    assert.deepStrictEqual(p.got.filter((m) => m.type === 'autopilot:turn').map((m) => m.turn.key), ['fixing']);
+});
+test('窓: ［まだ出さない］を断った番も、板が古いあいだ「認める」に戻さない（R4）', async () => {
+    const it = item({ releaseMerge: { round: 5, pr: 9, head: 'a' }, prs: [{ number: 9, state: 'OPEN', head: 'a' }] });
+    const p = answering((u) => (u.includes('review') ? { status: 409, body: { message: 'x', turn: SHUT('closed', 100) } } : null));
+    p.sync({ updatedAt: 100, items: [it], running: [], finished: [] }); p.say({ type: 'autopilot:ready', turn: { key: 'approve', open: false, note: '' } });
+    p.say({ type: 'autopilot:notyet', round: 5, reason: 'まだ', version: 'a' }); await tick6();
+    p.got.length = 0; p.el('relviewframe').src = 'x';
+    p.sync({ updatedAt: 100, items: [it], running: [], finished: [] });
+    assert.deepStrictEqual([p.got.length, p.el('relviewframe').src], [0, 'x']);
+});
+test('窓: 長すぎて断られた言葉だけを持ち続ける。ほかの保存が通っても「保存しました」と言わず、送らない。短くすると送れる（R10）', async () => {
+    const MAX = 20000;
+    const p = answering((u, b) => {
+        if (!u.includes('draft')) return null;
+        const long = Object.entries(b.results || {}).filter(([, r]) => r.note.length > MAX).map(([id]) => id).concat(['comment', 'notYet'].filter((k) => (b[k] || '').length > MAX));
+        return long.length ? { status: 400, body: { code: 'too-long', long, message: long.join('・') + ' が長すぎて保存できません。' } } : null;
+    });
+    const drafts = () => p.calls.filter(([u]) => u.includes('draft')).map(([, b]) => b);
+    p.say({ type: 'autopilot:draft', patch: { round: 5, event: 'open', comment: 'c', results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: 'x'.repeat(MAX + 1) } } } });
+    await p.flush(7);
+    p.say({ type: 'autopilot:draft', patch: { round: 5, results: { R1: { verdict: 'ng', note: 'b' } } } });
+    await p.flush(7);
+    assert.deepStrictEqual([Object.keys(drafts()[1].results).sort(), drafts()[1].comment, drafts()[1].event], [['R1', 'R2'], undefined, undefined], '保存できたものは、もう一度送らない');
+    assert.ok(p.got.filter((m) => m.type === 'autopilot:saved').every((m) => m.ok === false));
+    p.say({ type: 'autopilot:send', round: 5, seen: SEEN }); await tick6();
+    const last = p.got.filter((m) => m.type === 'autopilot:sent').pop();
+    assert.deepStrictEqual([last.ok, last.message, p.calls.some(([u]) => u.includes('review'))], [false, '送りませんでした。R2 が長すぎて保存できません。', false]);
+    p.say({ type: 'autopilot:notyet', round: 5, reason: 'y', version: 'a' }); await tick6();
+    assert.match(p.got.filter((m) => m.type === 'autopilot:notyet-sent').pop().message, /送りませんでした。R2 が長すぎ/);
+    // 画面を読み直したら、持っている言葉を戻す
+    p.say({ type: 'autopilot:ready', turn: { key: 'human', open: true } });
+    assert.strictEqual(p.got.filter((m) => m.type === 'autopilot:pending').pop().patch.results.R2.note.length, MAX + 1);
+    await tick6();
+    // 届いている答えの続きは、送っていない言葉に止められない
+    p.say({ type: 'autopilot:resume', round: 5 }); await tick6();
+    assert.ok(p.calls.some(([u, b]) => u.includes('review') && b.resume));
+    p.calls.length = 0;
+    p.say({ type: 'autopilot:draft', patch: { round: 5, results: { R2: { verdict: 'ng', note: '短く' } } } });
+    p.say({ type: 'autopilot:send', round: 5, seen: SEEN }); await tick6();
+    assert.deepStrictEqual(p.calls.map(([u]) => u.split('?')[0]), ['/release-check/draft', '/release-check/review']);
+});
+test('窓: 断られても人間の番のまま（次の回になった・GitHub を読めない）・マージ済みなら、板が古くても新しくても、画面を作り直さない（R4）', async () => {
+    const human = { key: 'human', label: '人間の番', tone: 'human', note: '', open: true };
+    const merged = require('../src/release-turn').answerTurn(null, { finished: {} });
+    for (const [status, turn, later] of [[409, human, null], [502, human, null], [409, merged, { issue: 7, toProd: true, doneAt: null }]]) {
+        const p = answering((u) => (u.includes('review') ? { status, body: { message: '送りませんでした。', turn } } : null));
+        p.say({ type: 'autopilot:send', round: 5, seen: SEEN }); await tick6();
+        p.got.length = 0; p.el('relviewframe').src = 'x';
+        for (const at of [100, 200]) p.sync({ updatedAt: at, items: [item()], running: [], finished: [] });
+        if (later) p.sync({ updatedAt: 300, items: [], running: [], finished: [later] });
+        assert.deepStrictEqual([p.got.length, p.el('relviewframe').src], [0, 'x'], `${status} ${turn.key}`);
+    }
 });

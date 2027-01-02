@@ -181,7 +181,7 @@ function carryPlan(prior, changes) {
 
 /**
  * 画面の帯に出す知らせ。
- * @param {{from:string, to:string, points:string[]}} c
+ * @param {{from:string, to:string, points:string[], reset?:string[], words?:string[]}} c reset は選んだ答えを戻した観点、words は印か言葉が残っている観点
  * @param {{sent:boolean}} o sent は、見直す観点に、前に答えを送ってあるか。送っていなければ「もう一度」と言わない（D36）
  * @returns {string}
  */
@@ -191,7 +191,10 @@ function changeText(c, { sent }) {
     const ids = c.points.join('・');
     if (!c.points.length) return `版が変わりました${span}。答えに関わる所は変わっていないので、見直すものはありません。`;
     if (sent) return `答えたあとで、関わる所が変わりました${span}。${ids} だけ、もう一度見てください。`;
-    return `版が変わりました${span}。${ids} の選んだ答えを戻しました。印と言葉は残しています。いまの画面を見て、選んでください。`;
+    const reset = c.points.filter((id) => (c.reset || []).includes(id));
+    const words = c.points.filter((id) => (c.words || []).includes(id));
+    return [`版が変わりました${span}。`, reset.length < c.points.length ? `${ids} に関わる所が変わりました。` : '', reset.length ? `${reset.join('・')} の選んだ答えを戻しました。` : '',
+        words.length ? `${words.join('・')} の印と言葉は残しています。` : '', 'いまの画面を見て、選んでください。'].join('');
 }
 
 /** 確かめ直しを頼むコメント */

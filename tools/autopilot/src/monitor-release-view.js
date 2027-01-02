@@ -53,6 +53,7 @@ function loadReleaseView(issue) {
 let relDrafts = {};      // まだ daemon に保存していない書きかけの変更（Issue ごと。保存に失敗したものも持ち続ける）
 let relSaving = Promise.resolve(true); // 保存の順番
 let relTimer = null;
+let relSaveError = '書きかけを保存できません。'; // 書きかけを保存できなかった訳（送らなかった理由に書く）
 let relPageTurn = null;  // 中の画面に出ている番
 let relSending = false;
 let relDraftRound = null; // 中の画面の回
@@ -64,6 +65,13 @@ function tellReleaseView(m) { const w = document.getElementById('relviewframe').
 function mergeReleaseDraft(a, b) {
   if (!a || a.round !== b.round) return b;
   return Object.assign({}, a, b, { results: Object.assign({}, a.results, b.results), decisions: Object.assign({}, a.decisions, b.decisions) });
+}
+// 長すぎて断られた欄だけを持ち続ける（ほかは保存できている。もう一度送ると、別の画面の新しい答えを上書きしてしまう）
+function keepLong(patch, long) {
+  const only = (m) => Object.fromEntries(Object.entries(m || {}).filter(([id]) => long.indexOf(id) >= 0));
+  const out = { round: patch.round, results: only(patch.results), decisions: only(patch.decisions) };
+  ['comment', 'notYet'].forEach((k) => { if (long.indexOf(k) >= 0) out[k] = patch[k]; });
+  return out;
 }
 // 書きかけを保存する。入力のたびには送らず、少し待ってまとめる。1 つずつ順に送り、済んだら true
 function flushReleaseDraft(issue) {
@@ -79,10 +87,14 @@ async function saveReleaseDraft(issue) {
   await runOp({ op: 'release-check/draft', issue, body: Object.assign({}, patch, { issue }), ok: () => '', err: () => null,
     onOk: (j) => { ok = true; if (relViewIssue === issue) { if (!relDrafts[issue]) tellReleaseView({ type: 'autopilot:saved', ok: true }); if (j.turn && !j.turn.open) showReleaseTurn(j.turn); } },
     onErr: (e) => {
-      // 形が悪い・回が変わった・板に無いものは、送り直しても通らない（回が変わった言葉は daemon が残している）
-      const giveUp = e && [400, 404, 409].indexOf(e.status) >= 0;
-      if (!giveUp) relDrafts[issue] = relDrafts[issue] ? mergeReleaseDraft(patch, relDrafts[issue]) : patch;
-      if (relViewIssue === issue) tellReleaseView({ type: 'autopilot:saved', ok: false, message: e && e.status ? e.message : 'autopilot とつながりません。書いたものはこの画面に残っています。' });
+      // 回が変わった・板に無いものは、送り直しても通らない（回が変わった言葉は daemon が残している）。
+      // 断られた言葉（400）は持ち続ける。捨てると、次の保存が通って、送ったときに欄から消える
+      const giveUp = e && [404, 409].indexOf(e.status) >= 0;
+      const long = e && e.body && e.body.code === 'too-long' ? e.body.long || [] : null;
+      const rest = long ? keepLong(patch, long) : patch;
+      if (!giveUp) relDrafts[issue] = relDrafts[issue] ? mergeReleaseDraft(rest, relDrafts[issue]) : rest;
+      relSaveError = e && e.status ? e.message : 'autopilot とつながりません。書いたものはこの画面に残っています。';
+      if (relViewIssue === issue) tellReleaseView({ type: 'autopilot:saved', ok: false, message: relSaveError });
     } });
   return ok;
 }
@@ -92,7 +104,8 @@ async function sendReleaseView(issue, m) {
   let answered = false;
   const reply = (r) => { answered = true; if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:sent' }, r)); } };
   try {
-    if (!(await flushReleaseDraft(issue))) { reply({ ok: false, message: '書きかけを保存できないので、送りませんでした。少し待ってから、もう一度押してください。' }); return; }
+    // ［続きを送る］は、もう届いている答えで進むので、保存できない言葉があっても止めない
+    if (!(await flushReleaseDraft(issue)) && m.type !== 'autopilot:resume') { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
     await runOp({ op: 'release-check/review', issue, body: m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen },
       ok: () => '#' + issue + ' の答えが AI に届きました', err: () => null,
       onOk: (j) => reply({ ok: true, turn: j.turn }),
@@ -129,13 +142,14 @@ async function openMergePr(issue, btn) {
 const MERGE_RECHECK_MS = 120000;
 async function checkReleaseApprove(issue) {
   clearTimeout(relCheckTimer);
-  if (relViewIssue !== issue) return;
+  if (relViewIssue !== issue || seenOnGithub()) return;
   // 見ていないあいだは、GitHub を読まない
   if (!document.hidden) tellApprove(issue, await askMergeCheck(issue));
   else relCheckTimer = setTimeout(() => checkReleaseApprove(issue), MERGE_RECHECK_MS);
 }
 function tellApprove(issue, r, blocked) {
-  if (relViewIssue !== issue) return;
+  // 先に頼んだ確かめの結果が、あとから届いても、GitHub を読んで分かった番を古い板の番に戻さない
+  if (relViewIssue !== issue || seenOnGithub()) return;
   if (r.turn) relPageTurn = r.turn;
   tellReleaseView({ type: 'autopilot:approve', result: r, blocked: Boolean(blocked) });
   clearTimeout(relCheckTimer);
@@ -143,7 +157,7 @@ function tellApprove(issue, r, blocked) {
 }
 async function sendNotYet(issue, m) {
   const reply = (r) => { if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:notyet-sent' }, r)); } };
-  if (!(await flushReleaseDraft(issue))) { reply({ ok: false, message: '書きかけを保存できないので、送りませんでした。少し待ってから、もう一度押してください。' }); return; }
+  if (!(await flushReleaseDraft(issue))) { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
   let answered = false;
   await runOp({ op: 'release-check/review', issue, body: { issue, round: m.round, notYet: { reason: m.reason, version: m.version } },
     ok: () => '#' + issue + ' の理由が AI に届きました', err: () => null,
@@ -152,6 +166,8 @@ async function sendNotYet(issue, m) {
   if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });
   refresh();
 }
+// 中の画面の番が、GitHub を読んで分かったものか（release-turn.js の githubTurn。板より新しい）
+function seenOnGithub() { return Boolean(relPageTurn && relPageTurn.boardAt != null); }
 function approveSig(d, issue) {
   const it = ((d && d.items) || []).find((x) => x && x.issue === issue) || null;
   const run = ((d && d.running) || []).find((r) => r.issue === issue);
@@ -169,6 +185,8 @@ function reloadForApprove(d, turn) {
   // コンフリクトの様子は develop が進むたびに変わる。作り直すと、打っている理由からフォーカスが外れるので、確かめ直すだけにする
   if (onlyMergeable && turn.key === 'approve') { checkReleaseApprove(relViewIssue); return false; }
   if (['approve', 'thinking', 'waiting', 'done', 'closed'].indexOf(turn.key) < 0) return false;
+  // 板が追いついただけ。もう同じ番を出しているので、断った理由と言葉を消さない
+  if (['waiting', 'done', 'closed'].indexOf(turn.key) >= 0 && relPageTurn.key === turn.key && relPageTurn.note === turn.note) return false;
   const issue = relViewIssue;
   flushReleaseDraft(issue).then((ok) => { if (relViewIssue !== issue) return; if (ok) loadReleaseView(issue); else showReleaseTurn(turn); });
   return true;
@@ -179,6 +197,15 @@ function syncReleaseView(d) {
   const run = (d.running || []).find((r) => r.issue === relViewIssue);
   const turn = answerTurn((d.items || []).find((x) => x && x.issue === relViewIssue) || null, { running: run ? run.phase : null, finished: (d.finished || []).find((f) => f.issue === relViewIssue) || null });
   const reply = replySeen(d, relViewIssue);
+  // GitHub を読んで分かった番は、そのときの板が読み直されるまで、古い板の番で戻さない。新しい板でも人間の番なら、画面を読み直す（その画面も GitHub を読んで番を決める）
+  if (seenOnGithub() && turn.tone === 'human') {
+    if ((d.updatedAt || 0) <= relPageTurn.boardAt) return;
+    relPageTurn = null;
+    relReply = reply;
+    relSig = approveSig(d, relViewIssue);
+    loadReleaseView(relViewIssue);
+    return;
+  }
   if (reloadForApprove(d, turn)) { relReply = reply; return; }
   // 画面のほうが先にマージに気づいていることがある（GitHub を読み直した結果）。板が追いつくまで戻さない
   if (relPageTurn.key === 'waiting' && ['waiting', 'done', 'closed'].indexOf(turn.key) < 0) return;

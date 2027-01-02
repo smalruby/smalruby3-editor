@@ -1058,3 +1058,50 @@ test('マージされたあと: 送っていない書きかけを写せる。答
     const none = await hosted({ decisions: [] }, null, WAIT);
     assert.equal(none.box('release-page-leftover'), null);
 });
+
+// ---- 送れなかったとき（R4・R10） ----
+test('モニターの中: GitHub で閉じていて断られたら、理由と、書いた言葉が画面に残る', async () => {
+    const p = await hosted({}, { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: '鳴らない' } }, decisions: { D1: { choice: 'recommended' } }, comment: '' });
+    p.doc.getElementById('send').click();
+    p.hear({ type: 'autopilot:sent', ok: false, message: '送りませんでした。この Issue は閉じています。', turn: { key: 'closed', label: '終わり', tone: 'idle', note: 'この Issue は閉じています。答えは送れません。', open: false, boardAt: 1 } });
+    assert.ok(p.box('release-page-notice').textContent.includes('送りませんでした'));
+    assert.ok(areas(p.box('release-page-leftover'))[0].value.includes('鳴らない'));
+});
+test('モニターの中: 保存できない知らせは、画面を作り直しても消えず、保存できたら消える（R10）', async () => {
+    const p = await hosted(); const long = 'x'.repeat(20001);
+    p.press(p.card('R2'), '気になる'); p.type('R2', long);
+    p.hear({ type: 'autopilot:saved', ok: false, message: 'R2 の言葉が長すぎて保存できません' });
+    p.press(p.card('R1'), 'よい');
+    assert.ok(p.text().includes('R2 の言葉が長すぎて保存できません'));
+    assert.equal(p.textarea('R2').value, long);
+    p.press(p.doc.body, '👍 推奨でよい');
+    assert.match(p.box('release-page-why-box').textContent, /保存できるまで、送れません/);
+    p.doc.getElementById('send').click();
+    p.hear({ type: 'autopilot:sent', ok: false, message: '送りませんでした。R2 の言葉が長すぎて保存できません' });
+    assert.equal(p.textarea('R2').value, long);
+    p.type('R2', '短く'); p.hear({ type: 'autopilot:saved', ok: true });
+    p.press(p.card('R1'), '気になる');
+    assert.ok(!p.doc.getElementById('status').textContent.includes('長すぎて'));
+});
+test('モニターの中: ［よい］・［推奨でよい］で隠れた長すぎる言葉は、保存も送信も止めない。戻すとまた出る（R10・D15）', async () => {
+    const p = await hosted(); const long = 'x'.repeat(20001);
+    p.press(p.card('R1'), 'よい'); p.press(p.card('R2'), '気になる'); p.type('R2', long); p.press(p.card('R2'), 'よい');
+    p.press(p.doc.body, '👍 推奨でよい');
+    assert.equal(p.of('autopilot:draft').map((m) => m.patch).filter((x) => x.results && x.results.R2).pop().results.R2.note, '');
+    p.doc.getElementById('send').click();
+    assert.equal(p.of('autopilot:send')[0].seen.results.R2.note, '');
+    p.hear({ type: 'autopilot:sent', ok: false, message: 'x' });
+    p.press(p.card('R2'), '気になる');
+    assert.equal(p.textarea('R2').value, long);
+});
+test('認める: 理由を断られたあと、自動の確かめの結果が届いても、断った理由と言葉が消えない（R4）', async () => {
+    const monitor = { ...monitorData().monitor, turn: { key: 'approve', label: '人間の番', tone: 'human', note: '', open: false }, approve: { round: 3, pr: 9, version: 'abcdef1', words: [], asks: [], dropped: false, reason: 'まだ早い' } };
+    const p = await hosted({ monitor }, null, monitor.turn);
+    p.press(p.doc.body, 'AI に伝える');
+    p.hear({ type: 'autopilot:notyet-sent', ok: false, message: '送りませんでした。版が変わりました', version: 'bbbbbbb', turn: monitor.turn });
+    p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'CI がまだ', turn: monitor.turn } });
+    assert.ok(p.text().includes('送りませんでした。版が変わりました'));
+    assert.equal(p.doc.getElementById('notyet').value, 'まだ早い');
+    p.hear({ type: 'autopilot:saved', ok: false, message: '理由が長すぎて保存できません' });
+    assert.ok(p.text().includes('理由が長すぎて保存できません'));
+});

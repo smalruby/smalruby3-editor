@@ -18,9 +18,9 @@ test('書きかけ: 変えた観点だけを重ね、ほかの画面で書いた
     const v = d.visibleAnswers(b, data());
     assert.deepStrictEqual([v.results.R1.verdict, v.results.R2.verdict, v.results.R2.note, v.comment], ['ok', 'ng', '鳴らない', '気づき']);
 });
-test('書きかけ: 形の悪いもの・長すぎるものは受けない', () => {
+test('書きかけ: 形の悪いものは受けない', () => {
     for (const bad of [null, {}, { issue: 7 }, { issue: 7, round: 5, results: { '<b>': { verdict: 'ok' } } }, { issue: 7, round: 5, results: { R1: { verdict: 'x' } } },
-        { issue: 7, round: 5, results: { __proto__x: {} } }, { issue: 7, round: 5, results: [] }, { issue: 7, round: 5, comment: 3 }, { issue: 7, round: 5, comment: 'x'.repeat(d.MAX_DRAFT_TEXT + 1) },
+        { issue: 7, round: 5, results: { __proto__x: {} } }, { issue: 7, round: 5, results: [] }, { issue: 7, round: 5, comment: 3 },
         { issue: 7, round: 5, decisions: { D1: { choice: 'x' } } }, { issue: 7, round: 5, event: 'x' }]) assert.strictEqual(d.cleanPatch(bad, 1).ok, false, JSON.stringify(bad).slice(0, 80));
 });
 test('AI の番に変わったあとに選んだ答えだけを消す。言葉と、前から選んでいた答えは残る（D19）', () => {
@@ -179,4 +179,15 @@ test('観点の文が変わったら未回答に戻し、無くなった観点�
         assert.deepStrictEqual([b.results.R2.verdict, b.results.R1.verdict, b.results.R1.note, Object.keys(b.results).sort()], ['ok', null, '変', ['R1', 'R2']], `round ${round}`);
         assert.match(b.comment, /「c」: 消える\n「d」: 引き継ぐ/);
     }
+});
+
+test('長すぎる言葉だけを外して、ほかは保存できる。どこが何字かが分かる文になる', () => {
+    const long = 'x'.repeat(d.MAX_DRAFT_TEXT + 1);
+    const p = d.cleanPatch({ issue: 7, round: 5, comment: long, notYet: long, results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: long } }, decisions: { D1: { choice: 'comment', note: long } } }, 1);
+    assert.deepStrictEqual([p.ok, p.long.map((x) => x.id)], [true, ['R2', 'D1', 'comment', 'notYet']]);
+    const rest = d.withoutLong(p);
+    assert.deepStrictEqual([Object.keys(rest.results), Object.keys(rest.decisions), rest.comment, rest.notYet], [['R1'], [], null, undefined]);
+    assert.match(d.longText(p.long), /R2・決定待ちの D1・ほかに気づいたこと・［まだ出さない］の理由 .*長すぎて保存できません.*20000 字まで/);
+    const edge = d.cleanPatch({ issue: 7, round: 5, comment: 'x'.repeat(d.MAX_DRAFT_TEXT) }, 1);
+    assert.deepStrictEqual([edge.long, d.longText(edge.long)], [[], '']);
 });
