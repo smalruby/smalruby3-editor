@@ -91,3 +91,13 @@ test('止めた印は、次に起こすときに捨てる。残ると、あと�
     assert.equal(io.takeReturnStop(s.state, 11), false);
     assert.equal(io.takeReturnStop(s.state, 12), true, 'コンフリクトの解消も見分けられる');
 });
+
+test('起動してすぐ、子の親がまだ分からないあいだは、どれも動かさない（止めた EPIC の子を自動マージしない）', () => {
+    const s = setup();
+    const list = [{ issue: 11 }, { issue: 20 }];
+    const ids = (state) => io.activeItems(state, list).map((x) => x.issue);
+    assert.deepEqual(ids({ returns: {} }), [11, 20], '止めた EPIC が無ければ、板を待たない');
+    io.stopEpic(s.ctx, talk, s.state.board.items[0]);
+    assert.deepEqual(ids({ returns: s.state.returns }), []);
+    assert.deepEqual(ids(s.state), [20]);
+});

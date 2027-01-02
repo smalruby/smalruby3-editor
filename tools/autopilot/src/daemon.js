@@ -3473,7 +3473,7 @@ async function tickInScope(cfg, state, log) {
     // モニターで頼まれたこと（#6274）。引き戻した item を、このあとの復帰・着手・自動マージが新しい様子で見る
     // 設計に戻した EPIC とその下は、引き戻し・着手・自動マージのどれからも外す（#6276）
     await applyReturns({ state, cfg, log });
-    const active = (list) => list.filter((it) => !epicReturnIo.isReturned(state, it.issue));
+    const active = (list) => epicReturnIo.activeItems(state, list);
     await talkFixIo.applyTalkFixes(cfg, state, active(openItems), log, {
         syncFaces: (it, intents) => syncFacesAfterIntents(it, intents, cfg, log),
         enroll: (r, parent) => applyFollowUpEnroll(r, { ...parent, answerStore: state.answerStore }, cfg, log),

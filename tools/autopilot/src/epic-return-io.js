@@ -58,6 +58,9 @@ function dropReturn({ state, env }, epic) {
 const isReturned = (state, issue) => Boolean(state.returns && Object.keys(state.returns).length)
     && R.returnedEpic(state.returns, (state.board && state.board.items) || [], issue, (n) => state.parents && state.parents.get(n)) !== null;
 
+/** 巡回で動かしてよいもの。一覧には子の親が載っていないので、起動してすぐ板を読むまでは、止めた EPIC の子かが分からない。そのあいだは何も動かさない */
+const activeItems = (state, list) => (!state.board && Object.keys(state.returns || {}).length ? [] : list.filter((it) => !isReturned(state, it.issue)));
+
 const addTo = (state, key, issue) => { if (!(state[key] instanceof Set)) state[key] = new Set(); state[key].add(issue); };
 
 /** 段階は、板に載せていないので、一覧から取る */
@@ -139,4 +142,4 @@ function settleReagreed(ctx, items, readAt) {
     markReturned(ctx.state);
 }
 
-module.exports = { markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop, forgetReturnStop };
+module.exports = { activeItems, markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop, forgetReturnStop };
