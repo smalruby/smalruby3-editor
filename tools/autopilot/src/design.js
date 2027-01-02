@@ -235,7 +235,8 @@ const STEPS = {
             return { rec: { ...rec, direct: { run: rec.run, at: now.direct }, form: { ...mergeDesignPatch(form, now.patch), run: rec.run, rev: form.rev + 1 } } };
         }
         const was = pageOfRun(rec, ev.run);
-        if (!was || ev.run >= rec.run) return { why: 'このページは、もう使われていません', code: 'moved' };
+        // iPhone（ages がある）は、替わった回の言葉を自分で残して見せる。次のページにも入れると、前の答えを当てたことになる（#6297・#6007 の D20）
+        if (!was || ev.run >= rec.run || ev.ages) return { why: 'このページは、もう使われていません', code: 'moved' };
         const words = mergeDesignPatch(emptyForm(ev.run), ev.patch);
         // いまのページがあれば、そこへ。まだ無ければ、書いたページの形のまま持っておく
         if (rec.turn === 'human' && rec.draft) return { late: true, rec: { ...rec, form: carryForm(words, was, rec.draft, rec.run, rec.form) } };

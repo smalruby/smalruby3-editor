@@ -159,7 +159,8 @@ async function deliverDesign(issue, use) {
             boardOld = true;
             const seen = isDesignSeen(issue);
             const now = keepGet('design', issue);
-            if (now && now.id === k.id) putDesign(issue, { ...now, send: null, patch: null, ask: false, why: '' }); // 前の回の、写していない言葉があれば残る
+            // 送る前に全部写してあるので、いま残っている patch は、送っているあいだに書いたもの。消さずに残し、次に板を読んだときに designOver が見せる
+            if (now && now.id === k.id) putDesign(issue, { ...now, send: null, ask: false, why: '' });
             closeDesign();
             if (seen) drawDone(issue, {});
         } else if (['sent', 'moved'].includes(data.code) || !isSameRun(issue, k.round)) {

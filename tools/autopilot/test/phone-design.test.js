@@ -231,6 +231,36 @@ test('D17: 板が古いうちに、Mac で先に答えられていたら、「�
     assert.match(p.find('言葉を写す').textContent, /写す/);
 });
 
+test('J7: 答えを送っているあいだに書いた言葉は、届いたあとも、このスマホに残る', async (t) => {
+    const { mon, p } = await start(t);
+    await openPage(p);
+    await p.write({ ...Q, free: '言葉' });
+    await p.later();
+    const { send } = mon;
+    mon.send = async (body) => {
+        const out = await send(body);
+        if (body.door === 'POST /design/answer') p.write({ free: '言葉と、書き足し' });
+        return out;
+    };
+    await p.sendIt({ free: '言葉' });
+    assert.deepEqual(mon.answers(), [['story', '言葉']]);
+    assert.match(p.text(), /答えを受け取りました/);
+    await p.press('番の一覧へ');
+    assert.match(p.text(), /ページが新しくなりました[\s\S]*言葉と、書き足し/);
+});
+
+test('D20: 板が古いうちに書いた言葉も、次のページに入れない。このスマホにだけ残す', async (t) => {
+    const { mon, p } = await start(t);
+    await openPage(p);
+    mon.answer({ free: 'Mac の言葉' });
+    mon.page();
+    await p.write({ rows: { T1: { bad: true, words: 'ちがう' } } });
+    await p.later();
+    await p.poll();
+    assert.deepEqual((mon.rec().form || { rows: {} }).rows, {});
+    assert.match(p.text(), /ページが新しくなりました[\s\S]*ちがう/);
+});
+
 test('何も書かずに開いているあいだに回が替わったら、閉じて、そう出す', async (t) => {
     const { mon, p } = await start(t);
     await openPage(p);

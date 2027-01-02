@@ -351,7 +351,7 @@ const MALFORMED = { status: 400, body: { error: '答えの形が正しくない�
 function saveDesignDraft(ctx, body) {
     const patch = isRun(body) ? cleanDesignPatch(body.patch) : null;
     const ages = patch && cleanAges(body.ages);
-    return ages ? humanStep(ctx, body.issue, { type: 'save', run: body.run, patch, ages }) : MALFORMED;
+    return ages ? humanStep(ctx, body.issue, { type: 'save', run: body.run, patch, ...(body.ages === undefined ? {} : { ages }) }) : MALFORMED;
 }
 
 /** `POST /design/answer`: 答えを送る。body は { issue, run, seen: 画面に見えていた答え, hosts: 見えていたホストへの頼みの様子, key: 押した 1 回の印 }。受けたら、すぐ AI を始める（G5） */
