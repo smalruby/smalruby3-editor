@@ -60,6 +60,7 @@ const MONITOR_OPERATIONS = [
     { op: 'talks/mark', label: '公開しない言葉をどうするか決める', background: false },
     { op: 'talks/images', label: '画像を公開するか選ぶ', background: false },
     { op: 'talks/make', label: '話したことを GitHub に作る', background: false },
+    { op: 'talks/add', label: '話したことを EPIC に足す', background: false },
     { op: 'talks/stop', label: '話したことをやめる', background: false },
     { op: 'talks/close', label: '話したことを言い直す', background: false },
     { op: 'talks/remove', label: '話したことを消す', background: false },

@@ -237,9 +237,76 @@ const answers = (list, post) => async (url, init) => {
     return { ok: !body.status, status: body.status || 200, headers: { get: () => null }, json: async () => body, text: async () => '' };
 };
 
+const near = (o = {}) => ({ issue: 5822, talk: null, title: '一覧の EPIC', label: '設計待ち', why: '同じ一覧', can: true, note: '', ...o });
+const posted = (sent, reply) => async (url, init) => { sent.push([String(url), JSON.parse(init.body)]); return res(reply(JSON.parse(init.body))); };
+
+test('D3・I1・D67: 設計待ちの EPIC にだけ「#N に足す」が出る。作っている途中は知らせるだけで、新しく作るボタンは残る', () => {
+    const p = page();
+    const busy = near({ issue: 7, label: '作っている途中', can: false, note: '合意ずみなので、まだ足せません。' });
+    p.set([small({ near: [near(), busy, near({ issue: null, talk: 't-0', label: 'まだ GitHub に出していません', can: false })] })]);
+    p.open(ID);
+    assert.match(p.body(), />#5822 に足す</);
+    assert.ok(!p.body().includes('#7 に足す'));
+    for (const w of ['作っている途中', '合意ずみなので、まだ足せません。', 'まだ GitHub に出していません', '同じ一覧']) assert.ok(p.body().includes(w), w);
+    p.set([small({ near: [busy], seq: 3 })]);
+    p.draw();
+    assert.ok(!p.body().includes('tk-addto'));
+    assert.match(p.body(), /id="tkmake"/);
+    assert.strictEqual(p.el('tkmake').disabled, false);
+});
+
+test('D75・D11: 足す前に出る文の全部が見え、欄が空でも押せて、見えていた文を送る', async () => {
+    const sent = [];
+    const p = page({ fetch: posted(sent, () => ({ ok: true, warn: '確かめてください', talk: talk({ state: 'done', phase: 'done', rev: 3, seq: 3, result: { issue: 5822, kind: 'added' } }) })) });
+    p.set([talk({ near: [near()] })]);
+    p.open(ID);
+    assert.strictEqual(p.el('tkmake').disabled, true, '欄が空なので、新しくは作れない');
+    await p.act('tk-addto', { dataset: { talk: ID, to: '5822' } });
+    assert.deepStrictEqual(sent, [], '見せるだけで、まだ何も書かない');
+    assert.match(p.body(), /#5822<\/a> に足す文（公開されます）/);
+    assert.ok(p.el('tkout').innerHTML.includes('話した言葉') && p.el('tkout').innerHTML.includes('人間があとから話したこと'));
+    assert.ok(!p.body().includes('id="tkmake"'), '押すボタンを 2 つ並べて迷わせない');
+    assert.strictEqual(p.el('tkadd').disabled, false);
+    await p.act('tk-add', { dataset: { talk: ID, to: '5822' } });
+    const [url, body] = sent.at(-1);
+    assert.match(url, /\/talks\/add$/);
+    assert.deepStrictEqual([body.issue, body.rev, body.text], [5822, 2, P.talkAddition(talk()).body]);
+    assert.match(p.body(), /に足しました/);
+    assert.match(p.toasts.join(), /確かめてください/);
+});
+
+test('H3: 印が残っているあいだは足せない。足す所から戻れる。足せなくなったら、ふつうの形に戻る', async () => {
+    const p = page();
+    p.set([small({ near: [near()], marks: [MARK] })]);
+    p.open(ID);
+    await p.act('tk-addto', { dataset: { talk: ID, to: '5822' } });
+    assert.strictEqual(p.el('tkadd').disabled, true);
+    assert.match(p.el('talkready').textContent, /印の付いた言葉/);
+    await p.act('tk-addback', { dataset: { talk: ID } });
+    assert.match(p.body(), /id="tkmake"/);
+    await p.act('tk-addto', { dataset: { talk: ID, to: '5822' } });
+    p.set([small({ near: [near({ can: false, label: '作っている途中' })], seq: 3 })]);
+    p.draw();
+    assert.ok(!p.body().includes('id="tkadd"'));
+    assert.match(p.body(), /id="tkmake"/);
+});
+
+test('D7・D62: 探せなかったこと・まだ探していないことを、隠さずに見せる', () => {
+    const p = page();
+    p.set([small({ searched: false })]);
+    p.open(ID);
+    assert.match(p.body(), /似たものを探せませんでした/);
+    p.set([small({ reply: null, picked: { kind: 'small', form: 'story' }, seq: 3 })]);
+    p.draw();
+    assert.match(p.body(), /作る直前に探します/);
+    p.set([small({ searched: true, seq: 4 })]);
+    p.draw();
+    assert.ok(!p.body().includes('talk-not-searched'));
+});
+
 test('似ているものの id は AI の返事なので、HTML にならない', () => {
     const p = page();
-    p.set([talk({ reply: { kind: 'epic', fields: {}, similar: [{ issue: null, talk: 't-1">' + EVIL, why: 'x' }] } })]);
+    p.set([talk({ near: [near({ issue: null, talk: 't-1">' + EVIL, title: EVIL, label: EVIL, why: EVIL, note: EVIL })] })]);
     p.open(ID);
     assert.match(p.body(), /data-testid="talk-similar"/);
     assert.ok(!p.body().includes('<img src=x'));

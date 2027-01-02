@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createTalkStore } = require('../src/talk-io');
+const { createTalkStore, talkView } = require('../src/talk-io');
 const job = require('../src/talk-sort-job');
 const { stateDir } = require('../src/current-status-job');
 const T = require('../src/talk');
@@ -61,6 +61,8 @@ test('続けて同じ話をしたとき: 前の話を AI が見ていなくて�
     assert.deepEqual(s.runs.map((r) => r.material.before), [[], []]);
     assert.deepEqual(s.store.get(a).reply.similar, []);
     assert.deepEqual(s.store.get(b).reply.similar.map((x) => x.talk), [a]);
+    const t = s.store.get(b);
+    assert.deepEqual(talkView(t, s.cfg, false, s.state).near.map((x) => [x.talk, x.label]), [[a, 'まだ GitHub に出していません']]);
 });
 
 test('GitHub を読めないときは「探せませんでした」と分かる形で渡して、進める（D7）', async () => {
@@ -70,6 +72,14 @@ test('GitHub を読めないときは「探せませんでした」と分かる�
     assert.deepEqual(s.runs[0].material.github, { ok: false, epics: [], small: [] });
     const t = s.store.get(id);
     assert.deepEqual([t.state, t.searched], ['read', false]);
+});
+
+test('似た EPIC の題と開いているかを覚え、板に無くても様子が分かる（D7）', async () => {
+    const closed = JSON.stringify([{ number: 5, title: '前の EPIC', state: 'CLOSED', labels: [{ name: '🧭 tracking' }], author: { login: 'me' } }]);
+    const s = setup({ reply: { ...REPLY, similar: [{ issue: 5, why: '同じ' }] }, deps: { gh: async () => closed } });
+    const id = s.add('一覧を見たい');
+    await Promise.all(s.go());
+    assert.deepEqual(talkView(s.store.get(id), s.cfg, false, s.state).near.map((x) => [x.issue, x.title, x.label, x.can]), [[5, '前の EPIC', '済み', false]]);
 });
 
 test('合わない返事・動かなかった worker は使わず、めやすを待たずに late にする', async () => {

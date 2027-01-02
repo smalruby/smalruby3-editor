@@ -16,6 +16,7 @@ const { buildClaudeCommand } = require('./settings');
 const { TRACKING_LABEL, AUTOPILOT_LABEL, sanitizeForSurface } = require('./phases');
 const { userFromGhJson } = require('./outside-text');
 const T = require('./talk');
+const { seenFacts } = require('./talk-similar');
 
 const TALK_SORT_PHASE = 'talk-sort';
 const WORK_PREFIX = 'autopilot-talk-sort-';
@@ -102,7 +103,8 @@ async function askWorker(cfg, state, t, log, deps) {
         if (!res || !res.ok) throw new Error((res && res.reason) || 'worker が終わりませんでした');
         const r = T.checkReply(JSON.parse(fs.readFileSync(files.reply, 'utf8')));
         if (r.errors.length) throw new Error(`返事の形が合いません（${r.errors.length} か所）`);
-        return { reply: T.addUnshownSimilar(r.reply, t, state.talkStore.list(), before.map((x) => x.id)), searched: github.ok };
+        const reply = T.addUnshownSimilar(r.reply, t, state.talkStore.list(), before.map((x) => x.id));
+        return { reply, searched: github.ok, seen: seenFacts(reply.similar, github) };
     } finally {
         fs.rmSync(work, { recursive: true, force: true });
     }
@@ -125,7 +127,7 @@ async function runOne(cfg, state, t, log, deps) {
         const got = await askWorker(cfg, state, t, log, deps);
         const used = got && apply((cur) => {
             const next = T.takeReply(cur, { no: t.try, reply: got.reply, now: cfg.now() });
-            return next === cur ? cur : { ...next, searched: got.searched };
+            return next === cur ? cur : { ...next, searched: got.searched, seen: got.seen };
         });
         log(`talk ${t.id}: ${used ? `sorted (${got.reply.kind})` : 'reply not used'}`);
     } catch (e) {
@@ -134,6 +136,13 @@ async function runOne(cfg, state, t, log, deps) {
         log(`talk ${t.id}: sort failed: ${error}`);
     }
 }
+
+function readIo() {
+    const project = require('./project');
+    return { gh: project.gh, readToken: project.readToken, hideOutsideTitles: project.hideOutsideTitles };
+}
+/** 作る直前の探しなおし（talk-make.js）でも、同じ材料を読む */
+const readGithub = (cfg, state) => readGithubMaterial(cfg, state, readIo());
 
 /**
  * 待っているものを読み始める（渡されたとき・tick ごと・1 つ終わったとき）。待たずに返す。
@@ -145,8 +154,7 @@ async function runOne(cfg, state, t, log, deps) {
  */
 function startTalkReads(cfg, state, log, deps = {}) {
     if (state.paused || state.booting || !state.talkStore) return [];
-    const project = require('./project');
-    const io = { gh: project.gh, readToken: project.readToken, hideOutsideTitles: project.hideOutsideTitles, ...deps };
+    const io = { ...readIo(), ...deps };
     if (!state.talkRuns) state.talkRuns = new Set();
     return T.nextReads(state.talkStore.list(), state.talkRuns, T.talkLimits(cfg.settings)).map((t) => {
         const key = T.runKey(t);
@@ -159,4 +167,4 @@ function startTalkReads(cfg, state, log, deps = {}) {
     });
 }
 
-module.exports = { TALK_SORT_PHASE, WORK_PREFIX, cleanTalkWork, startTalkReads };
+module.exports = { TALK_SORT_PHASE, WORK_PREFIX, cleanTalkWork, startTalkReads, readGithub };
