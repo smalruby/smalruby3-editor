@@ -130,6 +130,24 @@ test('the third of the second asks how many bicycles can be taken away, not how 
     expect(record.out).toEqual(['余り3台']);
 });
 
+// どれも、別の読み方をすると答えが変わる文だったので、1 通りに読める言い方を保つ
+test.each([
+    // 「あと何人乗れたか・何ページ読めたか」は、次の班・章が入らない回を 0 とも数えられる（第 3 回は 3 が 1 になる）
+    ['full-practice-l1-table', 'キ', '「空き」は、その回で、定員まであと何人分残っているかです。'],
+    ['full-practice-l3-table', 'キ', '「余り」は、その日に、上限まであと何ページ残っているかです。'],
+    // 表で 6 章の欄が空いているので、6 章を数えないとも読める（3 が 10 になる）
+    ['full-practice-l3-table', 'キ', '6 章まで読み終えたとき、3 日分の余りを合わせると、何ページですか。'],
+    // 「足りなくならない」は、1 台は残すとも読める（2 が 3 になる）
+    [
+        'full-practice-l2-extend',
+        'ソ',
+        '借りる人が来たときに、いつも借りられるようにするには、朝に何台あればよいですか',
+    ],
+])('%s %s can be read in only one way: %s', (id, key, words) => {
+    const { text } = findStep(FULL_PRACTICE, id).questions.find((question) => question.key === key);
+    expect(text).toContain(words);
+});
+
 describe('nothing tells the answers before they are written', () => {
     test.each(ROUNDS)('%s: the words of the subject have none of the answers', (_id, table, blank, extend) => {
         expect(table.src.split('\n').every((row) => row.startsWith('# '))).toBe(true);
