@@ -202,7 +202,7 @@ round 1 は主に機能性、round 2 からは前の観点を全部引き継ぎ�
 
 - **口**: モニターの行の ⋯「🔁 AI の回からやり直す」か、`tools/autopilot/bin/release-ai-redo <EPIC>`（動いている daemon の
   `POST /release-check/ai-redo?issue=N` に頼む）。受けるのは、Release Check で 🙋 が付いた人間の回の EPIC だけ
-  （AI の回のあいだ・観点がまだ無い・worker が走っているときは断る）。
+  （AI の回のあいだ・観点がまだ無い・worker が走っているとき・Status が In Progress でないとき（409 `halted`）は断る）。
 - **daemon がすること**: トラッカーに Bot の目印 `<!-- autopilot-release-ai-redo from=N -->`（N = いちばん新しい観点の round + 1）を書き、
   🙋 を外す（書くのも外すのも daemon・単一ライター。同じ N の目印があれば書かない・`planReleaseAiRedo`）。目印は Bot が書いたものだけを読む。
 - **そのあとの流れ**: round N から、上の AI の回をもう一度行う。`aiReleaseStartRound` が N を返し、`aiReleaseEndRound`・

@@ -122,7 +122,7 @@ AI がリリース確認を進めるのは、Status が In Progress の EPIC だ
 | 様子 | だれの番か |
 |---|---|
 | Blocked・そのほかの Status で、AI が先へ進めない | 人間の番 |
-| Backlog・Icebox に置いてある | 止めています（Backlog で 🙋 が付いたまま確認を待っているものは、人間の番） |
+| Backlog・Icebox に置いてある | 止めています（Backlog で 🙋 が付いたまま確認を待っているものは、人間の番）。設計の順番を待つものは、「合意:」の行を書くと始められると出す |
 | ［まだ出さない］の理由を渡した | AI が案を考え中 |
 | 渡した答え・理由が 2 時間（`turnStaleMinutes`）読まれていない・返事が付かない | 人間の番（「止まっているかもしれません」） |
 
@@ -134,7 +134,7 @@ AI がリリース確認を進めるのは、Status が In Progress の EPIC だ
 | AI が確かめ中・直し中 | 409 `ai-turn` | 409 `ai-turn` | 409 `ai-turn` |
 | AI が答えを読んでいる | 409 `ai-turn`・`already-answered` | 同じ | すでに渡している。先に届いた答えを使う |
 | 全部「よい」が届いたあと（マージ待ち） | 409 `already-answered` | 同じ | 同じ round の結果があるので書かない |
-| 止まった・Status が In Progress でない | 409 `halted`（［まだ出さない］・マージの確かめも同じ） | 409 `halted` | 409 `halted` |
+| 止まった・Status が In Progress でない | 409 `halted`（［まだ出さない］・マージの確かめ・「AI の回からやり直す」も同じ） | 409 `halted` | 409 `halted` |
 | 本番に出た・閉じた | 409 `merged` / `closed` | 同じ | 渡せない |
 | GitHub を読めない | 502。何も書かない | 同じ | 502。何も書かない |
 

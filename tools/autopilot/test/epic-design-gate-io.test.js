@@ -85,11 +85,14 @@ test('delegateOnce: 合意ずみで Backlog に置いてある分解済みの EP
 });
 
 test('delegateOnce: 合意ずみで、もう進んでいる EPIC は、何も変えずに 200 で知らせる（D19）', async () => {
-    const it = epic({ status: 'In Progress', aiStatus: 'EPIC Decomposed', labels: ['🧭 tracking'], agreed: true });
+    const it = epic({ status: 'In Progress', aiStatus: 'EPIC Decomposed', labels: ['🧭 tracking'], agreed: true, subIssues: { total: 3, completed: 1 } });
     const { r, calls } = await delegate([it], 9, { 9: AGREED });
     assert.deepStrictEqual([r.status, r.body.ok, r.body.unchanged], [200, true, true]);
     assert.match(r.body.message, /#9/);
     assert.deepStrictEqual(calls, []);
+    // 子が 1 つも無いものは止まっているので、「もう進んでいる」と言わない（#6089）
+    const none = await delegate([{ ...it, subIssues: { total: 0, completed: 0 } }], 9, { 9: AGREED });
+    assert.deepStrictEqual([none.r.status, none.r.body.code, none.calls], [409, 'halted', []]);
 });
 
 test('proceedMonitorAnswer: 設計がまだの EPIC は、答えを書くだけで 🙋 を外さない', async () => {

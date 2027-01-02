@@ -386,6 +386,14 @@ test('releaseAiRedoOnce: 🙋 待ちの Release Check でない・AI の回・�
     const busy = ctxOf(trackerItem());
     busy.state.running = new Map([[10, {}]]);
     assert.equal((await releaseAiRedoOnce(busy, '10', deps([]))).body.code, 'busy');
+    // 止まった EPIC は、🙋 を外しても AI が動かない（#6089）。受けられる会話でも、目印を書かず 🙋 も外さない
+    const human1 = rc.renderReleaseReviewComment({ round: 1, results: [{ id: 'R1', verdict: 'ng' }], comment: '', source: 'page' });
+    const talk = [CHECK, human1, rc.releaseResultMarker(1), rc.releaseCheckMarker(2)].map((body, i) => ({ id: i + 1, body, user: bot }));
+    for (const status of ['Blocked', 'Review', 'Backlog']) {
+        const r = await releaseAiRedoOnce(ctxOf(trackerItem({ status })), '10', deps(talk));
+        assert.deepEqual([r.status, r.body.code, r.body.notNow], [409, 'halted', true], status);
+        assert.match(r.body.message, /作業机の #10 の行から/);
+    }
     assert.equal(posted.length, 0);
     assert.equal(released.length, 0);
 });

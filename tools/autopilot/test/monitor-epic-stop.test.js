@@ -318,6 +318,24 @@ test('Status × AI Status × 🙋 のどれでも、作業机・流れ・表・�
     assert.deepStrictEqual(bad, []);
 });
 
+test('In Progress でない Status で答えを待っているものは、🙋 を残したまま Status だけを戻してもらう（#6089）', () => {
+    // 🙋 まで外すと AI が観点をまとめ直し、「よい」と答え終えた確認もやり直しになる
+    for (const status of ['Backlog', 'Review', 'DoD']) for (const releaseMerge of [null, { pr: 9, round: 1 }]) {
+        const { happens } = show([E(1, { status, releasePageUrl: PAGE, releaseMerge })]).row(1).w;
+        assert.match(happens, /Status を In Progress に戻す。🙋 は外さない/, status);
+        assert.doesNotMatch(happens, /🙋 を外す/, status);
+        assert.ok(['human', 'approve'].includes(answerTurn(E(1, { status: 'In Progress', releaseMerge }), {}).key));
+    }
+});
+
+test('設計の順番を待つ EPIC の確認の画面は、作業机と同じ始め方を出す（#6089）', () => {
+    const m = show([E(1, { status: 'Backlog', agreed: false, releasePageUrl: PAGE })]);
+    const turn = answerTurn(m.board.items[0], {});
+    assert.deepStrictEqual([turn.key, turn.open], ['parked', false]);
+    assert.match(turn.note, /設計の順番.*「合意:」の行/);
+    assert.doesNotMatch(turn.note, /In Progress/);
+});
+
 test('案を考え中・答えを読んでいるの言葉が、流れ・表・確認の画面で同じ（worker が動いてからも・#6089）', () => {
     for (const [h, words] of [[{ at: 1 }, 'AI が答えを読んでいます'], [{ at: 1, plan: true }, 'AI が案を考え中']]) {
         const it = E(1, { ...OFF, status: 'In Progress', releaseHandover: h });

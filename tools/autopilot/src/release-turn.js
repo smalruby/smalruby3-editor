@@ -38,7 +38,9 @@ function answerTurn(item, o) {
     const byRow = '作業机の #' + item.issue + ' の行から進めてください。';
     const s = item.status || 'New Item';
     if (!running && (s === 'Icebox' || (s === 'Backlog' && !(item.hitl && item.aiStatus === 'Release Check' && item.designBlock !== item.issue)))) {
-        return shut('parked', '止めています', 'idle', 'この EPIC は ' + s + ' に置いてあります。続けるときは、GitHub の Project で Status を In Progress に戻してください。', 'halted');
+        // 設計の順番を待つものは、作業机・EPIC の流れと同じ始め方を出す（Status だけを動かして、設計を飛ばさせない）
+        return shut('parked', '止めています', 'idle', 'この EPIC は ' + s + ' に置いてあります。' + (s === 'Backlog' && item.designBlock === item.issue
+            ? '設計の順番を待っています。受け入れ基準を合意して、本文に「合意:」の行を書くと始められます。' : '続けるときは、GitHub の Project で Status を In Progress に戻してください。'), 'halted');
     }
     if (!running && ((item.hitl && s !== 'In Progress') || (!item.hitl && epicHalted(item)))) {
         return shut('halted', '人間の番', 'human', (s === 'Blocked' ? '止まっています。理由は Issue のコメントにあります。'
