@@ -85,8 +85,9 @@ const report = await page.evaluate(async () => {
             check('作る', (await student.createOneTimeGroup(domain)).result === 'connected');
             check('入る', (await phone.joinOneTimeGroup(domain)).result === 'connected');
             check('通信の種類', [student, phone].every((d) => d.meshService.useWebSocket === useWebSocket));
+            // 期限は本番が 35 分、stg は 5 分
             const minutes = (new Date(student.getOneTimeStatus().expiresAt) - Date.now()) / 60000;
-            check('期限は 35 分', minutes > 33 && minutes < 36, minutes);
+            check('期限がある', minutes > 3 && minutes < 36, minutes);
             const prefix = student.meshService.groupName.slice(0, 6);
             const found = await phone.meshService.searchGroupsByNamePrefix(prefix);
             check('名前でさがしても出ない', !found.some((g) => g.domain === domain), found.length);

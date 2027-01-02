@@ -302,6 +302,8 @@ const GroupLifecycleMixin = {
         const isHost = this.isHost;
         const hostId = this.meshId;
         const nodeId = this.meshId;
+        const goodbye = this._goodbyeRequest();
+        if (goodbye) this.costTracking.mutationCount++;
 
         // Count the leave/dissolve mutation before cleanup() outputs the cost summary
         this.costTracking.mutationCount++;
@@ -312,6 +314,11 @@ const GroupLifecycleMixin = {
         if (!this.client) return;
 
         try {
+            if (goodbye) {
+                await this.client.mutate(goodbye).catch((error) => {
+                    log.warn(`Mesh V2: Failed to tell that the host leaves: ${error}`);
+                });
+            }
             if (isHost) {
                 await this.client.mutate({
                     mutation: DISSOLVE_GROUP,

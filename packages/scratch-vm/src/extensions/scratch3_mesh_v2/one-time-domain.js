@@ -1,5 +1,8 @@
 const log = require('../../util/log');
-const { LEAVE_GROUP, DISSOLVE_GROUP } = require('./gql-operations');
+const { LEAVE_GROUP, DISSOLVE_GROUP, RECORD_EVENTS } = require('./gql-operations');
+
+// ポーリングの端末には解散が届かず、次の合図（最長 2 分）まで気づかない。ホストは解散の前に、この名前のイベントを 1 件書く
+const GOODBYE_EVENT_NAME = '__smalruby_mesh_goodbye__';
 
 /**
  * 1 回の接続だけに効くドメイン (#6022)。QR コードで開いた端末とだけつなぐときに使う。
@@ -83,6 +86,38 @@ const OneTimeDomainMixin = {
     },
 
     /**
+     * Make the request that tells the polling devices that the host leaves. Call it before cleanup().
+     * @returns {?object} the mutation, or null when it is not needed.
+     * @private
+     */
+    _goodbyeRequest() {
+        if (!this.isOneTime() || !this.isHost || this.useWebSocket) return null;
+        const firedAt = new Date();
+        const event = {
+            eventName: GOODBYE_EVENT_NAME,
+            payload: '',
+            firedAt: firedAt.toISOString(),
+            orderKey: this._generateOrderKey(firedAt),
+        };
+        const { groupId, domain, meshId } = this;
+        return { mutation: RECORD_EVENTS, variables: { groupId, domain, nodeId: meshId, events: [event] } };
+    },
+
+    /**
+     * @param {Array<object>} events - events read by polling.
+     * @returns {boolean} true when the host told that it leaves.
+     * @private
+     */
+    _hasGoodbye(events) {
+        return (
+            this.isOneTime() &&
+            events.some(
+                ({ name, firedByNodeId }) => name === GOODBYE_EVENT_NAME && firedByNodeId === this.groupHostId,
+            )
+        );
+    },
+
+    /**
      * The server made the group (or the node) after the user had given up: take it back,
      * without touching the current connection.
      * @param {{domain: string, nodeId: string}} oneTime - values of the connection given up.
@@ -104,4 +139,4 @@ const OneTimeDomainMixin = {
     },
 };
 
-module.exports = { OneTimeDomainMixin };
+module.exports = { OneTimeDomainMixin, GOODBYE_EVENT_NAME };

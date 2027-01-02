@@ -269,6 +269,56 @@ test('ホストが解散すると、入った側は「相手がいなくなっ�
     await checkRestored(t, w);
 });
 
+test('ポーリングでは、解散の前に合図を書き、入った側は次の読み取りで切れる', async (t) => {
+    const host = setUp(t, { polling: true });
+    await host.blocks.createOneTimeGroup(ONE_TIME_DOMAIN);
+    const [{ hostId }] = host.of('CreateGroup');
+    host.blocks.disconnect();
+    await tick();
+    t.same(
+        host.sent.map(({ name }) => name).filter((name) => /Record|Dissolve/.test(name)),
+        ['RecordEventsByNode', 'DissolveGroup'],
+    );
+    const [{ events, nodeId, domain }] = host.of('RecordEventsByNode');
+    t.same([nodeId, domain, events.length], [hostId, ONE_TIME_DOMAIN, 1]);
+
+    const poll = async (w, firedByNodeId) => {
+        const event = { name: events[0].eventName, payload: '', firedByNodeId, cursor: `EVENT#${firedByNodeId}` };
+        w.server.answers.PollGroupData = () => ({ pollGroupData: { events: [event], nodeStatuses: [] } });
+        await w.service.pollEvents();
+    };
+    const w = setUp(t, { polling: true });
+    w.blocks.setClassroomSeat(seat7);
+    w.addGroup({ hostId });
+    await w.blocks.joinOneTimeGroup(ONE_TIME_DOMAIN);
+    await poll(w, 'someone');
+    t.equal(w.blocks.getOneTimeStatus().state, 'connected', 'ほかの端末からの合図では切れない');
+    await poll(w, hostId);
+    t.equal(w.blocks.getOneTimeStatus().endReason, 'peerLeft');
+    await checkRestored(t, w);
+});
+
+test('合図を書けなくても、解散する。WebSocket とふつうの接続では合図を書かない', async (t) => {
+    const w = setUp(t, { polling: true });
+    w.server.answers.RecordEventsByNode = () => Promise.reject(new Error('boom'));
+    await w.blocks.createOneTimeGroup(ONE_TIME_DOMAIN);
+    w.blocks.disconnect();
+    await tick();
+    t.equal(w.of('DissolveGroup').length, 1);
+    w.blocks.connect('meshV2_host');
+    await waitForAnswer(w.blocks);
+    w.blocks.disconnect();
+    await tick();
+    t.equal(w.of('DissolveGroup').length, 2);
+    t.equal(w.of('RecordEventsByNode').length, 1);
+
+    const ws = setUp(t);
+    await ws.blocks.createOneTimeGroup(ONE_TIME_DOMAIN);
+    ws.blocks.disconnect();
+    await tick();
+    t.same(ws.of('RecordEventsByNode'), []);
+});
+
 test('期限のころにホストが解散したときは、期限で切れたことにする', async (t) => {
     const w = setUp(t);
     w.addGroup();

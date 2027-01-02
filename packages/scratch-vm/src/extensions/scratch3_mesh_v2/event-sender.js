@@ -5,6 +5,7 @@ const debug = debugLogger(process.env.DEBUG);
 const { FIRE_EVENTS, RECORD_EVENTS } = require('./gql-operations');
 const { toMessageValue } = require('./message-value');
 const { BOOST_SIGNAL_NAME } = require('./boost');
+const { GOODBYE_EVENT_NAME } = require('./one-time-domain');
 
 /**
  * Outgoing event sender. Scratch の broadcast を mesh 経由で他ノードへ送る。
@@ -135,8 +136,8 @@ const EventSenderMixin = {
             return;
         }
 
-        // ブーストの合図 (#5221) に使う名前なので、作品からは送れない。
-        if (eventName === BOOST_SIGNAL_NAME) {
+        // ブーストの合図 (#5221) と、ホストが抜ける合図 (#6022) に使う名前なので、作品からは送れない。
+        if (eventName === BOOST_SIGNAL_NAME || eventName === GOODBYE_EVENT_NAME) {
             log.warn(`Mesh V2: ${eventName} is reserved and is not sent`);
             return;
         }
