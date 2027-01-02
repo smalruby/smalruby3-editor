@@ -125,6 +125,7 @@ const ClassroomTeacherModal = ({
         phase,
         classrooms,
         classroomsLoaded,
+        classroomsListed,
         archivedClassrooms,
         onRestoreClassroom,
         selectedClassroom,
@@ -342,10 +343,13 @@ const ClassroomTeacherModal = ({
         },
         [selectedGroupId],
     );
-    // Leaving the class (the class list clears selectedGroup) forgets the tab.
+    // Leaving the class (the class list clears selectedGroup) forgets the tab, and the assignment chosen on
+    // ［授業］(kept through the other screens of the class, #6002).
     useEffect(() => {
-        if (!selectedGroupId) setBoardTab({ groupId: null, tab: 'stream', openId: null });
-    }, [selectedGroupId]);
+        if (selectedGroupId) return;
+        setBoardTab({ groupId: null, tab: 'stream', openId: null });
+        if (boardRowMemory) boardRowMemory.rows = null;
+    }, [selectedGroupId, boardRowMemory]);
 
     // Opening a class scopes the board to its assignments (GC style).
     const scopedClassrooms = selectedGroup
@@ -399,6 +403,14 @@ const ClassroomTeacherModal = ({
             evaluation.handleShowEvaluation(group);
         },
         [evaluation],
+    );
+    // ［採点］ of the assignment shown on［授業］: its grading, not the gradebook (#6002).
+    const handleShowAssignmentGrading = useCallback(
+        (classroomId) => {
+            setGradingOpenedFrom('class');
+            evaluation.handleShowEvaluation(selectedGroup, classroomId);
+        },
+        [evaluation, selectedGroup],
     );
     const handleShowGradingFromList = useCallback(
         (group) => {
@@ -880,6 +892,7 @@ const ClassroomTeacherModal = ({
                         allGroups={groups || []}
                         archivedClassrooms={scopedArchivedClassrooms}
                         classrooms={scopedClassrooms}
+                        classroomsListed={classroomsListed !== false}
                         classroomsLoaded={classroomsLoaded !== false}
                         classWork={classWork}
                         downloadProgress={downloadProgress}
@@ -900,6 +913,7 @@ const ClassroomTeacherModal = ({
                         onReuseAssignment={onReuseAssignment}
                         onCreateFromStandard={onCreateFromStandard}
                         onSelectClassroom={onSelectClassroom}
+                        onShowAssignmentGrading={evaluation ? handleShowAssignmentGrading : null}
                         onShowClassList={onShowClassList}
                         onShowGrading={evaluation ? handleShowGradingFromClass : null}
                         onInitialOpenUsed={handleBoardOpenRowUsed}

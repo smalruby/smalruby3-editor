@@ -1,8 +1,9 @@
 /**
  * 「標準課題から作成」のサブ画面（#3036・EPIC #2086）。［＋ 作成 ▾］→「📘 標準課題」で開く。
  *
- * 上に「学校の種類」の絞り込み、左に単元と時間の一覧（枠の中だけスクロール・単元ごと・時間ごとのチェック）、
- * 右に選んでいる課題の中身（めあて・時間・レッスン・提出する作品の名前の例・スターター・資料・残す版）。
+ * 見出しの行の右に「学校の種類」の絞り込み。左に単元と時間の一覧（枠の中だけスクロール・単元ごと・時間ごとの
+ * チェック）、右に選んでいる課題の中身（めあて・時間・レッスン・提出する作品の名前の例・スターター・資料・残す版）と、
+ * 画面の説明。左右の枠は、ほかの画面と共通の `.list-detail`（#6000）。
  * 下に［キャンセル］と主ボタン［作成］／［N 件を作成］を 1 つ（R2）。
  * 同意したモックアップ: https://claude.ai/artifact/NUw2ZVRVz7QVQkLowwedRm （版 2）。
  * このクラスで作成済みの時間には「✓ 作成済み」の札を付け、単元の見出しのチェックでは作成済みの時間を外す（#3432）。
@@ -336,6 +337,16 @@ const TeacherStandardAssignments = ({
     // チェックした中に作成済みの時間があるときの確認のダイアログ（#3467）。
     const [confirming, setConfirming] = useState(false);
 
+    // 目録を読めなかったとき、その場で読み直した回数。
+    const [reloads, setReloads] = useState(0);
+    const listRef = useRef(null);
+    const handleReload = useCallback(() => {
+        // 押したボタンは消えるので、フォーカスを、読み直す一覧へ移す（画面の先頭に戻さない）。
+        if (listRef.current) listRef.current.focus();
+        setIndexFailed(false);
+        setReloads((n) => n + 1);
+    }, []);
+
     useEffect(() => {
         let alive = true;
         fetchStandardIndex(base, doFetch)
@@ -350,8 +361,8 @@ const TeacherStandardAssignments = ({
         return () => {
             alive = false;
         };
-        // Once per open.
-    }, [base]);
+        // Once per open, and when the teacher reads it again.
+    }, [base, reloads]);
 
     // 並べ方（年度版・#5550）を変えるのは、一覧に出すこの 2 つだけ。ほかはいつも目録の全部の単元から引く。
     const editions = useStandardEditions(index);
@@ -634,6 +645,33 @@ const TeacherStandardAssignments = ({
     };
 
     const detail = current && details[current.item.id];
+    // 見出しの行の右に置く（一覧の高さを減らさないように・#6000）。
+    const schoolFilter = (
+        <label className={styles.standardFilter} htmlFor="classroom-standard-school">
+            <span className={styles.label}>
+                <FormattedMessage
+                    defaultMessage="School type"
+                    description="Label of the school type filter of the standard assignments"
+                    id="gui.classroom.standard.schoolLabel"
+                />
+            </span>
+            <select
+                className={styles.input}
+                data-testid="classroom-standard-school"
+                disabled={!index}
+                id="classroom-standard-school"
+                value={school}
+                onChange={handleSchoolChange}
+            >
+                <option value="all">{intl.formatMessage(standardMessages.schoolAll)}</option>
+                {Object.entries(SCHOOL_MESSAGES).map(([type, message]) => (
+                    <option key={type} value={type}>
+                        {intl.formatMessage(message)}
+                    </option>
+                ))}
+            </select>
+        </label>
+    );
     return (
         <TeacherSubView
             as="form"
@@ -643,45 +681,23 @@ const TeacherStandardAssignments = ({
             footer={footer}
             testId="classroom-standard-view"
             title={intl.formatMessage(standardMessages.title)}
+            titleEnd={schoolFilter}
             onClose={onCancel}
             onSubmit={handleSubmit}
         >
-            <div className={styles.standardFilters}>
-                <label className={styles.standardFilter} htmlFor="classroom-standard-school">
-                    <span className={styles.label}>
-                        <FormattedMessage
-                            defaultMessage="School type"
-                            description="Label of the school type filter of the standard assignments"
-                            id="gui.classroom.standard.schoolLabel"
-                        />
-                    </span>
-                    <select
-                        className={styles.input}
-                        data-testid="classroom-standard-school"
-                        disabled={!index}
-                        id="classroom-standard-school"
-                        value={school}
-                        onChange={handleSchoolChange}
-                    >
-                        <option value="all">{intl.formatMessage(standardMessages.schoolAll)}</option>
-                        {Object.entries(SCHOOL_MESSAGES).map(([type, message]) => (
-                            <option key={type} value={type}>
-                                {intl.formatMessage(message)}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <span className={styles.standardMuted}>
-                    <FormattedMessage
-                        defaultMessage="Standard assignments are lessons of one class hour each, made by Smalruby. You can change the assignments after creating them."
-                        description="Explanation of the standard assignments on their create screen"
-                        id="gui.classroom.standard.hint"
-                    />
-                </span>
-            </div>
             {indexFailed || prepareFailed ? (
                 <p className={styles.standardError} data-testid="classroom-standard-error" role="alert">
                     <FormattedMessage {...standardMessages.loadFailed} />
+                    {/* 目録は、画面を開き直さずに読み直せる。課題の中身（prepareFailed）は［作成］をもう一度押す。 */}
+                    {indexFailed ? (
+                        <ClassroomButton dataTestId="classroom-standard-reload" onClick={handleReload}>
+                            <FormattedMessage
+                                defaultMessage="Read again"
+                                description="Button that reads the list of the standard assignments again after a failure"
+                                id="gui.classroom.standardAssign.reload"
+                            />
+                        </ClassroomButton>
+                    ) : null}
                 </p>
             ) : null}
             {confirming ? (
@@ -736,63 +752,73 @@ const TeacherStandardAssignments = ({
                     />
                 </ClassroomConfirmDialog>
             ) : null}
-            <div className={styles.standardColumns}>
-                <div className={styles.standardListColumn}>
-                    <span className={styles.label}>
-                        <FormattedMessage
-                            defaultMessage="Units and hours (check to create several)"
-                            description="Label of the list of units and hours of the standard assignments"
-                            id="gui.classroom.standard.listLabel"
-                        />
-                    </span>
-                    {/* R6: 件数で長さが変わる一覧なので、この枠の中だけスクロールする。 */}
-                    <div className={styles.standardList} data-testid="classroom-standard-list">
-                        {!index && !indexFailed ? (
-                            <p className={styles.standardMuted}>
-                                <FormattedMessage
-                                    defaultMessage="Loading…"
-                                    description="Shown while the counts of an opened assignment row load"
-                                    id="gui.classroom.board.rowLoading"
-                                />
-                            </p>
-                        ) : null}
-                        {front.map(renderSeries)}
-                        {previous.length > 0 ? (
-                            <details
-                                className={styles.standardPrevious}
-                                data-testid="classroom-standard-previous"
-                                open={previousOpen}
-                                onToggle={handlePreviousToggle}
+            <div className={styles.listDetail}>
+                {/* R6: 件数で長さが変わる一覧なので、この枠の中だけスクロールする。 */}
+                <div
+                    ref={listRef}
+                    aria-label={intl.formatMessage({
+                        defaultMessage: 'Units and hours (check to create several)',
+                        description: 'Label of the list of units and hours of the standard assignments',
+                        id: 'gui.classroom.standard.listLabel',
+                    })}
+                    className={styles.listDetailList}
+                    data-testid="classroom-standard-list"
+                    role="group"
+                    tabIndex={-1}
+                >
+                    {!index && !indexFailed ? (
+                        <p className={styles.standardMuted}>
+                            <FormattedMessage
+                                defaultMessage="Loading…"
+                                description="Shown while the counts of an opened assignment row load"
+                                id="gui.classroom.board.rowLoading"
+                            />
+                        </p>
+                    ) : null}
+                    {front.map(renderSeries)}
+                    {previous.length > 0 ? (
+                        <details
+                            className={styles.standardPrevious}
+                            data-testid="classroom-standard-previous"
+                            open={previousOpen}
+                            onToggle={handlePreviousToggle}
+                        >
+                            <summary
+                                className={styles.standardPreviousToggle}
+                                data-testid="classroom-standard-previous-toggle"
+                                onClick={handlePreviousClick}
                             >
-                                <summary
-                                    className={styles.standardPreviousToggle}
-                                    data-testid="classroom-standard-previous-toggle"
-                                    onClick={handlePreviousClick}
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Previous editions ({count})"
-                                        description="Heading of the folded standard assignments that a newer school year edition replaced"
-                                        id="gui.classroom.standard.previousCount"
-                                        values={{ count: previous.length }}
-                                    />
-                                </summary>
-                                {previous.map(renderSeries)}
-                            </details>
-                        ) : null}
-                    </div>
+                                <FormattedMessage
+                                    defaultMessage="Previous editions ({count})"
+                                    description="Heading of the folded standard assignments that a newer school year edition replaced"
+                                    id="gui.classroom.standard.previousCount"
+                                    values={{ count: previous.length }}
+                                />
+                            </summary>
+                            {previous.map(renderSeries)}
+                        </details>
+                    ) : null}
                 </div>
-                {current ? (
-                    <StandardDetail
-                        assignment={detail && detail.data ? detail.data : null}
-                        baseUrl={base}
-                        createdCount={currentCreated}
-                        failed={!!(detail && detail.failed)}
-                        item={current.item}
-                        series={current.series}
-                    />
-                ) : (
-                    <span />
-                )}
+                <div className={styles.listDetailBody}>
+                    {current ? (
+                        <StandardDetail
+                            assignment={detail && detail.data ? detail.data : null}
+                            baseUrl={base}
+                            createdCount={currentCreated}
+                            failed={!!(detail && detail.failed)}
+                            item={current.item}
+                            series={current.series}
+                        />
+                    ) : null}
+                    {/* 目録が読めず、右に出す課題が無いときも出す。 */}
+                    <p className={styles.standardHint}>
+                        <FormattedMessage
+                            defaultMessage="Standard assignments are lessons of one class hour each, made by Smalruby. You can change the assignments after creating them."
+                            description="Explanation of the standard assignments on their create screen"
+                            id="gui.classroom.standard.hint"
+                        />
+                    </p>
+                </div>
             </div>
         </TeacherSubView>
     );

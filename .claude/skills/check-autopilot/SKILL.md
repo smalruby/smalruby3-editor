@@ -46,7 +46,7 @@ for (const h of d.history.slice(0,10)) console.log(new Date(h.endedAt).toISOStri
 2. 実行履歴（/board の history）と、あれば worktree
    （`bin/autopilot-worktree path <N>`）の状態（`git -C <path> status` / `tmp/autopilot-result-<N>.json`）を確認。
 3. 原因を特定して要約し、次の選択肢を提示する（勝手に実行しない。ユーザーの指示を待つ）:
-   - 原因を取り除いたうえで `🙋 HITL` ラベルを外す（→ autopilot が再開: PR あり=address-review / 無し=triage）
+   - 原因を取り除いたうえで `🙋 HITL` ラベルを外す（→ autopilot が再開: PR あり=address-review / 無し=triage / 分解の途中の EPIC=decompose）
    - **Status=Blocked のまま resume する場合の注意**: `🙋 HITL` を外しても、daemon の
      face-sync（特に再起動時）が Blocked を人間ゲートとみなして `🙋 HITL` を再付与し得る。
      確実に再開させるには **Status を Blocked → In Progress に戻す**（`gh project item-edit` で

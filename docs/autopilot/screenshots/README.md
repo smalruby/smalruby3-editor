@@ -81,3 +81,22 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-desk-closed.png` | 仕切りを左端まで引いて閉じたところ。机のアイコンと件数の帯（#2681） |
 | `monitor-desk-phone.png` | スマホの幅（390px）。仕切りは出さず、タブは「作業机」「Issues」のアイコンつき（#2681） |
 | `monitor-question-marks-wide.png` / `monitor-question-marks-narrow.png` | 質問の行（幅 1400・800）。選択肢の頭は key ではなく並び順の印（A・B…）。「AI に任せる」は推奨を「Q1: B・Q2: A」で言う（#2808） |
+| `monitor-talk-start-light.png` | 「新しいアイデアを話す」を開いたところ（1470×830） |
+| `monitor-talk-idea-light.png` / `monitor-talk-bug-dark.png` / `monitor-talk-phone.png` | 行き先と欄。EPIC・不具合（ダーク）・スマホの幅 |
+| `monitor-talk-late.png` | めやすを過ぎて［もう一度頼む］が出たところ |
+| `monitor-talk-public-light.png` / `monitor-talk-public-dark.png` / `monitor-talk-public-phone.png` | 公開しないほうがよい言葉・画像の選び・GitHub に出る文（窓の全部・ダーク・スマホの幅） |
+| `monitor-talk-public-refused.png` / `monitor-talk-public-made.png` | 押したときの見直しで言葉が見つかったところ / 途中で止まって［続きをする］が出たところ（1470×830） |
+| `monitor-talk-public-compare.png` | 合意した絵（左）と、公開する文を確かめる所の実装（右） |
+| `monitor-talk-doubt-light.png` | AI が迷った話。種類の並びがはじめから開き、横のボタンは［替えない］ |
+| `monitor-talk-similar-light.png` / `monitor-talk-similar-busy.png` | 似ているものと「#N に足す」/ 作っている途中の EPIC だけのとき（足すボタンが無い） |
+| `monitor-talk-add-light.png` / `monitor-talk-add-dark.png` / `monitor-talk-add-phone.png` | EPIC に足す前に出る文。ライト・ダーク・スマホの幅 |
+| `monitor-talk-add-compare.png` | 合意した絵（左）と、「#N に足す」の実装（右） |
+| `monitor-talk-task-light.png` / `monitor-talk-task-dark.png` / `monitor-talk-task-phone.png` / `monitor-talk-task-opened.png` | 定期タスク。予定とだれがするか（1470×830・ダーク・スマホの幅）/ 作る画面を開いたあと |
+| `monitor-talk-host-light.png` / `monitor-talk-host-dark.png` / `monitor-talk-host-phone.png` | ホストの Claude に貼る文（1470×830・ダーク・スマホの幅） |
+| `monitor-task-last-light.png` / `monitor-task-last-dark.png` / `monitor-task-last-phone.png` | 用意ができたあと、最後に人間・ホストがすることの窓 |
+| `monitor-talk-hand-compare.png` | 合意した絵（左）と、定期タスク・最後が人間のもの・貼る文の実装（右） |
+| `monitor-talk-ask-light.png` | 種類は小さなタスクと分かっていて、「ここ」がどこかを先に聞く所 |
+| `monitor-talk-vague-light.png` / `monitor-talk-which-light.png` / `monitor-talk-split-light.png` / `monitor-talk-split-phone.png` / `monitor-talk-split-one.png` | 案から選ぶ / 何のことかを聞く / 頼みを分ける（スマホの幅も）/ 分けたあとの 1 つめ |
+| `monitor-talk-first-light.png` / `monitor-talk-first-dark.png` / `monitor-talk-first-phone.png` / `monitor-talk-first-wait.png` | 作る前の案。届いたところ（窓の全部・ダーク・スマホの幅）/ 待っているところ |
+| `monitor-talk-first-1470.png` / `monitor-talk-shape-compare.png` / `monitor-talk-shape-compare-phone.png` | 案が届いたところ（1470×830）/ 合意した絵（左）と実装（右） |
+| `monitor-talk-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

@@ -545,6 +545,71 @@ test('#1130 回帰: 未分解 EPIC は 🧭 tracking で締め出されず、HIT
     assert.ok(!healingLabelActions(undecomposed, [AUTOPILOT_LABEL]).add.includes(TRACKING_LABEL));
 });
 
+/** 分解の前の EPIC（🧭 なし）で、子があっても 🧭 を付けない組（#5553・表の #6c） */
+const BEFORE = ['Triaging', 'Understanding', 'Discussing'];
+const MIDWAY = [...BEFORE, 'Decomposing', 'Awaiting Continuation'];
+const UNSPLIT = {
+    'New Item': [null, ...MIDWAY], Backlog: [null, ...MIDWAY], 'Sprint Backlog': [null, ...MIDWAY], Icebox: [null, ...MIDWAY],
+    'In Progress': MIDWAY,
+    // 分解の途中で失敗したものも、🙋 を外すと分解をやり直す（#6308）
+    Blocked: [null, ...MIDWAY],
+};
+
+test('#5553: 子が先に付いた EPIC でも、分解の前なら 🧭 を付けず、分解済みには付ける', () => {
+    const { healingLabelActions, AUTOPILOT_LABEL } = require('../src/phases');
+    for (const status of STATUSES.filter((s) => !TERMINAL_STATUSES.has(s))) {
+        for (const aiStatus of AI_STATUSES) {
+            for (const hitlLabel of [false, true]) {
+                const item = { issue: 1, status, aiStatus, kind: 'EPIC', hitlLabel, labels: [], subIssues: { total: 1, completed: 0 } };
+                const { add, remove } = healingLabelActions(item, [AUTOPILOT_LABEL]);
+                const name = `${status} / ${aiStatus} / 🙋=${hitlLabel}`;
+                assert.equal(add.includes(TRACKING_LABEL), !(UNSPLIT[status] || []).includes(aiStatus), name);
+                // 手で付けた 🧭 はどの状態でも外さない
+                assert.ok(!healingLabelActions(item, [AUTOPILOT_LABEL, TRACKING_LABEL]).remove.includes(TRACKING_LABEL), name);
+                assert.ok(!remove.includes(TRACKING_LABEL), name);
+            }
+        }
+    }
+});
+
+test('#5553: 子が 1 つ付いた EPIC は、着手 → 分解案の承認 → 区切りのどこでも decompose に進み、分解済みになると二度目は始まらない', () => {
+    const { healingLabelActions } = require('../src/phases');
+    // 1 回の見まわり（ラベルの担保 → フェーズの選択）
+    const tick = (o, ctx = {}) => {
+        const item = { issue: 1, kind: 'EPIC', hitlLabel: false, labels: [], subIssues: { total: 1, completed: 1 }, ...o };
+        const labels = [...item.labels, ...healingLabelActions(item, item.labels).add];
+        return { labels, phase: phaseForItem({ ...item, labels }, ctx) };
+    };
+    assert.equal(tick({ status: 'Sprint Backlog', aiStatus: null }).phase, 'decompose');
+    assert.equal(tick({ status: 'In Progress', aiStatus: 'Decomposing' }).phase, 'decompose');
+    assert.equal(tick({ status: 'In Progress', aiStatus: 'Awaiting Continuation' }, { continuation: { phase: 'decompose' } }).phase, 'decompose');
+    // 分解案を見て Backlog・Icebox に戻した EPIC も、Sprint Backlog に動かせば始まる
+    for (const aiStatus of ['Decomposing', 'Awaiting Continuation']) {
+        const shelved = tick({ status: 'Backlog', aiStatus });
+        assert.ok(!shelved.labels.includes(TRACKING_LABEL), aiStatus);
+        assert.equal(tick({ status: 'Sprint Backlog', aiStatus, labels: shelved.labels }).phase, 'decompose', aiStatus);
+    }
+    // 分解を始める前に止まったものは、🙋 を外すと、子の無い EPIC と同じく triage から再開する
+    for (const aiStatus of [null, 'Triaging']) assert.equal(tick({ status: 'Blocked', aiStatus }).phase, 'triage', String(aiStatus));
+    // 分解の途中で止まったものは、子の有無・済み・PR によらず分解をやり直す。分解済みのものは始まらない（#6308）
+    for (const aiStatus of ['Decomposing', 'Awaiting Continuation']) {
+        for (const subIssues of [{ total: 0, completed: 0 }, { total: 3, completed: 1 }, { total: 3, completed: 3 }]) {
+            for (const ctx of [{}, { pr: 9 }, { monitorReleased: true }]) {
+                assert.equal(tick({ status: 'Blocked', aiStatus, subIssues }, ctx).phase, 'decompose', `${aiStatus} ${JSON.stringify([subIssues, ctx])}`);
+            }
+            assert.equal(tick({ status: 'Blocked', aiStatus, subIssues, hitlLabel: true }).phase, null, '🙋 があるあいだは待つ');
+            assert.equal(tick({ status: 'Blocked', aiStatus, subIssues, labels: [TRACKING_LABEL] }).phase, null, '🧭 があれば分解済み');
+        }
+    }
+    assert.equal(phaseForItem({ issue: 1, status: 'Blocked', aiStatus: 'Decomposing', kind: 'Issue', hitlLabel: false, labels: [] }, {}), 'triage');
+    for (const status of ['In Progress', 'Backlog', 'Sprint Backlog']) {
+        const done = tick({ status, aiStatus: 'EPIC Decomposed' });
+        assert.ok(done.labels.includes(TRACKING_LABEL), status);
+        assert.equal(done.phase, null, status);
+    }
+    assert.ok(tick({ status: 'In Progress', aiStatus: 'Release Check' }).labels.includes(TRACKING_LABEL));
+});
+
 test('#1315: 🔬 spike は実装前の相談・質問待ちだけに付き、implement 以降・終端では必ず外れる', () => {
     const { isSpikeItem, labelActions, SPIKE_LABEL } = require('../src/phases');
     // 実装（implement）以降の AI Status。ここに来たら Spike ではない

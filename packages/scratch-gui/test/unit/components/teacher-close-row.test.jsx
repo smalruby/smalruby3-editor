@@ -232,12 +232,12 @@ describe('TeacherAssignmentBoard — ✕ の行 (#2089)', () => {
         Element.prototype.scrollIntoView = jest.fn();
     });
 
-    test('back from the detail: the row of that assignment is open on［授業］', () => {
+    test('back from the detail: the row of that assignment is the one on the right of［授業］', () => {
         const onInitialOpenUsed = jest.fn();
         const onLoadAssignmentSummary = jest.fn(() => Promise.resolve(null));
         renderBoard({ initialOpenId: 'c2', initialTab: 'classwork', onInitialOpenUsed, onLoadAssignmentSummary });
-        expect(byTestId('classroom-board-row-toggle-c2')).toHaveAttribute('aria-expanded', 'true');
-        expect(byTestId('classroom-board-row-toggle-c1')).toHaveAttribute('aria-expanded', 'false');
+        expect(byTestId('classroom-board-row-toggle-c2')).toHaveAttribute('aria-pressed', 'true');
+        expect(byTestId('classroom-board-row-toggle-c1')).toHaveAttribute('aria-pressed', 'false');
         expect(onLoadAssignmentSummary).toHaveBeenCalledWith(classrooms[1]);
         expect(onInitialOpenUsed).toHaveBeenCalledTimes(1);
     });

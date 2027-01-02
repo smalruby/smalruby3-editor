@@ -25,7 +25,8 @@ export const NO_CLASS_WORK = {
  * @returns {object} the work:
  *   `running`: the work of the class shown ('standard' / 'archive'), or null.
  *   `isRunning()`: the same, read at the time of the call.
- *   `runStandard(groupId, job)`: `job` resolves to `{made, found, skipped, busy, failed}`, kept in `lastStandard`.
+ *   `runStandard(groupId, job)`: `job` resolves to `{made, found, firstId, skipped, busy, failed}`, kept in
+ *   `lastStandard`.
  *   `runArchive(groupId, job, onSaved)`: `onSaved` runs only when `job` resolves to true and the teacher is still there.
  *   `lastStandard`: what came of the last `runStandard` of the class shown, until `clearLastStandard()`. `late`: the
  *   login expired in the middle, so the teacher may have moved: tell it, but do not move the screen.

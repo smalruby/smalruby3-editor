@@ -675,6 +675,8 @@ export default {
         'このファイルを\u3000さくひんとして\u3000よみこめませんでした。スモウルビーの\u3000さくひんの\u3000ファイル（.sb3）を\u3000えらんでください。',
     'gui.googleDriveAlerts.saveFailed':
         'Googleドライブに\u3000ほぞんできませんでした。ネットワークを\u3000たしかめて、もういちど\u3000ほぞんしてください。',
+    'gui.googleDriveAlerts.signInExpired':
+        'Googleの\u3000ログインが\u3000きれたため、さくひんを\u3000ほぞんできませんでした。メニューの「ほぞん」を\u3000おして、ログインしなおしてください。',
     'gui.googleDriveAlerts.filenameRequired':
         'ファイルめいが\u3000からなので、ほぞんできません。ファイルめいを\u3000にゅうりょくしてください。',
     'gui.menuBar.cannotSwitchToV1':

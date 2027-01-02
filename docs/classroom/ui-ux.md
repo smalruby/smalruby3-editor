@@ -18,6 +18,7 @@
 | レッスンの課題 | [student-lesson.md](screens/student-lesson.md) |
 | 採点（レッスンの点） | [lesson-scoring.md](screens/lesson-scoring.md) |
 | GA の計測 | [student-analytics.md](screens/student-analytics.md) |
+| 左で選んで右で見る画面（左右の枠） | [common-teacher.md](screens/common-teacher.md) |
 | クラスの色・開け閉めする部品 | [common-teacher.md](screens/common-teacher.md)・[common.md](screens/common.md) |
 | ［いまの様子］のタブ | [teacher-class-now.md](screens/teacher-class-now.md) |
 | 取り込んだあと | [teacher-shared-catalog.md](screens/teacher-shared-catalog.md) |

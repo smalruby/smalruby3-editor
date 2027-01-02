@@ -28,6 +28,28 @@ const MeshOffTag = () => (
     </span>
 );
 
+/**
+ * 席の番号。「出席番号01」と札が 1 行に並ばない幅では、番号だけを見せる（どちらを見せるかは CSS）。
+ * 読み上げは、どの幅でも「出席番号01」。
+ * @param {object} props The props.
+ * @param {string} props.label The seat in words.
+ * @param {number} props.seatNumber The seat number.
+ * @returns {React.ReactElement} The number.
+ */
+const SeatNumber = ({ label, seatNumber }) => (
+    <>
+        <span className={styles.presenceSeatLabel}>{label}</span>
+        <span aria-hidden="true" className={styles.presenceSeatShort}>
+            {seatNumber}
+        </span>
+    </>
+);
+
+SeatNumber.propTypes = {
+    label: PropTypes.string.isRequired,
+    seatNumber: PropTypes.number.isRequired,
+};
+
 const TeacherPresenceTab = ({ classrooms, failed, seats, studentCount, onOpenSeat }) => {
     const intl = useIntl();
     const handleClick = useCallback(
@@ -111,8 +133,11 @@ const TeacherPresenceTab = ({ classrooms, failed, seats, studentCount, onOpenSea
                                         key={seatNumber}
                                         className={styles.presenceSeatEmpty}
                                         data-testid={`classroom-board-now-seat-${seatNumber}`}
+                                        title={seatLabel}
                                     >
-                                        <span className={styles.presenceSeatNumber}>{seatLabel}</span>
+                                        <span className={styles.presenceSeatNumber}>
+                                            <SeatNumber label={seatLabel} seatNumber={seatNumber} />
+                                        </span>
                                         <span className={styles.presenceSeatName}>{'—'}</span>
                                     </li>
                                 );
@@ -132,7 +157,7 @@ const TeacherPresenceTab = ({ classrooms, failed, seats, studentCount, onOpenSea
                                         onClick={handleClick}
                                     >
                                         <span className={styles.presenceSeatNumber}>
-                                            {seatLabel}
+                                            <SeatNumber label={seatLabel} seatNumber={seatNumber} />
                                             {mesh && mesh.missing.has(seatNumber) ? <MeshOffTag /> : null}
                                         </span>
                                         <span className={styles.presenceSeatName}>{name}</span>
