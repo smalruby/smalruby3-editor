@@ -48,6 +48,7 @@ test('確認の画面: 観点ごとに合意した絵といまの画面が入り
     assert.deepStrictEqual(w.calls.sort(), ['body', 'comments', 'pr']);
     const d = dataOf(r.html);
     assert.deepStrictEqual([d.monitor.version, d.monitor.theme, d.monitor.turn.label, d.monitor.pageUrl], ['abcdef1', 'dark', '人間の番', PAGE]);
+    assert.deepStrictEqual(d.monitor.sendMax, { note: 2000, alternative: 500 }, '送れる長さは、送る口の値をそのまま渡す（#6104）');
     const p1 = d.monitor.points.R1;
     assert.match(p1.agreed.shots[0].src, /^\/release-check\/shot\?/);
     assert.deepStrictEqual([p1.now.version, p1.now.shots[0].caption], ['1234567', '出たところ']);

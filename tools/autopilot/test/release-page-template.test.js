@@ -1098,6 +1098,65 @@ test('モニターの中: ［よい］・［推奨でよい］で隠れた長す
     p.press(p.card('R2'), '気になる');
     assert.equal(p.textarea('R2').value, long);
 });
+// ---- 長すぎて送れない欄を、畳んで隠さない（#6104） ----
+const LIMITS = { note: 2000, alternative: 500 };
+const longData = (d1 = {}) => { const d = monitorData(); return { decisions: [{ id: 'D1', tier: 'now', kind: 'diverge', title: '決めて', recommendation: '案 A', ...d1 }, d.decisions[1]], monitor: { ...d.monitor, sendMax: LIMITS, textMax: 20000 } }; };
+const LONG_FIELDS = { 別の案: ['alternative', 'alternative', 500, 'INPUT'], メモ: ['alternative', 'note', 2000, 'TEXTAREA'], コメント: ['comment', 'note', 2000, 'TEXTAREA'] };
+const fieldOf = (p, tag, id = 'D1') => p.find(decisionNode(p, id), (n) => n.tagName === tag);
+const write = (f, v) => { f.value = v; f.oninput(); };
+const opened = (p) => p.buttons(decisionNode(p, 'D1'), '開く').length === 0;
+const REFUSED = { type: 'autopilot:sent', ok: false, message: '言葉が長すぎて送れません' };
+test('モニターの中: 長すぎて断られた決定待ちのカードは畳まない。縮めると 1 回で送れて、次に畳まれる（B12・#6104）', async () => {
+    for (const [name, [choice, , max, tag]] of Object.entries(LONG_FIELDS)) for (const size of [max + 1, 20001]) {
+        const p = await hosted(longData()); const label = `${name} ${size} 字`;
+        p.press(p.card('R1'), 'よい'); p.press(p.card('R2'), 'よい');
+        p.press(decisionNode(p, 'D1'), choice === 'comment' ? '💬 コメント' : '🔀 別の案');
+        write(fieldOf(p, tag), 'x'.repeat(size));
+        p.doc.getElementById('send').click();
+        assert.ok(opened(p), `${label}: 送っているあいだも開いている`);
+        p.hear(REFUSED);
+        assert.equal(fieldOf(p, tag).value.length, size, `${label}: 断られたあとも、直す欄が見える`);
+        write(fieldOf(p, tag), ` ${'x'.repeat(max)} `); // 前後の空白は数えない（送る口と同じ）
+        p.doc.getElementById('send').click();
+        assert.equal(p.of('autopilot:send').length, 2, `${label}: 縮めて 1 回で送れる`);
+        p.hear({ ...REFUSED, message: '別の訳' });
+        assert.ok(!opened(p), `${label}: 送れる長さになったら、いままでどおり畳む`);
+    }
+});
+test('モニターの中: 開き直しても、窓が持つ書きかけが戻っても、長すぎる欄のあるカードは開いている（#6104）', async () => {
+    for (const [name, [choice, key, max, tag]] of Object.entries(LONG_FIELDS)) {
+        const draft = (n) => ({ results: {}, decisions: { D1: { choice, alternative: '', note: '', [key]: 'x'.repeat(n) } }, comment: '' });
+        assert.ok(fieldOf(await hosted(longData(), draft(max + 1)), tag), name);
+        assert.ok(!opened(await hosted(longData(), draft(max))), `${name}: 送れる長さなら畳む`);
+        const p = await hosted(longData());
+        p.hear({ type: 'autopilot:pending', patch: { round: 3, ...draft(20001) } });
+        assert.ok(fieldOf(p, tag), `${name}: 読み直し`);
+    }
+});
+test('モニターの中: 隠れている長すぎる言葉と、答える所の無い番では、いままでどおり畳む（#6104）', async () => {
+    const long = { alternative: 'x'.repeat(501), note: 'x'.repeat(2001) };
+    const at = (choice, turn, o = long) => hosted(longData(), { results: {}, decisions: { D1: { choice, alternative: '', note: '', ...o } }, comment: '' }, turn);
+    assert.ok(!opened(await at('recommended')));
+    assert.ok(!opened(await at('comment', null, { alternative: long.alternative, note: '短い' })), 'コメントでは、別の案の欄は出ない');
+    assert.ok(!opened(await at('alternative', SHUT)), '直す欄が無い');
+});
+test('モニターの中: ［たたむ］は、長すぎるあいだは出さず、縮めると 1 回で畳める。［開く］でまた開く（#6104）', async () => {
+    const p = await hosted(longData(), { results: {}, decisions: { D1: { choice: 'comment', alternative: '', note: 'x'.repeat(2001) } }, comment: '' });
+    const fold = () => p.buttons(decisionNode(p, 'D1'), 'たたむ')[0];
+    assert.equal(fold().hidden, true);
+    write(fieldOf(p, 'TEXTAREA'), '短い');
+    assert.equal(fold().hidden, false, '打っているあいだに出る');
+    fold().click();
+    assert.ok(!opened(p));
+    p.press(decisionNode(p, 'D1'), '開く');
+    assert.equal(fieldOf(p, 'TEXTAREA').value, '短い');
+    fold().click();
+    assert.ok(!opened(p));
+});
+test('モニターの中: おまかせの群は、中に長すぎる欄があれば、開き直しても開いている（#6104）', async () => {
+    const group = async (n) => { const p = await hosted(longData(), { results: {}, decisions: { D2: { choice: 'comment', alternative: '', note: 'x'.repeat(n) } }, comment: '' }); return p.find(p.box('release-page-tier-any'), (x) => x.tagName === 'DETAILS').open; };
+    assert.deepEqual([await group(2001), await group(2000)], [true, false]);
+});
 test('認める: 理由を断られたあと、自動の確かめの結果が届いても、断った理由と言葉が消えない（R4）', async () => {
     const monitor = { ...monitorData().monitor, turn: { key: 'approve', label: '人間の番', tone: 'human', note: '', open: false }, approve: { round: 3, pr: 9, version: 'abcdef1', words: [], asks: [], dropped: false, reason: 'まだ早い' } };
     const p = await hosted({ monitor }, null, monitor.turn);

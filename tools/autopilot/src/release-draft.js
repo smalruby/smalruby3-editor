@@ -21,6 +21,8 @@ const DRAFT_KEEP_DAYS = 30;
 const MAX_NOTE = 2000;
 const MAX_COMMENT = 4000;
 const MAX_ALTERNATIVE = 500;
+/** 画面に渡す、決定待ちの欄ごとの送れる長さ（画面に同じ数字をもう 1 つ書かない） */
+const SEND_MAX = { note: MAX_NOTE, alternative: MAX_ALTERNATIVE };
 const EVENTS_MAX = 300;
 const CHOICES = ['recommended', 'alternative', 'comment'];
 
@@ -333,5 +335,5 @@ function pruneDrafts(drafts, items, now) {
 
 module.exports = {
     withNotYet, leftoverText, withoutLong, longText,
-    MAX_DRAFT_TEXT, cleanPatch, applyPatch, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
+    MAX_DRAFT_TEXT, SEND_MAX, cleanPatch, applyPatch, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
 };
