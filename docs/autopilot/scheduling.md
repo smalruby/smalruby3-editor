@@ -124,6 +124,14 @@ sub-issue に分解済みの親（Kind=EPIC）には daemon が **`🧭 tracking
 フェーズ選択から低コストに除外される（完了は closed-reconcile が拾う）。人間が任意の
 Issue に手動で付けてトラッカー化してもよい（autopilot は外さない。外せば作業 item に戻る）。
 
+**分解済みかは、子の数だけでは決めない**（#5553）。分解の前に作った Issue が先に子に付いていることがあり、そこで付けると分解が始まらなくなる。
+次の EPIC には、子があっても付けない（`human-action.js` の `epicUnsplit`。ラベル・作業机・EPIC の流れが同じ関数を使う）:
+
+- New Item・Backlog・Sprint Backlog・Icebox で、AI Status が空か Discussing
+- In Progress で、AI Status が Triaging・Understanding・Discussing・Decomposing・Awaiting Continuation（分解の途中。`🧭` の付いた EPIC のリリース確認の区切りは別）
+
+止めて Backlog に置いた分解済みの EPIC は、AI Status（EPIC Decomposed など）が残っているので、いままでどおり付く。**AI Status を消すと、分解の前とみなす**。
+
 ### ⏳ waiting ラベル（先行 Issue 待ちの可視化）
 
 `autopilot-after:` の先行 Issue がまだ完了しておらず、ゲートで着手を待たされている leaf には

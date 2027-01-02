@@ -235,6 +235,7 @@ develop 宛ての `🧱 infra` の子は EPIC の流れに入らず、Backlog・
 | 5 | Backlog / —（Discussing 以外） / 任意 | やると決めた（キュー前） | H: Status → Sprint Backlog（Kind=EPIC は、合意の行があればモニターの「分解を始めてもらう」でも。Kind=Issue はモニターの「AI に始めてもらう」でも。どちらも 🙋 の有無は問わないが、🙋 付きの Issue（人間の作業）は人間の確かめ `confirmHumanWork` が要る） | #6/#7 |
 | 6 | Sprint Backlog / — / なし（Kind=EPIC・tracking 無し） | 分解待ち EPIC | **A: decompose** | In Progress + Decomposing + HITL（#6b）/ 分解済みなら In Progress + EPIC Decomposed + 🧭 tracking |
 | 6b | In Progress / **Decomposing** / **あり** | decompose の分解案提示・承認待ち（Status は動かさない） | H: 解除 → **A: decompose 再実行**（分解案コメントの有無で phase A/B を自動判定） | sub-issue 作成 → #16 / #6 |
+| 6c | #1・#3〜#6b・#20 の Icebox と、分解の区切り（In Progress / Awaiting Continuation）のうち、**子が先に付いている** Kind=EPIC（🧭 なし） | 分解の前に作った Issue が、もう子になっている（#5553） | 子の無いときと同じ。daemon は `🧭 tracking` を付けない（`epicUnsplit`。付けると #21 に入り、分解が始まらない） | 子の無いときと同じ。decompose は先にある子を残し、同じ中身の子を作らない |
 | 7 | Sprint Backlog / — / なし（leaf） | 実装キュー | **A: implement**（`autopilot-after:` 未完了依存があれば待ち） | In Progress + Self-Reviewing → #9 |
 | 8 | Sprint Backlog / — / **あり** | 人間が明示的に一時停止 | H: ラベル解除 | #7 |
 | 9 | In Progress / Self-Reviewing / なし | implement 完了直後 | **A: review**（自動） | Review + HITL（#12）/ 画面が変わる小さな PR なら #12a |

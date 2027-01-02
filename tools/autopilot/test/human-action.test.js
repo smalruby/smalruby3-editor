@@ -779,3 +779,18 @@ test('#6215: 「人間が先に見る」PR が画面を見る前に Review で�
     assert.match(a.state, /^AI が途中で止まった。画面の確認はまだ。/);
     for (const o of [{ screenSort: null }, { screenSort: { pr: 9, kind: 'ai' } }, { screenSort: { pr: 8, kind: 'human' } }, { status: 'DoD' }]) assert.ok(!humanAction({ ...it, ...o }, { repoUrl: REPO }).beforeLook, JSON.stringify(o));
 });
+
+test('子が先に付いた、分解の前の EPIC は、分解を始める行になる（#5553）', () => {
+    const it = (o) => ({ issue: 5514, title: 'E', kind: 'EPIC', tracker: true, agreed: true, labels: [], status: 'Backlog', aiStatus: null,
+        hitl: true, subIssues: { total: 1, completed: 1 }, delegate: { ok: true, action: 'decompose', nextPhase: 'decompose' }, ...o });
+    const backlog = humanAction(it(), {});
+    assert.deepStrictEqual([backlog.kind, backlog.button, backlog.act], ['decompose', '分解を始めてもらう', 'delegate']);
+    const go = humanAction(it({ status: 'Sprint Backlog' }), {});
+    assert.deepStrictEqual([go.kind, go.button, go.act], ['go', '分解を始めてもらう', 'delegate']);
+    // 🙋 が無ければ AI の番。済んだ子が 1 件あっても「成果物を確かめる番」にしない
+    assert.strictEqual(humanAction(it({ status: 'Sprint Backlog', hitl: false }), {}).kind, 'idle');
+    // 分解の区切りを、リリース確認の区切りと言わない
+    assert.doesNotMatch(humanAction(it({ status: 'In Progress', aiStatus: 'Awaiting Continuation' }), {}).state, /リリース確認/);
+    // 🧭 が付いていれば、いままでどおり分解済み
+    assert.strictEqual(humanAction(it({ labels: ['🧭 tracking'], hitl: false }), {}).kind, 'idle');
+});
