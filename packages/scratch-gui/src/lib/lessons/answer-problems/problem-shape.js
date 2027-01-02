@@ -2,7 +2,16 @@
 // 問題のデータの形の検査。単体テストで流す。新しい問題を足したときに、画面を開く前にまちがいが分かる。
 import { TAB_NAMES, limitsOf } from './lesson-limits';
 import { PROBLEM_KINDS } from './problem-kinds';
-import { answerQuestions, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
+import {
+    answerQuestions,
+    askedAnswers,
+    fillBlanks,
+    findStep,
+    isOnlyComments,
+    programOf,
+    sourceOf,
+    tableOf,
+} from './problem-program';
 import { runProgram } from './run-program';
 
 export { PROBLEM_KINDS };
@@ -31,8 +40,49 @@ export const saysTable = (step) => {
  */
 const isRunnable = async (course, program) => isText(program) && !(await runProgram(sourceOf(course, program))).error;
 
+// 表や空欄といっしょに出す問い。回数の問題の問いとは、答えの取り方がちがう
+const isAsked = ({ key, text, of, col, answer, options = null, unit }) => {
+    if (!isText(key) || !isText(text)) return false;
+    if (of === 'last') return isText(col) && typeof unit === 'string';
+    if (of !== 'written') return false;
+    if (options) return isTextList(options) && new Set(options).size === options.length && options.includes(answer);
+    return Number.isFinite(answer) && typeof unit === 'string';
+};
+
+// 欄の記号と配点。引き継いだ空欄の点は、もとの問題で数える
+const checkPoints = (step, tell) => {
+    const { blanks = {}, carried = null, labels = [], points = null, questions = [] } = step;
+    const asked = step.kind === PROBLEM_KINDS.COUNT ? [] : questions.map(({ key }) => key);
+    const names = [...labels, ...Object.keys(blanks), ...asked];
+    if (new Set(names).size !== names.length) tell('labels・blanks・questions に、同じ記号が 2 つあります');
+    if (!points) return;
+    const counted = names.filter((name) => !carried || !carried.names.includes(name));
+    const isEach = counted.length === Object.keys(points).length && counted.every((name) => name in points);
+    if (!isEach || !Object.values(points).every((point) => Number.isInteger(point) && point > 0)) {
+        tell('points に、引き継いだ空欄を除く欄の記号ごとに、1 以上の点が要ります');
+    }
+};
+
+const checkAsked = async (course, step, tell) => {
+    if (!step.questions) return;
+    if (!step.questions.every(isAsked)) {
+        tell(
+            'questions に、記号（key）・問いの文（text）と、last・written（of）が要ります。last には col・unit、written には answer と、unit か options も要ります',
+        );
+    } else if (
+        (await askedAnswers(course, step)).some(({ expected }) => expected === null || Array.isArray(expected))
+    ) {
+        tell('questions の col には、配列でない変数の名前を 1 つ書きます');
+    }
+};
+
 const checkTable = async (course, step, tell) => {
-    if (!(await isRunnable(course, step.src))) tell('src が無いか、途中で止まります');
+    if (step.probeOf) {
+        const traced = findStep(course, step.probeOf);
+        if (!traced || traced.kind !== PROBLEM_KINDS.BLANK) tell('probeOf の問題が無いか、空欄の問題ではありません');
+        if (!isText(step.src) || !isOnlyComments(step.src)) tell('src には、題材の文をコメントだけで書きます');
+        if (!traced) return;
+    } else if (!(await isRunnable(course, step.src))) tell('src が無いか、途中で止まります');
     if (!step.probe || !Number.isInteger(step.probe.line) || !isTextList(step.probe.cols)) {
         tell('probe に、行の番号（line）と列の式（cols）が要ります');
         return;
@@ -40,7 +90,7 @@ const checkTable = async (course, step, tell) => {
     if (!isText(step.src)) return;
     if (step.names && step.names.length !== step.probe.cols.length) tell('names の数が、表の列の数とちがいます');
     const { rows, given, record } = await tableOf(course, step);
-    if (record.error) tell('probe の列の式を計算すると、途中で止まります');
+    if (record && record.error) tell('probe の列の式を計算すると、途中で止まります');
     const isSameSize =
         rows.length > 0 &&
         Array.isArray(given) &&
@@ -48,6 +98,10 @@ const checkTable = async (course, step, tell) => {
         given.every((row, i) => row.length === rows[i].length);
     if (!isSameSize) tell(`given の大きさが、表（${rows.length} 行 ${step.probe.cols.length} 列）とちがいます`);
     else if (!given.flat().includes(0)) tell('given に、生徒が書く欄（0）がありません');
+    else if (step.labels && step.labels.length !== given.flat().filter((cell) => cell === 0).length) {
+        tell('labels の数が、生徒が書く欄（given の 0）の数とちがいます');
+    }
+    await checkAsked(course, step, tell);
 };
 
 const isQuestion = ({ text, of, time, col, unit }) => {
@@ -103,6 +157,17 @@ const checkBlank = async (course, step, tell) => {
         Object.keys(reasons).every((option) => (blanks[name] || []).includes(option) && option !== key[name]),
     );
     if (!isWhyOfWrong) tell('why に、まちがいの選択肢でないものがあります');
+    if (step.carried) {
+        const from = findStep(course, step.carried.from);
+        const isSame = (name) =>
+            (from.blanks[name] || []).join('\n') === (blanks[name] || []).join('\n') &&
+            from.key[name] === key[name] &&
+            name in key;
+        if (!from || !from.blanks || !step.carried.names.every(isSame)) {
+            tell('carried の空欄が、もとの問題（from）の選択肢・正解と合いません');
+        }
+    }
+    await checkAsked(course, step, tell);
 };
 
 const checkEdit = async (course, step, tell) => {
@@ -181,6 +246,7 @@ export const validateProblemCourse = async (course) => {
                 tell('showTable がありません。文に「表」があるので、表をいっしょに見せます');
             }
             checkLimits(course, step, tell);
+            checkPoints(step, tell);
             const panels = Array.isArray(step.panels) ? step.panels : [];
             panels
                 .filter(({ kind }) => kind === 'timeBands')

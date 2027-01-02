@@ -2,6 +2,7 @@
 // コース › レッスン › チャレンジのデータ。形の説明は docs/lessons/README.md。
 // 文言は lessons.locale.js（message descriptor の id で引く）。
 import { ARRAY_INDEX } from './answer-problems/array-index';
+import { FULL_PRACTICE } from './answer-problems/full-practice';
 import { NESTED_LOOPS } from './answer-problems/nested-loops';
 import { problemLessons } from './answer-problems/problem-lessons';
 import { TIME_MODEL } from './answer-problems/time-model';
@@ -10656,6 +10657,7 @@ export const COURSES = [
     answerProblemCourse(ARRAY_INDEX),
     answerProblemCourse(NESTED_LOOPS),
     answerProblemCourse(TIME_MODEL),
+    answerProblemCourse(FULL_PRACTICE),
 ];
 
 /**

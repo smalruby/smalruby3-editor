@@ -103,8 +103,11 @@ test.each([
 test('the reason is in the language of the screen also after the choices of the blanks', async () => {
     const step = findStep(ARRAY_INDEX, 'array-index-l1-blank');
     const values = { ア: 'Kion[ichiban]', イ: 'Kion[i]', ウ: 'ichiban' };
+    const model = await blankKind.prepare(ARRAY_INDEX, step);
     const notes = await Promise.all(
-        INTLS.map(async (intl) => (await blankKind.check({ course: ARRAY_INDEX, intl, step, values })).notes[0]),
+        INTLS.map(
+            async (intl) => (await blankKind.check({ course: ARRAY_INDEX, intl, model, step, values })).notes[0],
+        ),
     );
     expect(notes).toEqual([
         expect.stringMatching(

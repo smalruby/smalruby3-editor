@@ -9,7 +9,13 @@ import { useIntl } from 'react-intl';
 import { ANSWER_RESULTS } from '../../lib/lessons/answer-problems/judge-answers';
 import { limitsOf } from '../../lib/lessons/answer-problems/lesson-limits';
 import { publishLessonProgram, runLessonProgram } from '../../lib/lessons/answer-problems/lesson-program';
-import { fillBlanks, programOf, promisesOf, sourceOf } from '../../lib/lessons/answer-problems/problem-program';
+import {
+    fillBlanks,
+    isOnlyComments,
+    programOf,
+    promisesOf,
+    sourceOf,
+} from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
 import KINDS from './answer-kinds.jsx';
@@ -42,6 +48,17 @@ const prepareModel = (kind, course, step) => {
     return models.get(step);
 };
 
+/**
+ * いっしょに見せる表に、生徒が書いた値を入れる。正しい値は残さない。
+ * @param {{given: Array<Array<?number>>, rows: Array<Array>}} table - 表（problem-program.js の tableOf）。
+ * @param {object} values - 欄の key → 書いた文字。
+ * @returns {Array<Array>} 行。書いていない欄は null。
+ */
+const writtenRows = ({ given, rows }, values) =>
+    rows.map((cells, row) =>
+        cells.map((value, col) => (given[row][col] === 0 ? values[`${row}-${col}`] || null : value)),
+    );
+
 const scrollTo = (element) => {
     if (element && element.scrollIntoView) element.scrollIntoView({ block: 'nearest' });
 };
@@ -59,6 +76,7 @@ const LessonAnswer = ({
     onNext,
     onSetAnswers,
     step,
+    tableValues = null,
 }) => {
     const intl = useIntl();
     const t = useCallback((key, params) => intl.formatMessage(answerMessage(key), params), [intl]);
@@ -66,6 +84,8 @@ const LessonAnswer = ({
     const firstProgram = useMemo(() => programOf(course, step), [course, step]);
     const written = kind.isEditable ? answer.values[PROGRAM_KEY] : null;
     const program = typeof written === 'string' ? written : firstProgram;
+    // 手で調べる問題では、題材の文だけを出し、動かすものが無い
+    const hasProgram = useMemo(() => !isOnlyComments(firstProgram), [firstProgram]);
     const promises = useMemo(() => promisesOf(course, step), [course, step]);
 
     const screenRef = useRef(null);
@@ -236,11 +256,16 @@ const LessonAnswer = ({
         setConsoleShown(false);
     }, []);
 
+    // 前の問から引き継いだ空欄は、初めから入っている
+    const ownFields = useMemo(() => {
+        const carried = step.carried ? step.carried.names : [];
+        return model ? model.fields.filter(({ key }) => !carried.includes(key)) : [];
+    }, [model, step]);
     const handleAgain = useCallback(() => {
         onSetAnswers({});
         clearResult();
-        focusField(model.fields[0].key);
-    }, [clearResult, focusField, model, onSetAnswers]);
+        focusField(ownFields[0].key);
+    }, [clearResult, focusField, onSetAnswers, ownFields]);
 
     const handleChange = useCallback(
         (key, value) => {
@@ -279,7 +304,7 @@ const LessonAnswer = ({
         if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229 || e.target.tagName !== 'INPUT')
             return;
         e.preventDefault();
-        const inputs = [...e.currentTarget.querySelectorAll('input')];
+        const inputs = [...e.currentTarget.querySelectorAll('[data-field]')];
         const next = inputs[inputs.indexOf(e.target) + 1] || e.currentTarget.querySelector('[data-check]');
         next.focus();
     }, []);
@@ -288,7 +313,7 @@ const LessonAnswer = ({
 
     // 日本語タブのエディタに見せるもの
     const id = useId();
-    const canRun = Boolean(model && (kind.isEditable || answer.answered || completed));
+    const canRun = Boolean(hasProgram && model && (kind.isEditable || answer.answered || completed));
     const shown = useMemo(() => {
         const picks = Object.fromEntries(Object.entries(answer.values).filter(([, value]) => value));
         const { blanks = null } = step;
@@ -302,18 +327,19 @@ const LessonAnswer = ({
             fillsBlanks: Boolean(blanks) && Object.keys(blanks).some((name) => !picks[name]),
             firstProgram,
             follow,
+            hasProgram,
             id,
             isEditable: Boolean(kind.isEditable),
             // このあいだ使えるタブなど（問題のデータに書く）
             limits: limitsOf(course, step),
-            markedLine: step.probe ? step.probe.line : null,
+            markedLine: step.probe && !step.probeOf ? step.probe.line : null,
             onBlank: handleChange,
             onMove: handleMove,
             onRun: handleRun,
             onWrite: handleWrite,
             program,
             promises,
-            runLocked: kind.runLocked || 'runLocked',
+            runLocked: hasProgram ? kind.runLocked || 'runLocked' : 'nothingToRun',
             values: answer.values,
         };
     }, [
@@ -326,6 +352,7 @@ const LessonAnswer = ({
         handleMove,
         handleRun,
         handleWrite,
+        hasProgram,
         id,
         kind,
         program,
@@ -336,7 +363,8 @@ const LessonAnswer = ({
     useLayoutEffect(() => () => publishLessonProgram(null), []);
 
     const { Fields = null } = kind;
-    const hasValues = Boolean(model) && model.fields.some(({ key }) => answer.values[key]);
+    const hasValues = ownFields.some(({ key }) => answer.values[key]);
+    const tableTitle = step.tableTitle || t('filledTable');
     const compareTable = model && model.goal && (
         <CompareTable goal={model.goal} rows={(result && result.rows) || null} />
     );
@@ -352,6 +380,16 @@ const LessonAnswer = ({
             tabIndex={-1}
             onKeyUp={stopKeyUp}
         >
+            {step.story && (
+                <details className={styles.story} data-testid="lesson-answer-story">
+                    <summary>{t('story')}</summary>
+                    {step.story.map((text, index) => (
+                        <p className={styles.text} key={index}>
+                            {text}
+                        </p>
+                    ))}
+                </details>
+            )}
             {step.text.map((text, index) => (
                 <p className={styles.text} key={index}>
                     {text}
@@ -361,8 +399,13 @@ const LessonAnswer = ({
             {model && <AnswerPanels {...panelProps} place={PANEL_PLACES.TOP} />}
             {model && model.filledTable && (
                 <div className={styles.filledTable}>
-                    <h2 className={styles.heading}>{t('filledTable')}</h2>
-                    <AnswerTable names={model.filledTable.names} rows={model.filledTable.rows} />
+                    <h2 className={styles.heading}>
+                        {tableValues ? t('yourTable', { title: tableTitle }) : tableTitle}
+                    </h2>
+                    <AnswerTable
+                        names={model.filledTable.names}
+                        rows={tableValues ? writtenRows(model.filledTable, tableValues) : model.filledTable.rows}
+                    />
                 </div>
             )}
             {model && (
@@ -472,6 +515,11 @@ LessonAnswer.propTypes = {
     onSetAnswers: PropTypes.func.isRequired,
     step: PropTypes.shape({
         blanks: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.string)),
+        // 前の問と同じ空欄（earlier-answers.js）
+        carried: PropTypes.shape({
+            from: PropTypes.string.isRequired,
+            names: PropTypes.arrayOf(PropTypes.string).isRequired,
+        }),
         // 空欄の正しい答え
         key: PropTypes.objectOf(PropTypes.string),
         kind: PropTypes.string.isRequired,
@@ -479,9 +527,16 @@ LessonAnswer.propTypes = {
         // 右の列に足す図や道具（answer-panels.jsx）
         panels: PropTypes.arrayOf(PropTypes.shape({ kind: PropTypes.string.isRequired })),
         probe: PropTypes.shape({ line: PropTypes.number.isRequired }),
+        probeOf: PropTypes.string,
+        // 題材の文（たたんで出す）
+        story: PropTypes.arrayOf(PropTypes.string),
+        // いっしょに見せる表の見出し。省くと「埋めた表」
+        tableTitle: PropTypes.string,
         task: PropTypes.string.isRequired,
         text: PropTypes.arrayOf(PropTypes.string).isRequired,
     }).isRequired,
+    // いっしょに見せる表に出す、生徒が書いた値（earlier-answers.js）。null なら正しい表を出す
+    tableValues: PropTypes.objectOf(PropTypes.string),
 };
 
 export default LessonAnswer;

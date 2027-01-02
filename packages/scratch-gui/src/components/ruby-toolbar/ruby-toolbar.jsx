@@ -429,7 +429,10 @@ const RubyToolbar = (props) => {
             ref={toolbarRef}
         >
             {/* Run Part */}
-            <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+            <div
+                className={`${styles.toolbarPart} ${styles.modDashedBorder}`}
+                hidden={Boolean(lesson) && !lesson.hasProgram}
+            >
                 <button
                     className={styles.iconButton}
                     data-testid="ruby-toolbar-execute"
@@ -779,6 +782,8 @@ RubyToolbar.propTypes = {
     // 答えを書く問題のあいだの、▶ の動き・押せない理由・使える部品
     lesson: PropTypes.shape({
         canRun: PropTypes.bool.isRequired,
+        // There is a program to run. The button is not shown when the editor has only the text of the problem
+        hasProgram: PropTypes.bool.isRequired,
         isEditable: PropTypes.bool.isRequired,
         note: PropTypes.string.isRequired,
         onReset: PropTypes.func.isRequired,

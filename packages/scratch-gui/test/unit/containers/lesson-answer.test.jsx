@@ -41,7 +41,7 @@ jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { ev
 /** 右の列の欄の部品 */
 const id = (name) => screen.queryByTestId(`lesson-answer-${name}`);
 
-const setup = async (challengeId, options = null, classroom = {}) => {
+const setup = async (challengeId, options = null, classroom = {}, props = {}) => {
     const vm = { runtime: new EventEmitter(), stopAll: jest.fn() };
     const store = createStore(
         combineReducers({
@@ -64,7 +64,7 @@ const setup = async (challengeId, options = null, classroom = {}) => {
     const utils = render(
         <Provider store={store}>
             <IntlProvider locale="ja" messages={ja} onError={() => {}}>
-                <LessonAnswer>
+                <LessonAnswer {...props}>
                     <aside data-testid="column" />
                 </LessonAnswer>
                 <LessonProgramStub />
@@ -398,5 +398,58 @@ describe('the first answer is counted once (first_answer_ok / first_answer_ng)',
         writeAll(RIGHT);
         check();
         expect(sent()).toEqual([]);
+    });
+});
+
+describe('the course which goes on from one problem to the next (通し練習)', () => {
+    const TABLE = 'full-practice-l1-table';
+    const BLANK = 'full-practice-l1-blank';
+    const EXTEND = 'full-practice-l1-extend';
+    const valuesOf = (names) => names.map((name) => id(`blank-${name}`).value);
+    const choose = (name, value) => fireEvent.change(id(`blank-${name}`), { target: { value } });
+    const KEY = findChallenge(EXTEND).challenge.answerProblem.step.key;
+    const CARRIED = ['ク', 'ケ', 'コ'];
+    const WRONG = 'notta > teiin';
+
+    // 問 2 を開いて 1 つ選び、そのまま問 3 へ進む
+    const goOn = async (props) => {
+        const opened = await setup(BLANK, null, {}, props);
+        choose('ク', WRONG);
+        act(() => {
+            opened.store.dispatch(openChallenge(EXTEND));
+        });
+        await waitFor(() => expect(id('blank-サ')).not.toBeNull());
+        return opened;
+    };
+
+    test('the third has the right blanks of the second, and choosing them again leaves the second as it was', async () => {
+        const { state } = await goOn();
+        expect(valuesOf([...CARRIED, 'サ'])).toEqual([...CARRIED.map((name) => KEY[name]), '']);
+        choose('ケ', '');
+        expect(valuesOf(CARRIED)).toEqual([KEY.ク, '', KEY.コ]);
+        expect(state().answerProblem[BLANK].values).toEqual({ ク: WRONG });
+    });
+
+    test('with the own answers, the third has what was chosen, and choosing it again changes the second too', async () => {
+        const { state } = await goOn({ ownAnswers: true });
+        expect(valuesOf(CARRIED)).toEqual([WRONG, '', '']);
+        choose('ケ', KEY.ケ);
+        expect(valuesOf(CARRIED)).toEqual([WRONG, KEY.ケ, '']);
+        expect(state().answerProblem[BLANK].values).toEqual({ ク: WRONG, ケ: KEY.ケ });
+    });
+
+    test('the first answer is not counted', async () => {
+        await setup(TABLE);
+        document
+            .querySelectorAll('[data-testid="lesson-answer-panel"] input[data-field]')
+            .forEach((field) => fireEvent.change(field, { target: { value: '1' } }));
+        document
+            .querySelectorAll('[data-testid="lesson-answer-panel"] select[data-field]')
+            .forEach((field) => fireEvent.change(field, { target: { value: field.options[1].value } }));
+        fireEvent.click(id('check'));
+        // 答え合わせはした（まちがいの欄に印が付く）
+        expect(document.querySelectorAll('[aria-invalid="true"]').length).toBeGreaterThan(0);
+        const actions = analytics.event.mock.calls.map(([event]) => event.action);
+        expect(actions.filter((action) => action.startsWith('first_answer'))).toEqual([]);
     });
 });

@@ -1,6 +1,7 @@
 // 答えを書く問題の文言が、3 つの locale にそろっているか。
 import { en, ja, jaHira } from '../../../../../src/lib/lessons/answer-problems/answer.locale';
 import { ARRAY_INDEX } from '../../../../../src/lib/lessons/answer-problems/array-index';
+import { FULL_PRACTICE } from '../../../../../src/lib/lessons/answer-problems/full-practice';
 import { NESTED_LOOPS } from '../../../../../src/lib/lessons/answer-problems/nested-loops';
 import { TIME_MODEL } from '../../../../../src/lib/lessons/answer-problems/time-model';
 import { TRACE_TABLE } from '../../../../../src/lib/lessons/answer-problems/trace-table';
@@ -46,7 +47,7 @@ test.each([
 });
 
 describe('the names of the challenges', () => {
-    const ids = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL].flatMap((course) =>
+    const ids = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL, FULL_PRACTICE].flatMap((course) =>
         course.lessons.flatMap((lesson) => lesson.steps.map((step) => step.id)),
     );
     const nameOf = (locale, id) => locale[`gui.lessons.challenge.${id}.name`];
@@ -56,7 +57,7 @@ describe('the names of the challenges', () => {
         ['ja-Hira', jaHira],
         ['en', en],
     ])('are the same in %s exactly when they are the same in ja', (_, locale) => {
-        expect(ids).toHaveLength(43);
+        expect(ids).toHaveLength(52);
         ids.forEach((id) => {
             const sameAs = (strings) => ids.filter((other) => nameOf(strings, other) === nameOf(strings, id));
             expect({ id, sameNames: sameAs(locale) }).toEqual({ id, sameNames: sameAs(ja) });

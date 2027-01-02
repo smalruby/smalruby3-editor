@@ -6,6 +6,7 @@ import { useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { answerMessage } from '../components/lesson-answer/answer-messages';
 import LessonAnswerScreen from '../components/lesson-answer/lesson-answer.jsx';
+import { earlierAnswers } from '../lib/lessons/answer-problems/earlier-answers';
 import { isTabAllowed, limitsOf } from '../lib/lessons/answer-problems/lesson-limits';
 import { discardLessonProgram } from '../lib/lessons/answer-problems/lesson-program';
 import { LESSON_TAB_LOCKED_ALERT_ID } from '../lib/lessons/answer-problems/lesson-tab-lock';
@@ -34,13 +35,24 @@ const LessonAnswer = ({
     isStarting = false,
     japaneseUnavailable = false,
     lastAssignmentChallengeId = null,
+    ownAnswers = false,
     progress,
     teacherLoggedIn = false,
     vm = null,
 }) => {
     const intl = useIntl();
     const id = challenge ? challenge.id : null;
-    const handleAnswer = useCallback((key, value) => dispatch(setAnswer(id, key, value)), [dispatch, id]);
+    const step = challenge && challenge.answerProblem ? challenge.answerProblem.step : null;
+    // 前の問から持ってきた値も入れた、この問の答え
+    const { answer, ownerOf, tableValues } = useMemo(() => {
+        if (!step) return { answer: EMPTY_ANSWER };
+        const { values, ...earlier } = earlierAnswers(step, answers, ownAnswers);
+        return { ...earlier, answer: { ...(answers[step.id] || EMPTY_ANSWER), values } };
+    }, [answers, ownAnswers, step]);
+    const handleAnswer = useCallback(
+        (key, value) => dispatch(setAnswer(ownerOf(key), key, value)),
+        [dispatch, ownerOf],
+    );
     const handleAnswered = useCallback(() => dispatch(markAnswered(id)), [dispatch, id]);
     const handleCompleted = useCallback(() => dispatch(markChallengeCompleted(id)), [dispatch, id]);
     // 初めの答えが合ったかを数える（書いた答えは渡さない）
@@ -49,7 +61,17 @@ const LessonAnswer = ({
         (isRight) => sendFirstAnswerEvent(findChallenge(id), isRight, { clearedAt, fromAssignment, teacherLoggedIn }),
         [clearedAt, fromAssignment, id, teacherLoggedIn],
     );
-    const handleSetAnswers = useCallback((values) => dispatch(setAnswers(id, values)), [dispatch, id]);
+    const handleSetAnswers = useCallback(
+        (values) => {
+            const isHere = ([key]) => ownerOf(key) === id;
+            const entries = Object.entries(values);
+            dispatch(setAnswers(id, Object.fromEntries(entries.filter(isHere))));
+            entries
+                .filter((entry) => !isHere(entry))
+                .forEach(([key, value]) => dispatch(setAnswer(ownerOf(key), key, value)));
+        },
+        [dispatch, id, ownerOf],
+    );
     // 課題の「おさらい」からは、続きを始めずに課題だけのレッスン表へもどる（「できた！」の「次のチャレンジ」と同じ）
     const next = useMemo(
         () => (id && !fromReview ? nextAnswerChallenge(id, fromAssignment ? assignmentLesson : null) : null),
@@ -92,9 +114,9 @@ const LessonAnswer = ({
     // Studuino モード（途中でその作品を開いたとき）では、もどさない。ruby-tab.jsx が日本語タブから出すので、取り合いが止まらなくなる
     useEffect(() => {
         if (!isShown || isStarting || japaneseUnavailable) return;
-        const { course, step } = challenge.answerProblem;
-        if (!isTabAllowed(limitsOf(course, step), activeTabIndex)) dispatch(activateTab(JAPANESE_TAB_INDEX));
-    }, [activeTabIndex, challenge, dispatch, isShown, isStarting, japaneseUnavailable]);
+        const limits = limitsOf(challenge.answerProblem.course, step);
+        if (!isTabAllowed(limits, activeTabIndex)) dispatch(activateTab(JAPANESE_TAB_INDEX));
+    }, [activeTabIndex, challenge, dispatch, isShown, isStarting, japaneseUnavailable, step]);
     let nextLabel = 'library';
     if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
     const screen = isShown && (
@@ -102,16 +124,18 @@ const LessonAnswer = ({
             // チャレンジが変わったら、結果と「1 行ずつ見る」をはじめからにする。記録を消したとき（「自分の記録ではない」）も、
             // 前の人の結果を残さず、もう一度「できた」にできるようにする
             key={`${id} ${progress.clearedAt || ''}`}
-            answer={answers[id] || EMPTY_ANSWER}
+            answer={answer}
             completed={isChallengeCompleted(progress, id)}
             course={challenge.answerProblem.course}
             isFirst={challenge.number === 1}
             nextLabel={intl.formatMessage(answerMessage(nextLabel))}
-            step={challenge.answerProblem.step}
+            step={step}
+            tableValues={tableValues}
             onAnswer={handleAnswer}
             onAnswered={handleAnswered}
             onCompleted={handleCompleted}
-            onJudged={handleJudged}
+            // 送らないコースがある（問題のデータに書く）
+            onJudged={challenge.answerProblem.course.sendsFirstAnswer === false ? null : handleJudged}
             onNext={handleNext}
             onSetAnswers={handleSetAnswers}
         />
@@ -147,6 +171,8 @@ LessonAnswer.propTypes = {
     // 日本語タブを使えないか（Studuino モード）
     japaneseUnavailable: PropTypes.bool,
     lastAssignmentChallengeId: PropTypes.string,
+    // 前の問の表と空欄を、正しい値ではなく、生徒が書いた値で出すか（earlier-answers.js）
+    ownAnswers: PropTypes.bool,
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired, clearedAt: PropTypes.string }).isRequired,
     // 先生がクラス管理にログイン中か（そのときは GA に送らない）
     teacherLoggedIn: PropTypes.bool,

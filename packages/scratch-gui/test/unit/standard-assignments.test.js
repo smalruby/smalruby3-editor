@@ -1641,10 +1641,14 @@ print(json.dumps(out))
             expect(ids).toContain(site.entranceLesson);
         });
 
+        // 「通し練習」は、ほかの 4 コースを終えた人のまとめ。時間を計る画面がそろってから紹介する
+        const NOT_SHOWN_YET = ['full-practice'];
+
         test('the catalog has every published course for elementary, junior high and high school', () => {
             const forSchools = COURSES.filter(
                 (c) =>
                     PUBLISHED_LESSON_IDS.courses.includes(c.id) &&
+                    !NOT_SHOWN_YET.includes(c.id) &&
                     c.audience &&
                     SCHOOL_TYPES.some((type) => overlaps(c.audience.grades, SCHOOL_GRADES[type])),
             ).map((c) => c.id);
