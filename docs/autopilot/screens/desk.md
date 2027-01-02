@@ -154,7 +154,7 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
 | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | 返事 | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
 | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
-| 「人間が先に見る」小さな PR が、画面を見る前に Review で止まった（直しきれない指摘・相談） | 確かめる | PR を見る | 一文は「AI が途中で止まった。画面の確認はまだ。PR の指摘か相談に答えて 🙋 を外すと、［画面を見る］へ進む」。「Approve 待ち」とは言わない（[決まり](../small-pr-check.md#人間が先に見る-pr-の進み方)） |
+| 「人間が先に見る」小さな PR が、いまの版の画面を見る前に Review で止まった（直しきれない指摘・相談） | 確かめる | PR を見る | 一文は「AI が途中で止まった。画面の確認はまだ。PR の指摘か相談に答えて 🙋 を外すと、［画面を見る］へ進む」。「Approve 待ち」とは言わない（[決まり](../small-pr-check.md#人間が先に見る-pr-の進み方)） |
 | Blocked（分ける前の EPIC も） | 確かめる | Issue を見る | Issue を開く。直したら 🙋 を外す |
 | 🧭 EPIC が Blocked（Release Check・区切り・子が残っている、のどれでも。**🙋 を外したあとも同じ**） | 確かめる | Issue を見る | Issue を開く。いまの一文は「止まった。理由はコメントにある」。🙋 を外したあとは「止まったまま。🙋 を外すだけでは動かない」。確認ページで答えても先へ進まないので、［確認ページを開く］［答えを AI に渡す］は出さない。🙋 を外すだけでも動かないので、ツールチップに動き出す手順を書く（下の「[止まった EPIC](#止まった-epic)」） |
 | 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く。Release Check のまま In Progress でないものは、Backlog でもここに入る。答えても AI が動かないので［確かめる］は出さず、🙋 を残したまま Status だけを In Progress に戻してもらう）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |

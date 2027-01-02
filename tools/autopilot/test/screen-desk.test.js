@@ -95,3 +95,18 @@ test('#6215: 質問・コンフリクト・答えたあとの行が先。答え�
     assert.deepStrictEqual(next, { intents: SHOOT, hitl: false });
     assert.deepStrictEqual(act({}), ['screen', '画面を見る']);
 });
+
+test('#6215: 答えたあと 🙋 が残った行と、全部［よい］のあとで版が進んだ行も、表で Approve を頼まない', () => {
+    const answered = { screenSort: UNSEEN, hitlAnswered: { kind: 'comment', face: 'pr' } };
+    for (const o of [answered, { ...answered, delegate: { ok: true, nextPhase: 'address-review' } }]) {
+        const { row, turn } = shown(o);
+        assert.match(row.now, /^答えたあと 🙋 が付いたまま/); // 作業机の行は、いままでどおり
+        assert.strictEqual(turn.now, '画面の確認の前で止まっている');
+    }
+    // 見た版より PR が進んでいる（コンフリクトの解消など）。いまの版の画面は、まだ見ていない（D16）
+    const moved = shown({ screenSort: { ...SORT, shot: 'aaaaaaa', check: { state: 'ok' } } });
+    assert.match(moved.row.now, /画面の確認はまだ/);
+    assert.strictEqual(moved.turn.now, '画面の確認の前で止まっている');
+    // 分けの無い PR の、答えたあとの行は変えない
+    assert.strictEqual(shown({ ...answered, screenSort: null }).turn.now, 'Approve 待ち');
+});
