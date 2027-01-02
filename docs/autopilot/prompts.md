@@ -39,6 +39,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `recheck`・`task` | 外のものの確かめ直し・タスクの Issue | — |
 | `learnings`・`learnings-review` | 学びを PR にする・PR の前に見直す | — |
 | `current-status`・`release-answer` | 現在地のページ・確認ページの答えを写す（Issue に属さない job） | — |
+| `human-plan` | 人間の作業の「人間がすること」の案を、渡された材料だけから書く（Issue に属さない job） | — |
 
 | parts | 読むとき |
 |---|---|

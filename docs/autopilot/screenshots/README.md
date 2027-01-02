@@ -54,6 +54,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-host-guide-light.png` / `monitor-host-guide-dark.png` / `monitor-host-guide-phone.png` | ホストですることの手順の案内（1470×830・スマホの幅） |
 | `monitor-host-guide-done.png` | してほしいことを送ったあと。済んだ手順に印が付き、貼る 1 行が押せる |
 | `monitor-host-guide-ask.png` | ホストへの頼みの案内（2 つの手順） |
+| `monitor-human-plan-light.png` / `-dark.png` / `-phone.png` | 人間の作業の行。人間がするもの・ホストがするもの・AI の案・まだ書いていないもの（1470×830・スマホの幅・見本のデータ） |
+| `monitor-human-plan-guide-light.png` / `-dark.png` / `-phone.png` | ホストの作業を 2 件まとめて頼む案内（見本のデータ） |
 | `monitor-host-working.png` | 作業机の「ホストで進めています」 |
 | `monitor-host-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
 | `monitor-desk-split-light.png` | 左「作業机」と右「Issues」の見出し（机・行の並びのアイコン）。Issues が interval の 2 倍より古いときの「HH:MM 時点（古い）」（注意の色）（#2681） |

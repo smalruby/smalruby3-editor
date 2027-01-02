@@ -91,6 +91,8 @@ const DEFAULT_SETTINGS = {
         'current-status': { model: 'opus' },
         // 確認ページの答えをファイルに写すだけの job（#5614。Issue のフェーズではない）
         'release-answer': { model: 'sonnet' },
+        // 人間の作業の「人間がすること」の案を書く job（#6182。Issue のフェーズではない・モニターのボタンからだけ起動）
+        'human-plan': { model: 'sonnet' },
         // 学びを PR にする前の見直し（#4488。Issue のフェーズではない・モニタのボタンからだけ起動）。全体像を読んで考え直すので opus
         'learnings-review': { model: 'opus' },
     },

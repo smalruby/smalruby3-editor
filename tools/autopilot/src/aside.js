@@ -12,6 +12,7 @@
 const { humanAction, epicHalted } = require('./human-action');
 const { hostRowOf } = require('./monitor-host');
 const { wantsHostThread } = require('./host-turn');
+const { planNeed } = require('./human-plan');
 
 /** 学びの行の鍵（Issue が無い）。ほかの行の鍵は Issue の番号 */
 const LEARN_KEY = 'learn';
@@ -63,6 +64,8 @@ function hitlNeeds(it, ctx) {
     // 「AI が確かめる」PR は、撮る前も撮ったあとも同じ「PR を見る」（#6121）
     if (it.status === 'DoD' && it.screenSort && it.screenSort.kind === 'ai') return [`review#${pr}`];
     if (it.status === 'DoD') return [`dod#${pr}`];
+    // 人間の作業は、予定ごとに別の用（#6182）
+    if (a.kind === 'hand') return [planNeed(it.humanPlan)];
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }
 

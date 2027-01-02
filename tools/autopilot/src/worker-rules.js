@@ -17,7 +17,7 @@ const { MEMORY_RULE } = require('./worker-memory');
 /** 手順書（`prompts/autopilot-<名前>.md`）のあるフェーズと job */
 const WORKER_PHASES = Object.freeze([
     'triage', 'understand', 'discuss', 'decompose', 'implement', 'review', 'address-review', 'verify',
-    'resolve-conflict', 'release-check', 'recheck', 'task', 'learnings', 'learnings-review', 'current-status', 'release-answer',
+    'resolve-conflict', 'release-check', 'recheck', 'task', 'learnings', 'learnings-review', 'current-status', 'release-answer', 'human-plan',
 ]);
 
 /** 案を作るフェーズ */

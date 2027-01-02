@@ -60,7 +60,14 @@ function hostSave(issue, h, patch) {
   try { localStorage.setItem(HOST_GUIDE_KEY, JSON.stringify(Object.fromEntries(keep.map((k) => [k, all[k]])))); } catch (e) { /* storage 不可でも動く */ }
 }
 const hostEntry = (issue) => { const q = assistEntry(issue); return q && q.assist && q.assist.kind === 'host' ? q : null; };
-const hostOf = (issue) => { const it = findItem(issue); return it ? hostRowOf(it, hostEntry(issue)) : null; };
+const hostOf = (issue) => { const it = findItem(issue); return it ? hostRowOf(it, hostEntry(issue)) || planHost(it) : null; };
+// 人間の作業のうち、ホストの Claude がするもの（#6182）。きょうまでに来ている分を、1 回でまとめて頼む
+function planHost(it) {
+  const h = planHostOf(it, deskToday());
+  if (!h) return null;
+  const all = planBatch([lastDeskAll.next].concat(lastDeskAll.after).filter(Boolean), it.issue);
+  return Object.assign(h, { batch: h.batch.concat(all.filter((b) => b.issue !== it.issue)) });
+}
 const hostIssueUrl = (issue) => { const it = findItem(issue); const u = it && it.url ? safeHref(it.url) : '#'; return u === '#' ? repoUrl + '/issues/' + issue : u; };
 // 原文のある所（番号と URL）。番号が無いものは、その Issue
 function hostPlaces(issue, h) {
@@ -81,6 +88,10 @@ function hostReadHtml(issue, h, entry) {
     const who = (h.findings || []).map((f) => '<li>書いたのは <code>' + esc(f.login || '（分からない人）') + '</code>。' + lr((f.pr ? 'PR #' : '#') + (f.number || issue)) + ' の' + esc(f.what) + '</li>');
     return (who.length ? '<ul style="margin:0;padding-left:1.2em">' + who.join('') + '</ul>' : '<p>だれが・どこに書いたかは、' + lr('#' + issue) + ' の Bot のコメントにあります。</p>')
       + '<div class="hg-acts">' + hostPlaces(issue, h).map((p, i) => '<button type="button" class="vbtn a-hand" data-act="hg-read" data-i="' + i + '" data-issue="' + issue + '">' + esc(p.label) + ' を GitHub で開く</button>').join('') + '</div>';
+  }
+  if (h.kind === 'plan') {
+    return '<ul style="margin:0;padding-left:1.2em" data-testid="host-plan-list">' + h.batch.map((b) => '<li>' + ilink(b.issue, hostIssueUrl(b.issue)) + ' ' + esc(planDateWords(b.at, deskToday())) + 'の分: ' + lr(b.what) + '</li>').join('') + '</ul>'
+      + '<div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-read" data-issue="' + issue + '">#' + issue + ' を GitHub で開く</button></div>';
   }
   const open = '<div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-read" data-issue="' + issue + '">'
     + (h.kind === 'push' ? '差分を GitHub で見る' : '頼みのコメントを GitHub で開く') + '</button></div>';
@@ -123,7 +134,7 @@ function hostGuideHtml(issue) {
     read: () => hostReadHtml(issue, h, entry),
     decide: () => '<p>あやしい・要らないと思ったら、ここで終わりです。</p><div class="hg-acts"><button type="button" class="ibtn" data-act="hg-stop" data-issue="' + issue + '">続けない（Issue を閉じに行く）</button></div>',
     write: () => hostWriteHtml(issue, h, local),
-    paste: () => '<p>頼む中身はもう Issue にあるので、この 1 行だけです。</p><div class="hg-line">' + esc(g.paste) + '</div><div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-paste" data-issue="' + issue + '"'
+    paste: () => '<p>' + (h.kind === 'plan' ? (h.batch.length > 1 ? 'きょうまでに来ているホストの作業 ' + h.batch.length + ' 件を、1 回で頼めます。' : 'この 1 行だけです。') : '頼む中身はもう Issue にあるので、この 1 行だけです。') + '</p><div class="hg-line">' + esc(g.paste) + '</div><div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-paste" data-issue="' + issue + '"'
       + (g.canPaste ? '' : ' disabled title="先に、してほしいことをコメントで送ってください"') + '>' + (g.steps[g.steps.length - 1].done ? 'もう一度コピーする' : 'コピーする') + '</button></div>',
   };
   const steps = g.steps.map((s, i) => '<div class="hg-step" data-step="' + s.key + '" data-done="' + (s.done ? 1 : 0) + '"><span class="hg-n" aria-hidden="true">' + (s.done ? '✓' : i + 1) + '</span><div><h4'
@@ -161,6 +172,8 @@ function closeHostGuide() {
 }
 // その 1 件だけ GitHub を見直す（D1）。say は、人間が「送ったか確かめる」を押したとき
 async function checkHost(issue, btn, say) {
+  // 予定の案内（#6182）には、コメントを探す手順が無い。GitHub を読まない
+  if ((hostOf(issue) || {}).kind === 'plan') return;
   hgCheckedAt = Date.now();
   await runOp({ op: 'host-turn/check', issue, btn, key: opKey('host-turn/check', issue), query: { issue }, body: {},
     ok: (j) => (!say ? '' : j.host && j.host.comment ? 'コメントを見つけました' : 'まだ、コメントは見つかりません'),

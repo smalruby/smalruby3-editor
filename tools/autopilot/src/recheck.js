@@ -384,7 +384,7 @@ module.exports = {
     parseRecheckMarker,
     latestRecheckRecord,
     recheckSchedule,
-    jstDateKey,
+    isValidDateKey, jstDateKey,
     isRecheckDue,
     addDays,
     recheckIntervalDays,

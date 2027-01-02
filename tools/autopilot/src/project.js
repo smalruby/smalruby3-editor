@@ -20,7 +20,7 @@ const {
     autopilotHeadBranch, normalizeBoardEnrichment, normalizeBoardPr, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
-    isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
+    isAutopilotBot, isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
     normalizeIssueAuthorship, parseBotEmailOutput,
 } = require('./phases');
 const { userFromGhJson } = require('./outside-text');
@@ -602,6 +602,17 @@ async function setField(ctx, itemId, fieldName, value, token) {
         } else {
             await gh([...base, '--text', String(value)], { token, caller: 'setField' });
         }
+    } finally {
+        invalidateItemsMemo();
+    }
+}
+
+/** 日付の欄を書く（YYYY-MM-DD）。field-list の型では文字の欄と見分けられないので、{@link setField} と分ける */
+async function setDateField(ctx, itemId, fieldName, date, token) {
+    const f = ctx.fields[fieldName];
+    if (!f) throw new Error(`unknown field: ${fieldName}`);
+    try {
+        await gh(['project', 'item-edit', '--id', itemId, '--project-id', ctx.projectId, '--field-id', f.id, '--date', date], { token, caller: 'setDateField' });
     } finally {
         invalidateItemsMemo();
     }
@@ -1321,6 +1332,20 @@ async function closeIssue(repo, issueNumber, token, deps = {}) {
     await ghFn(['issue', 'close', String(issueNumber), '--repo', repo], { token, caller: 'closeIssue' });
 }
 
+const PLAN_ACTOR = '__typename login ... on User{databaseId} ... on Bot{databaseId}';
+const PLAN_FIELDS = `body author{${PLAN_ACTOR}} userContentEdits(first:100){totalCount nodes{editor{${PLAN_ACTOR}}}} `
+    + `comments(first:100,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body author{${PLAN_ACTOR}}}} `;
+
+/** 人間の作業の予定の材料（human-plan.js の buildPlan に渡す形）。Bot のもの以外のコメントは、ここで捨てる */
+function normalizePlanSource(node) {
+    const edits = node.userContentEdits || {};
+    const nodes = (edits.nodes || []).filter(Boolean);
+    return {
+        body: node.body || '', author: node.author || null, editors: nodes.map((e) => e.editor || null), editCount: edits.totalCount || 0,
+        comments: ((node.comments && node.comments.nodes) || []).filter((c) => c && isAutopilotBot(c.author)).map((c) => ({ body: c.body, author: c.author })),
+    };
+}
+
 /**
  * 俯瞰ボード用の enrichment（sub-issue 進捗 + 連携 PR 群）を **1〜数回の GraphQL** で
  * まとめて取得する（#Web モニタ）。issue ごとに個別クエリを撃つと item 数に比例して
@@ -1338,13 +1363,16 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const out = {};
     const nums = [...new Set(issueNumbers)].filter((n) => Number.isInteger(n));
     const bodyOf = new Set(deps.bodyOf || []);
+    // 人間の作業の予定（#6182）。本文・書いた人・書きかえた人の全部と、控えのコメントを読む
+    const planOf = new Set(deps.planOf || []);
     const topicPrs = deps.topicPrs || {};
     const prFields = 'number state isDraft mergeable headRefName headRefOid baseRefName';
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
-                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
+                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} '
+                : planOf.has(n) ? PLAN_FIELDS : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{' + prFields + '}} }' +
             (Number.isInteger(topicPrs[n]) ? ` t${n}: pullRequest(number:${topicPrs[n]}){ ${prFields} }` : ''),
@@ -1358,7 +1386,10 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         for (const n of chunk) {
             const node = repoData[`i${n}`];
             const topicPr = repoData[`t${n}`];
-            if (node) out[n] = { ...normalizeBoardEnrichment(node), ...(topicPr ? { topicPr: normalizeBoardPr(topicPr) } : {}) };
+            if (node && planOf.has(n)) {
+                // 合意の行・印は EPIC だけのものなので、本文とコメントを渡さない
+                out[n] = { ...normalizeBoardEnrichment({ ...node, body: undefined, comments: undefined }), plan: normalizePlanSource(node) };
+            } else if (node) out[n] = { ...normalizeBoardEnrichment(node), ...(topicPr ? { topicPr: normalizeBoardPr(topicPr) } : {}) };
         }
     }
     return out;
@@ -1905,7 +1936,7 @@ module.exports = {
     resolvePermissions,
     setTrustLog,
     postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
-    getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
+    setDateField, getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

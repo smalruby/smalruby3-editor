@@ -33,6 +33,9 @@ const DESK_CSS = `
   .dk-meta > .ilink, .dk-now .ilink, .dk-sub .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .dk-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .dk-sort > span:first-child { min-width: 0; }
+  .dk-plan { min-width: 0; }
+  .dk-row .dk-plan { flex: 1 1 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dk-draft { margin: 0; padding-left: 1.2em; font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
   .dk-aside { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 4px; }
   .dk-empty { padding: 48px 16px; text-align: center; }
   .dk-empty b { display: block; font-size: var(--ap-font-lg); }
@@ -40,6 +43,7 @@ const DESK_CSS = `
   .dk-hint { padding: 0 16px 8px; font-size: var(--ap-font-xs); color: var(--ap-muted); }
   @media (max-width: 899px) {
     .dk-row .dk-title .tt { white-space: normal; overflow-wrap: anywhere; }
+    .dk-row .dk-plan { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
     .dk-next .dk-title .tt { -webkit-line-clamp: 6; }
     .dk-row .vbtn, .dk-row .ibtn, .dk-sort .ibtn, .dk-sort + .fy-confirm button { min-height: 36px; }
   }
@@ -111,6 +115,48 @@ function asideBtn(r, where) {
   return where === 'next' ? head + ' title="作業机から外す。優先度は変わらない">いまはやらない</button>'
     : head + ' aria-label="いまはやらない" title="いまはやらない">' + ICON_ASIDE + '</button>';
 }
+// 人間の作業（🙋 付きの Backlog）を AI に渡す確かめ（#3167）。「AI に渡す」で初めて送る
+const handOverHtml = (w) => fyHandOver === w.issue
+    ? '<div class="fy-confirm" role="status" data-testid="inbox-handover-confirm"><span>これを行います: 人間が行う作業 ' + lr('#' + w.issue)
+      + ' を AI に渡す。Status を Sprint Backlog へ動かして 🙋 を外し、AI が実装を始めます</span><span class="cbtns">'
+      + '<button type="button" class="vbtn a-start" data-act="fy-handover" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-handover-do">AI に渡す</button>'
+      + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
+// 人間の作業の予定のボタン（#6182）。済みと案は、その行に出ている予定の印を送る（前の行から押したものを受けないため）
+function planBtn(act, label, r, id, main) {
+  const key = opKey('human-plan/' + act, r.issue);
+  return '<button type="button" class="' + (main ? 'vbtn a-hand' : 'ibtn') + '" data-act="hp-' + act + '" data-issue="' + r.issue + '"' + (id ? ' data-id="' + esc(id) + '"' : '')
+    + ' data-op-key="' + key + '" data-testid="desk-plan-' + act + '"' + (busyOps.has(key) ? ' disabled' : '') + '>' + label + '</button>';
+}
+function planParts(r) {
+  const p = r.plan;
+  const w = r.w;
+  const open = (main) => '<button type="button" class="' + (main ? 'vbtn a-hand' : 'ibtn') + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-action" title="Issue を GitHub で開く">Issue を開く</button>';
+  const done = p.state === 'due' && p.show ? planBtn('done', '今回の分は済んだ', r, p.entry.id) : '';
+  const hp = (findItem(r.issue) || {}).humanPlan || {};
+  if (p.state === 'due' && p.host && p.show) {
+    return { btn: '<button type="button" class="vbtn a-hand" data-act="hg-open" data-issue="' + r.issue + '" data-testid="host-open">手順を見て進める</button>' + done, below: '' };
+  }
+  if (p.state === 'empty') {
+    return { btn: planBtn('draft', 'AI に書いてもらう', r, null, true) + open(), below: hp.draftFailed ? '<div class="fy-state">AI は案を書けませんでした。もう一度頼むか、Issue の本文に自分で書いてください</div>' : '' };
+  }
+  if (p.state === 'draft') {
+    return { btn: planBtn('accept', 'これでよい', r, hp.draftId, true) + planBtn('reject', '違う', r, hp.draftId) + open(),
+      below: '<div class="fy-state" data-testid="desk-plan-draft"><b>AI の案</b>（まだ予定ではありません。［これでよい］を押すと、Issue の本文に書きます）<ul class="dk-draft">'
+        + p.draft.map((e) => '<li>' + esc(e.at) + ' ' + (e.who === 'host' ? 'ホスト' : '人間') + ': ' + lr(e.what) + '</li>').join('') + '</ul></div>' };
+  }
+  return { btn: p.state === 'drafting' ? open() : open(true) + done, below: '' };
+}
+async function planAction(act, issue, t) {
+  const n = '#' + issue;
+  const o = { issue, btn: t, query: { issue }, body: t.dataset.id ? { id: t.dataset.id } : {}, err: (m) => n + ': ' + m };
+  await {
+    done: () => runOp({ op: 'human-plan/done', ...o, ok: (j) => n + (j.next ? ' の今回の分を済みにしました。次は ' + deskDateLabel(j.next, deskToday()) + ' です' : ' の予定は全部済みました。Issue を閉じてください') }),
+    draft: () => runOp({ op: 'human-plan/draft', ...o, ok: () => n + ' のすることの案を、AI が書いています' }),
+    accept: () => runOp({ op: 'human-plan/accept', ...o, ok: () => n + ' の案を、Issue の本文に書きました' }),
+    reject: () => runOp({ op: 'human-plan/reject', ...o, ok: () => n + ' の案を捨てました' }),
+  }[act]();
+  await refresh();
+}
 // 行のボタンと、行の下に出すもの（確かめ・質問の欄・頼みの中身）
 function deskParts(r, isNext) {
   if (r.type === 'question') {
@@ -134,6 +180,8 @@ function deskParts(r, isNext) {
   }
   const w = r.w;
   if (!w) return { btn: moreBtn(r.issue), below: '' };
+  const handOver = handOverHtml(w);
+  if (r.plan) { const p = planParts(r); return { btn: p.btn + moreBtn(w.issue), below: p.below + handOver }; }
   // 「GitHub で Approve してマージする」の確かめの結果（#3259）。通らなければ理由を出す。押すたびに確かめ直すので、押せるままにする（#6080）
   const mc = w.act === 'merge-epic' || (w.secondary && w.secondary.act === 'merge-epic') ? mergeCheckOf(w) : null;
   const refused = Boolean(mc && !mc.ok);
@@ -161,12 +209,6 @@ function deskParts(r, isNext) {
     ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + lr(w.happens) + '</span><span class="cbtns">'
       + '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">行う</button>'
       + '<button type="button" class="ibtn" data-act="fy-cancel" data-testid="inbox-confirm-cancel">やめる</button></span></div>' : '';
-  // 人間の作業（🙋 付きの Backlog）を AI に渡す確かめ（#3167）。「AI に渡す」で初めて送る
-  const handOver = fyHandOver === w.issue
-    ? '<div class="fy-confirm" role="status" data-testid="inbox-handover-confirm"><span>これを行います: 人間が行う作業 ' + lr('#' + w.issue)
-      + ' を AI に渡す。Status を Sprint Backlog へ動かして 🙋 を外し、AI が実装を始めます</span><span class="cbtns">'
-      + '<button type="button" class="vbtn a-start" data-act="fy-handover" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-handover-do">AI に渡す</button>'
-      + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
   return { btn: btn + sec + moreBtn(w.issue), below: refusedNote + confirm + handOver };
 }
 // 「AI が確かめる」の行の、前と後の画面を見る口と、画面の確認に替える口（#6121）。替えられるのは、エディタかページを変えた PR だけ
@@ -213,13 +255,14 @@ function deskRow(r, isNext, quiet, aside) {
   if (isNext) {
     return '<div' + attrs + '><div class="dk-head"><b>次の 1 件</b>' + tag + size + later + '</div>' + title
       + '<div class="dk-sub">' + link + (link ? '　' : '') + lr(now) + '</div>' + sort
+      + (r.plan && r.plan.why ? '<div class="dk-why" data-testid="desk-plan-why"><b>いま出たわけ:</b> ' + esc(r.plan.why) + '</div>' : '')
       + '<div class="dk-why" data-testid="desk-reason"><b>先にする理由:</b> ' + esc(r.reason) + '</div>'
       + '<div class="dk-acts">' + p.btn + '</div>' + p.below + '</div>';
   }
   return '<div class="dk-row"' + attrs + '>' + title
     + '<div class="dk-meta" data-testid="inbox-wait-meta">' + (quiet ? '' : tag) + size + link
     + '<span class="gprio ' + r.priority.toLowerCase() + '">' + r.priority + '</span>' + later
-    + (now ? '<span class="dk-now">' + lr(now) + '</span>' : '') + '<span class="acts-r">' + p.btn + '</span></div>' + sort + p.below + '</div>';
+    + (now && r.plan && !r.when ? '<span class="dk-now dk-plan" title="' + esc(now) + '">' + lr(now) + '</span>' : now ? '<span class="dk-now">' + lr(now) + '</span>' : '') + (r.plan && r.plan.why ? '<span class="small" data-testid="desk-plan-why">' + esc(r.plan.why) + '</span>' : '') + '<span class="acts-r">' + p.btn + '</span></div>' + sort + p.below + '</div>';
 }
 function deskFold(key, testid, label, rows, hint) {
   return rows.length ? '<details class="fy-fold" data-fold="' + key + '" data-testid="' + testid + '"' + (deskFolds[key] ? ' open' : '') + '><summary>'
