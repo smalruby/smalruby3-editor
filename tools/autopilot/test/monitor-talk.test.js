@@ -27,19 +27,19 @@ test('欄の名前は、AI の返事の形（talk.js の FIELDS）と同じ', ()
     assert.deepEqual(M.talkFieldDefs('host', null), []);
 });
 
-test('I1・D72: どの行き先からも、替える先に「答える」「いまの作業に送る」は出ない。替えられない行き先は無い', () => {
+test('D31・D72: どの行き先からも、いまの先のほかの全部に替えられる。「答える」「いまの作業に送る」も選べる', () => {
     const cases = {
-        epic: [{ kind: 'epic' }, ['small', 'bug', 'task', 'host']],
-        small: [{ kind: 'small' }, ['epic', 'bug', 'task', 'host']],
-        bug: [{ kind: 'small', form: 'bug' }, ['epic', 'small', 'task', 'host']],
-        task: [{ kind: 'task' }, ['epic', 'small', 'bug', 'host']],
-        answer: [{ kind: 'answer' }, ['epic', 'small', 'bug', 'task']],
-        send: [{ kind: 'send', targets: [5] }, ['epic', 'small', 'bug', 'task']],
-        host: [{ kind: 'host' }, ['epic', 'small', 'bug', 'task']],
-        unsure: [{ kind: 'unsure' }, ['epic', 'small', 'bug', 'task']],
-        which: [{ kind: 'which', ask: 'どの画面ですか' }, ['epic', 'small', 'bug', 'task', 'host']],
-        vague: [{ kind: 'vague', options: [1, 2].map((n) => ({ title: `案${n}`, kind: 'small', what: 'x' })) }, ['epic', 'small', 'bug', 'task', 'host']],
-        split: [{ kind: 'split', parts: [1, 2].map((n) => ({ text: `頼み${n}`, title: 'x', kind: 'small' })) }, ['epic', 'small', 'bug', 'task', 'host']],
+        epic: [{ kind: 'epic' }, ['small', 'bug', 'task', 'answer', 'send', 'host']],
+        small: [{ kind: 'small' }, ['epic', 'bug', 'task', 'answer', 'send', 'host']],
+        bug: [{ kind: 'small', form: 'bug' }, ['epic', 'small', 'task', 'answer', 'send', 'host']],
+        task: [{ kind: 'task' }, ['epic', 'small', 'bug', 'answer', 'send', 'host']],
+        answer: [{ kind: 'answer' }, ['epic', 'small', 'bug', 'task', 'send', 'host']],
+        send: [{ kind: 'send', targets: [5] }, ['epic', 'small', 'bug', 'task', 'answer', 'host']],
+        host: [{ kind: 'host' }, ['epic', 'small', 'bug', 'task', 'answer', 'send']],
+        unsure: [{ kind: 'unsure' }, ['epic', 'small', 'bug', 'task', 'answer', 'send']],
+        which: [{ kind: 'which', ask: 'どの画面ですか' }, ['epic', 'small', 'bug', 'task', 'answer', 'send', 'host']],
+        vague: [{ kind: 'vague', options: [1, 2].map((n) => ({ title: `案${n}`, kind: 'small', what: 'x' })) }, ['epic', 'small', 'bug', 'task', 'answer', 'send', 'host']],
+        split: [{ kind: 'split', parts: [1, 2].map((n) => ({ text: `頼み${n}`, title: 'x', kind: 'small' })) }, ['epic', 'small', 'bug', 'task', 'answer', 'send', 'host']],
     };
     for (const [name, [r, want]] of Object.entries(cases)) {
         const t = read(r);
@@ -53,23 +53,23 @@ test('I1・D72: どの行き先からも、替える先に「答える」「い�
     }
 });
 
-test('D1・D50: autopilot でできないと見たものは、EPIC にだけ替えられ、ほかは理由が出る。替えたあとも同じ', () => {
+test('D1・D50: autopilot でできないと見たものは、小さなタスクと定期タスクには替えられず、理由が出る。作らない行き先は止めない。替えたあとも同じ', () => {
     for (const t of [read({ kind: 'host', cannot: '本番のデータは見られない' }), pick(read({ kind: 'host', cannot: '本番のデータは見られない' }), 'epic'), read({ kind: 'epic', cannot: '本番のデータは見られない' })]) {
         for (const c of M.talkChoices(t)) {
-            const ok = ['epic', 'host'].includes(c.key);
+            const ok = !['small', 'bug', 'task'].includes(c.key);
             assert.equal(c.ok, ok, c.key);
             if (!ok) { assert.match(c.why, /本番のデータは見られない/); assert.equal(pick(t, c.key), null); }
         }
     }
 });
 
-test('D41: 迷ったら、2 番めの候補が先頭に並ぶ。並べない 2 つのときはホストに相談が先頭で、何と迷ったかが出る', () => {
+test('D41: 迷ったら、2 番めの候補が先頭に並ぶ。「いまの作業に送る」も同じで、何と迷ったかが出る', () => {
     assert.equal(keys(read({ kind: 'epic', second: 'task' }))[0], 'task');
     assert.equal(keys(read({ kind: 'epic', second: 'small', form: 'bug' }))[0], 'bug');
     assert.equal(M.talkDoubt(read({ kind: 'epic' })), '');
     const t = read({ kind: 'epic', second: 'send' });
-    assert.equal(keys(t)[0], 'host');
-    assert.match(M.talkDoubt(t), /作業への返事/);
+    assert.equal(keys(t)[0], 'send');
+    assert.match(M.talkDoubt(t), /いまの作業に送る/);
     // 人間が選んだあとは、もう迷いではない
     assert.equal(M.talkDoubt(pick(t, 'small')), '');
 });
@@ -134,7 +134,7 @@ test('D81: 読み終わる前に人間が選ぶと、欄が全部「教えてく
 test('D43: 替えた先を、話したことと一緒にためる。同じ先・終えたもの・知らない先は受けない', () => {
     const t = pick(pick(read({ kind: 'epic' }), 'bug'), 'task');
     assert.deepEqual(t.moves.map((m) => [m.from, m.to, m.at]), [['epic', 'bug', 3000], ['bug', 'task', 3000]]);
-    for (const to of ['task', 'answer', 'send', 'x', undefined, '__proto__']) assert.equal(pick(t, to), null, String(to));
+    for (const to of ['task', 'x', undefined, '__proto__']) assert.equal(pick(t, to), null, String(to));
     assert.equal(pick(T.endTalk(t, 'closed', 1), 'epic'), null);
 });
 
@@ -186,12 +186,11 @@ test('めやすの時刻は、今日なら時刻だけ、ほかの日なら日�
     assert.equal(M.talkClock(new Date(2027, 0, 3, 0, 5).getTime(), now), '1/3 0:05');
 });
 
-test('書く前の説明: 6 つの行き先。質問と作業への返事は、まだできず、ホストに貼る文になる（I1）', () => {
+test('書く前の説明: 6 つの行き先。質問はここで答え、作業への返事はその作業に届く', () => {
     const places = M.talkIntro();
     assert.equal(places.length, 6);
-    const off = places.filter((p) => p.notYet);
-    assert.deepEqual(off.map((p) => p.title), ['質問', '作業への返事']);
-    for (const p of off) assert.match(p.to, /ホストに貼る文/);
+    const to = (title) => places.find((p) => p.title === title).to;
+    assert.deepEqual([to('質問'), to('作業への返事')], ['ここで答える', 'その作業に届く']);
 });
 
 test('ブラウザに埋め込む関数は、モジュールの外を参照しない', () => {

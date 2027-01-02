@@ -14,9 +14,10 @@ const { talkPlace, talkPlaceWords, talkState, talkText } = require('./monitor-ta
  * 分ける。分けられる様子でなければ null。
  * @param {object} t 分ける話
  * @param {number} now
+ * @param {{waiting:number, limits:object}} [eta] 質問があったときに調べ始める、めやすの材料
  * @returns {{children:object[], parent:object}|null} children の id は決まった形なので、途中で止まって押し直しても増えない
  */
-function splitTalks(t, now) {
+function splitTalks(t, now, eta) {
     if (t.state !== 'read' || (talkPlace(t) || {}).kind !== 'split') return null;
     // どの分のことか書かれていない、読まなかった外の人の番号。落とさずに、全部に引きつぐ（D32）
     const told = new Set(t.reply.parts.flatMap((p) => (p.reply ? p.reply.outside : [])));
@@ -28,11 +29,11 @@ function splitTalks(t, now) {
         // まだ決めていない印は、この分に出てくるものだけ。決めたものは全部（あとで同じ言葉を書いたとき、もう一度聞かない）
         const mine = `${p.text}\n${Object.values({ title: reply.title, ...reply.fields, last: reply.last && reply.last.what }).filter(Boolean).join('\n')}`;
         const base = T.newTalk({ id: `${t.id}-${i + 1}`, text: p.text, images: t.images, issue: t.issue, purpose: t.purpose }, { now, waiting: 0, limits: T.DEFAULT_TALK_LIMITS });
-        return T.withPaste({
+        return T.withPaste(T.settleInquiry({
             ...base, state: 'read', readAt: now, reply: { ...reply, similar, outside: [...new Set([...reply.outside, ...untold])] }, marks: (t.marks || []).filter((m) => m.state !== 'open' || mine.includes(m.words)),
             ...(t.searched === undefined ? {} : { searched: t.searched }), ...(t.seen ? { seen: t.seen } : {}), ...(t.answers ? { answers: t.answers } : {}),
             split: { from: t.id, n: i + 1, of: t.reply.parts.length, whole: talkText(t), after: p.after },
-        });
+        }, now, eta && { ...eta, waiting: eta.waiting + i }));
     });
     return { children, parent: { ...T.endTalk(t, 'done', now), result: { kind: 'split', talks: children.map((c) => c.id) } } };
 }
@@ -56,6 +57,7 @@ function afterOf(t, talks) {
     // 聞いたことに答えて、読み直しているあいだ
     if (!talkPlace(t)) return no('種類が決まると、待つかどうかも決まります。');
     if (!waits) return no('この種類では、autopilot は順番を待ちません。');
+    if (o.purpose === 'work') return no(`${after} つめは #${o.issue} に送ったので、autopilot は順番を待ちません。`);
     const made = madeOf(o);
     // 定期タスクはくり返すので、閉じるのを待つと、ずっと始まらない
     if (made && made.kind !== 'task') return { afterIssue: made.issue, afterNote: `${after} つめ（#${made.issue}）が済んでから始まります。` };
@@ -76,9 +78,9 @@ function familyOf(t, talks) {
     const family = talks.filter((x) => x.split && x.split.from === from).sort((a, b) => a.split.n - b.split.n).map((x) => ({
         id: x.id, n: x.split.n, title: (x.reply && x.reply.title) || talkText(x).slice(0, 80),
         // 聞いたことに答えて、読み直しているあいだは決まっていない
-        label: talkPlace(x) ? talkPlaceWords(talkPlace(x)).label : '種類はこれから', state: talkState(x).label, issue: (madeOf(x) || {}).issue || null,
+        label: x.purpose === 'work' ? `#${x.issue} に送りました` : talkPlace(x) ? talkPlaceWords(talkPlace(x)).label : '種類はこれから', state: talkState(x).label, issue: (madeOf(x) || {}).issue || null,
     }));
-    return { family, ...(t.split && !T.isSplit(t) ? afterOf(t, talks) : {}) };
+    return { family, ...(t.split && !T.isSplit(t) && t.purpose !== 'work' ? afterOf(t, talks) : {}) };
 }
 
 module.exports = { splitTalks, familyOf };

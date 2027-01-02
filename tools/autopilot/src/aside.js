@@ -71,6 +71,13 @@ function hitlNeeds(it, ctx) {
 /** 作る前の案（#6140）の用。待つあいだは AI の番で、届くか、めやすを過ぎると、別の用として戻ってくる */
 const proposalNeeds = (p) => (p.phase === 'reading' ? [] : p.phase === 'late' ? [`talk-proposal-late#${p.try}`] : [`talk-proposal#${p.readAt || ''}`]);
 
+/** 「新しいアイデアを話す」で聞いたこと（#6275）の用。遅れたとき・ホストに渡すときだけ人間の番。答えが出たものは「新しい答え」なので用にしない。聞いていなければ null */
+function inquiryNeeds(t) {
+    const q = (t.picked || t.reply || {}).kind === 'answer' ? t.inquiry : null;
+    if (!q) return null;
+    return q.phase === 'late' ? [`talk-answer-late#${q.try}`] : q.state === 'read' && q.reply.kind === 'host' ? [`talk-read#${q.readAt}`] : [];
+}
+
 /** 設計を待つ並びにいるだけの EPIC の用（#6137）。［あとで］で並びから外すための鍵 */
 const DESIGN_QUEUE_NEED = 'design-queue#';
 /** 設計の順番を待っているか。ほかの用（質問・確認）が来たら別の用なので、外したことは消えて戻ってくる */
@@ -150,7 +157,7 @@ function boardNeeds(board, x = {}) {
         if (rows.length && out[t.issue]) out[t.issue] = [...out[t.issue], `task-last#${rows[0].run}`];
     }
     // 話したこと: めやすを過ぎた（何回めか）・読み終わって人間が決める。作業机に出す行（monitor-talk.js の talkDeskRow）と同じもの
-    for (const t of x.talks || []) out[t.id] = ['changes', 'add'].includes(t.phase) ? [`talk-${t.phase}#${t.readAt || ''}`] : t.phase === 'late' ? [`talk-late#${t.fixTry ? `f${t.fixTry}` : t.try}`] : t.phase !== 'read' || (t.purpose === 'work' && !t.paste) ? [] : t.proposal ? proposalNeeds(t.proposal) : [`talk-read#${t.readAt || ''}`];
+    for (const t of x.talks || []) out[t.id] = ['changes', 'add'].includes(t.phase) ? [`talk-${t.phase}#${t.readAt || ''}`] : t.phase === 'late' ? [`talk-late#${t.fixTry ? `f${t.fixTry}` : t.try}`] : t.phase !== 'read' || (t.purpose === 'work' && !t.paste) ? [] : t.purpose !== 'work' && inquiryNeeds(t) ? inquiryNeeds(t) : t.proposal ? proposalNeeds(t.proposal) : [`talk-read#${t.readAt || ''}`];
     const learn = x.learn;
     out[LEARN_KEY] = !learn || ['creating', 'reviewing', 'merging'].includes(learn.action) ? null
         : ['create', 'merge'].includes(learn.action) ? [`learn-${learn.action}#${learn.number || ''}`] : [];

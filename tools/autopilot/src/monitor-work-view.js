@@ -97,8 +97,8 @@ const workHoldHtml = (issue, talks, more) => { const text = workHoldText(workHol
 // 人間の番ではないので、作業机の数に入れない（D48）
 function workNewsHtml() {
   const rows = workNews(lastTalks);
-  return rows.length ? '<div data-testid="desk-news"><div class="dk-h">新しい答え · ' + rows.length + '</div>' + rows.map((r) => '<div class="dk-row" data-testid="desk-news-row" data-issue="' + r.issue + '"><div class="dk-title"><span class="tt">' + esc(r.text) + '</span></div>'
-    + '<div class="dk-meta">' + ilink(r.issue) + '<span class="dk-now">' + esc((findItem(r.issue) || {}).title || '') + (r.n > 1 ? '（' + r.n + ' つ）' : '') + '</span><span class="acts-r">' + workBtn(r.issue, '答えを見る') + '</span></div></div>').join('') + '</div>' : '';
+  return rows.length ? '<div data-testid="desk-news"><div class="dk-h">新しい答え · ' + rows.length + '</div>' + rows.map((r) => '<div class="dk-row" data-testid="desk-news-row" data-issue="' + (r.issue || '') + '"><div class="dk-title"><span class="tt">' + esc(r.text) + '</span></div>'
+    + '<div class="dk-meta">' + (r.issue ? ilink(r.issue) : '') + '<span class="dk-now">' + (r.issue ? esc((findItem(r.issue) || {}).title || '') : '「新しいアイデアを話す」で聞いたこと') + (r.n > 1 ? '（' + r.n + ' つ）' : '') + '</span><span class="acts-r">' + (r.issue ? workBtn(r.issue, '答えを見る') : tkBtn('tk-show', '答えを見る', { id: r.talk })) + '</span></div></div>').join('') + '</div>' : '';
 }
 // 済んで板から外れた EPIC も、番号で探すと開ける
 function workFindHtml() {
@@ -221,10 +221,11 @@ function wkMoveBox(place) {
 const syncWork = () => { if (wkShown) return loadWork(); };
 
 // ---- 見たこと。答えの終わりが画面に 1 秒入ったら、daemon に残す（ほかの画面でも消える） ----
-function wkLook() {
-  const box = document.getElementById('workscroll').getBoundingClientRect();
+// 「新しいアイデアを話す」の窓（#6275）でも同じ
+function lookAtAnswers(scroll, body) {
+  const box = document.getElementById(scroll).getBoundingClientRect();
   const now = Date.now();
-  for (const el of document.querySelectorAll('#workbody [data-wk-end]')) {
+  for (const el of document.querySelectorAll(body + ' [data-wk-end]')) {
     const id = el.dataset.wkEnd;
     if (wkSeen[id] === true) continue;
     const rect = el.getBoundingClientRect();
@@ -232,7 +233,7 @@ function wkLook() {
     if (!wkSeen[id]) wkSeen[id] = now;
     if (!workShown(rect, box, now - wkSeen[id])) continue;
     wkSeen[id] = true;
-    runOp({ op: 'talks/seen', key: opKey('talks/seen', id), body: { id }, ok: () => '', err: () => null, onOk: (j) => { putTalk(j.talk); rerender(); },
+    runOp({ op: 'talks/seen', key: opKey('talks/seen', id), body: { id }, ok: () => '', err: () => null, onOk: (j) => { putTalk(j.talk); rerender(); renderTalk(); },
       onErr: () => setTimeout(() => { if (wkSeen[id] === true) delete wkSeen[id]; }, 60000) });
   }
 }
@@ -258,7 +259,7 @@ async function openWork(issue, from) {
   document.getElementById('workmodal').classList.add('open');
   renderWork();
   clearInterval(wkTimer);
-  wkTimer = setInterval(wkLook, 300);
+  wkTimer = setInterval(() => lookAtAnswers('workscroll', '#workbody'), 300);
   if (wkPlace.ok) box.focus(); else document.querySelector('#workmodal [data-act="wk-close"]').focus();
   await loadWork();
   if (!wkShown || wkAsked !== n) return;

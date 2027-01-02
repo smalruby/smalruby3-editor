@@ -1,7 +1,7 @@
 'use strict';
 // SPDX-License-Identifier: MIT
 /**
- * talk-sort-job.js — 人間が話したことの行き先を見分ける worker（#6130）・作る前の案を書く worker（#6140）・作業の所で聞いたことに答える worker（#6273）を動かす。どれも読むだけ。
+ * talk-sort-job.js — 人間が話したことの行き先を見分ける worker（#6130）・作る前の案を書く worker（#6140）・聞かれたことに答える worker（#6273・#6275）を動かす。どれも読むだけ。
  *
  * 人間が返事を待っているので、Issue の順番待ちとは別に動かす（同時に `talk.maxWorkers` 件まで）。一時停止と使用量の上限では始めない。
  * worker には、コマンドを動かす道具も書きこみの道具も渡さない（`settings.js` の `readOnly`・talk-tools.js）。材料は daemon がファイルで渡し、
@@ -18,6 +18,7 @@ const { userFromGhJson } = require('./outside-text');
 const T = require('./talk');
 const R = require('./talk-propose');
 const W = require('./talk-work');
+const I = require('./talk-inquiry');
 const { placeOf, readNotes } = require('./talk-io');
 const { talkPlace, talkPlaceKey, talkFields, talkBasis } = require('./monitor-talk');
 const { seenFacts } = require('./talk-similar');
@@ -100,7 +101,17 @@ function answerJob(cfg, state, t) {
         phase: TALK_ANSWER_PHASE, check: W.checkWorkReply,
         material: { place: { issue: t.issue, about: t.about || null, title: placeOf(state, t.issue).title, now: it ? row(it) : null, children: items.filter((x) => x.parent && x.parent.number === t.issue).map(row) },
             working: T.workingNow(items, state.running), talks: W.talksForWorker(state.talkStore.list(), t.issue, t.id) },
-        wanted: (now) => now.state === 'reading' && !now.picked,
+        wanted: (now) => now.state === 'reading' && !now.picked && t.try >= (now.since || 1),
+        got: (reply) => ({ reply }),
+    };
+}
+
+/** 「新しいアイデアを話す」で聞かれたことに答える worker に渡すもの（#6275）。まだどの作業のことでもないので、place は無い */
+function inquiryJob(cfg, state, t, no) {
+    return {
+        phase: TALK_ANSWER_PHASE, check: W.checkAnswerReply,
+        material: { place: null, working: T.workingNow(state.board && state.board.items, state.running), talks: T.relatedTalks(t, state.talkStore.list()) },
+        wanted: (now) => !T.ENDS.includes(now.state) && Boolean(now.inquiry) && now.inquiry.state === 'reading' && no >= now.inquiry.since,
         got: (reply) => ({ reply }),
     };
 }
@@ -108,7 +119,9 @@ function answerJob(cfg, state, t) {
 /** 1 件を読ませて、返事（形を確かめたもの）を返す */
 async function askWorker(cfg, state, t, ask, log, deps) {
     const propose = ask.job === 'propose';
-    const answer = t.purpose === 'work';
+    const inquiry = ask.job === 'answer';
+    const answer = inquiry || t.purpose === 'work';
+    const noteKey = inquiry ? `${t.id}/a` : t.id;
     const root = workRoot(cfg.repoRoot);
     fs.mkdirSync(root, { recursive: true });
     const work = fs.mkdtempSync(path.join(root, `${WORK_PREFIX}${t.id}-`));
@@ -116,19 +129,19 @@ async function askWorker(cfg, state, t, ask, log, deps) {
         const files = { talk: path.join(work, 'talk.json'), reply: path.join(work, 'reply.json'), result: path.join(work, 'result.json'), mcp: path.join(work, 'mcp.json'), notes: path.join(work, 'notes.json') };
         if (answer) {
             if (!state.talkNotes) state.talkNotes = new Map();
-            state.talkNotes.set(t.id, (state.talkNotes.get(t.id) || new Set()).add(files.notes));
+            state.talkNotes.set(noteKey, (state.talkNotes.get(noteKey) || new Set()).add(files.notes));
         }
         const images = t.images.map((im) => {
             const name = `image-${im.n}.${im.type}`;
             fs.copyFileSync(state.talkStore.imageFile(t.id, im.n).file, path.join(work, name));
             return path.join(work, name);
         });
-        const job = propose ? proposeJob(t, ask.try) : answer ? answerJob(cfg, state, t) : await sortJob(cfg, state, t, deps);
+        const job = propose ? proposeJob(t, ask.try) : inquiry ? inquiryJob(cfg, state, t, ask.try) : answer ? answerJob(cfg, state, t) : await sortJob(cfg, state, t, deps);
         fs.writeFileSync(files.talk, JSON.stringify({
             text: t.text, images, issue: t.issue, now: new Date(cfg.now()).toISOString(),
             answers: (t.answers || []).map((a) => ({ ask: a.ask, text: a.text, images: a.images.map((n) => images[t.images.findIndex((im) => im.n === n)]) })), ...job.material,
         }, null, 1));
-        const shared = { ...(propose ? { AUTOPILOT_TALK_JOB: 'propose' } : answer ? { AUTOPILOT_TALK_JOB: 'answer', AUTOPILOT_TALK_NOTE_FILE: files.notes } : {}), AUTOPILOT_REPO: cfg.repo, AUTOPILOT_RESULT_FILE: files.result, AUTOPILOT_TALK_REPLY_FILE: files.reply };
+        const shared = { ...(propose ? { AUTOPILOT_TALK_JOB: 'propose' } : answer ? { AUTOPILOT_TALK_JOB: inquiry ? 'question' : 'answer', AUTOPILOT_TALK_NOTE_FILE: files.notes } : {}), AUTOPILOT_REPO: cfg.repo, AUTOPILOT_RESULT_FILE: files.result, AUTOPILOT_TALK_REPLY_FILE: files.reply };
         const home = os.homedir();
         // 鍵の場所は、関所を動かす道具のプロセスにだけ渡す。worker の環境では、bin/bot-token が鍵を見つけない
         fs.writeFileSync(files.mcp, JSON.stringify({ mcpServers: { talk: {
@@ -158,10 +171,11 @@ async function askWorker(cfg, state, t, ask, log, deps) {
     } finally {
         // 途中の「分かった所」は、答えが付かなかったときの貼る文に使うので、作業場所を消す前に話へ移す（D31）
         const cur = answer && state.talkStore.get(t.id);
-        const notes = cur && cur.state === 'reading' ? readNotes(state, t.id) : [];
+        const waits = cur && (inquiry ? cur.inquiry && cur.inquiry.state === 'reading' && ask.try >= cur.inquiry.since : cur.state === 'reading' && ask.try >= (cur.since || 1));
+        const notes = waits ? readNotes(state, noteKey) : [];
         if (notes.length > ((cur && cur.notes) || []).length) try { state.talkStore.put({ ...cur, notes }); } catch { /* 分かった所が入らないだけ */ }
-        const mine = state.talkNotes && state.talkNotes.get(t.id);
-        if (mine && mine.delete(path.join(work, 'notes.json')) && !mine.size) state.talkNotes.delete(t.id);
+        const mine = state.talkNotes && state.talkNotes.get(noteKey);
+        if (mine && mine.delete(path.join(work, 'notes.json')) && !mine.size) state.talkNotes.delete(noteKey);
         fs.rmSync(work, { recursive: true, force: true });
     }
 }
@@ -170,7 +184,9 @@ async function runOne(cfg, state, ask, log, deps) {
     const store = state.talkStore;
     const t = store.get(ask.id);
     const propose = ask.job === 'propose';
-    const fail = (cur, no, error) => (propose ? R.failProposal : T.failTry)(cur, { no, error });
+    const inquiry = ask.job === 'answer';
+    const what = propose ? 'proposal' : inquiry || t.purpose === 'work' ? 'answer' : 'sort';
+    const fail = (cur, no, error) => (propose ? R.failProposal : inquiry ? I.failInquiry : T.failTry)(cur, { no, error });
     /** いまのもの（読んでいるあいだに変わっている）に当てる。消されていれば何もしない */
     const apply = (change) => {
         const cur = store.get(t.id);
@@ -178,7 +194,7 @@ async function runOne(cfg, state, ask, log, deps) {
         if (!next || next === cur) return false;
         try { store.put(next); } catch (e) {
             log(`talk ${t.id}: not saved: ${e.code || e.name}`);
-            store.remember(fail(cur, propose ? cur.proposal.try : cur.try, '返事を保存できませんでした'));
+            store.remember(fail(cur, propose ? cur.proposal.try : inquiry ? cur.inquiry.try : cur.try, '返事を保存できませんでした'));
         }
         return true;
     };
@@ -186,17 +202,18 @@ async function runOne(cfg, state, ask, log, deps) {
         const got = await askWorker(cfg, state, t, ask, log, deps);
         const used = got && apply((cur) => {
             if (propose) return R.takeProposal(cur, { ...got, no: ask.try, now: cfg.now() });
+            if (inquiry) return I.takeInquiry(cur, { no: ask.try, reply: got.reply, now: cfg.now() });
             if (cur.purpose === 'work') return W.takeWorkReply(cur, { no: ask.try, reply: got.reply, now: cfg.now(), limits: T.talkLimits(cfg.settings) });
-            const next = T.takeReply(cur, { no: ask.try, reply: got.reply, now: cfg.now(), searched: got.searched });
+            const next = T.takeReply(cur, { no: ask.try, reply: got.reply, now: cfg.now(), searched: got.searched, eta: { waiting: T.waitingCount(store.list().filter((x) => x.id !== t.id)), limits: T.talkLimits(cfg.settings) } });
             return next === cur ? cur : { ...next, seen: got.seen };
         });
         // 直す人・本文に足すかを、次の巡回を待たずに決める
-        if (used && t.purpose === 'work') require('./talk-fix-io').routeTalks(state, cfg, log);
-        log(`talk ${t.id}: ${!used ? 'reply not used' : propose ? 'proposal written' : t.purpose === 'work' ? `answered (${got.reply.kind})` : `sorted (${got.reply.kind})`}`);
+        if (used && !inquiry && t.purpose === 'work') require('./talk-fix-io').routeTalks(state, cfg, log);
+        log(`talk ${t.id}: ${!used ? 'reply not used' : propose ? 'proposal written' : what === 'answer' ? `answered (${got.reply.kind})` : `sorted (${got.reply.kind})`}`);
     } catch (e) {
         const error = sanitizeForSurface(e.message);
         apply((cur) => fail(cur, ask.try, error));
-        log(`talk ${t.id}: ${propose ? 'proposal' : t.purpose === 'work' ? 'answer' : 'sort'} failed: ${error}`);
+        log(`talk ${t.id}: ${what} failed: ${error}`);
     }
 }
 
@@ -222,8 +239,8 @@ function startTalkReads(cfg, state, log, deps = {}) {
     return T.nextReads(state.talkStore.list(), state.talkRuns, T.talkLimits(cfg.settings)).map((t) => {
         const key = T.runKey(t);
         state.talkRuns.add(key);
-        log(`talk ${t.id}: ${t.job === 'propose' ? 'writing a proposal' : t.purpose === 'work' ? 'answering' : 'sorting'} (try ${t.try})`);
-        return apiLedgerIo.withApiScope(t.job === 'propose' ? TALK_PROPOSE_PHASE : t.purpose === 'work' ? TALK_ANSWER_PHASE : TALK_SORT_PHASE, () => runOne(cfg, state, t, log, io)).finally(() => {
+        log(`talk ${t.id}: ${t.job === 'propose' ? 'writing a proposal' : t.job === 'answer' || t.purpose === 'work' ? 'answering' : 'sorting'} (try ${t.try})`);
+        return apiLedgerIo.withApiScope(t.job === 'propose' ? TALK_PROPOSE_PHASE : t.job === 'answer' || t.purpose === 'work' ? TALK_ANSWER_PHASE : TALK_SORT_PHASE, () => runOne(cfg, state, t, log, io)).finally(() => {
             state.talkRuns.delete(key);
             if (deps.onDone) deps.onDone();
         });

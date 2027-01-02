@@ -42,7 +42,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `design-scenes` | その検証の場面を、仕様書だけを読んで書く。会話・試作・EPIC の番号を知らない別の worker（#6131） | — |
 | `current-status`・`release-answer` | 現在地のページ・確認ページの答えを写す（Issue に属さない job） | — |
 | `talk-propose` | 作る前に、人間に見せる案を書く（Issue に属さない job。`talk-sort` と同じ道具だけ） | いつも `talk-public` |
-| `talk-answer` | EPIC・小さなタスクの所で聞かれたことに答える（Issue に属さない job。`talk-sort` の道具に `note` が増える） | — |
+| `talk-answer` | EPIC・小さなタスクの所と「新しいアイデアを話す」で聞かれたことに答える（Issue に属さない job。`talk-sort` の道具に `note` が増える） | — |
 | `talk-sort` | 人間が話したことの行き先を見分ける（Issue に属さない job。Bash も書きこみも使えない・[`talk.md`](talk.md)） | いつも `talk-sorting`・`talk-public` |
 
 | parts | 読むとき |
