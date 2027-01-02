@@ -63,6 +63,13 @@ const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
+// 新しいアイデアを話す（#6133）
+const { TALK_CLIENT_FNS } = require('./monitor-talk');
+const { TALK_PUBLIC_CLIENT_FNS } = require('./talk-public');
+const { TALK_TASK_CLIENT_FNS } = require('./talk-task');
+const { TASK_LAST_CLIENT_FNS } = require('./monitor-task-last');
+const { TASK_LAST_CSS, TASK_LAST_MODAL_HTML, TASK_LAST_SCRIPT, TASK_LAST_EVENTS } = require('./monitor-task-last-view');
+const { TALK_CSS, TALK_OPEN_HTML, TALK_MODAL_HTML, TALK_SCRIPT, TALK_EVENTS } = require('./monitor-talk-view');
 const { TURN_CLIENT_FNS } = require('./release-turn');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
 // 確かめが通ったマージの行の注意の印（#4529）
@@ -73,7 +80,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -753,7 +760,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${TASK_LAST_CSS}${TALK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -769,6 +776,7 @@ ${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_
   <button type="button" id="ghapi" class="chipm" aria-haspopup="dialog" aria-expanded="false" aria-controls="apipop" data-testid="monitor-github-api"></button>
   <span class="sp"></span>
   <span class="tl-right">
+  ${TALK_OPEN_HTML}
   <span class="find" data-testid="monitor-find-wrap"><input id="q" type="search" autocomplete="off" placeholder="#番号・題名"
     aria-label="Issue・PR を探す（番号・PR の番号・ブランチ・題名）" title="Issue・PR を探す（#番号・PR の番号・ブランチ・題名 / ）" data-testid="monitor-find"><kbd>/</kbd></span>
   <button type="button" class="cbtn" data-drawer="hist" data-testid="badge-history" title="実行履歴" aria-label="実行履歴">${ICON_HISTORY}<span class="cnt" id="cnt-hist">0</span></button>
@@ -832,7 +840,7 @@ ${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_
   <button type="button" id="depsbadge" class="deps-badge" style="display:none" title="共有の node_modules が develop の lock と違う版です">📦 依存のずれ</button>
   <span id="readfb" class="readfb" data-testid="read-fallback" role="status" hidden></span>
   <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
-  <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> 流れ・表 <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
+  <span class="keyhint"><kbd>n</kbd> 新しいアイデアを話す · <kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> 流れ・表 <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
 </footer>
 </div>
 <div id="scrim" class="scrim" hidden></div>
@@ -884,7 +892,9 @@ ${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_
   </div>
 </div></div>
 ${HOST_MODAL_HTML}
+${TASK_LAST_MODAL_HTML}
 ${RELEASE_VIEW_HTML}
+${TALK_MODAL_HTML}
 <div id="relmodal" data-testid="release-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="reltitle">
   <div class="mbox-h"><h3 id="reltitle">確認の結果を書く</h3><button type="button" class="ibtn" id="relclose">✕ 閉じる</button></div>
   <div class="body">
@@ -1933,6 +1943,8 @@ async function assistAction(act, issue, t) {
 }
 ${DESK_SCRIPT}
 ${HOST_SCRIPT}
+${TASK_LAST_SCRIPT}
+${TALK_SCRIPT}
 ${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
 ${DESIGN_QUEUE_SCRIPT}
@@ -2889,10 +2901,11 @@ function rerender() {
 // 学び・タスクの数（作業机・バッジ・タブ）。どちらも daemon の手元のファイルを読むだけ（GitHub に触らない）
 async function loadSide() {
   const get = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const [l, t] = await Promise.all([get('/learnings'), get('/tasks')]);
+  const [l, t, k] = await Promise.all([get('/learnings'), get('/tasks'), get('/talks?live=1')]);
   // 読めなかった回は、前に読めた中身を残す（作業机の行が出たり消えたりしないように・#6028）
   if (l) lastLearn = l;
   if (t) lastTasks = t;
+  setTalks(k);
 }
 // 板を頼んだ順の番号と、いま出している板の番号。時刻で比べると、時計が戻ったときに板が止まる
 let boardAsked = 0;
@@ -2930,6 +2943,7 @@ async function refresh() {
     renderTabs();
     renderFresh();
     syncReleaseView(d);
+    syncTalk();
     syncDesignPages(d);
     applyBusy();
   } catch (e) {
@@ -3148,6 +3162,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   const act = t.dataset.act;
+  if (act.startsWith('tk-')) { if (act !== 'tk-field') talkAction(act, t); return; }
   const issue = Number(t.dataset.issue);
   if (act === 'rowmenu') { ev.stopPropagation(); openRowMenu(t, issue); return; }
   if (act === 'exp') { const k = t.dataset.key; if (openGroups.has(k)) openGroups.delete(k); else openGroups.add(k); rerender(); return; }
@@ -3192,6 +3207,7 @@ document.addEventListener('click', (ev) => {
     if (fold) { fold.scrollIntoView({ block: 'nearest' }); fold.querySelector('summary').focus(); }
     return;
   }
+  if (act && act.indexOf('tl-') === 0) { taskLastAction(act, issue, t); return; }
   if (act && act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
   if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
@@ -3241,13 +3257,15 @@ function findFromHash() {
 }
 ${HOST_EVENTS}
 ${DESK_EVENTS}
+${TASK_LAST_EVENTS}
+${TALK_EVENTS}
 ${RELEASE_VIEW_EVENTS}
 ${DESIGN_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeDesignWide(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeDesignWide(); closeHostGuide(); closeTaskLast(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）
