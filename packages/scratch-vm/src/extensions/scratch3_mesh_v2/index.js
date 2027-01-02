@@ -863,8 +863,10 @@ class Scratch3MeshV2Blocks {
         this.runtime._primitives.data_setvariableto = this.setVariableTo.bind(this);
         this.runtime._primitives.data_changevariableby = this.changeVariableBy.bind(this);
         // 一度動いたブロックは、関数を覚えている（engine/execute.js）。忘れさせないと、つなぐ前に動いた
-        // 「送る」は、つないだあとも相手に届かない
-        (this.runtime.targets || []).forEach((target) => target.blocks.resetCache());
+        // 「送る」は、つないだあとも相手に届かない（パレットで押したブロックも同じ）
+        const containers = (this.runtime.targets || []).map((target) => target.blocks);
+        if (this.runtime.flyoutBlocks) containers.push(this.runtime.flyoutBlocks);
+        containers.forEach((blocks) => blocks.resetCache());
     }
 
     /* istanbul ignore next */
