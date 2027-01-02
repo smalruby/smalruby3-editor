@@ -54,4 +54,7 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-talk-start-light.png` | 「新しいアイデアを話す」を開いたところ（1470×830） |
 | `monitor-talk-idea-light.png` / `monitor-talk-bug-dark.png` / `monitor-talk-phone.png` | 行き先と欄。EPIC・不具合（ダーク）・スマホの幅 |
 | `monitor-talk-late.png` | めやすを過ぎて［もう一度頼む］が出たところ |
+| `monitor-talk-public-light.png` / `monitor-talk-public-dark.png` / `monitor-talk-public-phone.png` | 公開しないほうがよい言葉・画像の選び・GitHub に出る文（窓の全部・ダーク・スマホの幅） |
+| `monitor-talk-public-refused.png` / `monitor-talk-public-made.png` | 押したときの見直しで言葉が見つかったところ / 途中で止まって［続きをする］が出たところ（1470×830） |
+| `monitor-talk-public-compare.png` | 合意した絵（左）と、公開する文を確かめる所の実装（右） |
 | `monitor-talk-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

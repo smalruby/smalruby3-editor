@@ -7,6 +7,7 @@ const assert = require('node:assert');
 const vm = require('node:vm');
 const { MONITOR_HTML } = require('../src/monitor');
 const T = require('../src/talk');
+const P = require('../src/talk-public');
 const { scriptOf } = require('./helpers/page-script');
 
 const script = scriptOf(MONITOR_HTML);
@@ -18,7 +19,7 @@ const ID = 't-20270102-aaaa';
 function page({ store = {}, fetch = async () => { throw new Error('offline'); } } = {}) {
     const els = {};
     const make = (id) => ({ id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, open: false, contains: () => false, focus() { ctx.document.activeElement = this; },
-        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
     const el = (id) => (els[id] = els[id] || make(id));
     const ctx = vm.createContext({
         console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
@@ -33,7 +34,7 @@ function page({ store = {}, fetch = async () => { throw new Error('offline'); } 
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + '\nvar toasts = []; toast = (m) => { toasts.push(m); };'
-        + 'this.api = { set: (list) => { setTalks({ talks: list }); }, open: openTalk, act: talkAction, draw: renderTalk, input: talkFieldInput, flush: flushTalkFields, get: getTalk, toasts, sync: syncTalk, log: loadTalkLog, send: () => sendTalk(null), images: () => tkImages, attach: (im) => { tkImages.push(im); }, desk: (d) => { lastBoard = d; renderInbox(d); } };', ctx);
+        + 'this.api = { set: (list) => { setTalks({ talks: list }); }, open: openTalk, act: talkAction, draw: renderTalk, input: talkFieldInput, word: talkWordInput, flush: flushTalkFields, get: getTalk, toasts, sync: syncTalk, log: loadTalkLog, send: () => sendTalk(null), images: () => tkImages, attach: (im) => { tkImages.push(im); }, desk: (d) => { lastBoard = d; renderInbox(d); } };', ctx);
     return { ...ctx.api, store, el, body: () => el('talkbody').innerHTML, desk: (d) => { ctx.api.desk(d); return el('inbox-wait').innerHTML; } };
 }
 const talk = (o = {}) => ({ id: ID, at: NOW - 60000, text: '話した言葉', images: [], state: 'read', phase: 'read', etaAt: NOW + 60000, readAt: NOW, rev: 2, seq: 2, similar: [], reply: { kind: 'epic', fields: {}, similar: [] }, ...o });
@@ -68,14 +69,100 @@ test('替えるボタンに「答える」「いまの作業に送る」は無�
     assert.ok(!p.body().includes('<img src=x'));
 });
 
-test('作るボタンは無く、そろったかと、まだ作れないことを文で伝える', () => {
+const FULL = { who: '生徒', when: '授業', what: '文字を読む', joy: '迷わない' };
+const small = (o = {}) => talk({ imageBase: 'https://raw.example/x/', reply: { kind: 'small', form: 'story', title: 'ボタンを大きく', fields: FULL, similar: [] }, ...o });
+const MARK = { words: '青空台中学校', why: '学校の名前', instead: 'ある学校', state: 'open' };
+const res = (body) => ({ ok: !body.status, status: body.status || 200, headers: { get: () => null }, json: async () => body, text: async () => '' });
+
+test('欄がそろうまで作るボタンは押せず、わけが見える', () => {
     const p = page();
     p.set([talk()]);
     p.open(ID);
-    assert.match(p.el('talkready').textContent, /「教えてください」の所（.+）を書くと、そろいます/);
+    assert.match(p.el('talkready').textContent, /「教えてください」の所（.+）を書くと、押せます/);
     assert.match(p.body(), /まだ分からない（設計で決める）/);
-    assert.ok(!/GitHub に作る<\/button>/.test(p.body()));
+    assert.match(p.body(), /id="tkmake"/);
+    assert.strictEqual(p.el('tkmake').disabled, true);
     assert.ok(!p.body().includes('AI の案'), '案が無いのに、案と言わない');
+});
+
+test('GitHub に出る文の全部が見え、書きかけるとその場で変わる。人間の言葉は HTML にならない（H3）', () => {
+    const p = page();
+    p.set([small({ text: EVIL })]);
+    p.open(ID);
+    const out = () => p.el('tkout').innerHTML;
+    for (const w of ['feat: ボタンを大きく', '上は、人間がモニターで話した言葉です。', 'だれが', '文字を読む', '1 つの PR で終える']) assert.ok(out().includes(w), w);
+    assert.ok(!out().includes('<img src=x'));
+    assert.strictEqual(p.el('tkmake').disabled, false);
+    p.input({ dataset: { talk: ID, field: 'what' }, value: '大きな文字を読む' });
+    assert.ok(out().includes('大きな文字を読む'));
+});
+
+test('印が残っていると押せず、言い換えるか出してよいを選べる。書きかけの言い換えは描き直しても残る', async () => {
+    const sent = [];
+    const p = page({ fetch: async (url, init) => { sent.push([String(url), JSON.parse(init.body)]); return res({ ok: true, talk: small({ text: '青空台中学校の授業', rev: 3, seq: 3, marks: [{ ...MARK, state: 'reworded', to: 'ある中学校' }] }) }); } });
+    p.set([small({ text: '青空台中学校の授業', marks: [MARK, { words: EVIL, why: EVIL, state: 'open' }] })]);
+    p.open(ID);
+    assert.match(p.body(), /data-testid="talk-marks"/);
+    assert.ok(p.body().includes('ある学校'), '代わりの言葉の案');
+    assert.ok(!p.body().includes('<img src=x'));
+    assert.strictEqual(p.el('tkmake').disabled, true);
+    p.word({ dataset: { talk: ID, words: MARK.words }, value: 'ある中学校' });
+    await p.act('tk-reword', { dataset: { talk: ID, words: MARK.words } });
+    assert.deepStrictEqual(sent[0], ['/talks/mark', { id: ID, rev: 2, words: MARK.words, to: 'ある中学校' }]);
+    assert.ok(p.el('tkout').innerHTML.includes('ある中学校の授業'));
+    await p.act('tk-okword', { dataset: { talk: ID, words: MARK.words } });
+    assert.deepStrictEqual(sent[1], ['/talks/mark', { id: ID, rev: 3, words: MARK.words }]);
+});
+
+test('画像ははじめ公開しない。選んだものだけが、出る文に入る（k12）', async () => {
+    const images = [{ n: 1, type: 'png' }, { n: 2, type: 'png' }];
+    const sent = [];
+    const p = page({ fetch: async (url, init) => { sent.push([String(url), JSON.parse(init.body)]); return res({ ok: true, talk: small({ images, publish: [2], rev: 3, seq: 3 }) }); } });
+    p.set([small({ images })]);
+    p.open(ID);
+    assert.strictEqual(p.body().match(/data-act="tk-image"/g).length, 2);
+    assert.ok(!p.el('tkout').innerHTML.includes('人間が付けた画像'));
+    assert.match(p.el('tkout').innerHTML, /画像は出しません/);
+    await p.act('tk-image', { dataset: { talk: ID, n: '2', on: '1' } });
+    assert.deepStrictEqual(sent[0], ['/talks/images', { id: ID, rev: 2, n: 2, on: true }]);
+    assert.match(p.el('tkout').innerHTML, /人間が付けた画像 2/);
+});
+
+test('作るボタンは、見えていた題と文と番号を送り、できたものへのリンクを出す', async () => {
+    const sent = [];
+    const done = small({ state: 'done', phase: 'done', rev: 4, seq: 9, result: { issue: 70, kind: 'small' } });
+    const p = page({ fetch: async (url, init) => { sent.push([String(url), JSON.parse(init.body)]); assert.match(p.body(), /data-testid="talk-making"/, '押した直後から、作っていると見える'); return res({ ok: true, talk: done }); } });
+    p.set([small()]);
+    p.open(ID);
+    const seen = P.talkPublic(small());
+    await p.act('tk-make', { dataset: { talk: ID } });
+    assert.deepStrictEqual(sent, [['/talks/make', { id: ID, rev: 2, title: seen.title, text: seen.body }]]);
+    assert.match(p.body(), /issues\/70"/);
+    assert.match(p.body(), /すぐ作り始めます/);
+});
+
+test('見直しで印が付いたら、作らずに印を見せる', async () => {
+    const p = page({ fetch: async () => res({ status: 409, notNow: true, message: '公開しないほうがよい言葉があるので、作っていません', talk: small({ rev: 3, seq: 3, text: '青空台中学校', marks: [MARK], making: false }) }) });
+    p.set([small()]);
+    p.open(ID);
+    await p.act('tk-make', { dataset: { talk: ID } });
+    assert.match(p.toasts.join(), /作っていません/);
+    assert.match(p.body(), /data-testid="talk-marks"/);
+    assert.strictEqual(p.el('tkmake').disabled, true);
+});
+
+test('作っているあいだは何も押せず、途中で止まったものは続きから進められる', () => {
+    const p = page();
+    p.set([small({ making: true })]);
+    p.open(ID);
+    assert.match(p.body(), /data-testid="talk-making"/);
+    assert.ok(!/tk-pick|tk-field|tk-stop|tk-redo|tk-make/.test(p.body()));
+    p.set([small({ seq: 3, made: { issue: 70, kind: 'small' } })]);
+    p.draw();
+    assert.match(p.body(), /issues\/70"/);
+    assert.match(p.body(), /data-act="tk-make"[^>]*>続きをする</);
+    assert.ok(!/tk-pick|tk-field|tk-redo/.test(p.body()));
+    assert.match(p.desk(board()), /#70(<\/a>)? はできました/);
 });
 
 test('終えたものの中は見られるが、替える・欄を直すことはできない', () => {

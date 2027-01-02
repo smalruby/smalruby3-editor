@@ -113,6 +113,8 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
     if (!t) return no(404, 'no such talk', 'もうありません。');
     if (making.has(id)) return no(409, 'already making', 'いま作っているところです。少し待ってください。', true);
     if (T.ENDS.includes(t.state) || body.rev !== T.revOf(t)) return no(409, 'the talk has changed', '様子が変わりました。いまの様子を見てください。', true);
+    // Project の列をまだ読めていないと、並びに入れられない
+    if (state.booting) return no(409, 'booting', 'autopilot の起動の途中です。少し待ってから、もう一度押してください。', true);
     const keep = (made) => {
         const next = { ...t, made, creating: false };
         // Issue はもうできている。置き場に書けなくても、番号を忘れない

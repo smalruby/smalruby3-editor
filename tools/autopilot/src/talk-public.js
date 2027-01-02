@@ -8,6 +8,7 @@
  * 印（marks）は、進んでいる作業の所で話すもの（#6098・#6099）も同じものを使う: 文を {@link readPublicCheck} で見直し、{@link addMarks} で足し、
  * {@link settleMark} で片づけ、{@link talkSwap} で言い換えた文にする。
  *
+ * HTML のコメントの始まりを分けて書くのは、ページの <script> の中に生で入ると、そこから先が読まれなくなることがあるため。
  * `TALK_PUBLIC_CLIENT_FNS` はブラウザへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（monitor-talk.js の関数と、一緒に埋め込むものは呼んでよい）。
  * I/O・時計を持ち込まない。
  */
@@ -40,7 +41,7 @@ function talkSwap(text, marks) {
  * `<` は文字に崩し（隠れた文・目印・外の画像を作らせない）、`@名前` は見た目を変えずに知らせが行かない形にする。
  */
 function talkQuote(text) {
-    const safe = (s) => s.replace(/<(?=[A-Za-z/!?])/g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@<!-- -->');
+    const safe = (s) => s.replace(/<(?=[A-Za-z/!?])/g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@<' + '!-- -->');
     return String(text).replace(/\r\n|[\r\u2028\u2029\u000b\u000c\u0085]/g, '\n').split('\n').map((l) => '> ' + safe(l)).join('\n');
 }
 
@@ -61,7 +62,7 @@ function talkPublic(t) {
     // 後続の EPIC は題でも見分けるので、その形で終わらせない（epic-followup.js）
     if (name.endsWith('のフォローアップ')) name += 'をする';
     const title = /^[a-z]+(\([^()]*\))?: /.test(name) ? name : (epic ? 'epic: ' : bug ? 'fix: ' : 'feat: ') + name;
-    const out = ['<!-- autopilot-talk id=' + t.id + ' -->', talkQuote(words), '', '上は、人間がモニターで話した言葉です。'];
+    const out = ['<' + '!-- autopilot-talk id=' + t.id + ' -->', talkQuote(words), '', '上は、人間がモニターで話した言葉です。'];
     const plain = [title, words];
     for (const im of (t.images || []).filter((x) => (t.publish || []).indexOf(x.n) >= 0)) out.push('', '![人間が付けた画像 ' + im.n + '](' + t.imageBase + im.n + '.' + im.type + ')');
     out.push('', bug ? '## 不具合' : epic ? '## 話したときのストーリー' : '## ストーリー');
@@ -80,7 +81,7 @@ function talkPublic(t) {
  * @returns {{kind:'quote'|'head'|'image'|'line', text:string}[]}
  */
 function talkBodyView(body) {
-    const seen = (s) => s.split('@<!-- -->').join('@').split('&lt;').join('<');
+    const seen = (s) => s.split('@<' + '!-- -->').join('@').split('&lt;').join('<');
     const rows = [];
     let open = false;
     for (const l of String(body).split('\n')) {
@@ -90,7 +91,7 @@ function talkBodyView(body) {
         else if (l.startsWith('## ')) rows.push({ kind: 'head', text: l.slice(3) });
         else if (l.startsWith('**')) rows.push({ kind: 'line', text: l.slice(2, -2) });
         else if (l.startsWith('![')) rows.push({ kind: 'image', text: l.slice(2, l.indexOf('](')) + ' ' + l.slice(l.indexOf('](') + 2, -1) });
-        else if (l && !l.startsWith('<!--')) rows.push({ kind: 'line', text: l });
+        else if (l && !l.startsWith('<' + '!--')) rows.push({ kind: 'line', text: l });
         open = quote;
     }
     return rows;

@@ -128,6 +128,13 @@ test('D5: 見直せなかったら書かない。一度見直した同じ文は�
     assert.equal(b.names().filter((n) => n === 'check').length, 1);
 });
 
+test('起動の途中（Project をまだ読めていない）は、作らずに待ってもらう', async () => {
+    const s = setup();
+    s.state.booting = true;
+    const r = await s.press();
+    assert.deepEqual([r.status, r.body.notNow, s.calls], [409, true, []]);
+});
+
 test('D64: 続けて押しても、2 つの画面で押しても、できるのは 1 つ。作っているあいだは、ほかのことも受けない', async () => {
     const s = setup();
     const first = s.press();
