@@ -1,0 +1,136 @@
+'use strict';
+// 話したことの置き場と受け口（#6130）。黙って「渡しました」としない・1 件ずつ消せる・再起動しても残る
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const io = require('../src/talk-io');
+const { startHttp } = require('../src/daemon');
+
+const PNG = Buffer.from('89504e470d0a1a0a0001', 'hex');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'talk-'));
+const MIN = 60_000;
+
+async function setup(o = {}) {
+    const dir = o.dir || tmp();
+    const clock = { now: 1000 };
+    const started = [];
+    const logs = [];
+    const state = { running: new Map(), board: { items: [] }, paused: true, talkStore: io.createTalkStore({ dir, log: (m) => logs.push(m) }) };
+    const cfg = { port: 0, repo: 'o/r', now: () => clock.now, settings: {}, httpToken: 'k' };
+    const server = startHttp(cfg, state, (m) => logs.push(m));
+    await new Promise((r) => { server.once('listening', r); });
+    const call = (method, p, body, headers = {}) => new Promise((resolve, reject) => {
+        const req = http.request({ port: server.address().port, host: '127.0.0.1', method, path: p, headers: { 'x-autopilot-token': 'k', ...headers } }, (res) => {
+            const c = [];
+            res.on('data', (x) => c.push(x));
+            res.on('end', () => { const raw = Buffer.concat(c); let json = null; try { json = JSON.parse(raw); } catch { /* 画像 */ } resolve({ status: res.statusCode, headers: res.headers, raw, json }); });
+        });
+        req.on('error', reject);
+        req.end(body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body));
+    });
+    return { dir, clock, state, started, logs, call, close: () => server.close() };
+}
+
+test('話すと、すぐ様子とめやすが返り、置き場に残る。待ちが増えるとめやすも延びる', async () => {
+    const s = await setup();
+    try {
+        const a = await s.call('POST', '/talks', { text: '題名が隠れる', issue: 6013 });
+        assert.equal(a.status, 200);
+        assert.deepEqual([a.json.talk.phase, a.json.talk.etaAt, a.json.talk.issue], ['reading', 1000 + 10 * MIN, 6013]);
+        const b = await s.call('POST', '/talks', { text: '二つめ' });
+        assert.equal(b.json.talk.etaAt, 1000 + 15 * MIN);
+        // 別の daemon が読んでも同じ（再起動）
+        const again = io.createTalkStore({ dir: s.dir });
+        assert.deepEqual(again.list().map((t) => t.text).sort(), ['二つめ', '題名が隠れる'].sort());
+        assert.equal(fs.statSync(path.join(s.dir, a.json.talk.id, 'talk.json')).mode & 0o077, 0, 'ほかの利用者に読ませない');
+    } finally { s.close(); }
+});
+
+test('画像だけでも渡せる。同じ所に置き、読み返せる。画像でないもの・大きすぎるものは、何も残さずに断る', async () => {
+    const s = await setup();
+    try {
+        const a = await s.call('POST', '/talks', { images: [{ data: PNG.toString('base64') }] });
+        assert.equal(a.status, 200);
+        const img = await s.call('GET', `/talks/image?id=${a.json.talk.id}&n=1`);
+        assert.deepEqual([img.status, img.headers['content-type'], img.headers['x-content-type-options'], img.raw.equals(PNG)], [200, 'image/png', 'nosniff', true]);
+        assert.equal((await s.call('GET', `/talks/image?id=${a.json.talk.id}&n=2`)).status, 404);
+        assert.equal((await s.call('GET', '/talks/image?id=../../etc&n=1')).status, 404);
+        for (const data of [Buffer.from('<svg>').toString('base64'), '', 5]) {
+            assert.equal((await s.call('POST', '/talks', { text: 'x', images: [{ data }] })).status, 400);
+        }
+        const big = Buffer.concat([PNG, Buffer.alloc(io.IMAGE_BYTES_MAX)]).toString('base64');
+        assert.match((await s.call('POST', '/talks', { text: 'x', images: [{ data: big }] })).json.message, /大きすぎ/);
+        assert.equal((await s.call('GET', '/talks')).json.talks.length, 1);
+        assert.equal(fs.readdirSync(s.dir).length, 1);
+    } finally { s.close(); }
+});
+
+test('空・壊れた JSON は 400。置き場に書けなければ 500 で、一覧にも残さない', async () => {
+    const s = await setup();
+    try {
+        assert.equal((await s.call('POST', '/talks', { text: ' ' })).status, 400);
+        assert.equal((await s.call('POST', '/talks', '{')).status, 400);
+        fs.rmSync(s.dir, { recursive: true });
+        fs.writeFileSync(s.dir, '');
+        const r = await s.call('POST', '/talks', { text: 'ひみつの言葉' });
+        assert.equal(r.status, 500);
+        assert.match(r.json.message, /渡せませんでした/);
+        assert.deepEqual((await s.call('GET', '/talks')).json.talks, []);
+        assert.ok(!s.logs.join('\n').includes('ひみつの言葉'), '話した言葉をログに出さない');
+    } finally { s.close(); }
+});
+
+test('壊れたファイルは、消さず・上書きせずに知らせる。ほかのものは読める', async () => {
+    const dir = tmp();
+    fs.mkdirSync(path.join(dir, 't-broken'));
+    fs.writeFileSync(path.join(dir, 't-broken', 'talk.json'), '{"id":');
+    const s = await setup({ dir });
+    try {
+        await s.call('POST', '/talks', { text: 'x' });
+        const r = (await s.call('GET', '/talks')).json;
+        assert.deepEqual([r.talks.length, r.broken], [1, ['t-broken']]);
+        assert.equal(fs.readFileSync(path.join(dir, 't-broken', 'talk.json'), 'utf8'), '{"id":');
+        assert.equal((await s.call('POST', '/talks/remove', { id: 't-broken' })).status, 200);
+        assert.deepEqual((await s.call('GET', '/talks')).json.broken, []);
+    } finally { s.close(); }
+});
+
+test('1 つずつ消せる。画像も消え、ほかは残る。無いもの・おかしな id は 404 で、置き場の外に触らない', async () => {
+    const s = await setup();
+    try {
+        const a = (await s.call('POST', '/talks', { text: 'a', images: [{ data: PNG.toString('base64') }] })).json.talk.id;
+        await s.call('POST', '/talks', { text: 'b' });
+        assert.equal((await s.call('POST', '/talks/remove', { id: a })).status, 200);
+        assert.equal(fs.existsSync(path.join(s.dir, a)), false);
+        assert.deepEqual((await s.call('GET', '/talks')).json.talks.map((t) => t.text), ['b']);
+        for (const id of [a, '..', '.', '', '../x', null]) assert.equal((await s.call('POST', '/talks/remove', { id })).status, 404, String(id));
+        assert.ok(fs.existsSync(s.dir));
+    } finally { s.close(); }
+});
+
+test('めやすを過ぎるまでは頼みなおせない。過ぎたら late になり、頼みなおすと読んでいる様子に戻る', async () => {
+    const s = await setup();
+    try {
+        const { id } = (await s.call('POST', '/talks', { text: 'a' })).json.talk;
+        const early = await s.call('POST', '/talks/again', { id });
+        assert.deepEqual([early.status, early.json.notNow], [409, true]);
+        s.clock.now += 10 * MIN + 1;
+        assert.equal((await s.call('GET', '/talks')).json.talks[0].phase, 'late');
+        const r = await s.call('POST', '/talks/again', { id });
+        assert.deepEqual([r.status, r.json.talk.phase, r.json.talk.try], [200, 'reading', 2]);
+        assert.equal((await s.call('POST', '/talks/stop', { id })).json.talk.phase, 'stopped');
+        assert.equal((await s.call('POST', '/talks/again', { id })).status, 409);
+        assert.equal((await s.call('GET', '/talks')).json.talks.length, 1, 'やめたものも残る');
+    } finally { s.close(); }
+});
+
+test('合言葉の無い POST は断る。GET だけでは何も変わらない', async () => {
+    const s = await setup();
+    try {
+        assert.equal((await s.call('POST', '/talks', { text: 'a' }, { 'x-autopilot-token': 'no' })).status, 403);
+        assert.equal((await s.call('GET', '/talks/remove')).status, 405);
+    } finally { s.close(); }
+});

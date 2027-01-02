@@ -1,0 +1,159 @@
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * talk-sort-job.js — 人間が話したことの行き先を見分ける、読むだけの worker を動かす（#6130）。
+ *
+ * 人間が返事を待っているので、Issue の順番待ちとは別に動かす（同時に `talk.maxWorkers` 件まで）。一時停止と使用量の上限では始めない。
+ * worker には、コマンドを動かす道具も書きこみの道具も渡さない（`settings.js` の `readOnly`・talk-tools.js）。材料は daemon がファイルで渡し、
+ * 返事は形を確かめてから置く。判断は talk.js、置き場は talk-io.js。
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { buildClaudeCommand } = require('./settings');
+const { TRACKING_LABEL, AUTOPILOT_LABEL, sanitizeForSurface } = require('./phases');
+const { userFromGhJson } = require('./outside-text');
+const T = require('./talk');
+
+const TALK_SORT_PHASE = 'talk-sort';
+const WORK_PREFIX = 'autopilot-talk-sort-';
+/** 似ているものを探す材料（EPIC と小さなタスクの題名）を覚える時間 */
+const GITHUB_MEMO_MS = 5 * 60_000;
+
+const workRoot = (repoRoot) => (repoRoot ? path.join(repoRoot, 'tmp') : os.tmpdir());
+
+/** 前の daemon が途中で止まって残した作業場所を消す。話した言葉の写しが、消したあとも残らないように */
+function cleanTalkWork(repoRoot) {
+    const root = workRoot(repoRoot);
+    let names = [];
+    try { names = fs.readdirSync(root); } catch { return; }
+    for (const n of names.filter((x) => x.startsWith(WORK_PREFIX))) fs.rmSync(path.join(root, n), { recursive: true, force: true });
+}
+
+/** GitHub の EPIC と小さなタスク。読めなければ ok:false（「無い」に見せない・D7） */
+async function readGithubMaterial(cfg, state, deps) {
+    const now = cfg.now();
+    if (state.talkGithub && now - state.talkGithub.at < GITHUB_MEMO_MS) return state.talkGithub.value;
+    try {
+        const token = await deps.readToken();
+        const list = async (label) => JSON.parse(await deps.gh(['issue', 'list', '--repo', cfg.repo, '--state', 'all', '--label', label, '--limit', '200',
+            '--json', 'number,title,state,labels,author'], { token, caller: 'readGithubMaterial' }));
+        const rows = [...await list(TRACKING_LABEL), ...await list(AUTOPILOT_LABEL)]
+            .map((x) => ({ issue: x.number, title: x.title, open: x.state === 'OPEN', labels: x.labels.map((l) => l.name), author: userFromGhJson(x.author), repo: cfg.repo }));
+        const unique = [...new Map(rows.map((x) => [x.issue, x])).values()];
+        // 板の項目は、分ける前の EPIC（目印のラベルがまだ無い）も知っている
+        const board = new Map(((state.board && state.board.items) || []).map((x) => [x.issue, x]));
+        const isEpic = (x) => x.labels.includes(TRACKING_LABEL) || (board.get(x.issue) || {}).kind === 'EPIC';
+        const shown = (await deps.hideOutsideTitles(unique, token)).map((x) => ({ epic: isEpic(x), issue: x.issue, title: x.title, open: x.open, status: (board.get(x.issue) || {}).status || null }));
+        const pick = (epic) => shown.filter((x) => x.epic === epic).map(({ epic: _, ...x }) => x);
+        const value = { ok: true, epics: pick(true), small: pick(false) };
+        state.talkGithub = { at: now, value };
+        return value;
+    } catch { return { ok: false, epics: [], small: [] }; }
+}
+
+/** 読ませないもの。読めるのは checkout と作業場所だけだが、その中にも秘密とほかの話がある */
+const deniedFiles = (root) => ['**/.env*', '.git/**', 'notes/**', 'tmp/autopilot-state/**', 'tmp/to-ai-files/**', 'tmp/from-ai-files/**', '.autopilot-worktrees/**']
+    .map((p) => `Read(/${path.join(root, p)})`);
+
+/** 1 件を読ませて、返事（形を確かめたもの）を返す */
+async function askWorker(cfg, state, t, log, deps) {
+    const root = workRoot(cfg.repoRoot);
+    fs.mkdirSync(root, { recursive: true });
+    const work = fs.mkdtempSync(path.join(root, `${WORK_PREFIX}${t.id}-`));
+    try {
+        const files = { talk: path.join(work, 'talk.json'), reply: path.join(work, 'reply.json'), result: path.join(work, 'result.json'), mcp: path.join(work, 'mcp.json') };
+        const images = t.images.map((im) => {
+            const name = `image-${im.n}.${im.type}`;
+            fs.copyFileSync(state.talkStore.imageFile(t.id, im.n).file, path.join(work, name));
+            return path.join(work, name);
+        });
+        const github = await readGithubMaterial(cfg, state, deps);
+        fs.writeFileSync(files.talk, JSON.stringify({
+            text: t.text, images, issue: t.issue, now: new Date(cfg.now()).toISOString(),
+            working: T.workingNow(state.board && state.board.items, state.running), before: T.relatedTalks(t, state.talkStore.list()), github,
+        }, null, 1));
+        const shared = { AUTOPILOT_REPO: cfg.repo, AUTOPILOT_RESULT_FILE: files.result, AUTOPILOT_TALK_REPLY_FILE: files.reply };
+        const home = os.homedir();
+        // 鍵の場所は、関所を動かす道具のプロセスにだけ渡す。worker の環境では、bin/bot-token が鍵を見つけない
+        fs.writeFileSync(files.mcp, JSON.stringify({ mcpServers: { talk: {
+            command: process.execPath, args: [path.join(__dirname, '..', 'bin', 'talk-mcp')],
+            env: { ...shared, PATH: process.env.PATH || '', HOME: home, SMALRUBY_BOT_DIR: process.env.SMALRUBY_BOT_DIR || path.join(home, '.config', 'smalruby-bot'),
+                SMALRUBY_BOT_CACHE: process.env.SMALRUBY_BOT_CACHE || path.join(home, '.cache', 'smalruby-bot') },
+        } } }));
+        const custom = process.env.AUTOPILOT_CLAUDE_CMD;
+        const session = `autopilot-${TALK_SORT_PHASE}-${t.id}-${t.try}`;
+        const res = await (deps.runPhase || require('./runner').runPhase)({
+            session, cwd: work, skill: 'autopilot-talk-sort', issue: 0, resultFile: files.result, log, watchdog: cfg.watchdog,
+            command: custom || buildClaudeCommand(cfg.settings, TALK_SORT_PHASE, {
+                extraDirs: [cfg.repoRoot, cfg.snapshotDir].filter(Boolean), snapshotDir: cfg.snapshotDir,
+                readOnly: { mcpConfig: files.mcp, mcpTools: ['github_view', 'github_list', 'submit'].map((n) => `mcp__talk__${n}`), deny: deniedFiles(cfg.repoRoot || root) },
+            }),
+            promptDir: custom ? undefined : cfg.promptDir,
+            env: { ...shared, AUTOPILOT_ISSUE: '0', AUTOPILOT_PHASE: TALK_SORT_PHASE, AUTOPILOT_TALK_FILE: files.talk,
+                SMALRUBY_BOT_DIR: path.join(work, 'no-key'), SMALRUBY_BOT_CACHE: path.join(work, 'no-key') },
+            shouldStop: () => { const now = state.talkStore.get(t.id); return !now || now.state !== 'reading' || Boolean(now.picked); },
+            blocked: state.blockedHub ? state.blockedHub.channel(0, TALK_SORT_PHASE, session) : undefined,
+        });
+        if (res && res.action === 'stopped') return null;
+        if (!res || !res.ok) throw new Error((res && res.reason) || 'worker が終わりませんでした');
+        const r = T.checkReply(JSON.parse(fs.readFileSync(files.reply, 'utf8')));
+        if (r.errors.length) throw new Error(`返事の形が合いません（${r.errors.length} か所）`);
+        return { reply: r.reply, searched: github.ok };
+    } finally {
+        fs.rmSync(work, { recursive: true, force: true });
+    }
+}
+
+async function runOne(cfg, state, t, log, deps) {
+    const store = state.talkStore;
+    /** いまのもの（読んでいるあいだに変わっている）に当てる。消されていれば何もしない */
+    const apply = (change) => {
+        const cur = store.get(t.id);
+        const next = cur && change(cur);
+        if (!next || next === cur) return false;
+        try { store.put(next); } catch (e) {
+            log(`talk ${t.id}: not saved: ${e.code || e.name}`);
+            store.remember(T.failTry(cur, { no: cur.try, error: '返事を保存できませんでした' }));
+        }
+        return true;
+    };
+    try {
+        const got = await askWorker(cfg, state, t, log, deps);
+        const used = got && apply((cur) => {
+            const next = T.takeReply(cur, { no: t.try, reply: got.reply, now: cfg.now() });
+            return next === cur ? cur : { ...next, searched: got.searched };
+        });
+        log(`talk ${t.id}: ${used ? `sorted (${got.reply.kind})` : 'reply not used'}`);
+    } catch (e) {
+        const error = sanitizeForSurface(e.message);
+        apply((cur) => T.failTry(cur, { no: t.try, error }));
+        log(`talk ${t.id}: sort failed: ${error}`);
+    }
+}
+
+/**
+ * 待っているものを読み始める（渡されたとき・tick ごと・1 つ終わったとき）。待たずに返す。
+ * @param {object} cfg
+ * @param {object} state { talkStore, talkRuns, board, running, paused }
+ * @param {Function} log
+ * @param {object} [deps] I/O の差し替え（テスト用）と onDone
+ * @returns {Promise<void>[]} 始めたもの
+ */
+function startTalkReads(cfg, state, log, deps = {}) {
+    if (state.paused || state.booting || !state.talkStore) return [];
+    const project = require('./project');
+    const io = { gh: project.gh, readToken: project.readToken, hideOutsideTitles: project.hideOutsideTitles, ...deps };
+    if (!state.talkRuns) state.talkRuns = new Set();
+    return T.nextReads(state.talkStore.list(), state.talkRuns, T.talkLimits(cfg.settings)).map((t) => {
+        const key = T.runKey(t);
+        state.talkRuns.add(key);
+        log(`talk ${t.id}: sorting (try ${t.try})`);
+        return runOne(cfg, state, t, log, io).finally(() => {
+            state.talkRuns.delete(key);
+            if (deps.onDone) deps.onDone();
+        });
+    });
+}
+
+module.exports = { TALK_SORT_PHASE, WORK_PREFIX, cleanTalkWork, startTalkReads };

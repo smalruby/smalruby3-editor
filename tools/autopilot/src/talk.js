@@ -1,0 +1,307 @@
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * talk.js — モニターで人間が話したこと（言葉・画像・AI の返事・様子）の判断の純粋関数（#6130・EPIC #6013）。
+ *
+ * 1 件の形（{@link newTalk}）は「新しいアイデア」だけのものにしない。進んでいる作業の所で聞く・頼む（#6098）と差し戻し（#6099）も
+ * 同じものを使うので、`issue` に EPIC・Issue の番号を結べる。だれが書き・だれが読み・いつ変わるかの表は `docs/autopilot/talk.md`。
+ * 置き場は talk-io.js、見分ける worker は talk-sort-job.js。I/O・時計を持ち込まない（`now` は引数）。
+ */
+
+/** AI が返してよい行き先（`prompts/parts/talk-sorting.md` の表と同じ） */
+const KINDS = Object.freeze(['which', 'split', 'send', 'host', 'answer', 'task', 'vague', 'epic', 'small', 'unsure']);
+/** GitHub に作れる行き先 */
+const MAKE_KINDS = Object.freeze(['epic', 'small', 'task']);
+/** 人間が選べる（分けた 1 つ・2 番めの候補に使える）行き先 */
+const PLACE_KINDS = Object.freeze([...MAKE_KINDS, 'answer', 'send', 'host']);
+/** 終わりの様子。済んだ・人間がやめた・言い直して閉じた */
+const ENDS = Object.freeze(['done', 'stopped', 'closed']);
+/** 欄の名前。順は画面に出す順 */
+const FIELDS = Object.freeze({
+    story: ['who', 'when', 'what', 'joy'],
+    bug: ['screen', 'act', 'happens', 'want'],
+    task: ['from', 'every', 'what'],
+});
+
+const TEXT_MAX = 20_000;
+const IMAGES_MAX = 6;
+/** AI の返事の 1 つの文の長さ */
+const LINE_MAX = 2000;
+const ROWS_MAX = 20;
+const MIN_MS = 60_000;
+
+/** めやすと同時に読む数の既定（settings.json の `talk` で変えられる・D15） */
+const DEFAULT_TALK_LIMITS = Object.freeze({ baseMinutes: 10, perWaitingMinutes: 5, maxMinutes: 60, maxWorkers: 2 });
+
+/**
+ * 設定からめやすの分と上限を決める。おかしな値は既定に戻す。
+ * @param {object} settings マージ済みの設定
+ * @returns {{baseMinutes:number, perWaitingMinutes:number, maxMinutes:number, maxWorkers:number}}
+ */
+function talkLimits(settings) {
+    const s = (settings && settings.talk) || {};
+    const d = DEFAULT_TALK_LIMITS;
+    const num = (k, min) => (typeof s[k] === 'number' && Number.isFinite(s[k]) && s[k] >= min ? s[k] : d[k]);
+    return {
+        baseMinutes: num('baseMinutes', 1), perWaitingMinutes: num('perWaitingMinutes', 0),
+        maxMinutes: num('maxMinutes', 1), maxWorkers: Math.floor(num('maxWorkers', 1)),
+    };
+}
+
+/** めやすの分。`waiting` は、AI の返事を待っているほかのものの数（自分は入れない・D82） */
+const etaMinutes = (waiting, limits) => Math.min(limits.maxMinutes, limits.baseMinutes + limits.perWaitingMinutes * waiting);
+
+/** AI の返事を待っているものの数 */
+const waitingCount = (talks) => talks.filter((t) => t.state === 'reading').length;
+
+/**
+ * 人間が渡したものの形を確かめる。画像の中身は置く側（talk-io.js）が確かめる。
+ * @param {object} body { text, images, issue }
+ * @returns {{ok:true, text:string, images:object[], issue:(number|null)}|{ok:false, error:string}}
+ */
+function checkTalkInput(body) {
+    const no = (error) => ({ ok: false, error });
+    const b = body && typeof body === 'object' ? body : {};
+    const text = b.text === undefined || b.text === null ? '' : b.text;
+    const images = b.images === undefined || b.images === null ? [] : b.images;
+    if (typeof text !== 'string' || !Array.isArray(images)) return no('渡したものの形が正しくありません。');
+    if (!text.trim() && !images.length) return no('言葉か画像を入れてください。');
+    if (text.length > TEXT_MAX) return no(`言葉が長すぎます（${TEXT_MAX} 字まで）。分けて渡してください。`);
+    if (images.length > IMAGES_MAX) return no(`画像は ${IMAGES_MAX} 枚までです。`);
+    const issue = b.issue === undefined || b.issue === null ? null : b.issue;
+    if (issue !== null && !(Number.isInteger(issue) && issue > 0)) return no('番号の形が正しくありません。');
+    return { ok: true, text, images, issue };
+}
+
+/** 画像の種類を、中身の頭のバイトで決める（名前や申告を信じない。SVG はスクリプトを持てるので受け取らない） */
+function imageTypeOf(buf) {
+    if (buf.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'png';
+    if (buf.subarray(0, 3).toString('hex') === 'ffd8ff') return 'jpg';
+    if (/^GIF8[79]a/.test(buf.subarray(0, 6).toString('latin1'))) return 'gif';
+    if (buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp';
+    return null;
+}
+
+/**
+ * 話したこと 1 件。`picked`・`result` は、行き先を選ぶ・GitHub に作る続きの子が書く。
+ * @param {{id:string, text:string, images?:object[], issue?:(number|null), purpose?:string}} o
+ * @param {{now:number, waiting:number, limits:object}} c
+ */
+function newTalk({ id, text, images = [], issue = null, purpose = 'idea' }, { now, waiting, limits }) {
+    return {
+        id, purpose, issue, text, images, at: now, state: 'reading', try: 1, askedAt: now,
+        etaAt: now + etaMinutes(waiting, limits) * MIN_MS, error: null, readAt: null, reply: null, marks: [],
+        picked: null, result: null, endedAt: null,
+    };
+}
+
+/** 画面に出す様子。`late` は置かずに時刻から決める（daemon を起動し直しても、書き直さずに正しく出る） */
+function talkPhase(t, now) {
+    return t.state === 'reading' && (t.error || now > t.etaAt) ? 'late' : t.state;
+}
+
+/** もう一度頼む。めやすを過ぎたか、読めなかったときだけ。それ以外は null */
+function askAgain(t, { now, waiting, limits }) {
+    if (talkPhase(t, now) !== 'late') return null;
+    return { ...t, try: t.try + 1, askedAt: now, etaAt: now + etaMinutes(waiting, limits) * MIN_MS, error: null };
+}
+
+/**
+ * AI の返事を受け取る。先に来たほうを使い、あとから来たもの・人間が行き先を替えたあとのもの・終えたあとのものは捨てる（D81）。
+ * 捨てたときは、同じものをそのまま返す。
+ * @param {object} t
+ * @param {{no:number, reply:object, now:number}} r no は何回めに頼んだものか
+ */
+function takeReply(t, { no, reply, now }) {
+    if (t.state !== 'reading' || t.picked) return t;
+    return { ...t, state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: (reply.secret || []).map((m) => ({ ...m, state: 'open' })) };
+}
+
+/** 読めなかった。前の回の失敗は、いまの回を待つあいだは関係が無い */
+function failTry(t, { no, error }) {
+    return t.state === 'reading' && t.try === no ? { ...t, error: error || '読めませんでした' } : t;
+}
+
+/** 済み・やめた・閉じた。終えたものは、もう変わらない（D10） */
+function endTalk(t, state, now) {
+    return ENDS.includes(t.state) || !ENDS.includes(state) ? t : { ...t, state, endedAt: now };
+}
+
+/** 動いている worker の名前。もう一度頼むと、同じものに 2 つ動くことがある */
+const runKey = (t) => `${t.id}#${t.try}`;
+
+/**
+ * 次に読み始めるもの。もう一度頼んだものは、前の回が枠をふさいでいても始める。
+ * @param {object[]} talks
+ * @param {Iterable<string>} running {@link runKey} の一覧
+ * @param {object} limits
+ */
+function nextReads(talks, running, limits) {
+    const keys = new Set(running);
+    const busy = new Set([...keys].map((k) => k.split('#')[0]));
+    const wait = talks.filter((t) => t.state === 'reading' && !t.error && !t.picked && !keys.has(runKey(t))).sort((a, b) => a.askedAt - b.askedAt);
+    const again = wait.filter((t) => busy.has(t.id));
+    return [...again, ...wait.filter((t) => !busy.has(t.id)).slice(0, Math.max(0, limits.maxWorkers - busy.size))];
+}
+
+// ---- AI の返事の形 ----
+
+const REPLY_KEYS = ['kind', 'second', 'form', 'first', 'title', 'fields', 'last', 'ask', 'mismatch', 'cannot', 'secret', 'similar', 'targets', 'outside', 'found', 'plan', 'options', 'parts'];
+
+/**
+ * AI の返事の形を確かめ、決まった欄だけの形にそろえる。1 つでも合わなければ使わない（worker には誤りを返して直させる）。
+ * @param {object} raw
+ * @returns {{errors:string[], reply:(object|null)}}
+ */
+function checkReply(raw) {
+    const errors = [];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['reply must be an object'], reply: null };
+    for (const k of Object.keys(raw)) if (!REPLY_KEYS.includes(k)) errors.push(`${k} は知らない欄`);
+    const given = (v) => v !== undefined && v !== null;
+    const isLine = (v) => typeof v === 'string' && Boolean(v.trim()) && v.length <= LINE_MAX;
+    const line = (v, name) => {
+        if (!isLine(v)) errors.push(`${name} は ${LINE_MAX} 字までの文`);
+        return isLine(v) ? v.trim() : null;
+    };
+    const maybe = (k) => (given(raw[k]) ? line(raw[k], k) : null);
+    const rows = (v, name, one) => {
+        if (!given(v)) return [];
+        if (!Array.isArray(v) || v.length > ROWS_MAX) { errors.push(`${name} は ${ROWS_MAX} 個までの配列`); return []; }
+        return v.map((x, i) => one(x && typeof x === 'object' ? x : { value: x }, `${name}[${i}]`));
+    };
+    const numbers = (k) => [...new Set(rows(raw[k], k, (x, name) => {
+        if (!(Number.isInteger(x.value) && x.value > 0)) errors.push(`${name} は Issue か PR の番号（数）`);
+        return x.value;
+    }))];
+    const oneOf = (v, list, name) => { if (!list.includes(v)) errors.push(`${name} は ${list.join('・')} のどれか`); return v; };
+
+    const kind = oneOf(raw.kind, KINDS, 'kind');
+    const makes = MAKE_KINDS.includes(kind);
+    const form = given(raw.form) ? oneOf(raw.form, ['story', 'bug'], 'form') : 'story';
+    if (given(raw.form) && !['epic', 'small'].includes(kind)) errors.push('form を付けるのは epic と small だけ');
+    if (given(raw.first) && typeof raw.first !== 'boolean') errors.push('first は true か false');
+    if (raw.first === true && !['small', 'task'].includes(kind)) errors.push('first を付けるのは small と task だけ');
+    const second = given(raw.second) ? oneOf(raw.second, PLACE_KINDS, 'second') : null;
+    if (second && second === kind) errors.push('second は kind と違うもの');
+
+    let fields = null;
+    if (makes) {
+        const names = FIELDS[kind === 'task' ? 'task' : form] || FIELDS.story;
+        const f = raw.fields && typeof raw.fields === 'object' ? raw.fields : {};
+        for (const k of Object.keys(f)) if (!names.includes(k)) errors.push(`fields.${k} は知らない欄（${names.join('・')}）`);
+        for (const k of names) if (f[k] === undefined) errors.push(`fields.${k} が無い（分からなければ null）`);
+        fields = Object.fromEntries(names.map((k) => [k, given(f[k]) ? line(f[k], `fields.${k}`) : null]));
+    } else if (given(raw.fields)) errors.push('fields を書くのは epic・small・task だけ');
+
+    let last = null;
+    if (given(raw.last)) {
+        if (kind !== 'task') errors.push('last を書くのは task だけ');
+        last = { who: oneOf(raw.last.who, ['human', 'host'], 'last.who'), what: line(raw.last.what, 'last.what') };
+    }
+    const options = rows(raw.options, 'options', (x, n) => ({ title: line(x.title, `${n}.title`), kind: oneOf(x.kind, MAKE_KINDS, `${n}.kind`), what: line(x.what, `${n}.what`) }));
+    if (kind === 'vague' ? options.length < 2 || options.length > 3 : options.length) errors.push('options は、vague のときだけ 2〜3 個');
+    const parts = rows(raw.parts, 'parts', (x, n) => {
+        const i = Number(n.slice(6, -1));
+        if (given(x.after) && !(Number.isInteger(x.after) && x.after >= 1 && x.after <= i)) errors.push(`${n}.after は、それより前の順番（1 から）`);
+        return { text: line(x.text, `${n}.text`), title: line(x.title, `${n}.title`), kind: oneOf(x.kind, PLACE_KINDS, `${n}.kind`), after: given(x.after) ? x.after : null };
+    });
+    if (kind === 'split' ? parts.length < 2 : parts.length) errors.push('parts は、split のときだけ 2 つ以上');
+    if (kind === 'which' && !given(raw.ask)) errors.push('which のときは ask（聞くこと）が要る');
+
+    const reply = {
+        kind, second, form: ['epic', 'small'].includes(kind) ? form : null, first: raw.first === true,
+        title: makes ? line(raw.title, 'title') : maybe('title'), fields, last, ask: maybe('ask'),
+        // 書いてある言葉と、AI の見立ての食い違い（1 行）/ autopilot でできないという見立ての理由（D1・D50）
+        mismatch: maybe('mismatch'), cannot: maybe('cannot'),
+        secret: rows(raw.secret, 'secret', (x, n) => ({ words: line(x.words, `${n}.words`), why: line(x.why, `${n}.why`) })),
+        similar: rows(raw.similar, 'similar', (x, n) => {
+            const byIssue = Number.isInteger(x.issue) && x.issue > 0;
+            if (byIssue === isLine(x.talk)) errors.push(`${n} は issue（番号）か talk（話したことの id）のどちらか 1 つ`);
+            return { issue: byIssue ? x.issue : null, talk: byIssue ? null : x.talk, why: line(x.why, `${n}.why`) };
+        }),
+        targets: numbers('targets'), outside: numbers('outside'),
+        found: rows(raw.found, 'found', (x, n) => line(x.value, n)), plan: rows(raw.plan, 'plan', (x, n) => line(x.value, n)),
+        options, parts,
+    };
+    return { errors, reply: errors.length ? null : reply };
+}
+
+/** 手本の表の「行き先」の言葉 → 返事の形 */
+const EXAMPLE_KINDS = Object.freeze({
+    EPIC: { kind: 'epic' }, '小さなタスク': { kind: 'small' }, '小さなタスク（不具合の形）': { kind: 'small', form: 'bug' }, '案を先に': { kind: 'small', first: true },
+    '先に聞く': { kind: 'which' }, '答える': { kind: 'answer' }, 'ホストに相談': { kind: 'host' }, '定期タスク': { kind: 'task' },
+    'いまの作業に送る': { kind: 'send' }, '案を出す': { kind: 'vague' }, '分ける': { kind: 'split' },
+});
+
+/**
+ * 決まりのファイルの「見分けの手本」の表を読む。
+ * @param {string} md
+ * @returns {{text:string, kind:(string|undefined), form?:string, first?:boolean, why:string}[]} 知らない行き先は kind が無い
+ */
+function parseSortingExamples(md) {
+    const body = (String(md).split('### 見分けの手本')[1] || '').split('\n## ')[0];
+    return body.split('\n').filter((l) => l.startsWith('| ')).slice(1)
+        .map((l) => l.split('|').slice(1, 4).map((c) => c.trim()))
+        .map(([text, place, why]) => ({ text, why, ...EXAMPLE_KINDS[place] }));
+}
+
+// ---- 次の AI が読むもの ----
+
+/** まだ片づけていない「公開しないほうがよい言葉」の印 */
+const openMarks = (t) => (t.marks || []).filter((m) => m.state === 'open');
+
+const pairsOf = (text) => {
+    const s = [...String(text).normalize('NFKC').toLowerCase()].filter((c) => /[\p{L}\p{N}]/u.test(c));
+    return new Set(s.slice(1).map((c, i) => s[i] + c));
+};
+/** 似ているとみなす割合（短いほうの 2 文字組のうち、重なる分） */
+const SIMILAR_RATE = 0.4;
+/** 2 文字組がこれより少ない言葉（「進めて」など）は、似ているかを決めない */
+const SIMILAR_MIN_PAIRS = 5;
+const RELATED_MAX = 10;
+const POINTING = /^(?:これ|それ|本件|その件|この件|さっき|先ほど|なお|続き)/;
+
+/** 言葉が似ているか */
+function looksSimilar(a, b) {
+    const [x, y] = [pairsOf(a), pairsOf(b)];
+    const small = Math.min(x.size, y.size);
+    return small >= SIMILAR_MIN_PAIRS && [...x].filter((p) => y.has(p)).length / small >= SIMILAR_RATE;
+}
+
+/**
+ * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ。
+ * まだ読んでいないもの（公開しない言葉があるか分からない）と、印の残ったものは渡さない。
+ * @param {object} me いま読むもの
+ * @param {object[]} talks 全部（消したものは、もう入っていない）
+ */
+function relatedTalks(me, talks) {
+    const usable = talks.filter((t) => t.id !== me.id && t.reply && !openMarks(t).length && t.at <= me.at).sort((a, b) => b.at - a.at);
+    const because = (t, i) => {
+        if (me.issue && t.issue === me.issue) return 'same-issue';
+        if (looksSimilar(me.text, t.text)) return 'similar';
+        return i === 0 && POINTING.test(me.text.trim()) ? 'just-before' : null;
+    };
+    return usable.map((t, i) => ({ t, why: because(t, i) })).filter((x) => x.why).slice(0, RELATED_MAX)
+        .sort((a, b) => a.t.at - b.t.at)
+        .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title, text: t.text.slice(0, LINE_MAX) }));
+}
+
+const NOT_WORKING = new Set(['Done', 'Close', 'Icebox', 'Backlog']);
+
+/**
+ * いま進んでいる作業の一覧。題名は、外の人のものを置きかえたあとの板（project.js の listItems）から取る。
+ * @param {object[]} items 板の item
+ * @param {Map<number, {phase:string}>} running
+ */
+function workingNow(items, running) {
+    return (items || []).filter((x) => x && x.kind !== 'Task' && (!NOT_WORKING.has(x.status) || (running && running.has(x.issue)))).map((x) => ({
+        issue: x.issue, title: x.title, epic: x.kind === 'EPIC' || Boolean(x.tracker), status: x.status, aiStatus: x.aiStatus || null,
+        waitingForHuman: Boolean(x.hitl), running: running && running.has(x.issue) ? running.get(x.issue).phase : null,
+    }));
+}
+
+module.exports = {
+    KINDS, MAKE_KINDS, PLACE_KINDS, ENDS, FIELDS, TEXT_MAX, IMAGES_MAX, DEFAULT_TALK_LIMITS,
+    talkLimits, etaMinutes, waitingCount, checkTalkInput, imageTypeOf, newTalk, talkPhase, askAgain, takeReply, failTry, endTalk, runKey, nextReads,
+    checkReply, parseSortingExamples, openMarks, looksSimilar, relatedTalks, workingNow,
+};

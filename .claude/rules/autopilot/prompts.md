@@ -10,6 +10,7 @@ paths:
   - "tools/autopilot/src/pw-check.js"
   - "tools/autopilot/src/current-status*.js"
   - "tools/autopilot/src/release-answer-job.js"
+  - "tools/autopilot/src/talk-*.js"
   - "bin/autopilot-*"
   - "docs/autopilot/autonomous-contract.md"
   - "docs/autopilot/prompts.md"
@@ -120,6 +121,12 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 - `autopilot-release-answer` も Issue に属さない割り込み型の job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。答えをファイルに写すだけにし、
   検証・コメント・ラベルは daemon が行う（`release-answer-job.js`）。
 - 作業フォルダは repo の `tmp/` の中にする。OS の一時フォルダでは、Claude が信用の確認を出して終わる。
+
+## 話したことを見分ける job（talk-sort）
+
+- `autopilot-talk-sort` も Issue に属さない job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。Bash も書きこみも使えないので、結果のファイルは
+  道具の `submit` が書く。手順書に、コマンドやファイルの書きこみが要る手順を足さない。
+- 見分けの決まりと手本は `prompts/parts/talk-sorting.md` だけに置く。直したら、本物の worker で手本を見分けさせて確かめる。全体は `docs/autopilot/talk.md`。
 
 ## 現在地を作る job（current-status）
 
