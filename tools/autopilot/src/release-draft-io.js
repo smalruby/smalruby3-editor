@@ -95,6 +95,9 @@ function draftOnce(ctx, body) {
             .concat([p.comment, p.notYet].filter((t) => t && t.trim()).map((t) => t.trim())).filter((t) => !was.comment.includes(t));
         next = words.length ? { ...was, comment: [was.comment, ...words].filter(Boolean).join('\n'), updatedAt: now } : was;
     } else next = d.settleDraft(d.applyPatch(was, d.withoutLong(p), { now, shut: !turn.open }), turn.at);
+    // 小さな PR の番号。閉じて板から消えたあとの古い画面から、新しい Issue にするとき、元の PR を書けるように（#6119）
+    const row = ((ctx.state.board || {}).items || []).find((x) => x && x.issue === p.issue);
+    if (next && !next.pr && row && row.screenSort && row.screenSort.kind === 'human') next = { ...next, pr: row.screenSort.pr };
     try { putDraft(ctx, p.issue, next); } catch (e) {
         ctx.log(`#${p.issue}: release draft not saved: ${e.message}`);
         return { status: 500, body: { error: 'draft not saved', issue: p.issue, message: '書きかけを保存できませんでした。窓を閉じずに、もう一度書いてください。' } };

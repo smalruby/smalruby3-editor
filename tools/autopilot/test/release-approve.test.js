@@ -71,6 +71,8 @@ test('理由の確かめ: 空・長すぎ・形のちがうものは断る（D23
         const r = a.cleanAsk(b);
         assert.ok(!r.ok && r.message, JSON.stringify(b).slice(0, 60));
     }
+    assert.strictEqual(a.cleanAsk({ issue: 7, round: 2, notYet: { reason: '' } }).message, '理由を書いてください。AI が、代わりの案を返します。', 'EPIC の言葉は変えない');
+    assert.match(ASK(1).body, /AI が読んで、代わりの案を返します。/);
     assert.ok(!a.cleanAsk({ round: 2, notYet: { reason: 'x' } }).ok);
 });
 

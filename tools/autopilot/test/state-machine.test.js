@@ -288,6 +288,21 @@ test('I2/I3: 人間ゲートは 🙋 を外すと必ず解除され、遷移先�
     }
 });
 
+test('#12a: 画面を撮る前の DoD（AI Status=Running DoD・🙋 なし）は verify へ。人間が 🙋 を外した DoD は、いままでどおり address-review（#6118）', () => {
+    const dod = { issue: 1, status: 'DoD', kind: 'Issue', labels: [], hitlLabel: false };
+    assert.equal(phaseForItem({ ...dod, aiStatus: 'Running DoD' }, {}), 'verify');
+    assert.equal(phaseForItem({ ...dod, aiStatus: null }, {}), 'address-review');
+    // 撮り終えると印が消えて 🙋 が付く。その 🙋 を外すと差し戻し
+    const after = applyIntentsToItem({ ...dod, aiStatus: 'Running DoD' }, applyResult({ phase: 'verify', signal: 'done', nextStatus: 'DoD', nextAiStatus: null, hitl: true }));
+    assert.deepEqual([after.status, after.aiStatus], ['DoD', null]);
+    // 🙋 が付いているあいだは動かない。Review では、印があっても差し戻し
+    assert.equal(phaseForItem({ ...dod, aiStatus: 'Running DoD', hitlLabel: true }, {}), null);
+    assert.equal(phaseForItem({ ...dod, status: 'Review', aiStatus: 'Running DoD' }, {}), 'address-review');
+    // 撮る前は、ホストへの引き継ぎを書かない。手で DoD にしたものには、いままでどおり書く
+    assert.equal(needsDodHandoff({ ...dod, aiStatus: 'Running DoD' }, { hasPr: true }), false);
+    assert.equal(needsDodHandoff({ ...dod, hitlLabel: true }, { hasPr: true }), true);
+});
+
 test('I2/I3: コメント・Request changes だけではゲートを開かない（ラベルが残っている限り待つ）', () => {
     for (const g of GATES) {
         const labeled = { ...(g.ctx || {}), hitlSignals: { issueLabel: true, prLabel: true } };

@@ -80,6 +80,20 @@ test('applyMergeProgression: closes leaf with merged PR; skips not-merged/EPIC/t
     assert.equal(m['AI Status'], null);
 });
 
+test('マージされた・閉じた Issue は、残った言葉を Issue にしてから閉じる。できなければ、閉じずに次の回で（#6119）', async () => {
+    for (const [name, apply] of [['merge', applyMergeProgression], ['closed', applyClosedReconcile]]) {
+        const done = [];
+        const deps = {
+            token: 't', cleanupWorktree: async () => {}, syncFaces: () => {}, findItemId: () => 'x', closeIssue: async () => {},
+            hasMergedPullRequest: () => true, listClosedIssueNumbers: () => new Set([1, 2]),
+            applyIntents: (ctx, itemId) => { done.push(itemId); return []; },
+            keepWords: async (item) => { done.push(`keep${item.issue}`); return item.issue === 1 ? 'まだ書けない' : null; },
+        };
+        await apply([{ issue: 1, itemId: 'i1', status: 'DoD', kind: 'Issue' }, { issue: 2, itemId: 'i2', status: 'DoD', kind: 'Issue' }], makeCfg(), { running: new Map() }, () => {}, deps);
+        assert.deepEqual(done, ['keep1', 'keep2', 'i2'], name);
+    }
+});
+
 // #1934 の形: 前の PR #1997 は同じ head ブランチからマージ済み、今の PR #2490 は open でレビュー待ち。
 // 本物の hasMergedPullRequest を gh の差し替えで動かし、Close に進まないことと、open が無ければ
 // これまでどおり Close に進むことを確かめる（#2498）。
@@ -1021,6 +1035,20 @@ test('applyDodHandoffs: idempotent — existing handoff comment is not reposted'
     const state = { running: new Map() };
     await applyDodHandoffs(items, makeCfg(), state, () => {}, deps);
     assert.equal(deps.calls.posted.length, 0);
+});
+
+test('applyDodHandoffs: 画面を撮る前と、画面を撮って渡した PR には書かない（#6118）', async () => {
+    const { renderSortComment } = require('../src/screen-sort');
+    const user = { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 };
+    const sort = { kind: 'human', reason: 'r', points: [], once: true, when: 'next', head: 'aaaaaaa' };
+    const items = [{ issue: 1, status: 'DoD', aiStatus: 'Running DoD', kind: 'Issue', hitlLabel: false },
+        { issue: 2, status: 'DoD', kind: 'Issue', hitlLabel: true }, { issue: 3, status: 'DoD', kind: 'Issue', hitlLabel: true }];
+    const deps = makeDodDeps({
+        prByIssue: { 1: { number: 11, branch: 'b' }, 2: { number: 12, branch: 'b' }, 3: { number: 13, branch: 'b' } },
+        commentsByPr: { 12: [{ id: 1, user, body: renderSortComment({ ...sort, shot: 'aaaaaaa' }) }], 13: [{ id: 1, user, body: renderSortComment(sort) }] },
+    });
+    await applyDodHandoffs(items, makeCfg(), { running: new Map() }, () => {}, deps);
+    assert.deepEqual(deps.calls.posted.map((c) => c.prNumber), [13], '手で DoD にしたものには、いままでどおり書く');
 });
 
 test('applyDodHandoffs: skips non-DoD, EPIC, Task, no-PR, and running items', async () => {

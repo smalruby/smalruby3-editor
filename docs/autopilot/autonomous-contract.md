@@ -109,6 +109,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 |---|---|---|
 | `followUps` | object[] \| 省略 | worker が作った follow-up の Issue（レビューで見送った指摘など・#3785）。daemon が**人間の操作なしで** Project #4 に入れ、autopilot に乗せる（`phases.js` の `followUpEnrollPlan`・`daemon.js` の `applyFollowUpEnroll`）。decompose 専用の `createdSubIssues` とは分ける。下の表 |
 | `learningDrafts` | object[] \| 省略 | worker が扱った人間のレビュー・行コメント（address-review・#4512）。daemon が下書きの学び（出どころ `address-review`）としてためる（`learnings.js` の `draftsFromResult`・`learn-tasks.js` の `recordResultDrafts`）。1 件は `{ref:"review:<id>"\|"comment:<id>", text, areas?, reason?}`（`contract.js` の `validateLearningDrafts`）。同じ ref は 2 度ためない |
+| `screenSort` | object \| 省略 | develop 宛ての PR の review / address-review: 画面をだれが確かめるかの材料（#6117）。`{kind:"human"\|"ai"\|"none", adds, fixes, student, reason, points:[{title, files?}]}`（`contract.js` の `screenSortErrors`。理由と題は改行なし・120 字まで）。形が違っても結果は不正にせず、daemon が「人間が先に見る」にする。書き方は `prompts/parts/screen-sort.md`、決まりは [`small-pr-check.md`](small-pr-check.md) |
 
 `followUps[]` の 1 件（`contract.js` の `validateFollowUps` が検証する）:
 
