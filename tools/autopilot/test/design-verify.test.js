@@ -145,6 +145,15 @@ test('やめる基準・見本・人間が選んだ答えの変更も、合意�
     assert.deepStrictEqual([g.criteria.map((c) => c.id), g.samples[0].html, g.choices[0].answer], [['A1'], html, '生徒にも']);
 });
 
+test('見本の変更に合意したら、何が変わったかの文が、場面を書く AI の仕様書に入る。絵は入れない（e4）', () => {
+    const c = change({ id: 'C2', target: 'S1', text: '読みこめないときは、そう伝える', after: undefined, html: '<p>後の絵</p>' });
+    const rec = work(ran(toRun(), bad()), 'fix', { changes: [c] });
+    const body = (r) => V.verifyBody(V.agreedOf(r.answers), [], FILES['story.md']);
+    assert.doesNotMatch(body(rec), /読みこめないとき/, '人間が認めるまでは入らない');
+    assert.match(body(answer(rec)), /## 人間が決めたこと\n\n(?:- .*\n)*- .*読みこめないときは、そう伝える/);
+    assert.doesNotMatch(body(answer(rec)), /後の絵/);
+});
+
 test('検証の途中で人間にしか決められない質問が出たら、質問だけのページを出せる。答えは次の仕様書に入る', () => {
     const q = { id: 'Q7', text: '授業のあとも出しますか', earlier: E, options: ['出す', '出さない'], recommend: 0 };
     const rec = work(ran(toRun(), { ...bad(), open: 1, opens: ['授業のあと'] }), 'fix', { questions: [q], openAnswers: { O1: 'Q7' } });

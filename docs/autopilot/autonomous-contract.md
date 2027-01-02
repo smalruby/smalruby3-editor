@@ -413,7 +413,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 ### 2.7 設計の job の結果（`phase:"design"`・#6126）
 
 モニターの［設計を頼む］で動く `autopilot-design`（`AUTOPILOT_ISSUE=0`）は、`signal:"done"` のとき `design` を必ず書く
-（`contract.js` が `design.js` の `designResultErrors` で形を、daemon が `designDraftProblems` で中身を見る）。GitHub には何も書かない。
+（`contract.js` が `design-check.js` の `designResultErrors` で形を、daemon が `designDraftProblems` で中身を見る）。GitHub には何も書かない。
 
 | key | 型 | 説明 |
 |---|---|---|
@@ -432,6 +432,16 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `design.draft.decided` | object[]（30 まで） | AI が決めたこと。`{id, text, earlier}` |
 | `design.draft.samples` | object[]（5 まで） | 見本。`{id, text, html}`。`html` は 1 枚で閉じたページで、合わせて 20 万字まで。`earlier` は要らない |
 | `design.draft.noSample` | string | 見本が無い理由（`samples` が空のとき必須） |
+
+検証の段（`AUTOPILOT_DESIGN_STAGE=verify`・#6131）では、`draft` の代わりに、区切りごとに次を書く。場面を書く worker（`phase:"design-scenes"`）も同じ形。
+
+| key | 型 | 説明 |
+|---|---|---|
+| `design.epic` | number | 場面を書く worker では省く（番号を教えていない） |
+| `design.step` | `"spec"`\|`"scenes"`\|`"proto"`\|`"fix"` | いまの区切り（`AUTOPILOT_DESIGN_STEP`）。違えば捨てる |
+| `design.work` | object | 空でよい。欄は `decided`・`openAnswers`・`again`・`changes`・`questions`・`summary`・`more`・`memo`（`scenes` は `more`・`memo` だけ）。中身は手順書 `autopilot-design.md` の「手順（verify）」、検査は `design-verify.js` の `verifyWork` |
+
+ファイル（`tmp/design-verify/`）は結果に入れない。daemon が取りこむ。**「合格した」と書く欄は無い**（daemon が流した結果だけで決める）。
 
 人間の答えは、次の回の `AUTOPILOT_DESIGN_FILE` の `answers`（古い順）に、見ていたページ（`page`）と一緒に入る。`next` は `again`（同じ段をもう一度）か `agree`（合意）。
 

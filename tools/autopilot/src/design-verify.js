@@ -46,7 +46,7 @@ function applyChange(g, c) {
         if (at < 0) continue;
         if (c.drop) { g[k].splice(at, 1); return; }
         const was = g[k][at];
-        g[k][at] = k === 'samples' ? { ...was, html: c.html } : k === 'choices' ? { ...was, answer: c.after } : { ...was, text: c.after, ...(c.gone === undefined ? {} : { gone: c.gone }) };
+        g[k][at] = k === 'samples' ? { ...was, html: c.html, changed: [...(was.changed || []), c.text] } : k === 'choices' ? { ...was, answer: c.after } : { ...was, text: c.after, ...(c.gone === undefined ? {} : { gone: c.gone }) };
         return;
     }
 }
@@ -83,7 +83,7 @@ const oneLine = (s) => String(s || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, 
 
 /**
  * 検証に使う EPIC の本文（GitHub には書かない）。仕様書は `epic-verify spec` と同じ関数がここから作る。
- * いまの動き・確かめ方・見本・書いた言葉は、答えを誘うので入れない（e4）。
+ * いまの動き・確かめ方・見本の絵・書いた言葉は、答えを誘うので入れない（e4）。
  * @param {object} agreed {@link agreedOf}
  * @param {object[]} decided 検証で決めたこと
  * @param {string} storyMd 「## ストーリー」の節
@@ -91,8 +91,10 @@ const oneLine = (s) => String(s || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, 
  */
 function verifyBody(agreed, decided, storyMd) {
     const list = (head, rows) => (rows.length ? [`## ${head}`, '', ...rows, ''] : []);
+    // 見本の変更は、絵だけが変わり基準の文に出ない。合意した文を渡さないと、場面の AI がまた「決まらない」と書く
+    const drawn = (agreed.samples || []).flatMap((s) => (s.changed || []).map((t) => `- 画面の見本「${oneLine(s.text)}」の変更: ${oneLine(t)}`));
     return [String(storyMd || '').trim(), '',
-        ...list('人間が決めたこと', agreed.choices.map((c) => `- ${oneLine(c.text)} → ${oneLine(c.answer)}`)),
+        ...list('人間が決めたこと', [...agreed.choices.map((c) => `- ${oneLine(c.text)} → ${oneLine(c.answer)}`), ...drawn]),
         '## 受け入れ基準', '', '| 番号 | 基準 |', '|---|---|', ...agreed.criteria.map((c) => `| ${c.id} | ${oneLine(c.text)} |`), '',
         ...list('AI が決めたこと', agreed.decided.map((d) => `- **${d.id}** ${oneLine(d.text)}`)),
         ...list('検証で決めたこと', decided.map((d) => `- **${d.id}** ${oneLine(d.text)}`))].join('\n');
