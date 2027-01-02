@@ -12,6 +12,7 @@ const VIEW = 'https://github.com/orgs/o/projects/4/views/5';
 function page() {
     const els = {};
     const posts = [];
+    const toasts = [];
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: { setProperty() {} }, contains: () => false,
         attrs: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
     const ctx = vm.createContext({
@@ -20,16 +21,16 @@ function page() {
         document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null,
             visibilityState: 'visible', documentElement: el('html'), body: el('body') },
         localStorage: { getItem: () => null, setItem() {} },
-        navigator: {}, location: { hash: '' }, fetch: async () => { throw new Error('offline'); }, posts,
+        navigator: {}, location: { hash: '' }, fetch: async () => { throw new Error('offline'); }, posts, toasts,
     });
     ctx.window = ctx;
     ctx.addEventListener = () => {};
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
-        + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); renderBoard(d); }, sync: () => { toast = () => {}; refresh = async () => {}; opPost = async (path) => { posts.push(path); return { ok: true }; }; return syncDesignQueue(null); } };', ctx);
+        + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); renderBoard(d); }, sync: (reply) => { toast = (m) => { toasts.push(m); }; refresh = async () => {}; opPost = async (path) => { posts.push(path); return reply || { ok: true }; }; return syncDesignQueue(null); } };', ctx);
     // 欄の中だけを取り出す（作業机のほかの行と混ざらないように）
     const queue = () => { const h = el('inbox-wait').innerHTML; const i = h.indexOf('data-testid="design-queue"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
-    return { ...ctx.api, el, posts, queue };
+    return { ...ctx.api, el, posts, toasts, queue };
 }
 const epic = (issue, o = {}) => ({ issue, title: `epic(x): 題 ${issue}`, url: `https://x/${issue}`, status: 'Backlog', kind: 'EPIC', labels: [], prs: [], agreed: false, designBlock: issue, ...o });
 const at = new Date(2027, 0, 1, 23, 40).getTime();
@@ -66,6 +67,15 @@ test('［同期］は POST /design-order/sync を 1 回送る', async () => {
     assert.deepStrictEqual(p.posts, ['/design-order/sync']);
 });
 
+test('読み直していないときは、読み直したと言わず、もう一度押せばよいことを伝える', async () => {
+    const p = page();
+    await p.sync({ ok: true, recent: false });
+    await p.sync({ ok: true, recent: true });
+    assert.match(p.toasts[0], /読み直しました/);
+    assert.ok(!p.toasts[1].includes('読み直しました'));
+    assert.match(p.toasts[1], /もう一度/);
+});
+
 test('4 件めからは、たたんで数を見せる。黙って消さない', () => {
     const p = page();
     p.render(board([1, 2, 3, 4, 5].map((n) => epic(n)), { numbers: [1, 2, 3, 4, 5] }));
@@ -95,9 +105,12 @@ test('板をまだ読めていないあいだは出さない。探す文字で�
     p.render(board([epic(2), epic(3)]));
     assert.deepStrictEqual(issues(p.queue()), [2]);
     assert.match(p.queue(), /上から 2 番め/);
+    // 当たった行があるのに「当たるものはありません」と言わない
+    assert.ok(!p.el('inbox-wait').innerHTML.includes('当たるものはありません'));
     p.el('q').value = '無い言葉';
     p.render(board([epic(2), epic(3)]));
     assert.strictEqual(p.queue(), '');
+    assert.match(p.el('inbox-wait').innerHTML, /当たるものはありません/);
 });
 
 test('設定 designView が無ければ、［同期］とリンクを出さず、そう書く', () => {

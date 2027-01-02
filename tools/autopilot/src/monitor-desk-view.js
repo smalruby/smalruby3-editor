@@ -263,8 +263,9 @@ function renderInbox(d) {
   const undated = m.undated && !m.filtered && !note && undatedNotice()
     ? '<div class="dk-ask" data-testid="desk-undated"><span>日を決めていない作業が ' + m.undated + ' 件あります。日を決めてください</span>'
       + '<button type="button" class="ibtn" data-act="desk-undated">見る</button></div>' : '';
+  const queue = designQueueHtml(d);
   const html = (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
-    + (!m.next && !m.after.length && (m.filtered || !m.blocked) ? deskEmpty(m, items, note) : '')
+    + (!m.next && !m.after.length && (m.filtered ? !queue : !m.blocked) ? deskEmpty(m, items, note) : '')
     + undated
     + (m.after.length ? '<div class="dk-h" data-testid="desk-after-head">' + (m.filtered ? '当たったもの' : 'そのあと') + ' · ' + m.after.length + '</div>'
       + '<div data-testid="desk-after">' + m.after.map((r) => deskRow(r, false)).join('') + '</div>' : '')
@@ -275,7 +276,7 @@ function renderInbox(d) {
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
     // 次に設計する EPIC（#6124）。数に入れない。［同期］と並べかえの入口があるので、たたまない
-    + designQueueHtml(d)
+    + queue
     // 人間が外したもの（#6033）。数に入れない
     + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')
     + deskSmall(m.small)

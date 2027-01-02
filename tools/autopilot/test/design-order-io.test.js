@@ -57,6 +57,29 @@ test('続けて押しても、GitHub を何度も読まない。間をあけれ�
     assert.strictEqual(n, 2);
 });
 
+test('間をあけずに押したときは、読み直していないことを知らせる（読み直したと言わない）', async () => {
+    clock.t = 1000;
+    const cfg = cfgOf();
+    const state = {};
+    assert.deepStrictEqual((await sync(cfg, state, async () => [1, 2])).body, { ok: true, at: 1000, recent: false });
+    clock.t += SYNC_GAP_MS - 1;
+    assert.deepStrictEqual((await sync(cfg, state, async () => assert.fail('読まない'))).body, { ok: true, at: 1000, recent: true });
+});
+
+test('先の［同期］が板の読み取りを待っているあいだに押しても、並べかえる前の順番で返さない', async () => {
+    clock.t = 1000;
+    const cfg = cfgOf();
+    const state = {};
+    let finish;
+    const old = refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: () => new Promise((r) => { finish = r; }) });
+    const read = async () => { await new Promise((r) => setImmediate(r)); return [2, 1]; };
+    const first = sync(cfg, state, read);
+    const second = sync(cfg, state, read).then(() => designOrderView(cfg, state).numbers);
+    finish([1, 2]);
+    assert.deepStrictEqual(await second, [2, 1]);
+    await Promise.all([old, first]);
+});
+
 test('板の読み直しの直後でも、［同期］は読み直す（並べかえてすぐ押したとき）', async () => {
     clock.t = 1000;
     const cfg = cfgOf();

@@ -49,6 +49,12 @@ test('作業机に行の出ない古い印が残っていても、待ちの EPIC
     assert.deepStrictEqual(m.design.length, m.stages[0].wait.length + m.stages[0].on.filter((c) => c.queued).length);
 });
 
+test('止まった印が残った Icebox の EPIC も、子が人間の番になっただけでは並びから消さない（D30）', () => {
+    const kid = { issue: 31, title: '子', kind: 'Issue', status: 'Review', hitl: true, waitReason: 'review', parent: { number: 1 }, labels: [], prs: [{ number: 90, state: 'OPEN' }] };
+    const m = flow([wait(1, { status: 'Icebox', subIssues: { total: 1, completed: 0 }, turn: { state: 'designing', at: 1, stale: true } }), kid, wait(2)], [1, 2]);
+    assert.deepStrictEqual(places(m), [[1, 'ビューのいちばん上'], [2, '上から 2 番め']]);
+});
+
 test('Icebox・フォローアップ・ほかを待つ EPIC は、流れの設計の列と同じに出す。閉じたものは出さない', () => {
     const m = flow([wait(1, { status: 'Icebox' }), wait(2, { title: '前の EPIC（#9）のフォローアップ' }), wait(3, { waiting: true, waitingOn: [1], waitReason: 'waiting' }),
         wait(4, { status: 'Close' }), wait(5, { status: 'Done' })], [3, 2, 1, 4, 5]);

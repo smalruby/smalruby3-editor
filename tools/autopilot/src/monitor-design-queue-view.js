@@ -46,7 +46,7 @@ function designQueueHtml(d) {
       + rest.map(designQueueRow).join('') + '</details>' : '') + '</section>';
 }
 async function syncDesignQueue(btn) {
-  await runOp({ op: 'design-order/sync', btn, body: {}, ok: () => 'GitHub のビューの順番を読み直しました',
+  await runOp({ op: 'design-order/sync', btn, body: {}, ok: (j) => (j.recent ? 'いま読んだばかりの順番です。並べかえたあとなら、少し待ってからもう一度押してください' : 'GitHub のビューの順番を読み直しました'),
     err: (m) => 'GitHub のビューの順番を読み直せませんでした: ' + m });
   await refresh();
 }

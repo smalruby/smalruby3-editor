@@ -62,20 +62,25 @@ function refreshDesignOrder(cfg, state, log, deps) {
  * `POST /design-order/sync`: ビューの順番をすぐ読み直す（G2）。
  * @param {object} ctx { cfg, state, log }
  * @param {object} [deps] I/O の差し替え
- * @returns {Promise<{status:number, body:object}>}
+ * @returns {Promise<{status:number, body:object}>} recent は、間があいていないので読み直さずに前の［同期］の結果を返したか
  */
 async function syncDesignOrder({ cfg, state, log }, deps = {}) {
     const view = viewOf(cfg);
     if (!view) return { status: 409, body: { error: 'どのビューを読むかが決まっていません（設定 designView）' } };
     const last = state.designOrderSync;
-    if (!last || last.view !== view || cfg.now() - last.at >= SYNC_GAP_MS) {
-        state.designOrderSync = { view, at: cfg.now() };
-        // 押す前に始まっていた板の読み取りには相乗りしない（並べかえる前の順番かもしれない）
-        if (state.designOrderReading) await state.designOrderReading.done;
-        await refreshDesignOrder(cfg, state, log, deps);
-    } else if (state.designOrderReading) await state.designOrderReading.done;
+    const recent = Boolean(last && last.view === view && cfg.now() - last.at < SYNC_GAP_MS);
+    if (!recent) {
+        const read = async () => {
+            // 押す前に始まっていた板の読み取りには相乗りしない（並べかえる前の順番かもしれない）
+            if (state.designOrderReading) await state.designOrderReading.done;
+            await refreshDesignOrder(cfg, state, log, deps);
+        };
+        state.designOrderSync = { view, at: cfg.now(), done: read() };
+    }
+    // 続けて押した分は、前の［同期］が終わるまで待って、その結果を返す
+    await state.designOrderSync.done;
     const { at, error } = designOrderView(cfg, state);
-    return error ? { status: 502, body: { error } } : { status: 200, body: { ok: true, at } };
+    return error ? { status: 502, body: { error } } : { status: 200, body: { ok: true, at, recent } };
 }
 
 /** daemon の HTTP に `POST /design-order/sync` を足す。扱ったら true */
