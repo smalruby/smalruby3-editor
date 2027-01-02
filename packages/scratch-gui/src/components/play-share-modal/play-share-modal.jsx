@@ -7,6 +7,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
+import PlayShareMesh from './play-share-mesh.jsx';
 import styles from './play-share-modal.css';
 
 const messages = defineMessages({
@@ -93,7 +94,7 @@ const pad = (number) => String(number).padStart(2, '0');
 
 const lineBreak = { br: <br /> };
 
-const Confirm = ({ busy, onCancel, onIssue, stageImage }) => {
+const Confirm = ({ busy, mesh = null, onCancel, onIssue, stageImage }) => {
     const intl = useIntl();
     return (
         <div data-testid="play-share-confirm">
@@ -120,6 +121,8 @@ const Confirm = ({ busy, onCancel, onIssue, stageImage }) => {
                     </p>
                 </div>
             </div>
+            {/* QR コードの期限が来ても、つないだメッシュは続く */}
+            {mesh ? <PlayShareMesh {...mesh} /> : null}
             <button
                 className={styles.primary}
                 data-testid="play-share-issue"
@@ -154,12 +157,24 @@ const Confirm = ({ busy, onCancel, onIssue, stageImage }) => {
 
 Confirm.propTypes = {
     busy: PropTypes.bool.isRequired,
+    mesh: PropTypes.shape(PlayShareMesh.propTypes),
     onCancel: PropTypes.func.isRequired,
     onIssue: PropTypes.func.isRequired,
     stageImage: PropTypes.string,
 };
 
-const Showing = ({ address, busy, code, expiresAt, onClose, onStop, projectName, qrImage, reopened }) => {
+const Showing = ({
+    address,
+    busy,
+    code,
+    expiresAt,
+    mesh = null,
+    onClose,
+    onStop,
+    projectName,
+    qrImage,
+    reopened,
+}) => {
     const intl = useIntl();
     return (
         <React.Fragment>
@@ -197,6 +212,7 @@ const Showing = ({ address, busy, code, expiresAt, onClose, onStop, projectName,
                             values={{ time: `${pad(expiresAt.getHours())}:${pad(expiresAt.getMinutes())}` }}
                         />
                     </p>
+                    {mesh ? <PlayShareMesh {...mesh} /> : null}
                     {reopened ? (
                         <p className={styles.reopened} data-testid="play-share-reopened">
                             <FormattedMessage
@@ -240,6 +256,7 @@ Showing.propTypes = {
     busy: PropTypes.bool.isRequired,
     code: PropTypes.string.isRequired,
     expiresAt: PropTypes.instanceOf(Date).isRequired,
+    mesh: PropTypes.shape(PlayShareMesh.propTypes),
     onClose: PropTypes.func.isRequired,
     onStop: PropTypes.func.isRequired,
     projectName: PropTypes.string.isRequired,
@@ -250,6 +267,7 @@ Showing.propTypes = {
 const PlayShareModal = ({
     busy,
     error = null,
+    mesh = null,
     notice = null,
     onCancel,
     onClose,
@@ -278,9 +296,9 @@ const PlayShareModal = ({
                     </p>
                 ) : null}
                 {showing ? (
-                    <Showing {...showing} busy={busy} onClose={onClose} onStop={onStop} />
+                    <Showing {...showing} busy={busy} mesh={mesh} onClose={onClose} onStop={onStop} />
                 ) : (
-                    <Confirm busy={busy} stageImage={stageImage} onCancel={onCancel} onIssue={onIssue} />
+                    <Confirm busy={busy} mesh={mesh} stageImage={stageImage} onCancel={onCancel} onIssue={onIssue} />
                 )}
             </div>
         </Modal>
@@ -291,6 +309,8 @@ PlayShareModal.propTypes = {
     /** 預けている・やめている途中 */
     busy: PropTypes.bool.isRequired,
     error: PropTypes.oneOf(Object.keys(errorMessages)),
+    /** ［スマホとメッシュでつなぐ］の枠。無ければ出さない */
+    mesh: PropTypes.shape(PlayShareMesh.propTypes),
     notice: PropTypes.oneOf(Object.keys(noticeMessages)),
     /** ［やめて、作品を直す］。預けている途中なら、それもやめる */
     onCancel: PropTypes.func.isRequired,
