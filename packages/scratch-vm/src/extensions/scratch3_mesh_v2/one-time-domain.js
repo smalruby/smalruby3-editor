@@ -28,7 +28,9 @@ const OneTimeDomainMixin = {
      * @private
      */
     _beginOneTime({ domain, nodeId }) {
-        this._home = { domain: this.domain, meshId: this.meshId };
+        // 「名前でさがす」で別のドメインのグループに入ったあとは、抜けても this.domain がそのドメインのまま残る。
+        // クラスのドメイン（拡張が覚えている値）があれば、そちらに戻す
+        this._home = { domain: this.blocks.domain || this.domain, meshId: this.meshId };
         this.domain = domain;
         this.meshId = nodeId;
     },

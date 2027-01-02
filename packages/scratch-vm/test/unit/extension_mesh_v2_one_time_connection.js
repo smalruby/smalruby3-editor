@@ -550,6 +550,19 @@ test('つないだまま connect() を呼ぶと、先に切ってからクラス
     t.equal(w.service.groupId, `group-of-${CLASS_DOMAIN}`);
 });
 
+test('名前でさがした別のドメインのグループにいたあとでも、終わるとクラスのドメインに戻る', async (t) => {
+    const w = setUp(t);
+    w.blocks.setClassroomSeat(seat7);
+    w.blocks.discoveredGroups = [{ id: 'friend', domain: 'other-domain', name: 'abcdef' }];
+    w.blocks.connect('friend');
+    await waitForAnswer(w.blocks);
+    t.equal(w.service.domain, 'other-domain');
+    w.blocks.disconnect();
+    await w.blocks.createOneTimeGroup(ONE_TIME_DOMAIN);
+    w.blocks.disconnect();
+    await checkRestored(t, w);
+});
+
 test('使えないドメインでは、つながない', async (t) => {
     const w = setUp(t);
     for (const domain of ['', null, 'だめ', 'a'.repeat(257)]) {
