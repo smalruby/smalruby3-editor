@@ -82,3 +82,12 @@ test('設計に戻した EPIC は、どの入口からも起こさない（始�
     await recoverStalledInFlightWorkers([s.state.board.items[1]], cfg, s.state, s.ctx.log, { dispatch: (it) => woke.push(it.issue) });
     assert.deepEqual(woke, []);
 });
+
+test('止めた印は、次に起こすときに捨てる。残ると、あとで人間が止めたのと見分けられない', () => {
+    const s = setup();
+    io.stopEpic(s.ctx, talk, s.state.board.items[0]);
+    // 止める直前に worker が終わっていて、だれも印を受け取らなかった
+    io.forgetReturnStop(s.state, 11);
+    assert.equal(io.takeReturnStop(s.state, 11), false);
+    assert.equal(io.takeReturnStop(s.state, 12), true, 'コンフリクトの解消も見分けられる');
+});

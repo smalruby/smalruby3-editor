@@ -3831,6 +3831,20 @@ test('startHttp POST /resolve-conflict: まとめの PR が板に載っていな
     }
 });
 
+test('設計に戻した EPIC（#6276）: 板を一部しか読めなくても止まっている印を載せ、コンフリクトの解消も始めない', async () => {
+    const { refreshBoard } = require('../src/daemon');
+    const list = [{ issue: 10, status: 'In Progress', kind: 'EPIC', title: 'a', labels: [] }];
+    const state = { running: new Map(), returns: { 10: { epic: 10, state: 'stopped', wrote: { body: true }, bodyAt: 0 } } };
+    const io = { token: 't', listItems: () => list.map((x) => ({ ...x })), getBoardEnrichment: () => { throw new Error('502'); }, listHeadPrs: () => [], getHitlActivity: () => ({}) };
+    await refreshBoard({ ...makeCfg(), now: () => 9, statusOrder: [] }, state, () => {}, io);
+    assert.deepEqual([state.board.items[0].returned, Boolean(state.returns[10])], [10, true]);
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, repo: 'o/r', now: () => 1 }, { ...state, paused: false, claudeUsage: null });
+    try {
+        const r = await httpRequestJson(port, 'POST', '/resolve-conflict?issue=10');
+        assert.deepEqual([r.status, /設計に戻した/.test(r.body.message)], [409, true]);
+    } finally { await new Promise((done) => server.close(done)); }
+});
+
 // === 作業机の「次の 1 件」の材料（#6028） ===
 
 test('splitAfterLoop: おたがいを待つ輪の中の相手だけを待ちから外す（D15）', () => {

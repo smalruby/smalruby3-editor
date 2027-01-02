@@ -239,3 +239,65 @@ test('止まっている EPIC に新しく頼んでも、合意しなおすま�
     const r = F.fixRoute({ ...t, fix: F.newFix(t, 1, T.DEFAULT_TALK_LIMITS) }, { items: [{ issue: 10, kind: 'EPIC', status: 'Backlog', agreed: false, returned: 10, subIssues: { total: 0 } }] });
     assert.deepEqual([r.to, /設計に戻した/.test(r.why)], ['hold', true]);
 });
+
+test('あとの EPIC の Issue は、直しの子と取り違えない（目印が違う）', () => {
+    const t = setup().get();
+    const first = (x) => x.body.split('\n')[0];
+    const words = W.wayTexts(t).later.split('\n\n').slice(1).join('\n\n');
+    assert.notEqual(first({ body: words }), first(F.fixChild(t, { epic: 10, base: 'topic/x', words: null })));
+});
+
+test('あとの EPIC の Issue を探すときも、同じ目印を使う', async () => {
+    const s = setup();
+    const ids = [];
+    s.deps.findMade = async (t) => { ids.push(t.id); return null; };
+    await s.go(W.laterTalk);
+    assert.ok(s.calls[0][1].body.startsWith(`<!-- autopilot-talk id=${ids[0]} -->`));
+});
+
+test('作っている AI・直しの子が直しているあいだは、「あとの EPIC に入れる」を選べない（同じことを 2 回作らない）', () => {
+    const fix = F.newFix({ reply: { ...REQ, fits: true } }, 2, T.DEFAULT_TALK_LIMITS);
+    const later = (x) => { const s = setup({ reply: { ...REQ, fits: true }, fix: { ...fix, ...x } }); return W.waysOf(s.get(), s.state).later; };
+    assert.deepEqual([later({}), later({ state: 'given', to: 11 }), later({ child: 12 }), later({ state: 'changes', child: 12 }), later({ child: 12, error: 'x' })], [true, false, false, true, true]);
+});
+
+test('言葉を見直しているあいだに worker へ渡ったら、あとの EPIC に入れない', async () => {
+    const s = setup({ reply: { ...REQ, fits: true } });
+    s.state.talkStore.put({ ...s.get(), fix: F.newFix(s.get(), 2, T.DEFAULT_TALK_LIMITS) });
+    s.deps.check = async () => { s.state.talkStore.put(F.giveFix(s.get(), 11)); return []; };
+    assert.equal((await s.go(W.laterTalk)).status, 409);
+    assert.deepEqual([s.calls, s.get().fix.state, s.get().way], [[], 'given', undefined]);
+});
+
+test('戻したあとで、ほかの頼みが合意を変えると分かったら、そのまとめも本文に足せる（D94）', async () => {
+    const s = setup();
+    await s.go(W.returnTalk);
+    s.state.talkStore.put({ ...s.get(), id: 't-2', way: undefined, summed: undefined, reply: { ...REQ, fits: false, changes: '基準 7 も変わる' } });
+    const t2 = () => s.state.talkStore.get('t-2');
+    const view = () => talkIo.talkView(t2(), s.ctx.cfg, false, s.state);
+    assert.match(view().ways.sumText, /基準 7 も変わる/);
+    const r = await W.addSummary(s.ctx, { id: 't-2', rev: T.revOf(t2()), text: view().ways.sumText }, s.deps);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(s.gh.body, /基準 7 も変わる/);
+    assert.deepEqual([view().ways.sumText, view().ways.later, T.talkPhase(t2(), 600)], ['', false, 'returned']);
+    ret.settleReagreed(s.ctx, [{ issue: 10, agreed: true, subIssues: { total: 1, completed: 0 } }], 900);
+    assert.deepEqual([t2().redone, t2().reply.fits], [true, true], '合意しなおすと、いっしょに進む');
+});
+
+test('GitHub で閉じていた EPIC には、まとめを書かない', async () => {
+    const s = setup();
+    s.deps.getIssueMeta = async () => ({ body: s.gh.body, state: 'CLOSED', labels: [] });
+    const before = s.gh.body;
+    await s.go(W.returnTalk);
+    assert.equal(s.gh.body, before);
+    assert.equal(s.get().result.kind, 'closed');
+});
+
+test('止まっているあいだは、めやすを過ぎても「まだ直っていません」にしない。続きから動くと、いつもどおり出る', () => {
+    const s = setup({ reply: { ...REQ, fits: true } });
+    s.state.talkStore.put({ ...s.get(), fix: { ...F.newFix(s.get(), 2, T.DEFAULT_TALK_LIMITS), etaAt: 100 } });
+    const phase = () => talkIo.talkView(s.get(), s.ctx.cfg, false, s.state).phase;
+    assert.equal(phase(), 'late');
+    s.state.returns = { 10: { epic: 10, state: 'stopped' } };
+    assert.equal(phase(), 'fixing');
+});

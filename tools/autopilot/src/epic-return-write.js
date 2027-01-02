@@ -110,7 +110,8 @@ const writeReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
         if (stage && (stage.options || {})[EPIC_STAGE_DESIGN]) await setColumn(ctx, tools, item, EPIC_STAGE_FIELD, 'epicStage', EPIC_STAGE_DESIGN);
         await setColumn(ctx, tools, item, 'Status', 'status', R.RETURNED_STATUS);
         // 確認の途中だったものを、確認の番から下ろす
-        if (rec().was.aiStatus) await setColumn(ctx, tools, item, 'AI Status', 'aiStatus', null);
+        const { was, ai } = rec();
+        if (was.aiStatus && was.aiStatus !== ai) await setColumn(ctx, tools, item, 'AI Status', 'aiStatus', ai || null);
         await setHitl(ctx, tools, epic, true);
         wrote('fields');
     }
@@ -124,13 +125,13 @@ const writeReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
     }
 });
 
-/** 取り消す。全部書けてから止めを外す（合意が戻る前に動きだすと、設計待ちとして止まり直す） */
+/** 取り消す。全部書けてから止めを外す（合意が戻る前に動きだすと、設計待ちとして止まり直す）。もとの頼みもここで終える（D92）。巡回が続きを済ませたときも、頼みが残らないように */
 const undoReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
     const { state, cfg } = ctx;
     const rec = state.returns[epic];
     if (!rec) return;
     // 壊れた記録には、戻す値が無い。合意の行が残っていることは、呼ぶ側（talk-way.js）が確かめる
-    if (rec.state === 'broken') { io.dropReturn(ctx, epic); return; }
+    if (rec.state === 'broken') { undone(ctx, epic); return; }
     const tools = toolsOf(ctx);
     // 途中で止まっても、次の巡回が「戻す」の続きを書かないように、先に残す
     io.saveReturn(ctx, { ...rec, state: 'undoing' });
@@ -144,8 +145,12 @@ const undoReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
         if (!rec.was.hitl) await setHitl(ctx, tools, epic, false);
     }
     patchBoard(state, epic, { agreed: true });
-    io.dropReturn(ctx, epic);
+    undone(ctx, epic);
 });
+function undone(ctx, epic) {
+    io.dropReturn(ctx, epic);
+    io.endReturned(ctx, epic, 'undone');
+}
 
 /** 巡回ごとに 1 回。GitHub に書けなかった分を、続きから書く。書き終えていれば GitHub に触らない */
 async function applyReturns(ctx) {

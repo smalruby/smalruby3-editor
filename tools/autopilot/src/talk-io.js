@@ -92,8 +92,10 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
 const nearOf = (t, state) => similarRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list() });
 /** いまの作業に送るときの候補（#6275）。ほかの種類のときは付けない。GitHub は読まない */
 const sendOf = (t, state) => sendRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list(), placeOf: (n) => placeOf(state, n) });
+/** 設計に戻した EPIC への頼みは、合意しなおすまで待つ（#6276）。そのあいだは、めやすを過ぎても遅れとして出さない */
+const phaseOf = (t, now, state) => { const p = T.talkPhase(t, now); return p === 'late' && t.fix && !t.fix.error && t.fix.state === 'waiting' && (state.returns || {})[t.issue] ? 'fixing' : p; };
 /** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文、family・after… は、いっしょに分けたもの */
-const talkView = (t, cfg, making, state, sendTo = sendOf(t, state)) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
+const talkView = (t, cfg, making, state, sendTo = sendOf(t, state)) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: phaseOf(t, cfg.now(), state), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
     // 設計待ちの EPIC の本文に足す文。画面が見せ、押したときに同じ文かを確かめる（D18）
     ...(T.talkPhase(t, cfg.now()) === 'add' ? { addText: additionOf(t, cfg).body } : {}),
     ...(t.proposal ? { proposal: { ...t.proposal, phase: T.talkPhase(t.proposal, cfg.now()) } } : {}), ...(t.inquiry ? { inquiry: { ...t.inquiry, phase: T.talkPhase(t.inquiry, cfg.now()) } } : {}),

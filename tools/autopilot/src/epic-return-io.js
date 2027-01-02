@@ -74,8 +74,8 @@ function stopEpic(ctx, t, item) {
     for (const [issue, r] of state.running || []) {
         if (!isReturned(state, issue)) continue;
         // 解消の worker は、印を読む所が違う（daemon の POST /stop と同じ）
-        if (r.phase === 'resolve-conflict') addTo(state, 'conflictStops', issue);
-        else { addTo(state, 'stopRequests', issue); addTo(state, 'returnStops', issue); }
+        addTo(state, r.phase === 'resolve-conflict' ? 'conflictStops' : 'stopRequests', issue);
+        addTo(state, 'returnStops', issue);
         killSession(r.session);
         log(`#${issue}: #${item.issue} を設計に戻したので止めた`);
     }
@@ -88,6 +88,9 @@ function takeReturnStop(state, issue) {
     if (state.stopRequests instanceof Set) state.stopRequests.delete(issue);
     return true;
 }
+
+/** worker を起こすときに、前の印を捨てる。止める直前に終わっていた回の印が残ると、あとで人間が止めたときに、人間の番にならない */
+const forgetReturnStop = (state, issue) => { if (state.returnStops instanceof Set) state.returnStops.delete(issue); };
 
 /** 戻したときの話を終わりにする。合意しなおした（returned）・取り消した（undone）・EPIC が閉じた（closed） */
 const endReturned = (ctx, epic, kind) => eachReturned(ctx, epic, (t) => ({ ...endTalk(t, 'done', ctx.cfg.now()), result: { kind } }));
@@ -136,4 +139,4 @@ function settleReagreed(ctx, items, readAt) {
     markReturned(ctx.state);
 }
 
-module.exports = { markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop };
+module.exports = { markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop, forgetReturnStop };

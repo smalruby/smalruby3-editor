@@ -8,6 +8,7 @@
  * 変えなければ、「続きから動かす」で記録を外したときに、同じ段から動きだせる。I/O・時計を持ち込まない。
  */
 const { isEpicLike } = require('./epic-design-gate');
+const { epicSplit } = require('./human-action');
 const { ENDS } = require('./talk');
 const { EPIC_STAGE_FIELD, EPIC_STAGE_DESIGN } = require('./phases');
 
@@ -39,11 +40,12 @@ function canReturn(t, item, recs) {
         && !t.redone && !['Done', 'Close'].includes(item.status) && !(recs && recs[item.issue]));
 }
 
-/** 止めた記録。`was` は取り消すときに戻す値、`lines` は効かなくした合意の行の数 */
+/** 止めた記録。`was` は取り消すときに戻す値、`lines` は効かなくした合意の行の数。`ai` は止めているあいだの AI Status で、
+ * 分けた EPIC は分解ずみの値にする（空にすると、合意しなおして子が全部済んでも、リリースの確認に入れない・releaseCheckReady） */
 const startReturn = (t, item, now) => ({
     epic: item.issue, talk: t.id, at: now, state: 'stopped',
     was: { status: item.status || null, aiStatus: item.aiStatus || null, hitl: Boolean(item.hitl || item.hitlLabel), stage: item.epicStage || null },
-    lines: 0, wrote: { body: false, fields: false, last: false },
+    ai: epicSplit(item) ? 'EPIC Decomposed' : null, lines: 0, wrote: { body: false, fields: false, last: false },
 });
 
 /** 合意の行を効かない形にする。見分け方は epic-design-gate.js の hasAgreementLine と同じ */
@@ -60,17 +62,17 @@ function agreementOn(body, lines) {
 }
 
 /**
- * 「続きから動かす」で取り消せるか。設計の相談が始まるまで（D45）。
+ * 「続きから動かす」で取り消せるか。設計の相談が始まるまで（D45）。戻したあとで済んだ設計は、もう新しい合意を書いている。
  * @param {object|null} rec
  * @param {{design?:object, turn?:object}} o モニターの設計の記録と、会話の設計の印（epic-turn.js）
  */
-const canUndo = (rec, { design, turn }) => Boolean(rec) && !(design && design.turn !== 'done') && !(turn && ['designing', 'asking'].includes(turn.state));
+const canUndo = (rec, { design, turn }) => Boolean(rec) && !(design && (design.turn !== 'done' || design.doneAt > rec.at)) && !(turn && ['designing', 'asking'].includes(turn.state));
 
 /** 取り消すときに書く列。戻したときの値のままのものだけを、前の値にする（人間が変えたものを上書きしない）。
  * AI Status は、人間が Status を動かしていれば戻さない。Status より先に書く（あとにすると、途中で止まったときに、人間が動かしたのと見分けられない） */
 const undoIntents = (rec, now) => [
     { field: EPIC_STAGE_FIELD, key: 'epicStage', set: EPIC_STAGE_DESIGN, value: rec.was.stage },
-    ...(now.status === RETURNED_STATUS ? [{ field: 'AI Status', key: 'aiStatus', set: null, value: rec.was.aiStatus }] : []),
+    ...(now.status === RETURNED_STATUS ? [{ field: 'AI Status', key: 'aiStatus', set: rec.ai || null, value: rec.was.aiStatus }] : []),
     { field: 'Status', key: 'status', set: RETURNED_STATUS, value: rec.was.status },
 ].filter((x) => x.value && x.value !== x.set && (now[x.key] || null) === x.set);
 

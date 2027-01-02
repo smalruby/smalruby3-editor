@@ -292,3 +292,18 @@ test('まとめを待っているあいだの文と、前の答え・壊れた�
     assert.match(p.body(), /止めた記録が壊れています/);
     assert.ok(!p.body().includes('設計の相談が始まっています'));
 });
+
+test('止まった EPIC の所では、いつ直るか・どう選ぶかの文も、止まっているものにする', async () => {
+    const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: true } };
+    const ways = { ...WAYS, design: false };
+    for (const phase of ['fixing', 'late']) {
+        const p = setup({ place, talks: [asked({ phase, ways }, { state: 'waiting' })] });
+        await p.work.open(10);
+        assert.match(p.body(), /もう一度合意するまで待ってから直します/, phase);
+        assert.doesNotMatch(p.body(), /作業は止めずに|過ぎても/, phase);
+    }
+    const p = setup({ place, talks: [wayTalk({ ways: { ...ways, sumText: 'まとめの文' } })] });
+    await p.work.open(10);
+    assert.match(p.body(), /まとめを本文に足すか、あとの EPIC に入れるか/);
+    assert.ok(p.body().includes('data-act="wk-summary"'));
+});

@@ -27,13 +27,15 @@ function summaryText(t) {
     return words ? `## 設計しなおすこと\n\n${S.ADD_MARKER(t.id)}\n${P.talkQuote(words)}\n\n上は、人間がモニターで頼んだことを、AI がまとめたものです。まだ設計に入れていません。\n` : '';
 }
 
+/** あとの EPIC の子にする Issue の目印。直しの子（talk-fix.js の fixChild）と同じにすると、開いている直しの子をあとの EPIC へ移してしまう */
+const laterId = (t) => `${t.id}-later`;
 /** あとの EPIC の子にする Issue */
 function laterIssue(t) {
     const words = requestOf(t);
     const changes = changesOf(t);
     return {
         title: `feat: ${Array.from(words.replace(/</g, '＜').replace(/@/g, '＠')).slice(0, 80).join('')}`,
-        body: [`${P.TALK_MARKER_PREFIX}${t.id} -->`, '## すること', '', P.talkQuote(words), ...(changes ? ['', '## 前の EPIC の内容から変わること', '', P.talkQuote(changes)] : []), '',
+        body: [`${P.TALK_MARKER_PREFIX}${laterId(t)} -->`, '## すること', '', P.talkQuote(words), ...(changes ? ['', '## 前の EPIC の内容から変わること', '', P.talkQuote(changes)] : []), '',
             `上は、#${t.issue} について人間がモニターで頼んだことを、AI がまとめたものです。#${t.issue} の作業はそのまま続けます。`, '', `Refs #${t.issue}`, ''].join('\n'),
     };
 }
@@ -46,17 +48,22 @@ function wayTexts(t) {
 }
 
 const itemOf = (state, n) => ((state.board && state.board.items) || []).find((x) => x && x.issue === n) || null;
+/** 作っている AI か直しの子が、いま直しているか。あとの EPIC にも入れると、同じことを 2 回作る */
+const beingFixed = (t) => Boolean(t.fix) && !t.fix.error && (t.fix.state === 'given' || (t.fix.state === 'waiting' && Boolean(t.fix.child)));
+/** まとめを本文に足せるか。戻したあとで、合意を変えると分かったほかの頼みも足せる（D94） */
+const canSum = (t, state) => t.purpose === 'work' && !T.ENDS.includes(t.state) && !t.summed && !t.picked && Boolean((state.returns || {})[t.issue])
+    && (t.way === 'design' || (!t.way && Boolean(t.fix) && t.fix.state === 'changes'));
 /** いま選べる道。画面も、受け口も、これで決める */
 const waysOf = (t, state) => ({
     design: t.purpose === 'work' && R.canReturn(t, itemOf(state, t.issue), state.returns),
-    later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.redone && !t.picked && Boolean(requestOf(t)),
+    later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.redone && !t.picked && !beingFixed(t) && Boolean(requestOf(t)),
 });
 
 /** 画面に渡す値。作業の所の話だけ */
 const wayView = (t, state) => {
     const ways = waysOf(t, state);
     const texts = wayTexts(t);
-    return { ...ways, designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: t.way === 'design' && !t.summed && !t.picked ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
+    return { ...ways, designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: canSum(t, state) ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
 };
 /** 止まっている EPIC のこと。無ければ null */
 function returnedView(state, issue) {
@@ -111,7 +118,7 @@ async function putSummary(ctx, t, io) {
     await add.assertTrusted(t.issue, c);
     const { body } = await io.getIssueMeta(cfg.repo, t.issue, await io.readToken());
     const warn = body.includes(marker) ? '' : await add.writeBlock(t.issue, summaryText(t), marker, c, body);
-    state.talkStore.put({ ...state.talkStore.get(t.id), ...T.pressed(t), summed: true });
+    state.talkStore.put({ ...state.talkStore.get(t.id), ...T.pressed(t), way: 'design', summed: true });
     return { status: 200, body: { ok: true, ...(warn ? { warn } : {}) } };
 }
 
@@ -131,15 +138,17 @@ const returnTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
         ctx.log(`#${t.issue}: 設計に戻したことを書けない（次の巡回でやり直す）: ${make.reasonOf(e)}`);
         return { status: 200, body: { ok: true, warn: `#${t.issue} を止めました。GitHub にはまだ書けていないので、あとで自動で書きます。` } };
     }
+    // GitHub ではもう閉じていた。止めは外れ、話も終わっている
+    if (!state.returns[t.issue]) return { status: 200, body: { ok: true, warn: `#${t.issue} は GitHub で閉じていたので、何も書いていません。` } };
     if (!summaryText(kept)) return { status: 200, body: { ok: true } };
     let r;
     try { r = await putSummary(ctx, kept, toolsOf(deps)); } catch { r = no(502, 'not written', 'まとめを本文に足せませんでした。'); }
     return r.status === 200 ? r : { status: 200, body: { ok: true, warn: `#${t.issue} を止めました。${r.body.message}` } };
 });
 
-/** `POST /talks/summary` 止めたあとで、まとめを本文に足す */
+/** `POST /talks/summary` 止めたあとで、まとめを本文に足す。ほかの頼みのものも、足したら、設計に戻した頼みと一緒に片づく */
 const addSummary = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
-    if (t.way !== 'design' || t.summed || !(ctx.state.returns || {})[t.issue]) return no(409, ...CHANGED);
+    if (!canSum(t, ctx.state)) return no(409, ...CHANGED);
     if (body.text !== summaryText(t)) return no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。');
     return putSummary(ctx, t, toolsOf(deps));
 });
@@ -158,7 +167,6 @@ async function goOn(ctx, body, deps = {}) {
     going.add(epic);
     try {
         await write.undoReturn({ ...ctx, deps: { ...ctx.deps, ...deps } }, epic);
-        ret.endReturned(ctx, epic, 'undone');
         return { status: 200, body: { ok: true } };
     } catch (e) {
         log(`#${epic}: 続きから動かせない: ${make.reasonOf(e)}`);
@@ -178,10 +186,12 @@ const laterTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
     if (!child) {
         const checked = await make.reviewText(t, [requestOf(t), changesOf(t)].filter(Boolean).join('\n'), { cfg, store, io, log });
         if (checked.refuse) return no(...checked.refuse.slice(0, 3));
+        // 見直しているあいだに、作っている AI へ渡ったかもしれない
+        if (!waysOf(checked.t, state).later) return no(409, ...CHANGED);
         // 作る前に道を決める。作れたのに返事が届かなかったあとで「設計に戻す」も選ぶと、両方に入る
         t = store.put({ ...checked.t, ...T.pressed(checked.t), way: 'later' });
         const token = await io.botToken();
-        child = await io.findMade(t, cfg, io, token) || await io.createIssue(cfg.repo, { ...laterIssue(t), labels: [AUTOPILOT_LABEL, SPEC_CHANGE_LABEL] }, token);
+        child = await io.findMade({ ...t, id: laterId(t) }, cfg, io, token) || await io.createIssue(cfg.repo, { ...laterIssue(t), labels: [AUTOPILOT_LABEL, SPEC_CHANGE_LABEL] }, token);
         t = store.put({ ...t, later: child });
     }
     const { followUpEpic } = await io.addToFollowUpEpic(t.issue, [child], cfg);

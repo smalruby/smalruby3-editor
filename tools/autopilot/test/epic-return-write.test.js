@@ -221,3 +221,31 @@ test('並びのいちばん下に入れたら、読み直すまでの番号も�
     await writeReturn(s.ctx, 10);
     assert.deepEqual(s.state.designOrder.numbers, [30, 10]);
 });
+
+test('分けた EPIC を確認の途中で戻すと、分解ずみの値に下ろす。合意しなおしたあと、また確認に入れる', async () => {
+    const { releaseCheckReady } = require('../src/release-check');
+    for (const aiStatus of ['Release Check', 'EPIC Decomposed']) {
+        const s = setup({ aiStatus, labels: ['🧭 tracking'], subIssues: { total: 2, completed: 2 } });
+        await writeReturn(s.ctx, 10);
+        assert.equal(s.items[0].aiStatus, 'EPIC Decomposed', aiStatus);
+        assert.equal(releaseCheckReady(s.items[0], s.items), false, '止めているあいだは入らない');
+        // 設計を渡す側（design-handoff-io.js）が書くのは Status だけ
+        assert.equal(releaseCheckReady({ ...s.items[0], status: 'In Progress' }, s.items), true, aiStatus);
+        await undoReturn(s.ctx, 10);
+        assert.deepEqual([s.items[0].status, s.items[0].aiStatus], ['In Progress', aiStatus]);
+    }
+});
+
+test('取り消しを巡回が済ませても、もとの頼みは終わりになる（D92）', async () => {
+    const s = setup();
+    const t = { id: 't-1', issue: 10, way: 'design', purpose: 'work', state: 'read' };
+    const ended = [];
+    s.state.talkStore = { list: () => [t], put: (x) => ended.push(x) };
+    await writeReturn(s.ctx, 10);
+    s.gh.fail = 'Status=In Progress';
+    await assert.rejects(undoReturn(s.ctx, 10));
+    assert.deepEqual(ended, []);
+    s.gh.fail = null;
+    await applyReturns(s.ctx);
+    assert.deepEqual(ended.map((x) => [x.state, x.result.kind]), [['done', 'undone']]);
+});
