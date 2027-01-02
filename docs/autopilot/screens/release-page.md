@@ -25,7 +25,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 出るもの | 押すと・出る条件 | data-testid |
 |---|---|---|
 | 窓・作業机に戻る・claude.ai の確認ページを開く | 戻る（Esc でも）と、開いた行のボタンへ戻る | `release-view`・`release-view-close`・`release-view-page` |
-| だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版 | `release-page-top`・`release-page-version` |
+| だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版。その PR は EPIC を閉じないので Issue からはたどれず、daemon が覚えた番号（`epic-topic-prs.json`。全部 OK のあとは確かめた PR）で、板を読む 1 回の問い合わせに足して読む（板の行の `topicPr`）。番号が分からない EPIC では「いま読めません」と出し、版を確かめずに答えを受ける | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す。閉じると、開いた絵のボタンにフォーカスが戻る（画面は動かない） | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
 | 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
 | 版が変わった知らせ | 確認のあいだ・前の回の答えのあとで版が変わったとき。どの版からどの版へ・見直す観点 | `release-page-changed` |

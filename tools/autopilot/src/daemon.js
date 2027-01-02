@@ -3860,16 +3860,17 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const boardItems = orderItemsLikeBoard(withDirectives, cfg.statusOrder);
         let enrichment = {};
         let partial = null;
+        const topicPrs = Object.fromEntries(boardItems.map((it) => [it.issue, releaseCheckHttp.topicPrNumber(state, it)]).filter(([, pr]) => pr));
         try {
             // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
             enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
-                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue) });
+                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), topicPrOf: topicPrs });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
             partial = e;
             for (const x of (state.board && state.board.items) || []) {
-                enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null, agreed: x.agreed };
+                enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null, agreed: x.agreed, topicPr: x.topicPr || null };
             }
         }
         const enriched = [];
@@ -3927,6 +3928,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 owner: itemOwner(it),
                 subIssues: extra.subIssues,
                 prs: extra.prs,
+                // EPIC の topic → develop の PR（#6142）。読めなかったときは番号だけ。prs に混ぜると、PR を見てボタンや段を決める所の判断が変わる
+                topicPr: releaseCheckHttp.topicPrRow(topicPrs[it.issue], extra.topicPr),
                 // EPIC ごとにまとめる材料（#2388）。priority は #2386 が Project の Priority を載せる
                 // 親の題名は、外の人のものを隠したあとの一覧から取る（#6032）
                 parent: extra.parent ? { number: extra.parent.number, title: titleOf.get(extra.parent.number) || '' } : null,

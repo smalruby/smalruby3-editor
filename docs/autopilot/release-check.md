@@ -154,6 +154,7 @@ topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く�
     `tmp/autopilot-state/epic-topic-prs.json` に覚える。EPIC を閉じたら忘れる）。子が全部閉じると子がボードから外れて
     topic の名前を数えられなくなるので、確認ページを使わずに人間が PR をマージしたときは、これで気づく。
     topic の名前を数えられるときは名前から探す（人間が PR を作り直してマージしても見落とさない）ので、これは使わない
+    （確認の画面の「見ている版」と、版が変わったかの見張りも、この番号で PR を読む・[`screens/release-page.md`](screens/release-page.md)）
 - `finishEpicMerge` は Issue を閉じてから Project を Close にする。閉じられなかったときは Project を動かさず、
   次のボードの更新で取り直す（閉じたあとに Project だけ失敗したら closed-reconcile がそろえる）。
 - **予備の口「EPIC を閉じる」**: topic → develop の PR は merged なのに、Release Check でない EPIC が開いたまま
