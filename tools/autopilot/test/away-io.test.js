@@ -135,7 +135,8 @@ test('書きこみに失敗したら、知らせたことにせず、少しお�
 test('worker を起こした番は忘れ、同じ段に戻ってきたら新しい番として知らせる', async () => {
     const w = world();
     await w.step(5);
-    io.forgetTurn(w.state, 1);
+    io.forgetTurn({ cfg: w.cfg, state: w.state, log: () => {}, env: w.env }, 1);
+    assert.deepStrictEqual(io.loadAway(w.cfg, { env: w.env }).seen, {}, '起動し直しても、忘れたまま');
     await w.step(6);
     assert.strictEqual(w.calls.at(-1)[0], 'delete');
     await w.step(15);

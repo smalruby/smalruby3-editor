@@ -737,6 +737,7 @@ function phasePromptCommand(skill, issue, promptDir = PROMPT_DIR, opts = {}) {
  * （{@link applyResult}・#1310）。人間がモニターの「答えて先へ進める」「AI に任せる」で開いた
  * （`ctx.monitorReleased`）ときは、答えを受けて元のフェーズを続ける。ラベルを外しただけのとき
  * （run の失敗・stall の Blocked と見分けられない）は null を返し、従来どおり triage / address-review に回す。
+ * 質問に GitHub のコメントで答えて 🙋 を外したときも、daemon が同じ印を立てる（github-answers-io.js の `resumeAnswered`・#6122）。
  * @param {object} item { status, aiStatus }
  * @param {object} [ctx] { monitorReleased }
  * @returns {string|null} 戻るフェーズ。戻さないときは null

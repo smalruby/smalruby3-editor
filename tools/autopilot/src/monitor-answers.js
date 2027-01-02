@@ -27,7 +27,7 @@ const {
 const { isEpicLike, isDesignStart, designBlocks, freshDesignBlock } = require('./epic-design-gate');
 const { takeFreshTurn } = require('./epic-turn-http');
 const { isCheckTurn } = require('./epic-turn');
-const { renderGithubAnswersForPrompt } = require('./github-answers');
+const { FIRST_MESSAGE, renderGithubAnswersForPrompt } = require('./github-answers');
 const { recheckChoice, planRecheckPark } = require('./recheck');
 
 const TASK_GATE_ERROR = 'タスク（Kind=Task）の Issue は、モニターでは答えられません。GitHub で、人間の名義でコメントしてから 🙋 を外してください';
@@ -222,7 +222,7 @@ async function answerOnce(ctx, body) {
     const plan = planMonitorAnswer(entry, n, (ctx.now || Date.now)());
     if (!plan.ok) {
         // GitHub に書いた答えが先に届いていた（#6122・D18）
-        if (entry && entry.status === 'answered' && entry.via === 'github') return { status: 409, body: { error: plan.error, message: require('./github-answers-io').FIRST_MESSAGE, notNow: true } };
+        if (entry && entry.status === 'answered' && entry.via === 'github') return { status: 409, body: { error: plan.error, message: FIRST_MESSAGE, notNow: true } };
         return { status: plan.status, body: { error: plan.error } };
     }
     if (!n.proceed) {

@@ -154,11 +154,12 @@ function wantsFreshBoard(cfg, state) {
 }
 
 /** worker を起こした。前の用は済んだので、同じ段に戻ってきても新しい番として知らせる */
-function forgetTurn(state, issue) {
-    if (!state.away || !state.away.seen[issue]) return;
-    const seen = { ...state.away.seen };
+function forgetTurn(ctx, issue) {
+    const { away } = ctx.state;
+    if (!away || !away.seen[issue]) return;
+    const seen = { ...away.seen };
     delete seen[issue];
-    state.away.seen = seen; // 書き出しは次の確かめで
+    saveAway(ctx, { seen });
 }
 
 /** モニターをさわった。あとから足す入口（スマホ・「スマホの入口」のページ・D11）もこれを呼ぶ */

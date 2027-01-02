@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const io = require('../src/github-answers-io');
 const project = require('../src/project');
-const { setAutopilotBot } = require('../src/phases');
+const { setAutopilotBot, phaseForItem } = require('../src/phases');
 const { createAnswerStore, answerOnce, deliverMonitorAnswers } = require('../src/monitor-answers');
 
 const MIN = 60_000;
@@ -107,6 +107,57 @@ test('worker を起こす直前にも受け取る。PR の 🙋 を外したと�
     assert.strictEqual(w.store.get(7).status, 'answered');
 });
 
+/** 止まった実装の質問（Blocked・AI Status は実装のまま）に、GitHub で答えて 🙋 を外した item */
+const STOPPED = { issue: 7, status: 'Blocked', aiStatus: 'Implementing', kind: 'Issue', hitlLabel: false, labels: [], assignees: [] };
+
+test('J10: 止まった実装の質問に GitHub で答えたら、モニターで答えたときと同じ段（implement）に戻り、答えはその worker に渡る', async () => {
+    const w = world();
+    const contexts = { 7: {} };
+    assert.strictEqual(phaseForItem(STOPPED, contexts[7]), 'triage', '答えが無ければ、これまでどおり triage');
+    await io.resumeAnswered([STOPPED], contexts, w.ctx, w.deps);
+    assert.strictEqual(phaseForItem(STOPPED, contexts[7]), 'implement');
+    assert.strictEqual(w.store.get(7).via, 'github');
+    // 空きが無くて次の tick に回っても・起動し直しても、読み直さずに同じ段へ戻る
+    const next = {};
+    await io.resumeAnswered([STOPPED], next, w.ctx, w.deps);
+    assert.deepStrictEqual([phaseForItem(STOPPED, next[7]), w.reads], ['implement', 1]);
+});
+
+test('止まった Issue を元の段へ戻さないとき: 🙋 が付いている・答えが無い・質問が無い・EPIC・動いている・読めない', async () => {
+    const run = async (item, change = () => {}) => {
+        const w = world();
+        change(w);
+        const contexts = {};
+        await io.resumeAnswered([{ ...STOPPED, ...item }], contexts, w.ctx, w.deps);
+        return [contexts, w.reads];
+    };
+    assert.deepStrictEqual(await run({ hitlLabel: true }), [{}, 0]);
+    assert.deepStrictEqual(await run({ status: 'Review' }), [{}, 0]);
+    assert.deepStrictEqual(await run({ kind: 'EPIC' }), [{}, 0]);
+    assert.deepStrictEqual(await run({ aiStatus: 'Triaging' }), [{}, 0]);
+    assert.deepStrictEqual(await run({}, (w) => w.store.take(7)), [{}, 0]);
+    assert.deepStrictEqual(await run({}, (w) => w.state.running.set(7, {})), [{}, 0]);
+    assert.deepStrictEqual(await run({}, (w) => { w.comments = w.comments.slice(0, 1); }), [{}, 1]);
+    assert.deepStrictEqual(await run({}, (w) => { w.deps.listIssueComments = async () => { throw new Error('boom'); }; }), [{}, 0]);
+});
+
+test('あとの答えへの返事は、tick の一覧のいまの様子で決める（板は古いことがある）。済んだ Issue には返さない', async () => {
+    const reply = async (item) => {
+        const w = world();
+        io.settle(w.ctx, 7, { round: 1, via: 'monitor' });
+        w.store.take(7);
+        w.now = T + 10 * MIN;
+        w.repoComments = [{ id: '20', issue: 7, body: 'ありがとう', user: ME, createdAt: iso(5) }];
+        w.state.itemsCache = { at: w.now, items: item ? [{ issue: 7, hitlLabel: false, ...item }] : [] };
+        await io.replyLateAnswers(w.ctx, w.deps);
+        return w.posts.length;
+    };
+    assert.strictEqual(await reply({ status: 'In Progress' }), 1);
+    assert.strictEqual(await reply({ status: 'Review', hitlLabel: true }), 0);
+    assert.strictEqual(await reply({ status: 'Close' }), 0);
+    assert.strictEqual(await reply(null), 0);
+});
+
 /**
  * 書いた人の選別（project.js）は本物を通し、GitHub の応答だけを見本にする（公開リポジトリなので、だれでもコメントを書ける・#2900）。
  * @param {object} w world() の戻り値
@@ -141,6 +192,11 @@ test('書きこみの権限が無い人のコメントだけなら、🙋 が外
     const beforeStart = withRealScreening(world(), [ASK, ...OUTSIDERS]);
     await io.receiveBeforeStart(7, beforeStart.ctx, beforeStart.deps);
     assert.strictEqual(beforeStart.store.get(7).status, 'open');
+
+    const stopped = withRealScreening(world(), [ASK, ...OUTSIDERS]);
+    const contexts = {};
+    await io.resumeAnswered([STOPPED], contexts, stopped.ctx, stopped.deps);
+    assert.deepStrictEqual([stopped.store.get(7).status, contexts], ['open', {}]);
 
     const fromMonitor = withRealScreening(world(), [ASK, ...OUTSIDERS]);
     assert.strictEqual(await io.githubCameFirst(7, fromMonitor.ctx, fromMonitor.deps), null);

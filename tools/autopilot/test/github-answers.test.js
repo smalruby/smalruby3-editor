@@ -33,7 +33,7 @@ test('モニターの答えが先に Issue に書かれていれば、GitHub の
 test('D18: 先の答えのあとに書いたコメントに、1 回だけ返事をする', () => {
     const settled = { 7: { round: 1, via: 'monitor', at: ms(10), lastId: null } };
     const late = (c) => ({ ...c, issue: 7 });
-    const ctx = { now: ms(20), lateMs: 86_400_000, board: [{ issue: 7, hitl: false }], openIssues: [] };
+    const ctx = { now: ms(20), lateMs: 86_400_000, items: [{ issue: 7, hitl: false }], openIssues: [] };
     const r = g.lateReplies([late(human(1, 9, '前')), late(human(2, 11, 'b')), late(human(3, 12, 'c')), late(bot(4, 13, 'x'))], settled, ctx);
     assert.strictEqual(r.length, 1);
     assert.strictEqual(r[0].issue, 7);
@@ -45,7 +45,7 @@ test('D18: 先の答えのあとに書いたコメントに、1 回だけ返事�
 
 test('D18: GitHub の答えが先なら、受け取ったコメントより新しいものだけに返す', () => {
     const settled = { 7: { round: 1, via: 'github', at: ms(10), lastId: '5' } };
-    const ctx = { now: ms(20), lateMs: 86_400_000, board: [{ issue: 7, hitl: false }], openIssues: [] };
+    const ctx = { now: ms(20), lateMs: 86_400_000, items: [{ issue: 7, hitl: false }], openIssues: [] };
     assert.deepStrictEqual(g.lateReplies([{ ...human(5, 11, 'a'), issue: 7 }], settled, ctx), []);
     assert.strictEqual(g.lateReplies([{ ...human(6, 11, 'b'), issue: 7 }], settled, ctx).length, 1);
 });
@@ -53,8 +53,8 @@ test('D18: GitHub の答えが先なら、受け取ったコメントより新�
 test('別の用で人間の番になっている・新しい質問が開いている・日がたった・ほかの Issue のコメントには、返事をしない', () => {
     const settled = { 7: { round: 1, via: 'monitor', at: ms(10), lastId: null } };
     const c = [{ ...human(2, 11, 'b'), issue: 7 }];
-    const base = { now: ms(20), lateMs: 86_400_000, board: [{ issue: 7, hitl: false }], openIssues: [] };
-    assert.deepStrictEqual(g.lateReplies(c, settled, { ...base, board: [{ issue: 7, hitl: true }] }), []);
+    const base = { now: ms(20), lateMs: 86_400_000, items: [{ issue: 7, hitl: false }], openIssues: [] };
+    assert.deepStrictEqual(g.lateReplies(c, settled, { ...base, items: [{ issue: 7, hitl: true }] }), []);
     assert.deepStrictEqual(g.lateReplies(c, settled, { ...base, openIssues: [7] }), []);
     assert.deepStrictEqual(g.lateReplies(c, settled, { ...base, lateMs: 5 * 60_000 }), []);
     assert.deepStrictEqual(g.lateReplies([{ ...c[0], issue: 8 }], settled, base), []);

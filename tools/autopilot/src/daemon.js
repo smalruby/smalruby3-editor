@@ -1914,7 +1914,7 @@ async function dispatchInScope(item, cfg, state, log) {
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session, since: startedAt });
     asideIo.forgetAside(state, item.issue, log);
-    awayIo.forgetTurn(state, item.issue);
+    awayIo.forgetTurn({ cfg, state, log }, item.issue);
     // 着手は人間が再開した（🙋 を外した・/inject）か、ゲートを通った結果。前に止めた印は役目を終える（#3500）
     if (state.stopRequests instanceof Set) state.stopRequests.delete(item.issue);
     // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
@@ -3396,6 +3396,8 @@ async function tickInScope(cfg, state, log) {
         markAutoMergeContexts(await collectGateContexts(cfg, items, running, state, log), DEFAULT_BASE_BRANCH),
         state.monitorReleases,
     );
+    // 止まった Issue の質問に GitHub で答えていたら、モニターで答えたときと同じ段へ戻す（#6122・J10）
+    await githubAnswersIo.resumeAnswered(openItems, contexts, { cfg, state, log });
     // 協調的チェックポイント（EPIC #906・#912）: Awaiting Continuation の item は continuation
     // ファイル（worktree 内）から元フェーズ・反復回数を読み、phaseForItem が implement 固定
     // フォールバックに頼らず正しいフェーズ（例 address-review）へ再開できるようにする。

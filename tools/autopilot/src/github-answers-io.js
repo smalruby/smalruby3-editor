@@ -17,7 +17,6 @@ const RECHECK_MS = 10 * 60_000;
 /** 前の読み取りと少し重ねる（GitHub の時計とのずれで取りこぼさない） */
 const OVERLAP_MS = 2 * 60_000;
 const settledPath = (env) => path.join(stateDir(env), 'settled-answers.json');
-const FIRST_MESSAGE = 'GitHub に書いた答えが先に届いているので、その答えで進めています。いまの答えは送っていません';
 
 function defaultDeps() {
     // eslint-disable-next-line global-require
@@ -84,6 +83,26 @@ async function receiveGithubAnswers(ctx, deps = {}) {
 }
 
 /**
+ * tick が着手を選ぶ前に呼ぶ。止まった Issue の質問に GitHub で答えていたら、モニターで答えたときと同じく、止まる前の段へ戻す（J10）。
+ * 印は渡された contexts にだけ付ける。受け取った答えは質問の置き場に残るので、次の tick・起動し直したあとも、読み直さずに同じ段へ戻る。
+ * @param {object[]} items
+ * @param {object} contexts issue 番号 → phaseForItem の ctx（書きかえる）
+ */
+async function resumeAnswered(items, contexts, ctx, deps = {}) {
+    const { state, log } = ctx;
+    if (!state.answerStore) return;
+    const io = { ...defaultDeps(), ...deps };
+    const idle = items.filter((it) => !state.running.has(it.issue));
+    for (const issue of G.resumeCandidates(idle, contexts, state.answerStore.get)) {
+        try {
+            // ゲートは開いているので、🙋 の記録は見ない（worker を起こす直前と同じ）
+            if (isOpen(state, issue) && !await receive(issue, ctx, io, false)) continue;
+            contexts[issue] = { ...contexts[issue], monitorReleased: true };
+        } catch (e) { log(`#${issue}: github answer check failed: ${sanitizeForSurface(e.message || '')}`); }
+    }
+}
+
+/**
  * worker を起こす直前。ゲートはもう開いているので、🙋 の記録は見ない（PR の 🙋 を外したときは Issue に記録が無い）。
  * 答えずに 🙋 だけを外していたら、前の答えの覚えを消す（「先の答えで」と言わないように）。
  */
@@ -114,7 +133,7 @@ async function githubCameFirst(issue, ctx, deps = {}) {
     } catch (e) {
         return { status: 502, body: { error: sanitizeForSurface(e.message || ''), message: 'GitHub を読めないので、答えを送れませんでした。少し待ってから、もう一度押してください' } };
     }
-    return { status: 409, body: { error: 'already answered on GitHub', message: FIRST_MESSAGE, issue, notNow: true } };
+    return { status: 409, body: { error: 'already answered on GitHub', message: G.FIRST_MESSAGE, issue, notNow: true } };
 }
 
 /** あとから GitHub に書いた答えに「先の答えで進めています」と返す（tick ごと） */
@@ -133,8 +152,9 @@ async function replyLateAnswers(ctx, deps = {}) {
         const since = Math.max(Math.min(...waiting.map((s) => s.at)), (before.checkedAt || 0) - OVERLAP_MS);
         const comments = await io.listRepoCommentsSince(cfg.repo, new Date(since).toISOString(), await io.readToken());
         const openIssues = state.answerStore ? state.answerStore.list().filter((q) => q.status === 'open').map((q) => q.issue) : [];
-        const board = state.board ? state.board.items : [];
-        for (const r of G.lateReplies(comments, items, { now, lateMs, board, openIssues })) {
+        // 板は、だれも見ていないと古いことがある。tick が読んだばかりの一覧で、いま人間の番かを見る
+        const listed = (state.itemsCache || state.board || { items: [] }).items;
+        for (const r of G.lateReplies(comments, items, { now, lateMs, items: listed, openIssues })) {
             await io.postIssueComment(cfg.repo, r.issue, r.body, await io.botToken());
             const s = settledOf(state);
             if (s.items[r.issue]) save(ctx, { ...s, items: { ...s.items, [r.issue]: { ...s.items[r.issue], replied: true } } });
@@ -144,4 +164,4 @@ async function replyLateAnswers(ctx, deps = {}) {
     } catch (e) { log(`late answers: ${sanitizeForSurface(e.message || '')}`); }
 }
 
-module.exports = { FIRST_MESSAGE, defaultDeps, loadSettled, settle, receiveGithubAnswers, receiveBeforeStart, githubCameFirst, replyLateAnswers };
+module.exports = { defaultDeps, loadSettled, settle, receiveGithubAnswers, resumeAnswered, receiveBeforeStart, githubCameFirst, replyLateAnswers };
