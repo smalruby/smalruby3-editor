@@ -35,6 +35,20 @@ function isSmallTalk(t, { items, finished = {}, recs = {} }) {
     return ((finished[t.issue] || {}).size || t.size) === 'small';
 }
 
+/**
+ * 話に覚えておく大きさを、いまの板で決め直す（#6362）。閉じたタスクは、板にもマージの記録にも残らないので、あるうちに覚える。
+ * EPIC になったものは外す。覚えたままだと、板から消えたあとに小さなタスクへ戻ってしまう。
+ * @returns {'small'|null|undefined} null は EPIC かその子、undefined は板から決められない（前に覚えたものを変えない）
+ */
+function sizeOnBoard(items, issue) {
+    const item = items.find((x) => x && x.issue === issue);
+    if (!item) return undefined;
+    if (isSmall(items, item)) return 'small';
+    const at = workPlace(items, issue);
+    // 親が板に無いときは、親が EPIC かは分からない
+    return isEpicLike(item) || (at.ok && at.issue !== issue && items.some((x) => x && x.issue === at.issue)) ? null : undefined;
+}
+
 /** 「EPIC にする」を選べるか。AI の見立てでは決めない（D84）。済んだものは選べない（D90） */
 const canBeEpic = (t, item, items, recs) => Boolean(!T.ENDS.includes(t.state) && !t.way && !t.redone && isSmall(items, item)
     && !['Done', 'Close'].includes(item.status) && !(recs && recs[item.issue]));
@@ -76,4 +90,4 @@ const separateTalk = (t, now) => ({
     picked: { kind: 'small', form: 'story', at: now }, fields: { what: t.reply.request },
 });
 
-module.exports = { isSmall, isSmallMeta, isSmallTalk, canBeEpic, smallExtra, smallWas, epicWords, undoWords, smallUndo, separateId, separateText, separateTalk };
+module.exports = { isSmall, isSmallMeta, isSmallTalk, sizeOnBoard, canBeEpic, smallExtra, smallWas, epicWords, undoWords, smallUndo, separateId, separateText, separateTalk };

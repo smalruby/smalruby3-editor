@@ -124,9 +124,11 @@ function placeIn(state, issue, parent) {
         ...Object.values((state.finished && state.finished.items) || {}).map((x) => ({ ...x, kind: x.size === 'epic' ? 'EPIC' : 'Issue' }))];
     const at = workPlace(items, issue);
     if (at.known) return at;
-    const asked = state.talkStore && state.talkStore.list().find((t) => t.purpose === 'work' && t.about === issue);
+    const works = state.talkStore ? state.talkStore.list().filter((t) => t.purpose === 'work') : [];
+    const asked = works.find((t) => t.about === issue);
     const up = parent || (asked && asked.issue) || (state.parents && state.parents.get(issue));
-    if (!up) return at;
+    // 閉じて消えた小さなタスクは、話に覚えた大きさで分かる（#6362）
+    if (!up) return works.some((t) => t.issue === issue && t.size === 'small') ? { ...at, small: true } : at;
     const raw = ((state.itemsCache && state.itemsCache.items) || []).find((x) => x && x.issue === issue);
     return { ...workPlace([...items, { kind: 'Issue', ...raw, issue, parent: { number: up } }], issue), known: false };
 }

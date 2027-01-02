@@ -10,6 +10,7 @@ const path = require('path');
 const { stateDir } = require('./current-status-job');
 const R = require('./epic-return');
 const { ENDS, endTalk, talkLimits, pressed } = require('./talk');
+const { sizeOnBoard } = require('./small-epic');
 
 const dirOf = (env) => path.join(stateDir(env), 'returns');
 const fileOf = (env, epic) => path.join(dirOf(env), `${epic}.json`);
@@ -133,10 +134,24 @@ function eachReturned({ state, log }, epic, change) {
     }
 }
 
+/** 作業の所の話に覚えた大きさを、板に合わせる（#6362）。EPIC にして止めているあいだは、どちらになるか決まっていないので触らない。`rev` は変えない（開いている画面の操作を断らないため） */
+function rememberSizes({ state, log }) {
+    const items = (state.board && state.board.items) || [];
+    for (const t of state.talkStore ? state.talkStore.list() : []) {
+        if (t.purpose !== 'work' || (state.returns || {})[t.issue]) continue;
+        const now = sizeOnBoard(items, t.issue);
+        if (now === undefined || now === (t.size || null)) continue;
+        const { size: _, ...rest } = t;
+        const next = now ? { ...rest, size: now } : rest;
+        try { state.talkStore.put(next); } catch (e) { log(`talk ${t.id}: not saved: ${e.code || e.name}`); state.talkStore.remember(next); }
+    }
+}
+
 /** EPIC が閉じた。止めを外し、話を終わりにする */
 function closeReturn(ctx, epic) {
     dropReturn(ctx, epic);
     endReturned(ctx, epic, 'closed');
+    rememberSizes(ctx);
     ctx.log(`#${epic}: 閉じたので、止めた記録を片づけた`);
 }
 
@@ -154,6 +169,7 @@ function settleReagreed(ctx, items, readAt) {
         }
     }
     markReturned(ctx.state);
+    rememberSizes(ctx);
 }
 
-module.exports = { stageOf, isFromSmall, returnedWords, activeItems, markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop, forgetReturnStop };
+module.exports = { rememberSizes, stageOf, isFromSmall, returnedWords, activeItems, markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop, forgetReturnStop };

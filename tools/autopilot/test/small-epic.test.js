@@ -383,3 +383,101 @@ test('小さな PR の CI・コンフリクトの直しを止めても、失敗�
     await fixScreenPr({ issue: 7, pr: 9, kind: 'ci' }, { now: () => 5 }, state, () => {}, { checkOutsideText: async () => 'ok', runCiFix: async () => false });
     assert.equal(state.returnStops.size, 0);
 });
+
+// ---- 板からも記録からも消えたあと（#6362） ----
+const { askWork, sendTalk } = require('../src/talk-work-io');
+/** マージせずに閉じた・記録から外れた */
+const vanish = (s, n = 10) => { s.state.board.items = s.state.board.items.filter((x) => x.issue !== n); s.state.finished = { items: {} }; };
+/** AI が頼みだと読んだ */
+const read = (s, id) => { const t = { ...s.get(id), state: 'read', readAt: 3, reply: REPLY }; s.state.talkStore.put({ ...t, fix: F.newFix(t, 3, T.DEFAULT_TALK_LIMITS) }); return id; };
+const ask = async (s, issue = 10) => { const r = await askWork(s.ctx, { issue, text: '頼む', images: [] }, s.deps); assert.equal(r.status, 200, JSON.stringify(r.body)); return read(s, r.body.talk.id); };
+const send = async (s, issue = 10) => {
+    const t = T.newTalk({ id: 't-9', text: '頼む' }, { now: 1, waiting: 0, limits: T.DEFAULT_TALK_LIMITS });
+    s.state.talkStore.put({ ...t, state: 'read', readAt: 2, reply: { kind: 'send', targets: [issue] } });
+    const r = await sendTalk(s.ctx, { id: 't-9', rev: T.revOf(s.get('t-9')), issue }, s.deps);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return read(s, 't-9');
+};
+/** 「別の小さなタスクにする」だけが出て、押すと小さなタスクのアイデアが 1 つできる。あとの EPIC・Issue を作ると、偽の GitHub が落とす */
+async function onlySeparate(s, id) {
+    const v = s.view(id);
+    assert.deepEqual([v.small, v.ways.design, v.ways.later], [true, false, true]);
+    assert.doesNotMatch([workState(v).label, (workDeskRow(v) || {}).now, v.ways.laterText].join(' '), EPIC_WORDS);
+    assert.equal(talkIo.placeOf(s.state, 10).small, true, '窓の下の文も、小さなタスクの言葉');
+    const before = s.state.talkStore.list().length;
+    const r = await s.go(W.laterTalk, { id, rev: T.revOf(s.get(id)), text: v.ways.laterText });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual([s.get(id).result.kind, s.get(r.body.open).picked.kind, s.state.talkStore.list().length], ['small', 'small', before + 1]);
+}
+
+test('小さなタスクで頼んだあと、マージせずに閉じても「別の小さなタスクにする」だけが出る。送ったものも同じ（#6362）', async () => {
+    for (const put of [ask, send]) {
+        const s = setup();
+        const id = await put(s);
+        vanish(s);
+        await onlySeparate(s, id);
+    }
+});
+
+test('マージして記録から外れたあとも同じ。マージしたあとに頼んだものも（#6362）', async () => {
+    for (const late of [false, true]) {
+        const s = setup();
+        const first = late ? null : await ask(s);
+        vanish(s);
+        s.state.finished = { items: { 10: { issue: 10, title: '小', size: 'small' } } };
+        const id = first || await ask(s);
+        assert.equal(s.view(id).small, true);
+        vanish(s);
+        await onlySeparate(s, id);
+    }
+});
+
+test('大きさを覚えていない前の版の話は、板を読み直したときに覚える。変わらなければ書かない（#6362）', async () => {
+    const s = setup();
+    assert.equal(s.get().size, undefined);
+    ret.settleReagreed(s.ctx, s.state.board.items, 400);
+    const { seq, rev } = s.get();
+    assert.equal(rev, 1, '開いている画面の操作を断らない');
+    ret.settleReagreed(s.ctx, s.state.board.items, 401);
+    assert.equal(s.get().seq, seq);
+    vanish(s);
+    await onlySeparate(s, 't-1');
+});
+
+test('EPIC にして合意しなおしたあとは、板から消えても EPIC として扱う（#6362）', async () => {
+    const s = setup();
+    const id = await ask(s);
+    await s.go(W.returnTalk);
+    const during = await ask(s);
+    s.row().agreed = true;
+    ret.settleReagreed(s.ctx, s.state.board.items, 600);
+    for (const gone of [false, true]) {
+        if (gone) vanish(s);
+        for (const x of [id, during]) {
+            assert.deepEqual([s.view(x).small, s.view(x).ways.later], [undefined, true]);
+            assert.match(s.view(x).ways.laterText, /Refs #10/, 'あとの EPIC の子になる Issue');
+        }
+    }
+});
+
+test('「続きから動かす」で小さなタスクに戻ったら、板を読み直す前に閉じても小さなタスクのまま（#6362）', async () => {
+    const s = setup();
+    await s.go(W.returnTalk);
+    const id = await ask(s);
+    assert.equal((await s.goOn()).status, 200);
+    vanish(s);
+    assert.match(workState(s.view()).label, /EPIC にするのを取り消しました/);
+    await onlySeparate(s, id);
+});
+
+test('EPIC とその子の所で頼んだものは、大きさを覚えず、EPIC の道が出る（#6362）', async () => {
+    const more = [{ issue: 20, itemId: 'I20', kind: 'EPIC', status: 'In Progress', agreed: true, labels: [], subIssues: { total: 1, completed: 0 } }, { issue: 21, itemId: 'I21', kind: 'Issue', status: 'In Progress', labels: [], parent: { number: 20 } }];
+    for (const put of [ask, send]) for (const n of [20, 21]) {
+        const s = setup({ more });
+        const id = await put(s, n);
+        ret.settleReagreed(s.ctx, s.state.board.items, 1);
+        assert.deepEqual([s.get(id).issue, s.get(id).size, s.view(id).ways.design, s.view(id).ways.later], [20, undefined, true, true]);
+        vanish(s, 20);
+        assert.match(s.view(id).ways.laterText, /Refs #20/);
+    }
+});
