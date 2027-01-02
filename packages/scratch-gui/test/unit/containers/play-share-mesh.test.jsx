@@ -169,6 +169,8 @@ const setup = async ({ opcode = 'meshV2_broadcastWithValue', shown = share(), te
 };
 const press = (testId) => act(async () => fireEvent.click(screen.getByTestId(testId)));
 const frame = () => screen.queryByTestId('play-share-mesh');
+const leaving = () => screen.queryByTestId('play-share-mesh-leave');
+const dialog = () => screen.getByRole('dialog');
 const connect = async (made, phones = 0) => {
     await press('play-share-mesh-connect');
     await made.on((mesh) => mesh.connected());
@@ -274,6 +276,19 @@ describe('つなぐ（B1）', () => {
         expect(made.mesh.status.state).toBe('connected');
     });
 
+    test('押したボタンが消えても、フォーカスは窓の中に残る（Esc で閉じられる）', async () => {
+        const made = await setup();
+        const pressFocused = async (testId) => {
+            screen.getByTestId(testId).focus();
+            await press(testId);
+        };
+        await pressFocused('play-share-mesh-connect');
+        expect(dialog()).toHaveFocus();
+        await made.on((mesh) => mesh.connected());
+        await pressFocused('play-share-mesh-stop');
+        expect(dialog()).toHaveFocus();
+    });
+
     test('つなぐ途中で自分でやめたら、つながらなかったとは言わない', async () => {
         await setup();
         await press('play-share-mesh-connect');
@@ -288,9 +303,9 @@ describe('抜ける確かめ（B3・D7・D19）', () => {
         made.mesh.joinNormal(false);
         await press('play-share-mesh-connect');
         expect(made.mesh.calls).toEqual([]);
-        expect(frame()).toHaveTextContent('いまのグループから抜けます');
-        expect(frame()).not.toHaveTextContent('はんの人のメッシュも切れます');
-        await press('play-share-mesh-proceed');
+        expect(leaving()).toHaveTextContent('いまのグループから抜けます');
+        expect(leaving()).not.toHaveTextContent('はんの人のメッシュも切れます');
+        await press('play-share-mesh-leave-confirm');
         expect(made.mesh.calls).toEqual(['disconnect', 'create domain-1']);
         await made.on((mesh) => mesh.connected());
         expect(frame()).toHaveTextContent('スマホを待っています');
@@ -300,12 +315,26 @@ describe('抜ける確かめ（B3・D7・D19）', () => {
         const made = await setup();
         made.mesh.joinNormal(true);
         await press('play-share-mesh-connect');
-        expect(frame()).toHaveTextContent('いまのグループから抜けます');
-        expect(frame()).toHaveTextContent('はんの人のメッシュも切れます');
-        await press('play-share-mesh-cancel');
+        expect(leaving()).toHaveTextContent('いまのグループから抜けます');
+        expect(leaving()).toHaveTextContent('はんの人のメッシュも切れます');
+        await press('play-share-mesh-leave-cancel');
         expect(made.mesh.calls).toEqual([]);
         expect(made.mesh.connectionState).toBe('connected');
         expect(screen.getByTestId('play-share-mesh-connect')).toBeInTheDocument();
+    });
+
+    test('ボタンは一度に 1 組。Esc は［やめる］と同じで、窓は閉じない', async () => {
+        const made = await setup();
+        made.mesh.joinNormal(true);
+        await press('play-share-mesh-connect');
+        expect(frame()).toBeNull();
+        expect(screen.queryByTestId('play-share-stop')).toBeNull();
+        expect(screen.getByTestId('play-share-mesh-leave-cancel')).toHaveFocus();
+        await act(async () => fireEvent.keyDown(document.activeElement, { key: 'Escape', keyCode: 27 }));
+        expect(leaving()).toBeNull();
+        expect(made.mesh.calls).toEqual([]);
+        expect(screen.getByTestId('play-share-stop')).toBeInTheDocument();
+        expect(dialog()).toContainElement(document.activeElement);
     });
 
     test.each([
@@ -326,8 +355,8 @@ describe('抜ける確かめ（B3・D7・D19）', () => {
         made.mesh.joinNormal(false);
         await press('play-share-mesh-connect');
         await made.on((mesh) => (mesh.connectionState = 'disconnected'));
-        expect(frame()).toHaveTextContent('いまのグループから抜けます');
-        await press('play-share-mesh-proceed');
+        expect(leaving()).toHaveTextContent('いまのグループから抜けます');
+        await press('play-share-mesh-leave-confirm');
         expect(made.mesh.calls).toEqual(['create domain-1']);
     });
 });
@@ -428,6 +457,29 @@ describe('切れる所（B4・D8〜D11・D18・D22・D23）', () => {
         expect(made.alerts()).toEqual([alertId]);
         await made.send(openPlayShareModal());
         await press('play-share-mesh-connect');
+        expect(made.alerts()).toEqual([]);
+    });
+});
+
+describe('終わったお知らせを残さない', () => {
+    test('切れたら「つながりました」を消す', async () => {
+        const made = await setup();
+        await connect(made);
+        await press('play-share-close');
+        await made.on((mesh) => mesh.change({ deviceCount: 2 }));
+        expect(made.alerts()).toEqual(['playMeshJoined']);
+        await made.send(openPlayShareModal());
+        await press('play-share-mesh-stop');
+        expect(made.alerts()).toEqual([]);
+    });
+
+    test('クラスから出たら、前の人の「切れました」を消す', async () => {
+        const made = await setup();
+        await connect(made, 1);
+        await press('play-share-close');
+        await made.on((mesh) => mesh.end('timeLimit'));
+        expect(made.alerts()).toEqual(['playMeshTimeLimit']);
+        await made.send(clearClassroomSession());
         expect(made.alerts()).toEqual([]);
     });
 });

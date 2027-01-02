@@ -3198,7 +3198,6 @@ export default {
     'gui.playShare.mesh.stop': 'Stop connecting',
     'gui.playShare.mesh.connect': 'Connect with phones by mesh',
     'gui.playShare.mesh.proceed': 'Leave and connect with phones',
-    'gui.playShare.mesh.cancel': 'Cancel',
     'gui.playShare.mesh.alert.joined': 'Connected with a phone by mesh.',
     'gui.playShare.mesh.alert.timeLimit': 'The mesh with the phones was disconnected because the time is up.',
     'gui.playShare.mesh.alert.lost': 'The mesh with the phones was disconnected.',

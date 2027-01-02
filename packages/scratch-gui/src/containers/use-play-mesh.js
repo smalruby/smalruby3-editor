@@ -45,7 +45,8 @@ const ownerOf = (classroom, role) => {
  * @param {boolean} options.open - 窓が見えているか
  * @param {?string} options.role - `student` か `teacher`
  * @param {?object} options.share - 見せているもの
- * @returns {{disconnect: Function, view: ?object}} `view` は PlayShareMesh の props。出さないときは null
+ * @returns {{disconnect: Function, leave: ?object, view: ?object}} `view` は枠（PlayShareMesh）、`leave` は枠の代わりに出す
+ *   抜ける確かめの props。出さないときは null
  */
 const usePlayMesh = ({ open, role, share }) => {
     const dispatch = useDispatch();
@@ -77,6 +78,8 @@ const usePlayMesh = ({ open, role, share }) => {
             before = next;
             setStatus(next);
             setNow(Date.now());
+            // 切れたあとに「つながりました」を残さない
+            if (next.state === 'idle') dispatch(closeAlertsWithId('playMeshJoined'));
             const connection = connections.get(vm);
             if (connection && !connection.told && next.isHost && next.deviceCount > 1) {
                 connection.told = true;
@@ -96,13 +99,21 @@ const usePlayMesh = ({ open, role, share }) => {
         if (statusOf(vm).state !== 'idle') meshOf(vm).disconnect();
     }, [vm]);
 
+    const closeEndAlerts = useCallback(
+        () => Object.values(ALERTS).forEach((alertId) => dispatch(closeAlertsWithId(alertId))),
+        [dispatch],
+    );
+
     const studentOwner = ownerOf(classroom, 'student');
     const teacherOwner = ownerOf(classroom, 'teacher');
     useEffect(() => {
         const connection = connections.get(vm);
         if (!connection) return;
-        if (connection.owner !== (connection.role === 'teacher' ? teacherOwner : studentOwner)) disconnect();
-    }, [vm, studentOwner, teacherOwner, disconnect]);
+        if (connection.owner === (connection.role === 'teacher' ? teacherOwner : studentOwner)) return;
+        disconnect();
+        // 次の人に、前の人の知らせを見せない
+        closeEndAlerts();
+    }, [vm, studentOwner, teacherOwner, disconnect, closeEndAlerts]);
 
     // 窓を閉じた・頼んだ人や QR コードが替わったら、確かめも知らせも残さない
     const shareId = share ? share.shareId : null;
@@ -125,7 +136,7 @@ const usePlayMesh = ({ open, role, share }) => {
         setConfirm(null);
         setMessage(null);
         // 前の接続の「切れました」を残さない
-        Object.values(ALERTS).forEach((alertId) => dispatch(closeAlertsWithId(alertId)));
+        closeEndAlerts();
         if (isInGroup(mesh)) mesh.disconnect();
         connections.set(vm, { owner: ownerOf(classroom, role), role, told: false });
         let isTimedOut = false;
@@ -150,24 +161,23 @@ const usePlayMesh = ({ open, role, share }) => {
         isPlayShareLive(share, Date.now()) &&
         Boolean(share.meshDomain && meshOf(vm)) &&
         usesMesh(vm);
+    const leave =
+        canConnect && confirm ? { isHost: confirm.isHost, onCancel: () => setConfirm(null), onConfirm: start } : null;
     const view =
-        isActive || canConnect || message
+        !leave && (isActive || canConnect || message)
             ? {
                   canConnect,
-                  confirm: canConnect ? confirm : null,
                   message,
                   minutes: isConnected
                       ? Math.max(1, Math.ceil((Date.parse(status.expiresAt) - now) / MINUTE_MS))
                       : null,
                   phones: isConnected ? Math.max(0, status.deviceCount - 1) : 0,
                   state: status.state,
-                  onCancel: () => setConfirm(null),
                   onConnect: handleConnect,
                   onDisconnect: disconnect,
-                  onProceed: start,
               }
             : null;
-    return { disconnect, view };
+    return { disconnect, leave, view };
 };
 
-export { usePlayMesh, usesMesh };
+export { usePlayMesh };

@@ -184,6 +184,10 @@
     cursor: default;
 }
 
+.mesh-leave {
+    margin-top: 1.375rem;
+}
+
 .footer {
     display: flex;
     align-items: center;

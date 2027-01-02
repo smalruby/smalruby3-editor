@@ -275,6 +275,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             busy={busy}
             error={error}
             mesh={mesh.view}
+            meshLeave={mesh.leave}
             notice={notice}
             showing={showing}
             stageImage={stageImage}

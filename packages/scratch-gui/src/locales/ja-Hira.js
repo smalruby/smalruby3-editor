@@ -2305,7 +2305,6 @@ export default {
     'gui.playShare.mesh.stop': 'つなぐのをやめる',
     'gui.playShare.mesh.connect': 'スマホとメッシュでつなぐ',
     'gui.playShare.mesh.proceed': 'ぬけて、スマホとつなぐ',
-    'gui.playShare.mesh.cancel': 'やめる',
     'gui.playShare.mesh.alert.joined': 'スマホとメッシュでつながりました。',
     'gui.playShare.mesh.alert.timeLimit': 'スマホとのメッシュは、じかんがきたのできれました。',
     'gui.playShare.mesh.alert.lost': 'スマホとのメッシュがきれました。',

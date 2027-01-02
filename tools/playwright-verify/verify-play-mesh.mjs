@@ -151,13 +151,18 @@ const SCENES = {
         // クラスのホストのまま押す → やめる → 進む
         const group = await connectClass(page);
         await page.click(tid('play-share-mesh-connect'));
-        const check = await frameText(page);
+        const check = await page.locator(tid('play-share-mesh-leave')).innerText();
         t.check('B3 ホストには 2 つの文', check.includes('いまのグループから抜けます') && check.includes('はんの人のメッシュも切れます'), check);
         await shoot(page, '0312-mesh-leave-1300x600.png');
-        await page.click(tid('play-share-mesh-cancel'));
+        const noticeBottom = await page.locator(tid('play-share-mesh-leave')).evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+        t.check('抜ける確かめも 1300×600 に収まる', noticeBottom <= 600, noticeBottom);
+        await page.keyboard.press('Escape');
+        is('Esc は［やめる］と同じで、窓は閉じない', await page.locator(tid('play-share-mesh-connect')).count(), 1);
+        await page.click(tid('play-share-mesh-connect'));
+        await page.click(tid('play-share-mesh-leave-cancel'));
         is('B3 やめると、同じグループのまま', (await placeOf(page)).groupId, group.groupId);
         await page.click(tid('play-share-mesh-connect'));
-        await page.click(tid('play-share-mesh-proceed'));
+        await page.click(tid('play-share-mesh-leave-confirm'));
         await page.getByText('スマホを待っています').waitFor();
         const waiting = await placeOf(page);
         t.check('B2 QR コードのドメインで、別のグループを作る', waiting.domain === domain && waiting.groupId !== group.groupId, waiting.domain);
@@ -203,9 +208,9 @@ const SCENES = {
         }, other);
         await until(async () => (await placeOf(page)).state === 'connected');
         await page.click(tid('play-share-mesh-connect'));
-        const member = await frameText(page);
+        const member = await page.locator(tid('play-share-mesh-leave')).innerText();
         t.check('B3 メンバーには、抜けることだけ', member.includes('いまのグループから抜けます') && !member.includes('はんの人'), member);
-        await page.click(tid('play-share-mesh-proceed'));
+        await page.click(tid('play-share-mesh-leave-confirm'));
         await page.getByText('スマホを待っています').waitFor();
         await page.click(tid('play-share-mesh-stop'));
         is('B4 ほかのドメインから来ても、クラスのドメインに戻る', (await connectClass(page)).domain, joinCode);
