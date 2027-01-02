@@ -62,6 +62,8 @@ const { PRIORITY_CLIENT_FNS } = require('./scheduler');
 const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
+// 人間の作業の予定（#6182）
+const { HUMAN_PLAN_CLIENT_FNS } = require('./human-plan');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
 // 新しいアイデアを話す（#6133）
 const { TALK_CLIENT_FNS } = require('./monitor-talk');
@@ -80,7 +82,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_PLAN_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -3187,6 +3189,7 @@ document.addEventListener('click', (ev) => {
   if (act === 'rel-collect') { closeRelease(); delegateIssue(issue, t); return; }
   if (act === 'rel-v') { setRelVerdict(t.dataset.id, t.dataset.v); return; }
   if (act === 'q-open') { openQuestion = openQuestion === issue ? null : issue; rerender(); return; }
+  if (act && act.indexOf('hp-') === 0) { planAction(act.slice(3), issue, t); return; }
   if (act === 'aside' || act === 'aside-back') { setAside(t.dataset.key, act === 'aside'); return; }
   if (act === 'design-sync') { syncDesignQueue(t); return; }
   if (act === 'design-ask') { askDesign(issue, t); return; }

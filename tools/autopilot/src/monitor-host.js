@@ -9,6 +9,9 @@
  * （一緒に埋め込む関数は呼んでよい）。I/O・`Date.now()` は持ち込まない。
  */
 
+// ブラウザでは、同じ名前の関数が並べて埋め込まれている
+const { planPasteText } = require('./human-plan');
+
 /**
  * 行に出すホストの様子。板の読み直しより先に分かるもの（ラベル・開いている頼み）でも出し、もう済んだものは出さない。
  * @param {object} it 板の item
@@ -35,6 +38,7 @@ function hostRowOf(it, entry) {
  */
 function hostPasteText(p) {
     const n = '#' + p.issue;
+    if (p.host.kind === 'plan') return planPasteText(p.host.batch);
     // 相談のページからの頼み（#6139）。GitHub には何も無いので、指示書の場所と sha256 をここで渡す（形は .claude/rules/host-handoff.md）
     if (p.host.kind === 'design') {
         const dir = 'path/to/smalruby3-editor/' + p.host.dir;
@@ -77,12 +81,14 @@ function hostGuide(p, local) {
     const h = p.host;
     const l = local || {};
     const stale = h.state === 'stale';
-    const pasteKey = stale ? 'stale:' + h.movedAt : 'stopped';
+    // 頼む分が変わったら、もう一度貼ってもらう（#6182）
+    const pasteKey = stale ? 'stale:' + h.movedAt : h.kind === 'plan' ? 'plan:' + h.batch.map((b) => b.issue + '/' + b.at + '/' + b.what).join() : 'stopped';
     const paste = { key: 'paste', done: h.state === 'done' || l.paste === pasteKey };
     const words = {
         outside: ['外の人の文があったので、AI は読まずに止めました', 'AI をだます文かもしれないので、', '人間が先に読んで、続けるかを決めます。'],
         ask: ['コンテナではできない作業を、ホストに頼んでいます', '中身を見てから、', 'ホストの Claude に貼ります。'],
         task: ['定期の作業の続きを、ホストに頼んでいます', '中身を見てから、', 'ホストの Claude に貼ります。'],
+        plan: ['ホストの Claude が行う作業です', '人間がするのは、中身を見て貼ることと、', 'ホストの Claude に聞かれたときの返事とログインだけです。'],
         push: ['workflow のファイルは、AI では push できないので止めました', '差分を見てから、', 'ホストの Claude に貼ります。'],
         design: ['コンテナではできないことを、ホストに頼みます', '中身を見てから、', 'ホストの Claude に貼ります。'],
     }[h.kind];
@@ -95,6 +101,7 @@ function hostGuide(p, local) {
         out.steps = [{ key: 'read', done: l.read != null || paste.done }, paste];
         if (h.kind === 'design') out.canPaste = Boolean(h.ready);
         out.after = h.kind === 'design' ? '結果か断りが戻ると、相談のページの「ホストに頼むこと」に出ます。見て送るまで、先へは進みません。'
+            : h.kind === 'plan' ? 'ホストの作業が済んだら、作業机の行の［今回の分は済んだ］を、Issue ごとに押します。次の予定の日まで、行が消えます。'
             : h.kind === 'ask' ? 'ホストの AI が引き取ると、「ホストで進めています」に変わり、人間の番から外れます。済んだら、もう一度ここに出ます。'
             : 'ホストの AI が引き取ると、「ホストで進めています」に変わり、人間の番から外れます。済んだら、GitHub で 🙋 を外すと AI が続きを進めます。';
         return out;

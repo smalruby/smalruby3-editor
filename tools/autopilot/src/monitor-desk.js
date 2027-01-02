@@ -19,6 +19,7 @@ const { hostRowOf, hostNow } = require('./monitor-host');
 const { epicHalted, latestPr, prFate } = require('./human-action');
 const { talkDeskRow } = require('./monitor-talk');
 const { taskLastView, taskLastNow } = require('./monitor-task-last');
+const { humanPlanView } = require('./human-plan');
 
 /**
  * 「YYYY-MM-DD」を画面の日付にする。今年なら「1/4」、ほかの年は「2028/3/31」。
@@ -272,7 +273,13 @@ function deskModel(o) {
         }
         else if (w.kind === 'hand') {
             const d = it.lookDate || null;
-            if (d && d <= today) rows.push(wait(w, { now: '人間が行う作業' }));
+            // 本文の予定（#6182）。読めていないあいだは、「次に見る日」だけで決める
+            const p = humanPlanView(it, today);
+            if (p) {
+                const row = { plan: p, now: p.now, button: p.button, w: Object.assign({}, w, { happens: p.happens }) };
+                if (p.show) rows.push(wait(w, Object.assign(row, p.host ? { tag: { key: 'hand', label: '🖥 ホストですること' } } : {})));
+                else out.notYet.push(wait(w, Object.assign(row, { when: p.date ? deskDateLabel(p.date, today) + ' になったら出る' : '日を決めていない', sort: p.date || 'z', undated: !p.date })));
+            } else if (d && d <= today) rows.push(wait(w, { now: '人間が行う作業' }));
             else out.notYet.push(wait(w, { when: d ? deskDateLabel(d, today) + ' になったら出る' : '日を決めていない', sort: d || 'z', undated: !d }));
         } else rows.push(wait(w));
     }

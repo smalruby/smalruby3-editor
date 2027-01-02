@@ -86,6 +86,7 @@ paths:
 | `src/epic-turn.js` / `src/epic-turn-http.js` | 「AI が確かめ中・直し中・設計中」「設計の相談の答え待ち」の印の判断の**純粋関数**（#6030） / 印のコメントの書きかえ・板への重ね方・`POST /epic-turn/answered`。セッションの口は `bin/epic-turn` | 純粋関数の側で phases.js を require しない（循環する）。worker に印を書かせない（実行中の一覧で分かる）。止まったかを画面の時計で決めない（daemon が板を読めたときだけ） |
 | `src/host-turn.js` / `src/host-turn-http.js` | ホストの手が要るものがだれの番か・外の人が作った Issue の題名の置きかえの**純粋関数**（#6032） / 会話の読み取り・板への重ね方・`POST /host-turn/check`。ホストの AI が人間のコメントだけを読む口は `bin/host-request` | 外の人の文は時刻だけを使い、返す値に入れない。読めないあいだは時計で様子を変えない。対象が無ければ GitHub を読まない |
 | `src/monitor-host.js` / `src/monitor-host-view.js` | 「🖥 ホストですること」の行と手順の判断の**純粋関数**（`HOST_CLIENT_FNS` をモニターへ埋め込む・#6032） / 手順の案内の窓の見た目 | 人間のコメントを Bot の名義で代わりに送る口を足さない |
+| `src/human-plan.js` / `src/human-plan-io.js` | 人間の作業の予定（本文の `人間がすること:`）から、いまする 1 つのことを決める**純粋関数**（`HUMAN_PLAN_CLIENT_FNS` をモニターへ埋め込む・#6182） / 板への載せ方・「次に見る日」への写し・`POST /human-plan/*`・案を書く job | 外の人が書いた・書きかえた本文の予定を使わない（`planBodyTrusted`）。AI の案を、人間が［これでよい］を押す前に予定にしない。Issue を閉じない |
 | `src/monitor-topline.js` | モニターの上の帯（状態の 1 行）の札の文字とツールチップの**純粋関数**（#2935）。`TOPLINE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（ほかの関数も呼ばない） | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |
 | `src/talk.js` | 話したこと（言葉・画像・AI の返事・様子）の判断の**純粋関数**（#6130）。めやす・様子・次に読むもの・返事の形・次の AI に渡すもの | I/O・時計を持ち込まない。`late`（めやすを過ぎた）を置き場に書かない（`talkPhase` を通す）。欄を足したら `docs/autopilot/talk.md` の表も直す |

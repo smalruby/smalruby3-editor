@@ -197,6 +197,8 @@ const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
 const releaseApproveIo = require('./release-approve-io');
 const asideIo = require('./aside-io');
+const humanPlanIo = require('./human-plan-io');
+const { isHumanWork } = require('./human-plan');
 const designOrderIo = require('./design-order-io');
 const designIo = require('./design-io');
 const { publicFinished } = require('./finished');
@@ -730,6 +732,7 @@ function runningWorkersForPlan(state, deps = {}) {
     const extra = learnTasks.runningWorkers(state);
     if (state.currentStatusJob) extra.push({ issue: 'current-status', weight: 'light' });
     for (const n of state.releaseAnswerJobs || []) extra.push({ issue: `release-answer-${n}`, weight: 'light' });
+    for (const n of (state.humanPlanJobs || new Map()).keys()) extra.push({ issue: `human-plan-${n}`, weight: 'light' });
     for (const key of state.talkRuns || []) extra.push({ issue: `talk-${key}`, weight: 'light' });
     extra.push(...designIo.designWorkers(state));
     return [...issues, ...extra];
@@ -3947,9 +3950,9 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         let partial = null;
         const topicPrs = Object.fromEntries(boardItems.map((it) => [it.issue, releaseCheckHttp.topicPrNumber(state, it)]).filter(([, pr]) => pr));
         try {
-            // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
+            // 本文は EPIC（合意の行・#6029）と、人間の作業（予定・#6182）の分だけ頼む
             enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
-                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), topicPrs });
+                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), planOf: boardItems.filter(isHumanWork).map((i) => i.issue), topicPrs });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
@@ -4052,6 +4055,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const blocks = epicDesignGate.designBlocks(enriched);
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
         await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
+        await humanPlanIo.attachPlans(enriched, enrichment, cfg, state, log, { ...deps, token });
         await screenSortIo.attachSorts(enriched, cfg, state, log, { ...deps, token });
         await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
@@ -4149,6 +4153,9 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // 作った子が済む前に次の round へ入ってしまう
     if (!state.board || state.board === boardBefore) return;
     asideIo.reconcileAside({ cfg, state, log });
+    // 予定の日を「次に見る日」へ写す（#6182）
+    await apiLedgerIo.withApiScope('humanPlan', () => humanPlanIo.reconcileLook(cfg, state, log, deps.humanPlan))
+        .catch((e) => log(`human plan: ${e.message}`));
     const entered = await releaseCheckHttp.applyReleaseCheckEntries(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseCheck || {}) },
     );
@@ -4599,6 +4606,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (mergedIo.handleMergedHttp(req, res, url, { cfg, state, log })) return;
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
+        // 人間の作業の予定: 済み・AI の案（POST /human-plan/*・#6182）
+        if (humanPlanIo.handleHumanPlanHttp(req, res, url, { cfg, state, log })) return;
         // 人間が話したこと（GET・POST /talks*・#6130）
         if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
         // 設計の順番の［同期］（POST /design-order/sync・#6124）
