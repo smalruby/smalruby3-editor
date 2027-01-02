@@ -296,6 +296,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / 返事 / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/monitor-desk.js` | 作業机の「次の 1 件」と「そのあと」の判断の純粋関数（順・数・札・いつ出るか・読めないときの文）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/screen-sort.js` / `screen-sort-io.js` | 小さな PR の画面の確認の分けの判断 / PR への目印と、板への重ね方 |
+| `tools/autopilot/src/screen-switch-io.js` | 「PR を見る」の行を、人間が画面の確認に替える口（`POST /screen-check/switch`） |
 | `tools/autopilot/src/screen-view.js` / `screen-view-http.js` | 小さな PR の確認の画面に並べる前とあとの画面の判断 / 画面のデータと `POST /screen-check/open` |
 | `tools/autopilot/src/screen-approve.js` / `screen-approve-io.js` / `screen-fix-io.js` | 小さな PR の「認める」と［まだ出さない］の判断（#6120） / 確かめと受け口 / CI の失敗とコンフリクトの直しの始め方 |
 | `tools/autopilot/src/monitor-desk-view.js` | 作業机の見た目（monitor.js に差しこむ CSS とスクリプトの断片） |

@@ -86,7 +86,7 @@ address-review のまとめコメントも ID で 1 行ずつ、同じ印を頭�
 ## 画面をだれが確かめるかで分ける（develop 宛ての PR）
 
 review と address-review が終わるたびに、daemon が PR を「人間が先に見る」「AI が確かめる」「画面の確認なし」に分け、理由と、いつ本番に出るかを
-作業机の「PR を見る」の行に出す。Status の動きは変わらない。「人間が先に見る」PR で人間が［気になる］を返すと、address-review が同じ PR で直す。全部［よい］なら「認める」になり、［まだ出さない］の理由も address-review が読む。決まり・残し方・読み書きする所の表は [`small-pr-check.md`](small-pr-check.md)。
+作業机の「PR を見る」の行に出す。「画面の確認なし」では Status の動きは変わらず、あとの 2 つは画面を撮ってから人間に渡す。「人間が先に見る」PR で人間が［気になる］を返すと、address-review が同じ PR で直す。全部［よい］なら「認める」になり、［まだ出さない］の理由も address-review が読む。決まり・残し方・読み書きする所の表は [`small-pr-check.md`](small-pr-check.md)。
 
 ## Review 解除後の自動遷移（address-review に一本化・#815）
 
@@ -138,7 +138,7 @@ Playwright / 実 Chrome）に渡す引き継ぎを生成する**」。LLM は in
 
 ### 引き継ぎのトリガと生成（daemon の tick ステップ・限定ケース）
 
-「人間が先に見る」小さな PR は、レビューのあと daemon が DoD へ移して画面を撮る（[`small-pr-check.md`](small-pr-check.md)）。この節の引き継ぎは、人間が手で DoD にしたものだけに書く。
+「人間が先に見る」と「AI が確かめる」小さな PR は、レビューのあと daemon が DoD へ移して画面を撮る（[`small-pr-check.md`](small-pr-check.md)）。この節の引き継ぎは、人間が手で DoD にしたものだけに書く。
 
 人間がコードレビューを終え「次は DoD 検証」と判断して Status を **Review → DoD** にすると、daemon は
 ポーリングのたびに `Status=DoD` の leaf について次を行う（`applyDodHandoffs`、`🙋 HITL` は維持）:

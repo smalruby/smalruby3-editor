@@ -70,13 +70,13 @@ async function movedPoints({ cfg, state }, { pr, sort, from, head }, deps) {
     return touchedPoints(points, await (deps.changeBetween || changeBetween)(cfg.repoRoot, from, head)).ids;
 }
 
-/** 見る点に関わらない版でも、全部［よい］のあとなら AI がその版を 1 回確かめる（D16・D38）。同じ版では、くり返さない */
+/** 見る点に関わらない版でも、全部［よい］のあとと「AI が確かめる」PR なら、AI がその版を 1 回確かめる（D16・D34・D38）。同じ版では、くり返さない */
 function needsLook(state, { pr, sort, head }) {
-    return Boolean(sort.check && sort.check.state === 'ok' && shortVersion(head) && shortVersion(sort.shot) !== shortVersion(head) && mapOf(state, 'screenShoots').get(pr) !== shortVersion(head));
+    return Boolean((sort.kind === 'ai' || (sort.check && sort.check.state === 'ok')) && shortVersion(head) && shortVersion(sort.shot) !== shortVersion(head) && mapOf(state, 'screenShoots').get(pr) !== shortVersion(head));
 }
 
 /** 画面を撮る段へ戻す。選んだ答えは、関わる点だけを戻し、言葉と印は残す（D13） */
-async function startShoot(ctx, item, { pr, sort, head, ids }, deps) {
+async function startShoot(ctx, item, { pr, sort, head, ids, why }, deps) {
     const release = deps.releaseHumanGate || require('./monitor-answers').releaseHumanGate;
     const r = await release(item.issue, ctx, deps, { intents: SHOOT, itemId: item.itemId });
     if (!r.ok) throw new Error(r.error);
@@ -85,12 +85,12 @@ async function startShoot(ctx, item, { pr, sort, head, ids }, deps) {
     if (row) Object.assign(row, { aiStatus: 'Running DoD', hitl: false });
     const draft = draftOf(ctx.state, item.issue);
     if (draft && ids.length) { try { putDraft(ctx, item.issue, d.resetPoints(draft, ids, sort.shot)); } catch (e) { log(ctx, item.issue, `release draft not saved: ${e.message}`); } }
-    log(ctx, item.issue, `PR #${pr} の版が ${shortVersion(head)} に変わり、${ids.length ? `${ids.join('・')} に関わる` : '「認める」の前にもう一度確かめる'}ので、画面を撮り直す`);
+    log(ctx, item.issue, why || `PR #${pr} の版が ${shortVersion(head)} に変わり、${ids.length ? `${ids.join('・')} に関わる` : 'マージを頼む前にもう一度確かめる'}ので、画面を撮り直す`);
     if (ctx.afterRelease) ctx.afterRelease(item.issue);
 }
 
 /**
- * 板を読み直したあとに呼ぶ。人間の番で版が変わっていれば、関わる点があるとき（全部［よい］のあとなら、いつも）撮り直す。
+ * 板を読み直したあとに呼ぶ。人間の番で版が変わっていれば、関わる点があるとき（全部［よい］のあとと「AI が確かめる」PR なら、いつも）撮り直す。
  * コンフリクトしていれば、行を残したまま AI が解消する（D41）。版もコンフリクトも板に入っている（追加の読み取りは無い）。
  * @param {object} ctx { cfg, state, log, now?, env?, afterRelease?, fixScreen? }
  * @param {object} [deps]
@@ -104,11 +104,11 @@ async function watchScreens(ctx, deps = {}) {
     for (const item of state.board.items) {
         const s = item.screenSort;
         if (inFlight.has(item.issue)) continue; // 答えを送っている途中。送る口が、自分で版を確かめる
-        if (item.status !== 'DoD' || !item.hitl || !s || s.kind !== 'human' || !s.shot || (state.running && state.running.has(item.issue))) continue;
+        if (item.status !== 'DoD' || !item.hitl || !s || s.kind === 'none' || !s.shot || (state.running && state.running.has(item.issue))) continue;
         const pr = (item.prs || []).find((p) => p.number === s.pr && p.state === 'OPEN');
         if (!pr || !pr.head) continue;
         try {
-            const ids = await movedPoints(ctx, { pr: s.pr, sort: s, from: s.shot, head: pr.head }, deps);
+            const ids = s.kind === 'ai' ? [] : await movedPoints(ctx, { pr: s.pr, sort: s, from: s.shot, head: pr.head }, deps);
             if (ids.length || needsLook(state, { pr: s.pr, sort: s, head: pr.head })) await startShoot(ctx, item, { pr: s.pr, sort: s, head: pr.head, ids }, deps);
             else if (pr.mergeable === 'CONFLICTING') startFix(ctx, item, { pr: s.pr, kind: 'conflict', head: pr.head });
         } catch (e) { log(ctx, item.issue, `画面の版の見張り: ${e.message || ''}`); }

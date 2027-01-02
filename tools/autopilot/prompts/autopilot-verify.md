@@ -86,7 +86,7 @@ PR 本文/Issue の **Definition of Done** の各項目を読む。
 bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$PR/comments?per_page=100" --paginate | node -e '
 const { latestSort } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/screen-sort");
 const s = latestSort(JSON.parse(require("fs").readFileSync(0, "utf8")));
-console.log(JSON.stringify(s && s.kind === "human" ? { shoot: true, points: s.points } : { shoot: false }));'
+console.log(JSON.stringify(s && s.kind !== "none" ? { shoot: true, kind: s.kind, points: s.points } : { shoot: false }));'
 ```
 
 `"shoot":true` なら、この手順書と同じフォルダの `parts/small-pr-screens.md` を Read して、そのとおりに前の画面とあとの画面を撮る。

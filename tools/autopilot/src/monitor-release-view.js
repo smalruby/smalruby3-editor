@@ -231,7 +231,7 @@ function syncReleaseView(d) {
     return;
   }
   // 画面を撮り終えた（#6118）。絵が増えているので読み直す
-  if (relPageTurn.key === 'shooting' && turn.key === 'screen') { relPageTurn = null; loadReleaseView(relViewIssue); return; }
+  if (relPageTurn.key === 'shooting' && (turn.key === 'screen' || turn.key === 'checked')) { relPageTurn = null; loadReleaseView(relViewIssue); return; }
   if (reloadForApprove(d, turn)) { relReply = reply; return; }
   // 画面のほうが先にマージに気づいていることがある（GitHub を読み直した結果）。板が追いつくまで戻さない
   if (relPageTurn.key === 'waiting' && ['waiting', 'done', 'closed'].indexOf(turn.key) < 0) return;

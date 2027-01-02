@@ -3080,7 +3080,7 @@ function renderSticky(item) {
     else if (item && item.status === 'DoD') {
         lines.push(
             '',
-            '> 🧪 **動作の確認** — 画面が変わる小さな PR は、モニターの作業机の［画面を見る］で見る。'
+            '> 🧪 **動作の確認** — 画面が変わる小さな PR は、モニターの作業机の［画面を見る］（崩れを直したものは［前と後を見る］）で見る。'
                 + '人間が手で DoD にしたものは、このスレッドの `autopilot:dod-handoff` コメント（headful Playwright の検証手順）を参照。',
         );
     }

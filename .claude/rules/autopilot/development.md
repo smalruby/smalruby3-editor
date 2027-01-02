@@ -67,6 +67,7 @@ paths:
 | `src/screen-sort.js` / `src/screen-sort-io.js` | 小さな PR を、画面をだれが確かめるかで分ける**純粋関数**（#6117） / PR の目印のコメントと板への重ね方 | worker の書いた種類をそのまま使わない（`decideSort` が事実から決め直す）。決められないものを軽いほうに倒さない。エディタのファイルかを別に決めない（`release-gate.mjs` を読む）。板のために、覚えている PR のコメントを読み直さない |
 | `src/screen-view.js` / `src/screen-view-http.js` | 小さな PR の確認の画面に何を並べるかの**純粋関数**（#6118） / 画面のデータと `POST /screen-check/open` | 2 つめの画面を作らない（`release-check` のテンプレートに `monitor.small` を渡す）。GitHub を読めないときも、絵は開く（答える所だけを閉じる）。絵を点の番号で探さない（題で探す） |
 | `src/screen-check.js` / `src/screen-check-io.js` | 小さな PR の答え・回・引き継ぎ・もう一度見る点の**純粋関数**（#6119） / 答えを PR に書く・版の見張り・残った言葉の Issue | 目印・返事・引き継ぎの判断を EPIC と別に作らない（`release-check`・`release-reply`・`release-version` の関数を使う）。板の読み直しで GitHub を読み足さない。決められないものを［よい］のままに倒さない |
+| `src/screen-switch-io.js` | 人間が「PR を見る」の行を画面の確認に替える受け口（#6121）。判断は `screen-sort.js` の `switchSort` | 取り消しの口を足さない。GitHub を読めないときに替えない。学びの新しい置き場を作らない |
 | `src/screen-approve.js` / `src/screen-approve-io.js` / `src/screen-fix-io.js` | 小さな PR の「認める」の確かめ・文・［まだ出さない］のやりとりの**純粋関数**（#6120） / PR を読み直しての確かめと理由の受け口 / CI の失敗とコンフリクトの直しの始め方 | 3 つの文・理由の形を EPIC と別に作らない（`release-approve.js` を使う）。Approve・マージをしない。同じ版で 2 度直させない。CI に気づくための読み取りを板の読み直しに足さない |
 | `src/monitor-flow.js` / `src/monitor-flow-view.js` | 「EPIC の流れ」の段・番・言葉・順番の判断の**純粋関数**（`FLOW_CLIENT_FNS` をモニターへ埋め込む・#6029） / その見た目 | 人間の番かを別に決めない（`deskModel` の行を使う）。カードにボタンを置かない |
 | `src/monitor-board.js` | 右の［表］の行がだれの番かの**純粋関数**（`BOARD_CLIENT_FNS` をモニターへ埋め込む・#6060） | 番を 🙋・Status から決め直さない（`deskModel` の行と `flowModel` のカードを写す）。`boardRows` にも判断を足さない |

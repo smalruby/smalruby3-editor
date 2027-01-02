@@ -60,6 +60,8 @@ function hitlNeeds(it, ctx) {
     if (it.aiStatus === 'Awaiting Continuation') return ['continue'];
     if (a.epicPhase === 'final-check') return [`topic#${pr}`];
     if (it.status === 'Review') return [`review#${pr}`];
+    // 「AI が確かめる」PR は、撮る前も撮ったあとも同じ「PR を見る」（#6121）
+    if (it.status === 'DoD' && it.screenSort && it.screenSort.kind === 'ai') return [`review#${pr}`];
     if (it.status === 'DoD') return [`dod#${pr}`];
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }

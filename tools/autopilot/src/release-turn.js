@@ -41,6 +41,10 @@ function answerTurn(item, o) {
         return shut('closed', '終わり', 'idle', 'PR #' + prs[0].number + ' は、マージせずに閉じています。答えは送れません。', 'closed');
     }
     const sort = item.screenSort;
+    // 「AI が確かめる」PR（#6121）。前と後の画面を見るだけで、答える所は無い
+    if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'ai' && sort.shot && (!o.running || o.running === 'resolve-conflict')) {
+        return shut('checked', 'AI が確かめた画面', 'idle', '崩れや誤りを、あるべき形に戻しただけの変更なので、答える所はありません。よければ、作業机の［PR を見る］から Approve してマージしてください。自分で確かめて答えたいときは、作業机の［画面の確認に替える］を押してください。', 'checked');
+    }
     if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'human' && sort.shot && (!o.running || o.running === 'resolve-conflict')) {
         // 全部［よい］が届いている（#6119）
         if (sort.check && sort.check.state === 'ok') return shut('approve', '人間の番', 'human', '全部「よい」と届いています。確認の画面の［GitHub を開く］か［まだ出さない］で進めてください。' + (sort.check.reply ? 'AI の返事: ' + sort.check.reply : ''), 'already-answered');

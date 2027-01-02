@@ -38,6 +38,7 @@ const MONITOR_OPERATIONS = [
     { op: 'release-check/undo', label: '答えを渡すのを取り消す', background: false },
     { op: 'epic-turn/answered', label: '相談に答えたと知らせる', background: false },
     { op: 'screen-check/open', label: '画面を見る', background: false },
+    { op: 'screen-check/switch', label: '画面の確認に替える', background: false },
     { op: 'screen-check/new-issue', label: '書きかけを新しい Issue にする', background: false },
     { op: 'host-turn/check', label: 'GitHub を見直す', background: false },
     { op: 'finished/seen', label: '済みを見たと覚える', background: false },

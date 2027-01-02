@@ -23,6 +23,8 @@ const WHEN_WORDS = {
 };
 const MAX_POINTS = 3;
 const WHOLE = '変わった所の全体';
+/** 人間が画面の確認に替えた PR の理由の頭（D6） */
+const CHOSE = '人間が、画面を見ると決めた';
 const MARKER = '<!-- autopilot-screen-sort ';
 const HEAD_RE = /^<!-- autopilot-screen-sort kind=(human|ai|none) head=([0-9a-f]{7}|-) -->$/;
 const DATA_HEAD = '<!-- autopilot-screen-sort-data ';
@@ -79,19 +81,56 @@ function sortOnce({ site, label, server, incomplete }, facts) {
  * @param {object} p.areas fileAreas の結果
  * @param {object|null} p.facts 形を確かめた worker の `screenSort`（contract.js の screenSortErrors）。無い・形が違えば null
  * @param {object|null} p.prior 前の分け（latestSort の結果）
- * @returns {{kind:string, reason:string, points:object[], once:boolean}} once は、一度でも「人間が先に見る」になったか
+ * @returns {{kind:string, reason:string, points:object[], once:boolean, site:boolean, chosen?:boolean, from?:object}} once は、一度でも「人間が先に見る」になったか。
+ *   site は、エディタかページが変わる（見る画面がある）か。chosen は、人間が画面の確認に替えたか（from は、もとの分けと理由・{@link switchSort}）
  */
 function decideSort({ areas, facts, prior }) {
     let { kind, reason } = sortOnce(areas, facts);
     if (!areas.incomplete && !areas.site.length) {
         // 画面の変更が全部無くなったときだけ、軽いほうへ戻す（D29）
         if (prior && prior.kind !== 'none') reason = `画面の変更が無くなった（${areas.label}）${reason.slice(areas.label.length)}`;
+    } else if (prior && prior.chosen) {
+        // 替えたことは、PR が閉じるまで効く（D6）
+        kind = 'human';
+        reason = `${CHOSE}。${reason}`;
     } else if (kind !== 'human' && prior && prior.once) {
         // 番が黙って消えないように、軽くしない（D14）
         kind = 'human';
         reason = `一度、人間が先に見ると決めた。${reason}`;
     }
-    return { kind, reason, points: kind === 'none' ? [] : cleanPoints(facts && facts.points, areas.site), once: kind === 'human' || Boolean(prior && prior.once) };
+    return { kind, reason, points: kind === 'none' ? [] : cleanPoints(facts && facts.points, areas.site), once: kind === 'human' || Boolean(prior && prior.once),
+        site: areas.incomplete || areas.site.length > 0, ...chosenOf(prior) };
+}
+
+const chosenOf = (s) => (s && s.chosen ? { chosen: true, from: s.from } : {});
+
+/**
+ * 人間が、画面の確認に替える（#6121・D5・D6）。取り消しは無い。
+ * @param {object} prior いまの分け
+ * @param {{site:string[]}} areas fileAreas の結果
+ * @param {{ready:boolean}} o いまの版の画面が、もう撮れているか。無ければ撮った版を消し、撮り直すまで人間に見せない
+ * @returns {object} 新しい分け
+ */
+function switchSort(prior, areas, { ready }) {
+    const from = prior.chosen ? prior.from : { kind: prior.kind, reason: prior.reason };
+    return { ...prior, kind: 'human', once: true, chosen: true, site: true, from, reason: `${CHOSE}。${from.reason}`,
+        points: prior.points.length ? prior.points : cleanPoints(null, areas.site), shot: ready ? prior.shot : null };
+}
+
+/**
+ * 画面を撮り終えたあとの分け（#6118・#6121）。「AI が確かめる」は、あとの画面が 1 つでも撮れていなければ、人間が先に見るに替える（D8）。
+ * @param {object|null} prior いまの分け
+ * @param {{head:(string|null), taken:(string|null), sides:Array<{title:string, ok:boolean, why:string}>, before:boolean, asked:(string|null)}} p
+ *   taken は撮った絵（か訳）の版、sides は見る点ごとのあとの画面、before は前の画面が全部あるか、asked は撮り直しを頼んだ版
+ * @returns {object|null}
+ */
+function shotSort(prior, { head, taken, sides, before, asked }) {
+    if (!prior || prior.kind === 'none') return prior;
+    const next = { ...prior, head, shot: taken || head, before };
+    if (prior.kind !== 'ai') return next;
+    // 頼んだ版の絵が置かれていない。前の版の絵で「確かめた」と言わない
+    const gap = !taken || (asked === head && taken !== head) ? 'いまの版の画面が無い' : sides.filter((s) => !s.ok).map((s) => `「${s.title}」: ${s.why}`)[0];
+    return gap ? { ...next, kind: 'human', once: true, reason: `AI が、あとの画面を確かめられなかった（${gap}）。${prior.reason}` } : next;
 }
 
 /**
@@ -122,7 +161,7 @@ const shortHead = (head) => (typeof head === 'string' && /^[0-9a-f]{7}/.test(hea
 
 /** PR に残すコメント。頭の 2 行が機械向け（書きかえてよいのは daemon だけ） */
 function renderSortComment(s) {
-    const data = JSON.stringify({ reason: s.reason, points: s.points, once: s.once, when: s.when, ...(s.shot ? { shot: s.shot } : {}), ...(s.reply ? { reply: s.reply, replyAt: s.replyAt } : {}) }).replace(/-/g, '\\u002d').replace(/>/g, '\\u003e');
+    const data = JSON.stringify({ reason: s.reason, points: s.points, once: s.once, when: s.when, site: Boolean(s.site), ...chosenOf(s), ...(s.shot ? { shot: s.shot, before: Boolean(s.before) } : {}), ...(s.reply ? { reply: s.reply, replyAt: s.replyAt } : {}) }).replace(/-/g, '\\u002d').replace(/>/g, '\\u003e');
     const list = s.points.map((p) => `- ${p.title}${p.files.length ? `（${p.files.slice(0, 5).map((f) => `\`${f.replace(/`/g, '')}\``).join('・')}${p.files.length > 5 ? ` ほか ${p.files.length - 5} 件` : ''}）` : ''}`);
     return [`${MARKER}kind=${s.kind} head=${shortHead(s.head) || '-'} -->`, `${DATA_HEAD}${data}${TAIL}`,
         escapeMarkers([`### 画面の確認: ${SORT_LABELS[s.kind]}`, '', `- 理由: ${s.reason}`, `- 本番: ${WHEN_WORDS[s.when]}`,
@@ -137,7 +176,8 @@ function parseSort(c) {
     try {
         const d = JSON.parse(second.slice(DATA_HEAD.length, -TAIL.length));
         if (typeof d.reason !== 'string' || !Array.isArray(d.points) || !WHEN_WORDS[d.when]) return null;
-        return { kind: m[1], head: m[2] === '-' ? null : m[2], reason: d.reason, points: d.points, once: Boolean(d.once), when: d.when, shot: shortHead(d.shot),
+        return { kind: m[1], head: m[2] === '-' ? null : m[2], reason: d.reason, points: d.points, once: Boolean(d.once), when: d.when, shot: shortHead(d.shot), before: d.before === true,
+            site: d.site === true || m[1] !== 'none', ...(d.chosen === true && d.from && SORT_LABELS[d.from.kind] && typeof d.from.reason === 'string' ? { chosen: true, from: { kind: d.from.kind, reason: d.from.reason } } : {}),
             ...(typeof d.reply === 'string' && Number.isFinite(d.replyAt) ? { reply: d.reply, replyAt: d.replyAt } : {}) };
     } catch { return null; }
 }
@@ -150,9 +190,12 @@ function latestSort(comments) {
     return sortComments(comments).map(parseSort).filter(Boolean).pop() || null;
 }
 
-/** 板に載せる形（モニターは言葉を持たない）。check は答えの様子（screen-check.js の checkView・#6119） */
+/** 画面の確認に替えられるか（D5）。替えたのに AI に渡せていないものは、もう一度押せる。null は、替えるものでない */
+const swapOf = (s) => (s.kind === 'human' ? (s.chosen && !s.shot ? 'yes' : null) : s.site === false ? 'no' : 'yes');
+
+/** 板に載せる形（モニターは言葉を持たない）。check は答えの様子（screen-check.js の checkView・#6119）。shown は、AI が確かめた前と後の画面があるか（#6121） */
 function sortView(s, pr, check) {
-    return s ? { pr, kind: s.kind, label: SORT_LABELS[s.kind], reason: s.reason, when: WHEN_WORDS[s.when], points: s.points, ...(s.shot ? { shot: s.shot } : {}), ...(check ? { check } : {}) } : null;
+    return s ? { pr, kind: s.kind, label: SORT_LABELS[s.kind], reason: s.reason, when: WHEN_WORDS[s.when], points: s.points, swap: swapOf(s), shown: s.kind === 'ai' && Boolean(s.shot), ...(s.shot ? { shot: s.shot, before: Boolean(s.before) } : {}), ...(check ? { check } : {}) } : null;
 }
 
 /** 画面を撮る段に移す・人間に渡すときの、Project への書きこみ */
@@ -160,7 +203,7 @@ const SHOOT = [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: P
 const SHOWN = [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: null }];
 
 /**
- * 「人間が先に見る」PR を、レビューのあと画面を撮る段（verify）へ移し、撮り終えたら 🙋 で人間に渡す（#6118・D7）。
+ * 画面が変わる PR（「人間が先に見る」と「AI が確かめる」）を、レビューのあと画面を撮る段（verify）へ移し、撮り終えたら 🙋 で人間に渡す（#6118・#6121・D7・D34）。
  * ほかの PR・区切り・相談・失敗では、渡された書きこみをそのまま返す。
  * @param {{intents:object[], hitl:(boolean|null), sort:(object|null), result:object, closed?:boolean, epicFlow?:boolean}} p
  *   sort はいまの分け（shot は画面を撮り終えた版）
@@ -168,7 +211,7 @@ const SHOWN = [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: n
  */
 function planShot({ intents, hitl, sort, result, closed = false, epicFlow = false }) {
     const same = { intents, hitl };
-    if (!sort || sort.kind !== 'human' || closed || epicFlow || result.signal !== 'done') return same;
+    if (!sort || sort.kind === 'none' || closed || epicFlow || result.signal !== 'done') return same;
     if (result.phase === 'verify') return { intents: SHOWN, hitl: true };
     const reviewed = ['review', 'address-review'].includes(result.phase) && !(result.mustCount > 0)
         && hitl && intents.some((i) => i.field === 'Status' && i.value === 'Review');
@@ -176,4 +219,4 @@ function planShot({ intents, hitl, sort, result, closed = false, epicFlow = fals
     return sort.shot && sort.shot === shortHead(sort.head) ? { intents: SHOWN, hitl: true } : { intents: SHOOT, hitl: false };
 }
 
-module.exports = { SORT_LABELS, WHEN_WORDS, fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead, planShot, SHOOT };
+module.exports = { SORT_LABELS, WHEN_WORDS, fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead, planShot, switchSort, shotSort, SHOOT };
