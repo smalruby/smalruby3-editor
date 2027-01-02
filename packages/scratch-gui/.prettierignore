@@ -110,6 +110,8 @@ src/components/*
 !src/components/confirm-notice/**
 !src/components/external-link-icon/
 !src/components/external-link-icon/**
+!src/components/high-school-joho-notice/
+!src/components/high-school-joho-notice/**
 !src/components/image-viewer/
 !src/components/image-viewer/**
 !src/components/dncl-mode-notice/
@@ -466,6 +468,7 @@ src/lib/*
 !src/lib/classroom-standard-note-storage.js
 !src/lib/classroom-tab-lock.js
 !src/lib/classroom-reflection.js
+!src/lib/high-school-joho.js
 !src/lib/classroom-open-work.js
 !src/lib/classroom-work-name.js
 !src/lib/classroom-work-images.js
@@ -850,6 +853,7 @@ test/unit/components/*
 !test/unit/components/image-viewer.test.jsx
 !test/unit/components/bug-report-consent.test.jsx
 !test/unit/components/external-link-icon.test.jsx
+!test/unit/components/high-school-joho-notice.test.jsx
 !test/unit/components/smalrubot-firmware-modal.test.jsx
 !test/unit/components/genai-copy-step.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx
@@ -1315,6 +1319,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/display-mode-persistence.test.js
 !test/unit/lib/responsive-gui-teacher-modal.test.jsx
 !test/unit/lib/responsive-gui.test.jsx
+!test/unit/lib/high-school-joho.test.js
 !test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-mobile-gui.test.js

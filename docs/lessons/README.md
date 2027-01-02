@@ -2556,6 +2556,19 @@ partner: {
   （`aria-current="true"`）。リンクは折り返すので、1300×600 で全部見える。
 
   ![ジャンルのリンクで「ハードウェア」まで移ったところ（1300×600）](screenshots/0310-lessons-library-genre-nav-1300x600.png)
+- **高校の「情報」の知らせ**: ジャンルの段の右端に、1 行のリンク「高校の「情報」も、スモウルビーで学べます」を出す。
+  授業の外で進める生徒が、次のレッスンを選ぶときに、いまのコースの先に続きの勉強があると目に入るようにするため。
+  部品は生徒のふりかえりと同じ（[`../classroom/screens/student-reflection.md`](../classroom/screens/student-reflection.md) の「高校の「情報」の知らせ」）。
+
+  | 決まり | 中身 |
+  |---|---|
+  | 出す条件 | レッスンの記録（`smalruby:lessonProgress`）に、「チャットをつくろう」か「自動でセンサーとモーターでうごかそう」のチャレンジが 1 つ以上ある（レッスン 0 も数える・`hasStartedHighSchoolJohoCourse`）。途中でも、全部終えたあとでも出る。表を開いたまま記録が変われば、その場で出る・消える |
+  | 出さない所 | Ruby と日本語の一覧・クラスの課題だけのレッスン表・「できた！」の画面。検索でジャンルの段が消えたあいだは、一緒に消える |
+  | 押すと | 高校生向けの案内のページ（`/guide/high-school-joho/?from=lessons`）が新しいタブで開く。レッスン表も作品も、そのまま残る |
+  | 言葉と幅 | 日本語とにほんごの表示だけ。幅 1024px 以上では出す。744〜1023px では 1 行に入れば出す。スマホの大きさでは出さない。1 行に入らなければ、どの幅でも知らせのほうを出さない（段の高さもジャンルの場所も変えない） |
+  | 消し方 | × は付けない。動かず、入れかわらない |
+
+  ![ジャンルの段の右に、高校の「情報」の知らせ（1300×600）](screenshots/0316-lessons-library-high-school-1300x600.png)
 - **カテゴリの見出し**: 言語のボタンで選んだコースを、カテゴリ（きほん／音と図形／アプリ・ゲーム／ハードウェア）の
   小さな見出しで区切って並べる（チップで絞らない。スクロールで全部を見わたせるように）。見出しの順は `COURSE_CATEGORY_ORDER`（ジャンルのリンクとはじめに開くコースも同じ順・`sortCoursesByCategory`）、
   見出しの中は**対象の学年の低い順**（`audience.grades` のはじめ。同じ学年は `COURSES` の並び。対象の無いコースはそのジャンルの最後）。
@@ -2816,6 +2829,7 @@ partner: {
 | `lessons-library-tab-<blocks\|ruby\|dncl>` | button | 言語のボタン（コースがある言語だけ。`aria-pressed`） |
 | `lessons-library-category-nav` | nav | ジャンルへのリンクの段（ジャンルが 2 つ以上のときだけ。課題だけの表では出さない） |
 | `lessons-library-category-nav-<category>` | button | ジャンルへのリンク（押すとそのジャンルまでスクロール。いま見ているものは `aria-current="true"`。`data-genre-color` = 色） |
+| `high-school-joho-notice` | a | 高校の「情報」の知らせ（ジャンルの段の右端。1 行に入らないあいだは `visibility: hidden`） |
 | `lessons-library-category-<category>` | section | カテゴリのまとまり（見出しとコース。`aria-labelledby` = 見出し。`data-genre-color` = ジャンルの色） |
 | `lessons-library-category-heading-<category>` | div | カテゴリの見出し（「きほん」など） |
 | `lessons-library-course-<courseId>` | section | コース（`data-expanded="true\|false"`） |
@@ -3916,6 +3930,7 @@ partner: {
 | `screenshots/0313-lessons-library-message-1300x600.png` | お知らせのメッセージ（スモウルビーの作者から）を窓で開いたところ |
 | `screenshots/0314-lessons-library-announcements-375x667.png` | レッスン表のいちばん下のお知らせ（SP 縦 375×667。カードは縦に並ぶ） |
 | `screenshots/0315-lessons-library-message-375x667.png` | 同じメッセージを SP 縦で開いたところ（窓は画面いっぱい） |
+| `screenshots/0316-lessons-library-high-school-1300x600.png` | 「チャットをつくろう」の途中で開いたレッスン表。ジャンルの段の右に、高校の「情報」の知らせ |
 | `screenshots/0320-kirakira-ruby-page-1280x800.png` | きらきら Ruby 本の紹介ページ（PC・ページ全体） |
 | `screenshots/0321-kirakira-ruby-page-375x667.png` | 同じページ（スマホの幅・ページ全体） |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n こ」・次のチャレンジへ・もう少し見る） |
@@ -4045,9 +4060,8 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
   （ネコの置きかえ・最初のプログラムとリスト）を 1 回当てる。起動のときの既定の作品の読みこみの終わりでは当てない
   （当てると、頼んだ作品とあわせて 2 回当たり、スプライトが 2 体になって編集中のスプライトにプログラムが入らない）。
   確かめるのは `test/integration/smalruby-lesson-url-open.test.js`。
-- **スマホ表示（幅 744px 未満）では開かない**。レッスンモードとレッスン表は PC・iPad の表示（`<GUI>`）にだけあり、
-  スマホ表示（`<MobileGui>`）には無いため。スマホで QR を読んだときは、ふつうのスマホの画面が開く。そのまま画面を横にするなどして
-  PC の表示になったときに、1 回だけ開く。
+- **スマホ表示（幅 744px 未満）でも開く**。レッスン表もチャレンジも、PC の表示と同じように URL から開く。
+  ただし、答えを書く問題（「表で追う」「配列と番号」）はスマホでは解けないので、レッスン表は開くが、始めるところで止める（上の「答えを書く問題」の「スマホ」）。
 - **クラスの課題との関係**: URL から開いたチャレンジは、レッスン表のコース全体から選んだときと同じ、**ふつうのチャレンジ**として
   開く（`fromAssignment` を付けない）。課題のチャレンジとして開くのは、これまでどおりクラスの画面とレッスン表の課題の表から。
 - 計測と制御のコースを Studuino モードで開いたときの確かめ（「計測と制御のコースは通常モードで」）も、メニューから選んだときと同じく出る。
@@ -4272,11 +4286,13 @@ GA4 の数字を前と後で比べるときの、区切りの日（日本時間�
 | `packages/scratch-gui/src/lib/lessons/images/kirakira-ruby-cover.jpg` | お知らせの本のカードの書影（幅 360px。撮影の情報は消してある） |
 | `packages/scratch-gui/src/lib/lessons/images/kairyudo-twoway-web.png` | お知らせの「やってみよう！プログラミング」のカードの絵（サイトの画面からエディターの所だけを切り出したもの。幅 360px） |
 | `docs/lessons/kirakira-ruby.ja.md`・`guide/src/kirakira-ruby.json` | きらきら Ruby 本の紹介ページの原本（文）と、書誌・章とコースの対応 |
+| `docs/lessons/high-school-joho.ja.md`・`guide/src/high-school-joho.json` | 高校生向けの案内のページの原本（文）と、始めるコース・コースのカード（[`../docs-site/README.md`](../docs-site/README.md) の「高校生向けの案内のページ」） |
 | `packages/scratch-gui/src/lib/lessons/announcements-seen.js` | 一度押したお知らせの記録（`smalruby:lessonAnnouncementsSeen`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/test/unit/lib/lessons/announcements.test.js` | お知らせの枚数・期間・相手・データの検査・押した記録の unit テスト |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
 | `packages/scratch-gui/src/lib/lessons/japanese-tab-offered.js` | 日本語タブを出すか（`isJapaneseTabOffered`。上の「英語などの表示」） |
+| `packages/scratch-gui/src/components/high-school-joho-notice/`・`src/lib/high-school-joho.js` | 高校の「情報」の知らせ（レッスン表と、生徒のふりかえり）と、出す条件・開く先 |
 | `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・表示の言語で出すコース（`coursesForLocale`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`・見せたいレッスンへのスクロールの位置 `focusedLessonScrollTop`。純粋関数） |
