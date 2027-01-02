@@ -7,6 +7,8 @@
  * I/O は handler.ts に置き、ここは判断だけを持つ。
  */
 
+import * as crypto from 'crypto';
+
 /** 作品の置き場所（1 日の lifecycle が付く。lib/classroom-stack.ts も使う）。 */
 export const PLAY_SHARE_PREFIX = 'play/';
 
@@ -28,6 +30,13 @@ type Row = Record<string, unknown>;
 
 /** 作品の S3 の鍵。 */
 export const playShareObjectKey = (shareId: string): string => `${PLAY_SHARE_PREFIX}${shareId}/project.sb3`;
+
+/**
+ * この QR コードだけのメッシュのドメインを作る。
+ * メッシュのサーバーはドメインをログに残すので、QR の値・合言葉・クラスの値からは作らない（ログから作品を開けないように）。
+ * 16 進の 32 文字にして、QR の値（base64url の 22 文字）とは見た目でも区別できるようにする。
+ */
+export const newPlayMeshDomain = (): string => crypto.randomBytes(16).toString('hex');
 
 /** QR の値（16 バイトの乱数の base64url）の形か。 */
 export const isPlayShareId = (value: unknown): value is string =>

@@ -92,6 +92,8 @@ function restartSteps(it) {
  *   secondary は主ボタンの右の 2 つ目のボタン `{button, act, targets, happens}`（「答えた」「渡すのを取り消す」「確認の画面を開く」「GitHub で Approve してマージする」）
  *   mergePr / mergeHead は merge-epic のボタンがある行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
  *   planBack は［まだ出さない］の代わりの案が返った行（#6101）: EPIC の流れと表にも出す、同じ言葉
+ *   beforeLook は「人間が先に見る」小さな PR が、いまの版の画面を見る前に止まった行だけ（#6215。答えたあと 🙋 が残った行も）:
+ *     作業机・流れ・表が「Approve 待ち」に書きかえない目印
  *   kept は合意の行が無い Backlog の EPIC だけ: 前に作業机に出していた行（⋯ から使う・#6030）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
@@ -151,7 +153,9 @@ function humanAction(it, ctx) {
     const halted = epicHalted(it);
     const restart = 'Issue を開く。' + restartSteps(it);
 
-    if (running.indexOf(it.issue) >= 0) return r('idle', null, null, 'AI が作業中');
+    // 小さな PR の CI の失敗・コンフリクトを直しているあいだは、行を残す（#6120・D41）
+    const fixing = it.status === 'DoD' && it.hitl && it.screenSort && it.screenSort.fix === 'running';
+    if (running.indexOf(it.issue) >= 0 && !fixing) return r('idle', null, null, 'AI が作業中');
     // 印（epic-turn.js・#6030）。AI が確かめ中・直し中・設計中・設計の相談の答え待ち
     const turn = epicLike && it.turn ? it.turn : null;
     // 開いている質問（worker の質問・bin/autopilot-ask の質問・#2565）があれば、Status によらず「答える」。
@@ -414,6 +418,40 @@ function humanAction(it, ctx) {
             'AI が進めています（' + done + ' 済み' + (hasTopic ? '・topic に自動でマージ' : '') + '）。'
             + (nestedNote ? nestedNote : '人間の番は最後の確認だけ。') + handNote + decisions));
     }
+    // 小さな PR の画面を AI が撮り終えた（#6118）。コンフリクトしていても画面は見られる（D17）。答えたあと 🙋 が残っているものは、下の行が先
+    const ss = it.screenSort;
+    if (s === 'DoD' && it.hitl && ss && ss.kind === 'human' && ss.shot && !it.hitlAnswered) {
+        const ck = ss.check || {};
+        // 全部［よい］が届いている（#6119）。「認める」は EPIC と同じしくみで、押すと daemon が確かめてから PR を開く（#6120）。
+        // コンフリクトしていても行は残し、理由を添える（D17）。Approve とマージは人間が GitHub で行う
+        const conflict = openPr && openPr.mergeable === 'CONFLICTING';
+        if (ck.state === 'ok' && openPr) {
+            // 直しの様子があれば、何を直しているかは fixKind で決める（計算し直しのあいだ、mergeable は UNKNOWN になる）
+            const clash = conflict || (ss.fixKind === 'conflict' && ss.fix !== 'done');
+            const why = ss.fix === 'failed' ? (clash ? 'develop とコンフリクトしています。AI は解消できませんでした' : 'CI が落ちています。AI は直せませんでした') + '。確認の画面の［まだ出さない］で AI に伝えられます'
+                : clash ? 'develop とコンフリクトしています。AI が解消すると、マージできます'
+                    : ss.fix === 'running' ? 'CI が落ちたので、AI が直しています。直ると、マージできます' : 'GitHub で Approve してマージしてください。まだ出さないときは、確認の画面で理由を書いてください';
+            return Object.assign(r('check', 'GitHub で Approve してマージする', 'autopilot が PR #' + ss.pr + ' の版と CI を確かめ、通れば PR を新しいタブで開く。Approve とマージは GitHub で人間が行う。マージすると、この Issue は終わる',
+                '画面は全部「よい」。' + why + (ck.reply ? '（AI の返事: ' + ck.reply + '）' : ''), 'merge-epic', null, [it.issue]), { mergePr: ss.pr, mergeHead: openPr.head || null, small: true,
+                secondary: { button: '確認の画面を開く', act: 'open-review', targets: [it.issue], happens: 'モニターの中に「認める」の画面を開く。何を出すか・いつ本番に出るか・元に戻せるかを読んで、［GitHub を開く］か［まだ出さない］を選ぶ' } });
+        }
+        if (ck.state !== 'ok') return r('check', '画面を見る', 'モニターの中に確認の画面を開く。前の画面と、あとの画面が並ぶ',
+            (ck.state === 'sent' ? '答えは届いているが、AI に渡すところで止まった。画面の［続きを送る］で進む'
+                : (ck.again || []).length ? ck.again.join('・') + ' を、もう一度見て答える' : '画面が変わる。前と後を見て答える') + (conflict ? '（PR が develop とコンフリクトしています。' + (ss.fix === 'failed' ? 'AI は解消できませんでした' : 'AI が解消します') + '）' : ''), 'screen', null, [it.issue]);
+    }
+    // AI が前と後の画面を確かめた、崩れの直し（#6121）。Approve とマージは GitHub で行う。コンフリクトしても行は残す（D17）
+    if (s === 'DoD' && it.hitl && ss && ss.kind === 'ai' && ss.shot && openPr && !it.hitlAnswered) {
+        const clash = ss.fix === 'failed' ? '。develop とコンフリクトしていて、AI は解消できませんでした。⋯ から、もう一度頼めます'
+            : openPr.mergeable === 'CONFLICTING' || ss.fix === 'running' ? '。develop とコンフリクトしています。AI が解消すると、マージできます' : '';
+        return r('check', 'PR を見る', 'PR #' + ss.pr + ' の版を確かめて、新しいタブで開く。よければ GitHub で Approve してマージする。直してほしいときは、PR に書いて 🙋 を外す',
+            // 撮った版より進んでいる（撮り直しに移るまでのあいだ・一時停止のあいだ）。途中の版でマージを頼まない（D16）
+            (openPr.head && String(openPr.head).slice(0, 7) !== ss.shot ? 'PR の版が進みました。AI が画面を確かめ直すまで、マージを待ってください'
+                : 'PR の Approve 待ち。AI が画面を確かめた（' + (ss.before ? '前と後あり' : '後だけ') + '）') + clash, 'screen-pr', prUrl);
+    }
+    // 画面を撮る段が長く動いていない（daemon が shotStale を載せる・#6118）。番が消えたままにならないように出す
+    if (s === 'DoD' && !it.hitl && it.shotStale) {
+        return r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '画面を撮るのが止まっているかもしれません', 'open', issueUrl);
+    }
     // PR が base とコンフリクトしていると、レビューしてもマージできない。まず AI に解消してもらう（#2524）。
     // worker が走っていれば上で idle になっている。canResolveConflict と同じ条件を、埋め込みのためここに書く
     if (openPr && openPr.mergeable === 'CONFLICTING' && (s === 'Review' || s === 'DoD' || it.hitl)) {
@@ -422,6 +460,10 @@ function humanAction(it, ctx) {
             'AI が base を取り込んでコンフリクトを解消し、push する。🙋 と Status はそのまま（済んだら' + back + 'へ）',
             'PR #' + openPr.number + ' が base とコンフリクトしている', 'resolve', prUrl, [it.issue]);
     }
+    // 「人間が先に見る」PR が、いまの版の画面を見る前に Review で止まった（#6215）。まだマージを頼まない。
+    // 全部［よい］でも、見た版より PR が進んでいれば（コンフリクトの解消など）同じ（🙋 を外すと、撮り直しへ進む）
+    const seen = ss && ss.shot && ss.check && ss.check.state === 'ok' && !(openPr && openPr.head && String(openPr.head).slice(0, 7) !== ss.shot);
+    const beforeLook = Boolean(s === 'Review' && it.hitl && openPr && ss && ss.pr === openPr.number && ss.kind === 'human' && !seen);
     // 答えたのに 🙋 が付いたまま（#2719）: 最後に 🙋 が付いたあとに人間がコメント・レビューしたのに、Issue と PR の
     // 両方に 🙋 が残っている（daemon が hitlAnswered を載せる）。自動では外さない（I2）。その場で外すボタンを出す。
     // 人間の作業（Backlog）は人間が自分でコメントするのがふつうなので出さない
@@ -437,7 +479,11 @@ function humanAction(it, ctx) {
                 state, 'delegate', null, [it.issue])
             : r('check', '答えを見る', '答えた場所を開く。済んでいれば GitHub で 🙋 を外すと AI が先へ進む',
                 state, 'open', answered.url || prUrl || issueUrl);
-        return Object.assign(row, { reminder: true });
+        return Object.assign(row, { reminder: true }, beforeLook ? { beforeLook } : {});
+    }
+    if (beforeLook) {
+        return Object.assign(r('check', 'PR を見る', 'PR #' + openPr.number + ' を開く。指摘か相談に答えて 🙋 を外すと、AI が続ける。画面の確認は、このあと',
+            'AI が途中で止まった。画面の確認はまだ。PR の指摘か相談に答えて 🙋 を外すと、［画面を見る］へ進む', 'open', prUrl), { beforeLook });
     }
     if (s === 'Review' || s === 'DoD') {
         const what = s === 'Review' ? 'あなたのレビュー待ち' : '動作の確認（DoD）待ち';
@@ -561,7 +607,7 @@ function forYouModel(board, opts) {
     }
     // 🙋 の無い EPIC でも、設計の相談の答え待ち・止まっているかもしれない印（#6030）と、AI が動けないもの（#6071）は人間の番
     for (const it of items) {
-        const waiting = (it.design && it.design.turn === 'human') || (it.designAhead && it.designAhead.human) || (it.turn && (it.turn.state === 'asking' || it.turn.stale)) || (!it.hitl && it.releaseReply && it.releaseReply.stale);
+        const waiting = (it.design && it.design.turn === 'human') || (it.designAhead && it.designAhead.human) || (it.turn && (it.turn.state === 'asking' || it.turn.stale)) || (!it.hitl && it.releaseReply && it.releaseReply.stale) || (!it.hitl && it.shotStale);
         if (!(waiting || epicHalted(it)) || asked.indexOf(it.issue) >= 0 || rows.some((w) => w.issue === it.issue)) continue;
         const a = humanAction(it, { kids: kidsOf[it.issue] || [], kidsOf, running, questions: asked, repoUrl: o.repoUrl, now: o.now });
         if (a && (a.kind === 'check' || a.kind === 'answer')) rows.push(toRow(it, a));

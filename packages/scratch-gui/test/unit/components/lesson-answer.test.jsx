@@ -9,6 +9,7 @@ import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.js
 import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
 import { publishLessonProgram, setLessonRunner } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { lines } from '../../../src/lib/lessons/answer-problems/lines';
+import { NESTED_LOOPS } from '../../../src/lib/lessons/answer-problems/nested-loops';
 import { runProgram } from '../../../src/lib/lessons/answer-problems/run-program';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
@@ -150,6 +151,50 @@ describe('fill in the table', () => {
         expect(id('follow-variables')).toHaveTextContent('goukei = 30');
         write('2-1', '60');
         expect(field('2-1')).toHaveAttribute('aria-invalid', 'false');
+    });
+
+    describe('after two or more wrong cells', () => {
+        const KEYS = ['1-1', '2-1', '3-1', '4-1'];
+        const marked = () => KEYS.filter((key) => field(key).getAttribute('aria-invalid') === 'true');
+        const openWrong = async () => {
+            await open(<Harness />);
+            writeAll({ '1-1': '30', '2-1': '61', '3-1': '7', '4-1': '8' });
+            press('check');
+            expect(marked()).toEqual(['2-1']);
+        };
+
+        test.each([
+            ['right', '60'],
+            ['still wrong', '62'],
+        ])(
+            'rewriting the marked cell (%s) marks no other cell and keeps the words and the follow',
+            async (_, value) => {
+                await openWrong();
+                const told = id('message').textContent;
+                write('2-1', value);
+                expect(marked()).toEqual([]);
+                expect(id('message').textContent).toBe(told);
+                expect(id('follow-variables')).toHaveTextContent('goukei = 30');
+                // 続けてほかの欄を書き直しても、次の答え合わせまで印は付かない
+                write('3-1', '9');
+                expect(marked()).toEqual([]);
+            },
+        );
+
+        test('the next check marks the first difference of that time, the same cell as the words', async () => {
+            await openWrong();
+            write('2-1', '60');
+            press('check');
+            expect(id('message')).toHaveTextContent('上から 4 行めの「goukei」で、初めてずれました');
+            expect(marked()).toEqual(['3-1']);
+        });
+
+        test('rewriting a cell without the mark does not move the mark', async () => {
+            await openWrong();
+            write('3-1', '100');
+            write('1-1', '5');
+            expect(marked()).toEqual(['2-1']);
+        });
     });
 
     test('the right answers complete the challenge once, show the note, the console and the next button', async () => {
@@ -430,6 +475,17 @@ describe('count the runs', () => {
         expect(id('message')).toHaveTextContent('正解です');
     });
 
+    test('both wrong questions are marked, and rewriting one keeps the mark of the other', async () => {
+        await open(<Harness step={COUNT} />);
+        writeAll({ 0: '4', 1: '2' });
+        press('check');
+        expect(field('0')).toHaveAttribute('aria-invalid', 'true');
+        expect(field('1')).toHaveAttribute('aria-invalid', 'true');
+        write('0', '5');
+        expect(field('0')).toHaveAttribute('aria-invalid', 'false');
+        expect(field('1')).toHaveAttribute('aria-invalid', 'true');
+    });
+
     test('an empty question is told by its number', async () => {
         await open(<Harness step={COUNT} />);
         write('0', '5');
@@ -457,6 +513,18 @@ test('the rules of the problem are shown only when the course has them', async (
     await open(<Harness course={ARRAY_INDEX} step={ARRAY_INDEX.lessons[0].steps[0]} />);
     expect(id('promise')).toHaveTextContent('すべての配列の添字は 1 から始まる。');
     expect(line(1)).toHaveTextContent('Kion = [24, 27, 25, 26, 28]');
+});
+
+// 同意した絵のとおり、配列の無い「積み木の階段」には、配列の約束を出さない
+test('the rule about arrays is not shown over a program without arrays', async () => {
+    const [stairs, teams] = NESTED_LOOPS.lessons;
+    for (const step of stairs.steps) {
+        const { unmount } = await open(<Harness course={NESTED_LOOPS} step={step} />);
+        expect(query('promise')).toBeNull();
+        unmount();
+    }
+    await open(<Harness course={NESTED_LOOPS} step={teams.steps[0]} />);
+    expect(id('promise')).toHaveTextContent('すべての配列の添字は 1 から始まる。');
 });
 
 // 19 問に無い形（文字の値・真偽値・7 列）でも、データだけで動く（A19）

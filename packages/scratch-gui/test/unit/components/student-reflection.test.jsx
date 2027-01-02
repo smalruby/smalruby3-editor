@@ -99,6 +99,21 @@ describe('StudentReflection (EPIC #5514)', () => {
         expect(screen.queryByTestId('reflection-work-name')).toBeNull();
     });
 
+    // EPIC #5970 の A1・A2
+    test('the notice of high school informatics is on the round only when it is told to', () => {
+        setup({ showsHighSchoolJoho: true });
+        expect(screen.getByTestId('reflection-slide')).toContainElement(
+            screen.getByTestId('high-school-joho-notice'),
+        );
+    });
+
+    test('no notice of high school informatics by default, nor without a round', () => {
+        setup();
+        expect(screen.queryByTestId('high-school-joho-notice')).toBeNull();
+        setup({ showsHighSchoolJoho: true, slides: [], currentId: null });
+        expect(screen.queryByTestId('high-school-joho-notice')).toBeNull();
+    });
+
     test('T31 T40 T41: no empty comment', () => {
         only({ submission, kind: 'seen' });
         expect(screen.queryByTestId('reflection-teacher-comment')).toBeNull();

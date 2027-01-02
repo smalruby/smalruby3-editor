@@ -148,6 +148,57 @@ test('readResultFile: accepts hitl without reason by using summary (#2632)', () 
     assert.equal(r.result.reason, 'Bot のトークンが取れないため、まとめコメントを書けない');
 });
 
+// === #6240: 動かした Issue と段の書き忘れだけで、済んだ仕事を Blocked にしない ===
+const readAs = (obj, run) => {
+    const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ap-run-')), 'r.json');
+    fs.writeFileSync(p, JSON.stringify(obj));
+    return readResultFile(p, run);
+};
+const RUN = { issue: 6034, phase: 'release-check' };
+const DONE = { signal: 'done', summary: 's', hitl: true };
+
+test('readResultFile: 動かした Issue と段が分かれば、無い issue・phase を補って filled で知らせる（#6240）', () => {
+    for (const [given, filled] of [
+        [{ phase: 'release-check' }, ['issue']],
+        [{ issue: 6034 }, ['phase']],
+        [{}, ['issue', 'phase']],
+        [{ issue: null, phase: null }, ['issue', 'phase']],
+    ]) {
+        const r = readAs({ ...DONE, ...given }, RUN);
+        assert.deepEqual(r, { ok: true, result: { ...DONE, ...RUN }, errors: [], filled });
+    }
+    assert.deepEqual(readAs({ ...DONE, ...RUN }, RUN).filled, []);
+});
+
+test('readResultFile: issue・phase が動かしたものと違えば不正（#6240）', () => {
+    for (const [given, re] of [
+        [{ issue: 5786 }, /^issue must be 6034/],
+        [{ issue: '6034' }, /^issue must be an integer/],
+        [{ issue: 0 }, /^issue must be 6034/],
+        [{ phase: 'review' }, /^phase must be release-check/],
+        [{ phase: '' }, /^phase must be a non-empty string/],
+        // 片方が無くても、もう片方が違えば不正
+        [{ issue: 5786, phase: undefined }, /^issue must be 6034/],
+    ]) {
+        const r = readAs({ ...DONE, ...RUN, ...given }, RUN);
+        assert.equal(r.ok, false, JSON.stringify(given));
+        assert.equal(r.errors.length, 1, r.errors.join('; '));
+        assert.match(r.errors[0], re);
+    }
+});
+
+test('readResultFile: issue・phase と一緒にほかの欄も無ければ不正（#6240）', () => {
+    assert.deepEqual(readAs({ summary: 's', hitl: true }, RUN).errors, ['signal must be one of done|hitl|error']);
+    assert.deepEqual(readAs({ signal: 'done', hitl: true }, RUN).errors, ['summary must be a string']);
+    assert.deepEqual(readAs({ signal: 'done', summary: 's' }, RUN).errors, ['done: hitl must be boolean']);
+    assert.equal(readAs(null, RUN).ok, false);
+    assert.equal(readAs([], RUN).ok, false);
+});
+
+test('readResultFile: 動かしたものを渡さなければ、無い issue・phase は補わない（#6240）', () => {
+    assert.equal(readAs(DONE).errors.length, 2);
+});
+
 test('readResultFile: reports missing file', () => {
     const r = readResultFile('/no/such/file.json');
     assert.equal(r.ok, false);

@@ -35,7 +35,7 @@ CTA:
 
 #### レッスンを始める
 
-レッスン表の「次はこれ！」の見せ方（そのレッスンへスクロールして薄い紫で囲み、カードにオレンジの枠と「次はこれ！」）は、「できた！」の「次のチャレンジへ」と同じ仕組みを使う（[`docs/lessons/README.md`](../lessons/README.md) の「レッスン表」）。どのチャレンジに付けるかは記録から決める（`lesson-progress.js` の `startLessonsFocus`）:
+レッスン表の「次はこれ！」の見せ方（そのレッスンへスクロールして薄い紫で囲み、カードにオレンジの枠と「次はこれ！」）は、「できた！」の「次のチャレンジへ」と同じ仕組みを使う（[`docs/lessons/lesson-table.md`](../lessons/lesson-table.md) の「レッスン表」）。どのチャレンジに付けるかは記録から決める（`lesson-progress.js` の `startLessonsFocus`）:
 
 | 記録 | 「次はこれ！」 |
 |---|---|

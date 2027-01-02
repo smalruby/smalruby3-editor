@@ -73,7 +73,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 1. 最新の review のまとめコメントで、行の頭が `✅ 修正済み` でない Must をすべて直す（前の形のコメントでは、行の終わりの `— 修正済み（<sha>）` で見る）。
    CI が落ちていればその原因も直す（下の「CI が落ちていれば」）。まだ対応していない Request changes があれば手順 2 と同じく対応する。
 2. まとめコメントを 1 件残す（手順 3 と同じ形）。
-3. `{"signal":"done","nextStatus":"In Progress","nextAiStatus":"Self-Reviewing","hitl":false}` で返す
+3. `{"issue":$AUTOPILOT_ISSUE,"phase":"address-review","signal":"done","summary":"<ひとこと>","nextStatus":"In Progress","nextAiStatus":"Self-Reviewing","hitl":false}` で返す
    （daemon がもう一度 review を起動する。直した回数は review の round で数える）。
 
 人間ゲート（Review / DoD / Blocked）から来たときは従来どおり。どちらでも、見送ったものは 🙋 にせず `decisions` に書く。
@@ -220,7 +220,11 @@ console.log(JSON.stringify({
 モニターの指示コメントだけ（上の 2 つの関数が選ぶ）。行コメントは手順 1 の `tmp/trusted-pr-review-comments-*.json`
 （`reviewId` が選んだレビューの ID のもの）から読む。
 
-**手順 2 と 2A のどれも 1 件も無ければ何もしない**: 「🙋 が外れましたが、まだ対応していない Request changes もモニターの指示も
+**小さな PR の画面の確認の答えも指示**（#6119）: `AUTOPILOT_EPIC_FLOW` が `1` でなく、`tmp/pr-comments-$AUTOPILOT_ISSUE.json` に
+`<!-- autopilot-release-review round=` で始まる Bot のコメントがあれば（`grep -c 'autopilot-release-review round=' tmp/pr-comments-$AUTOPILOT_ISSUE.json` が 0 でない）、
+この手順書と同じフォルダの `parts/small-pr-answers.md` を Read して、そこに書かれた［気になる］を全部直し、1 つずつ返事をする。
+
+**手順 2 と 2A と上の画面の答えのどれも 1 件も無ければ何もしない**: 「🙋 が外れましたが、まだ対応していない Request changes もモニターの指示も
 無いので何もしていません。直してほしいことはモニターの「AI に直してもらう」に書くか、Request changes で指定してから
 🙋 を外してください」と PR に 1 行コメントして、出口 (b) で終える（マーカーは付けない・コードに触らない）。
 
@@ -360,6 +364,9 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 続きから対応する。
 
 ### 4. 終了する（3 つの出口）
+
+**develop 宛ての PR（`AUTOPILOT_EPIC_FLOW` が `1` でない）では、どの出口でも結果に `screenSort` を足す**（画面をだれが確かめるかの分け直し）。
+結果を書く前に、この手順書と同じフォルダの `parts/screen-sort.md` を Read する。コードを直さなかったときも書く。
 
 **先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
 

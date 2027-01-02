@@ -284,6 +284,35 @@ function validateLearningDrafts(obj, errors) {
     });
 }
 
+/** 画面の確認の分け（screen-sort.js の SORT_LABELS と同じ） */
+const VALID_SCREEN_SORTS = ['human', 'ai', 'none'];
+/** 理由と見る点の題の上限（作業机の 1 行に出す量） */
+const MAX_SORT_TEXT = 120;
+
+/**
+ * 任意項目 `screenSort`（review / address-review が返す、画面の確認の分け・#6117）の形を確かめる。
+ * 形: `{kind:'human'|'ai'|'none', adds, fixes, student, reason, points:[{title, files?}]}`。
+ * validateResult では不正にしない（済んだ仕事ごと Blocked にしない）。daemon は、形が違えば「人間が先に見る」にする。
+ * @param {*} s
+ * @returns {string[]} エラー（空なら正しい）
+ */
+function screenSortErrors(s) {
+    if (typeof s !== 'object' || s === null || Array.isArray(s)) return ['screenSort must be an object'];
+    const errors = [];
+    const line = (v) => typeof v === 'string' && Boolean(v.trim()) && !/[\r\n]/.test(v) && v.length <= MAX_SORT_TEXT;
+    if (!VALID_SCREEN_SORTS.includes(s.kind)) errors.push(`screenSort.kind must be one of ${VALID_SCREEN_SORTS.join('|')}`);
+    for (const k of ['adds', 'fixes', 'student']) if (typeof s[k] !== 'boolean') errors.push(`screenSort.${k} must be boolean`);
+    if (!line(s.reason)) errors.push(`screenSort.reason must be a non-empty single-line string (max ${MAX_SORT_TEXT})`);
+    if (s.points != null && !Array.isArray(s.points)) errors.push('screenSort.points must be an array');
+    (Array.isArray(s.points) ? s.points : []).forEach((p, i) => {
+        const at = `screenSort.points[${i}]`;
+        if (typeof p !== 'object' || p === null) { errors.push(`${at} must be an object`); return; }
+        if (!line(p.title)) errors.push(`${at}.title must be a non-empty single-line string (max ${MAX_SORT_TEXT})`);
+        if (p.files != null && !(Array.isArray(p.files) && p.files.every((f) => typeof f === 'string' && f))) errors.push(`${at}.files must be an array of strings`);
+    });
+    return errors;
+}
+
 /**
  * 結果ペイロード（AUTOPILOT_RESULT_FILE の中身）を検証する。
  * @param {object} obj パース済み JSON
@@ -425,11 +454,42 @@ function normalizeResult(input) {
 }
 
 /**
+ * worker が書き忘れた `issue` と `phase` を、動かしたもので補う（#6240）。長い作業を済ませた worker が
+ * この 2 つを落としただけで、済んだ仕事が Blocked になったため。無い（null を含む）ときだけ補い、値は直さない。
+ * @param {object} obj パース済み JSON
+ * @param {{issue: number, phase: string}} run daemon が動かした Issue と段
+ * @returns {{obj: object, filled: string[]}} filled は補った欄の名前
+ */
+function fillRunFields(obj, run) {
+    if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return { obj, filled: [] };
+    const filled = ['issue', 'phase'].filter((k) => obj[k] == null);
+    return { obj: filled.reduce((o, k) => ({ ...o, [k]: run[k] }), obj), filled };
+}
+
+/**
+ * 形は正しいが、動かした Issue・段と違う値を見つける（別の Issue・別の段の結果を取りちがえない・#6240）。
+ * 形の不正は validateResult が知らせるので、ここでは重ねない。
+ * @param {object} obj
+ * @param {{issue: number, phase: string}} run
+ * @returns {string[]}
+ */
+function runMismatchErrors(obj, run) {
+    const errors = [];
+    if (Number.isInteger(obj.issue) && obj.issue !== run.issue) errors.push(`issue must be ${run.issue} (got ${obj.issue})`);
+    if (typeof obj.phase === 'string' && obj.phase && obj.phase !== run.phase) {
+        errors.push(`phase must be ${run.phase} (got ${obj.phase.slice(0, 40)})`);
+    }
+    return errors;
+}
+
+/**
  * 結果ファイルを読んで検証して返す。書き漏れは normalizeResult で補ってから検証する。
  * @param {string} filePath
- * @returns {{ok: boolean, result?: object, errors: string[]}}
+ * @param {{issue: number, phase: string}} [run] 動かした Issue と段。渡すと、無い `issue`・`phase` を補い（`filled`）、
+ *   違う値は不正にする
+ * @returns {{ok: boolean, result?: object, errors: string[], filled?: string[]}}
  */
-function readResultFile(filePath) {
+function readResultFile(filePath, run) {
     let raw;
     try {
         raw = fs.readFileSync(filePath, 'utf8');
@@ -442,9 +502,12 @@ function readResultFile(filePath) {
     } catch (e) {
         return { ok: false, errors: [`result file is not valid JSON: ${e.message}`] };
     }
+    let filled = [];
+    if (run) ({ obj, filled } = fillRunFields(obj, run));
     obj = normalizeResult(obj);
-    const { ok, errors } = validateResult(obj);
-    return ok ? { ok: true, result: obj, errors: [] } : { ok: false, errors };
+    const errors = validateResult(obj).errors;
+    if (run && obj) errors.push(...runMismatchErrors(obj, run));
+    return errors.length ? { ok: false, errors } : { ok: true, result: obj, errors: [], filled };
 }
 
 /**
@@ -468,5 +531,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, RECHECK_OPTION_MAX_DAYS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, RECHECK_OPTION_MAX_DAYS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, VALID_SCREEN_SORTS, screenSortErrors, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };

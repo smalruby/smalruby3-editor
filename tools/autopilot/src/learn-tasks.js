@@ -154,6 +154,11 @@ function recordResultDrafts(root, issue, result, nowMs, log) {
     return recordDraftLearnings(root, L.draftsFromResult(issue, result), nowMs, log, `#${issue} の結果`);
 }
 
+/** 人間が画面の確認に替えた小さな PR（#6121）から下書きをためる */
+function recordScreenSwitchDraft(root, p, nowMs, log) {
+    return recordDraftLearnings(root, L.draftsFromScreenSwitch(p), nowMs, log, `#${p.issue} の画面の確認`);
+}
+
 /** 確認ページ・モニターの「確認の結果を書く」の答え（#4512 の 1・2）から下書きをためる */
 function recordReleaseAnswerDrafts(root, p, nowMs, log) {
     return recordDraftLearnings(root, L.draftsFromReleaseAnswer(p), nowMs, log, `#${p && p.epic} の確認の結果`);
@@ -910,6 +915,7 @@ module.exports = {
     recordDraftLearnings,
     recordMonitorAnswerDrafts,
     recordResultDrafts,
+    recordScreenSwitchDraft,
     recordReleaseAnswerDrafts,
     readPrRecord,
     readReviewRecord,

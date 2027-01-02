@@ -47,6 +47,7 @@ function flowWords(r, kid) {
     if (w.act === 'close-epic') return 'マージ済み。EPIC を閉じる';
     if (w.act === 'resolve') return 'コンフリクトの解消待ち';
     if (w.epicPhase === 'before-delegate') return '子 ' + w.targets.length + ' 件を始めてよいかの返事待ち';
+    if (w.beforeLook) return '画面の確認の前で止まっている'; // マージを頼む言葉にしない（#6215）
     if (r.status === 'Review' && pr) return 'Approve 待ち';
     if (!kid) return r.now;
     return r.status === 'Blocked' ? '止まっている' : w.kind === 'go' ? '始めてよいかの返事待ち' : w.kind === 'hand' ? '人間の作業待ち'

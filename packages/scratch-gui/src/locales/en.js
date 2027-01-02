@@ -1139,6 +1139,7 @@ export default {
     'gui.classroom.shared.noneValue': 'none',
     'gui.classroom.shared.urlSet': 'set',
     'gui.externalLink.newTab': '(opens in a new tab)',
+    'gui.highSchoolJoho.notice': 'You can also learn high school “Informatics” with Smalruby',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',

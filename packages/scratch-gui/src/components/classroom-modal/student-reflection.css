@@ -76,6 +76,11 @@ $line: #dfe3ec;
     flex: none;
 }
 
+/* 授業日と札の右の余りに、高校の「情報」の知らせを置く。.meta の幅と折り返しは、知らせが無いときと同じ */
+.meta-row {
+    display: flex;
+}
+
 .meta {
     display: flex;
     flex-wrap: wrap;
@@ -448,6 +453,16 @@ $line: #dfe3ec;
 
     .meta {
         flex: none;
+    }
+
+    /* 課題名も同じ行に並ぶので、知らせはその右へ送る。gap の分は引いて、課題名の幅を変えない */
+    .meta-row {
+        display: contents;
+    }
+
+    .meta + * {
+        order: 1;
+        margin-left: -0.6rem;
     }
 
     .name {

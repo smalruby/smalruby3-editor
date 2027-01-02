@@ -183,11 +183,11 @@
    - **AI では最後まで確かめられない観点**（本物の Google / Microsoft のアカウントなど）には `- 本物が要る: <何が要るか>` の行を書く。
      人間は確認ページで「今回は確かめない」も選べる。AI が確かめられるものには書かない。
    - **EPIC が `packages/scratch-gui/src/lib/lessons/` を変えていたら**、「公開したコースが、授業の途中の先生と生徒に
-     そのまま使える」の観点を必ず 1 つ入れる（問いは `function-teacher` を選ぶ）。本番の版と比べて、レッスン・チャレンジが
+     そのまま使える」の観点を必ず 1 つ入れる（問いは `function-teacher` を選ぶ）。develop のプレビューと比べて、レッスン・チャレンジが
      消えていない・番号と並び・前の版の ✓ と課題が変わらないことを確かめる。変わっていたら NG
      （決まりは `.claude/rules/scratch-gui/lessons.md`）。
    - **EPIC が画面か設定を変えていたら**、「生徒が見る画面・操作と、年度始めの設定が変わっていない」の観点を必ず 1 つ入れる
-     （問いは `learn-teacher` を選ぶ）。本番の版と並べて比べ、人間が認めた変更のほかに変わっていれば NG。先生だけの画面の変更は、
+     （問いは `learn-teacher` を選ぶ）。develop のプレビュー（前の画面）と並べて比べ、人間が認めた変更のほかに変わっていれば NG。先生だけの画面の変更は、
      いまある課題・評価・設定がそのまま使えれば OK（決まりは `.claude/rules/scratch-gui/stable-ui.md`）。
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
      （同じ画面の確認は 1 つに）。人間の判断が要るものは、下の「相談の書き方」で書く。
@@ -254,7 +254,7 @@
    - **人間の回**（AI の回が終わった次の round から）: 🙋 で人間に渡す（下の形）。`summary` に「人間の確認（round N）」と書く。
 
    ```json
-   {"issue":N,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
+   {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
     "summary":"リリース確認 round N の観点（R1〜Rk）と決定待ち（D1〜Dm）をまとめた","previewUrl":"<プレビューの URL か null>",
     "artifactUrl":"<確認ページの URL>","round":N}
    ```
