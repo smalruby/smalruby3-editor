@@ -73,7 +73,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 3 つの観点の判定 | AI の回 | `release-page-aspect`（`data-aspect`） |
 | 解決済みにする | OK にした観点 | `release-page-resolve` |
 | 引き継ぎ・解決済み | 畳んである | `release-page-carried` |
-| 決定待ち | 「相談する」などの段ごとに並ぶ | `release-page-decision`・段 `release-page-tier-<段>`・札 `release-page-answered` / `release-page-new` / `release-page-need` |
+| 決定待ち | 「相談する」などの段ごとに並ぶ | `release-page-decision`・段 `release-page-tier-<段>`・札 `release-page-answered` / `release-page-new` / `release-page-need`・［たたむ］ `release-page-fold` |
 | 出さなかった AI の決定の数 | あるとき | `release-page-hidden-ai-decisions` |
 | 答えを送る・送れない理由 | — | `release-page-send`・`release-page-why-box`・`release-page-why` |
 | 送ったあとの手順・モニターで開く | 送ったあと | `release-page-steps`・`release-page-open-monitor` |
