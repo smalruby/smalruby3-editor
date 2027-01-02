@@ -46,22 +46,25 @@ function writeRecord(epic, rec, env) {
     fs.renameSync(`${file}.tmp`, file);
 }
 
-/** 1 件を書く・消す。書けなくても、いまの daemon の中では進める */
+/** 1 件を書く・消す。書けなくても、いまの daemon の中では進める。
+ * @returns {boolean} ファイルに書けたか */
 function save(state, epic, rec, log, env) {
     if (rec) state.designs = { ...state.designs, [epic]: rec };
     else { const { [epic]: gone, ...rest } = state.designs || {}; state.designs = rest; void gone; }
-    try { writeRecord(epic, rec, env); } catch (e) { log(`design: #${epic} の記録を書けない: ${e.message}`); }
+    try { writeRecord(epic, rec, env); return true; } catch (e) { log(`design: #${epic} の記録を書けない: ${e.message}`); return false; }
 }
 
-/** 起きたことを状態の機械に通し、変わったら書く */
+/** 起きたことを状態の機械に通し、変わったら書く。返すものの saved は、ファイルに書けたか */
 function apply(ctx, epic, ev) {
     const { cfg, state, log, deps = {} } = ctx;
     const r = designStep((state.designs || {})[epic] || null, { at: cfg.now(), recs: liveRecords(state), ...ev });
     const was = (state.designs || {})[epic];
     if (r.ok) {
-        save(state, epic, r.rec, log, deps.env);
+        const saved = save(state, epic, r.rec, log, deps.env);
         if (!r.rec && was) removeHostFiles(cfg, was.hosts, log);
-    } else log(`design: #${epic} ${ev.type} を受け取らない: ${r.why}`);
+        return { ...r, saved };
+    }
+    log(`design: #${epic} ${ev.type} を受け取らない: ${r.why}`);
     return r;
 }
 

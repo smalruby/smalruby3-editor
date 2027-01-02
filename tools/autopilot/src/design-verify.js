@@ -331,10 +331,10 @@ function verifyAnswer(v, page, said) {
     const back = { stage: 'criteria', verify: v };
     if (page.kind === 'failed') return said.next === 'agree' ? { stage: 'verify', verify: { ...again, step: 'fix' } } : back;
     if (Object.keys(said.rows).length) return back;
-    // ホストの結果を見たときは、下の「合意」と同じく、仕様書から検証し直す（D22）
     // 言葉だけ・「どれでもない」は、合意とみなさない。変わる所のページをもう一度出す
     if (said.next !== 'agree') return { stage: 'verify', verify: { ...v, step: 'spec', reply: true, fresh: true } };
-    return { stage: 'verify', verify: { ...again, step: 'spec', proto: false, reply: false } };
+    // ホストの結果を見たときも、仕様書から検証し直す（D22）。頼みだけのページは、前に書いた言葉への返事ではないので、応える約束を残す（D10）
+    return { stage: 'verify', verify: { ...again, step: 'spec', proto: false, reply: page.kind === 'host' && Boolean(v.reply) } };
 }
 
 /** 検証の段の、いまの様子の文 */

@@ -232,11 +232,13 @@ function handoffAnswer(rec, page, said, results) {
     const redo = { ...newVerify(), fresh: true, opens: rec.verify.opens, decided: rec.verify.decided };
     if (page.kind === 'host') {
         const words = said.next !== 'agree';
-        return words || results ? { stage: 'verify', verify: { ...redo, reply: words }, handoff: undefined } : { stage: 'handoff', handoff: { ...h, step: 'check' } };
+        // 前のページに書いた言葉にまだ応えていなければ、検証に戻っても応えてもらう（D10）
+        return words || results ? { stage: 'verify', verify: { ...redo, reply: words || Boolean(h.reply) }, handoff: undefined } : { stage: 'handoff', handoff: { ...h, step: 'check' } };
     }
-    const swapped = h.swapped || page.questions.some((q) => (said.choices[q.id] || {}).choice === 0);
+    // 言葉を書いてページがもう一度出るときも、検証し直すことを覚えておく。結果は次のページには出ないので、ここで忘れると、そのまま渡る
+    const swapped = h.swapped || Boolean(results) || page.questions.some((q) => (said.choices[q.id] || {}).choice === 0);
     if (said.next !== 'agree') return { stage: 'handoff', handoff: { ...h, step: 'check', reply: true, swapped } };
-    if (swapped || results) return { stage: 'verify', verify: redo, handoff: undefined };
+    if (swapped) return { stage: 'verify', verify: redo, handoff: undefined };
     return { stage: 'handoff', handoff: { ...h, step: 'write' } };
 }
 

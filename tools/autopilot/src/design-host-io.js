@@ -15,7 +15,7 @@ const { MAX_RESULT, isWaiting, hostDoc, hostsForWorker, parseHostResult } = requ
 
 const BASE = 'notes/host-handoff';
 const DIR_RE = /^notes\/host-handoff\/[0-9a-f]{16}$/;
-/** 結果のファイルの上限（バイト） */
+/** 結果のファイルから読む分（バイト）。残す長さ（MAX_RESULT）より多いので、越えた分は捨ててよい */
 const MAX_FILE = 64 * 1024;
 /** 書き終えたとみなすまでの間。名前を変えずに直に書かれたときに、途中を読まない */
 const QUIET_MS = 3000;
@@ -52,15 +52,15 @@ function readResult(dir, now) {
         const st = fs.fstatSync(fd);
         if (!st.isFile()) return { bad: 'ふつうのファイルではない' };
         if (now - st.mtimeMs < QUIET_MS) return null;
-        if (st.size > MAX_FILE) return { bad: `大きすぎる（${MAX_FILE} バイトまで）` };
-        return parseHostResult(fs.readFileSync(fd, 'utf8'));
+        const buf = Buffer.alloc(Math.min(st.size, MAX_FILE));
+        return parseHostResult(buf.toString('utf8', 0, fs.readSync(fd, buf, 0, buf.length, 0)));
     } finally { fs.closeSync(fd); }
 }
 
 /**
  * 待っている頼みを 1 回見回る: 指示書がまだ無ければ書き、結果が戻っていれば記録に入れる。待っている頼みが無ければ何もしない。
  * @param {object} ctx { cfg, state, log }
- * @param {(epic:number, ev:object)=>{ok:boolean}} apply 起きたことを状態の機械に通す（design-io.js）
+ * @param {(epic:number, ev:object)=>{ok:boolean, saved?:boolean}} apply 起きたことを状態の機械に通す（design-io.js）
  */
 function collectHostResults(ctx, apply) {
     const { cfg, state, log } = ctx;
@@ -76,7 +76,10 @@ function collectHostResults(ctx, apply) {
                 const r = dir && h.sha256 ? readResult(dir, cfg.now()) : null;
                 if (r && r.bad) { warn(`RESULT.md を読めない: ${r.bad}`); continue; }
                 if (r) {
-                    if (apply(epic, { type: 'hostBack', n, state: r.state, text: sanitizeForSurface(r.text, MAX_RESULT + 100) }).ok) { removeHostFiles(cfg, [h], log); log(`design: #${epic} の頼み ${n} の結果が戻った`); }
+                    const got = apply(epic, { type: 'hostBack', n, state: r.state, text: sanitizeForSurface(r.text, MAX_RESULT + 100) });
+                    if (got.ok) log(`design: #${epic} の頼み ${n} の結果が戻った`);
+                    // 記録に書けていなければ、置き場は残す。起動し直したときに、もう一度読む（D25）
+                    if (got.ok && got.saved) removeHostFiles(cfg, [h], log);
                 } else if (!dir || !h.sha256) apply(epic, { type: 'hostIssued', n, ...writeDoc(cfg, rec, h) });
                 else if (!fs.existsSync(path.join(dir, 'INSTRUCTIONS.md'))) writeDoc(cfg, rec, h);
             } catch (e) { warn(`指示書を書けないか、結果を読めない: ${e.message}`); }

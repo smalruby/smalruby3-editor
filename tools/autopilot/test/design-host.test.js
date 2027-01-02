@@ -164,3 +164,45 @@ test('結果のファイルの 1 行目で、済んだか断ったかを読む�
     assert.strictEqual(parseHostResult('  \n'), null, '書き始めたばかり');
     assert.ok(parseHostResult(`結果: 済んだ\n${'あ'.repeat(20000)}`).text.length < 9000);
 });
+
+test('言葉に応える約束は、頼みだけのページをはさんでも残る（D10）', () => {
+    const c = must(step(fx.start(fx.atVerify()), { type: 'work', run: fx.atVerify().run, step: 'spec', files: fx.FILES, work: { changes: [{ id: 'C1', target: 'A1', text: '大きさ', after: '16px で出る', why: '測った', earlier: fx.E }] } }));
+    const said = must(send(c, { free: 'もっと大きく' }));
+    assert.strictEqual(said.verify.reply, true);
+    const asked = fx.work(said, 'spec', { hosts: [ASK] }, {});
+    assert.strictEqual(asked.draft.kind, 'host');
+    const sent = must(send(back(asked, 1)));
+    assert.strictEqual(sent.verify.reply, true, 'まだ応えていない言葉を、合意したことにしない');
+    const s = fx.start(sent);
+    assert.match(must(step(s, { type: 'work', run: s.run, step: 'spec', files: fx.FILES, work: {} })).problems.join(), /もう一度出す/);
+});
+
+const PRIVATE = { stage: 'handoff', kind: 'private', summary: 'x', items: [], hits: [{ id: 'Q1', word: '甲社', say: 'ある会社' }], questions: [{ id: 'Q1', text: 't', earlier: fx.E, options: ['言い換える', '出してよい'], recommend: 0 }] };
+const ALLOW = { choices: { Q1: { choice: 1, words: '' } } };
+
+test('公開しないことのページで結果を見て言葉を送っても、検証し直すまで渡さない（D22・D46）', () => {
+    const passed = verifyAll(must(send(withAsks())));
+    const page = { ...passed, turn: 'human', draft: PRIVATE, hosts: [{ n: 1, ...ASK, state: 'done', text: '16px' }] };
+    const words = must(send(page, { ...ALLOW, free: 'これでよい？' }));
+    assert.deepStrictEqual([words.stage, words.handoff.reply], ['handoff', true]);
+    const again = must(send({ ...words, turn: 'human', draft: PRIVATE, handoff: { ...words.handoff, reply: false } }, ALLOW));
+    assert.deepStrictEqual([again.stage, again.turn], ['verify', 'ai']);
+});
+
+test('渡す段で書いた言葉も、頼みだけのページで結果を見たあとに残る（D10）', () => {
+    const passed = verifyAll(must(send(withAsks())));
+    const held = must(send({ ...passed, turn: 'human', draft: PRIVATE, hosts: [{ n: 1, ...ASK, state: 'waiting' }] }, { ...ALLOW, free: 'こう書いて' }));
+    assert.strictEqual(held.draft.kind, 'host');
+    const sent = must(send(back(held, 1)));
+    assert.deepStrictEqual([sent.stage, sent.verify.reply], ['verify', true]);
+});
+
+test('ホストの結果に答えただけなら、ストーリーの案はまだ見ていない。先の相談で決まったことに合わせて直す（D17）', () => {
+    const s0 = fx.start(fx.asked());
+    const p = must(step(s0, { type: 'result', run: s0.run, stage: 'story', draft: { stage: 'story', summary: '先に測る', hosts: [ASK] } }));
+    const ai = must(send(back(p, 1)));
+    const s = must(step(ai, { type: 'start', recs: [] }));
+    const other = { ...fx.atVerify(), epic: 9 };
+    const r = must(step(s, { type: 'result', run: s.run, stage: 'story', draft: fx.storyPage, recs: [s, other] }));
+    assert.deepStrictEqual([r.turn, Boolean(r.seed)], ['ai', true]);
+});

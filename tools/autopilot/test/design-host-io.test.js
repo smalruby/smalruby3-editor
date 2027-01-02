@@ -67,7 +67,7 @@ test('結果のファイルが戻ると、ページに出て人間の番のま�
     assert.match(page, /16px/);
 });
 
-test('書いている途中・リンク・大きすぎるファイルは、結果として読まない', async () => {
+test('書いている途中・リンクは、結果として読まない', async () => {
     const s = await asked();
     const file = path.join(s.dir(), 'RESULT.md');
     s.answer('結果: 済んだ\n途中');
@@ -79,12 +79,9 @@ test('書いている途中・リンク・大きすぎるファイルは、結�
     fs.writeFileSync(path.join(s.root, 'secret'), '結果: 済んだ\nひみつ');
     fs.symlinkSync(path.join(s.root, 'secret'), file);
     io.collectHosts(s.ctx);
-    fs.rmSync(file);
-    s.answer('あ'.repeat(100_000));
     io.collectHosts(s.ctx);
     assert.strictEqual(s.rec().hosts[0].state, 'waiting');
-    assert.ok(s.logs.some((l) => /RESULT\.md/.test(l)));
-    assert.strictEqual(s.logs.filter((l) => /RESULT\.md/.test(l)).length, 2, '同じわけを、くり返し記録しない');
+    assert.strictEqual(s.logs.filter((l) => /RESULT\.md/.test(l)).length, 1, '同じわけを、くり返し記録しない');
 });
 
 test('取り下げると指示書が消え、ホストでは sha256 が合わずに止まる。形の違う操作は断る（D46）', async () => {
@@ -170,4 +167,28 @@ test('「ホストで続ける」を押すと、止まっていた AI を止め�
 test('受け取ったことを、受け取らなかったと記録しない', async () => {
     const s = await asked();
     assert.ok(!s.logs.some((l) => /受け取らない/.test(l)), s.logs.join('\n'));
+});
+
+test('長すぎる結果は、はじめの分だけを読んで戻す。いつまでも待たせない', async () => {
+    const s = await asked();
+    s.answer(`結果: 済んだ\n${'あ'.repeat(100_000)}`);
+    io.collectHosts(s.ctx);
+    assert.strictEqual(s.rec().hosts[0].state, 'done');
+    assert.match(s.rec().hosts[0].text, /長いので、ここまで/);
+});
+
+test('結果を記録に書けなかったら、結果のファイルを消さない。起動し直すと、もう一度読める（D25）', async () => {
+    const s = await asked();
+    const dir = s.dir();
+    s.answer('結果: 済んだ\n16px');
+    const designs = path.join(s.env.AUTOPILOT_STATE_DIR, 'design');
+    fs.renameSync(designs, `${designs}-old`);
+    fs.writeFileSync(designs, 'フォルダではない');
+    io.collectHosts(s.ctx);
+    assert.ok(fs.existsSync(path.join(dir, 'RESULT.md')));
+    fs.rmSync(designs);
+    fs.renameSync(`${designs}-old`, designs);
+    s.state.designs = io.loadDesigns({ env: s.env, now: s.cfg.now() });
+    io.collectHosts(s.ctx);
+    assert.deepStrictEqual([s.rec().hosts[0].state, s.rec().hosts[0].text], ['done', '16px']);
 });

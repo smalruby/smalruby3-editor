@@ -41,9 +41,9 @@ function tookBasis(rec) {
     return giving ? { ...rest, basis: giving } : rest;
 }
 
-/** 案を、人間に出す前に直すか（D17）。ホストへの頼みだけのページは、案ではないので直さない。人間がもう見たもの（答えたことがある）は、渡す直前の照らし合わせで見る（D44） */
+/** 案を、人間に出す前に直すか（D17）。ホストへの頼みだけのページは、案ではないので直さない。人間がもう見たもの（案に答えたことがある）は、渡す直前の照らし合わせで見る（D44） */
 function outdated(rec, recs) {
-    return rec.stage === 'story' && !isHostPage(rec) && (Boolean(rec.ahead) || !rec.answers.length) && !(rec.ahead && talksOf(recs, rec.epic).length) && freshOf(rec, recs).length > 0;
+    return rec.stage === 'story' && !isHostPage(rec) && (Boolean(rec.ahead) || rec.answers.every((a) => a.page && a.page.kind === 'host')) && !(rec.ahead && talksOf(recs, rec.epic).length) && freshOf(rec, recs).length > 0;
 }
 const recheckDue = (rec, recs) => isOpen(rec) && Boolean(rec.ahead) && isReady(rec) && outdated(rec, recs);
 
