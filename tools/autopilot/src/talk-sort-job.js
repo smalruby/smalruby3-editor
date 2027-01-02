@@ -71,9 +71,10 @@ async function askWorker(cfg, state, t, log, deps) {
             return path.join(work, name);
         });
         const github = await readGithubMaterial(cfg, state, deps);
+        const before = T.relatedTalks(t, state.talkStore.list());
         fs.writeFileSync(files.talk, JSON.stringify({
             text: t.text, images, issue: t.issue, now: new Date(cfg.now()).toISOString(),
-            working: T.workingNow(state.board && state.board.items, state.running), before: T.relatedTalks(t, state.talkStore.list()), github,
+            working: T.workingNow(state.board && state.board.items, state.running), before, github,
         }, null, 1));
         const shared = { AUTOPILOT_REPO: cfg.repo, AUTOPILOT_RESULT_FILE: files.result, AUTOPILOT_TALK_REPLY_FILE: files.reply };
         const home = os.homedir();
@@ -101,7 +102,7 @@ async function askWorker(cfg, state, t, log, deps) {
         if (!res || !res.ok) throw new Error((res && res.reason) || 'worker が終わりませんでした');
         const r = T.checkReply(JSON.parse(fs.readFileSync(files.reply, 'utf8')));
         if (r.errors.length) throw new Error(`返事の形が合いません（${r.errors.length} か所）`);
-        return { reply: r.reply, searched: github.ok };
+        return { reply: T.addUnshownSimilar(r.reply, t, state.talkStore.list(), before.map((x) => x.id)), searched: github.ok };
     } finally {
         fs.rmSync(work, { recursive: true, force: true });
     }

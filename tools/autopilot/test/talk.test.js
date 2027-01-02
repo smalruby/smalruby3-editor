@@ -199,6 +199,16 @@ test('前に話したこと: 印を片づけたもの・済んだもの・やめ
     assert.deepEqual(T.relatedTalks(me, [T.endTalk(cleared, 'stopped', 9)]).map((x) => [x.id, x.state]), [['m', 'stopped']]);
 });
 
+test('似ているもの: AI に見せなかった話（まだ読んでいない・印が残る）も、中身を出さずに知らせる（D7・D83）', () => {
+    const marked = readTalk('m', 'レッスンの題名が隠れる 山田', { reply: { secret: [{ words: '山田', why: '名前' }] } });
+    const me = talk({ id: 'me', text: 'レッスンの題名が隠れる' }, { now: 50 });
+    const all = [marked, talk({ id: 'unread', text: 'レッスンの題名が隠れるよ' }), readTalk('shown', 'レッスンの題名が隠れて困る'), talk({ id: 'far', text: '毎週の投稿を作る' }),
+        talk({ id: 'later', text: 'レッスンの題名が隠れる' }, { now: 60 }), me];
+    const r = T.addUnshownSimilar(ok(reply({ similar: [{ issue: 5, why: '同じ画面' }] })), me, all, ['shown']);
+    assert.deepEqual(r.similar.map((x) => x.issue || x.talk), [5, 'm', 'unread']);
+    assert.ok(!JSON.stringify(r).includes('山田'));
+});
+
 test('前に話したこと: 「これ」「本件」で始まる続きの言葉には、すぐ前の 1 つも渡す', () => {
     const all = [readTalk('old', '検索の画面', { at: 1 }), readTalk('prev', '毎週の投稿', { at: 5 })];
     assert.deepEqual(T.relatedTalks(talk({ id: 'me', text: '本件、進めて' }, { now: 50 }), all).map((x) => [x.id, x.because]), [['prev', 'just-before']]);

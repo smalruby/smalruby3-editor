@@ -52,6 +52,17 @@ test('読んで返事を置く。材料（進んでいる作業・GitHub のも�
     assert.deepEqual(fs.readdirSync(path.join(s.root, 'tmp')), [], '話した言葉の写しを残さない');
 });
 
+test('続けて同じ話をしたとき: 前の話を AI が見ていなくても、似ているものとして知らせる（D7）', async () => {
+    const s = setup();
+    const a = s.add('レッスンの題名が隠れる');
+    s.clock.now += 1;
+    const b = s.add('レッスンの題名が隠れるので直して');
+    await Promise.all(s.go());
+    assert.deepEqual(s.runs.map((r) => r.material.before), [[], []]);
+    assert.deepEqual(s.store.get(a).reply.similar, []);
+    assert.deepEqual(s.store.get(b).reply.similar.map((x) => x.talk), [a]);
+});
+
 test('GitHub を読めないときは「探せませんでした」と分かる形で渡して、進める（D7）', async () => {
     const s = setup({ deps: { gh: async () => { throw new Error('HTTP 502'); } } });
     const id = s.add('レッスンの題名が隠れる');

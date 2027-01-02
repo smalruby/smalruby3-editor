@@ -291,6 +291,21 @@ function relatedTalks(me, talks) {
         .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title, text: t.text.slice(0, LINE_MAX) }));
 }
 
+/**
+ * AI に渡さなかった話（まだ読んでいない・印の残るもの）にも言葉の似ているものがあれば、返事の「似ているもの」に足す。
+ * 中身は AI に見せず（D83）、黙って「無い」にも見せない（D7）。AI が見たうえで似ていないとしたものは足さない。
+ * @param {object} reply
+ * @param {object} me
+ * @param {object[]} talks
+ * @param {string[]} shownIds {@link relatedTalks} で渡したものの id
+ */
+function addUnshownSimilar(reply, me, talks, shownIds) {
+    const known = new Set([me.id, ...shownIds, ...reply.similar.map((x) => x.talk)]);
+    const more = talks.filter((t) => !known.has(t.id) && t.at <= me.at && looksSimilar(me.text, t.text)).sort((a, b) => b.at - a.at).slice(0, RELATED_MAX)
+        .map((t) => ({ issue: null, talk: t.id, why: '言葉が似ています（AI は中身を見ていません）' }));
+    return more.length ? { ...reply, similar: [...reply.similar, ...more] } : reply;
+}
+
 const NOT_WORKING = new Set(['Done', 'Close', 'Icebox', 'Backlog']);
 
 /**
@@ -308,5 +323,5 @@ function workingNow(items, running) {
 module.exports = {
     KINDS, MAKE_KINDS, PLACE_KINDS, ENDS, FIELDS, TEXT_MAX, IMAGES_MAX, DEFAULT_TALK_LIMITS,
     talkLimits, etaMinutes, waitingCount, checkTalkInput, imageTypeOf, newTalk, talkPhase, askAgain, takeReply, failTry, endTalk, runKey, nextReads,
-    checkReply, parseSortingExamples, openMarks, looksSimilar, relatedTalks, workingNow,
+    checkReply, parseSortingExamples, openMarks, looksSimilar, relatedTalks, addUnshownSimilar, workingNow,
 };
