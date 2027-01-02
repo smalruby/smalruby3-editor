@@ -244,6 +244,7 @@
    ［もう一度解く］（選ぶ所に戻る）。
    引き継いだ空欄は、もとの問で 1 回だけ数える。エディタは問 3 が自分の答えのままで、選べない。全部空でも、3 問に「できた」が付く
    （`markChallengesCompleted` で一度に付ける。1 つずつ付けると、コースの 7 割の計測と「課題クリア！」が、最後の 1 つしか見ない）。
+   「課題クリア！」は、点と［もう一度解く］に重ならないよう、結果の左に出す（`toast-placement.js` の `AVOID_SELECTOR`）。
 
 5. **見直し**: ほかのコースと同じ画面で、計ったときの自分の答えから始める。答え合わせと答えを見るが使え、解けたら［結果に戻る］。直した答えは
    結果にも点にも入らず、見直すたびに計ったときの答えに戻る。
@@ -273,6 +274,16 @@ localStorage `smalruby:lessonPractice` に残す。「答えを見ながら解�
 - **残せないブラウザ**では、選ぶ所に「ページを開き直すと、途中の答えと点が消えます」と出す。計ることはできる。点を残せなかったときは、結果に書く。
 - できた印（`smalruby:lessonProgress`）には入れない。先生の画面へ送る元になるため。
 
+##### キーボードと、フォーカスの置き場所
+
+選ぶ所・計っているあいだ・結果・見直しのどの形でも、キーボードだけで終わりまで進める。
+
+- **形や問が替わったら、フォーカスは右の列に置く**。次の Tab で、その形のいちばん上の部品に進む。右の列にあるあいだは、紫の枠で示す
+  （`data-shows-focus`。マウスで押したときは出ない）。
+- **エディタにフォーカスを渡さない**: 問が替わると新しい作品を作るので、日本語タブが開き直り、エディタがフォーカスを取ろうとする。
+  `publishLessonProgram` に `keepsFocus: true` を渡しているあいだ、`containers/ruby-tab.jsx` は取らない（`isFocusKeptByLesson`）。
+- どちらも、**点の付く問題（`points` のあるコース）だけ**。ほかのコースは前の動きのまま。
+
 点・計った時間・形・まちがえた所は、計測にも
 クラスにも送らない（できた印とコースの 7 割は、ほかのコースと同じに送る。[`analytics.md`](analytics.md)）。
 
@@ -285,7 +296,8 @@ localStorage `smalruby:lessonPractice` に残す。「答えを見ながら解�
 | ![やめるときの確かめ](screenshots/1222-practice-leave-1366x650.png) | ![見直し](screenshots/1223-practice-review-1366x650.png) |
 
 問 3 は［解き終わる］まで送る（1366×650 で 73〜138px、1300×600 と 1024×600 で 83〜147px）。ほかの画面は、送らずに全部見える。
-合意した絵との並べ比べは [`1221`](screenshots/1221-practice-compare.png)・結果は [`1224`](screenshots/1224-practice-result-compare.png)。確かめは `tools/playwright-verify/verify-lesson-practice.mjs`。
+合意した絵との並べ比べは [`1221`](screenshots/1221-practice-compare.png)・結果は [`1224`](screenshots/1224-practice-result-compare.png)。確かめは `tools/playwright-verify/` の
+`verify-lesson-practice.mjs`（形・時計・途中の答え）と `verify-lesson-practice-finish.mjs`（キーボードだけで 3 回とも・満点 / まちがい / 空・おえたとき・英語とにほんご）。
 
 **計っているあいだの保存と提出**: 残っている空欄には正しい答えが入る（上の「途中の保存と提出」）ので、保存した作品を開くと答えが分かる。
 `containers/lesson-mode.jsx` が `lesson-save-stop.js` の印を立て、保存・提出の道が始める前に見る。終わると、いつもどおりになる。**保存・提出の道を足すときは、ここに入れる。**

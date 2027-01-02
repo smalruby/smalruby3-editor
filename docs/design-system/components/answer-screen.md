@@ -26,6 +26,7 @@
 | 表示の出力 | いつものコンソール（`smalruby-console/`）をそのまま、欄の中に置く。高さは 9rem まで。多いときはコンソールの中を送る | — |
 | お知らせ | 画面の上のお知らせ（青・閉じるボタン・10 秒で消える）。使えないタブ・空欄に入れた答え・スマホ・途中で小さくなった画面。見本: [`1210`](../../lessons/screenshots/1210-answer-end-blank-1366x650.png)・[`1211`](../../lessons/screenshots/1211-answer-phone-667x320.png) | `AlertLevels.INFO_BLUE` |
 | 通し練習: 問の切りかえ | 右の列のいちばん上の 1 行。小さいボタンを並べ、いまの問は紫の枠・薄い紫の地・太字（`aria-current`）。送っても上に残る | `$color-primary`・`$color-primary-transparent` |
+| 通し練習: 右の列のフォーカス | 形や問が替わると、フォーカスは右の列に来る。キーボードのときだけ、列の内側に 2px の紫の枠（`:focus-visible`） | `$color-primary` |
 | 通し練習: 時計 | 切りかえと同じ行の右の端に太字。めやすをこえたら、下に小さく「めやすをこえました」を足すだけ。**色を変えない**（急がせない） | `$font-size-small` |
 | 通し練習: 結果 | 点の数だけ大きく（`calc($font-size-heading * 1.5)` = 2.25rem）。まちがえた所の表の見出しは、表と同じ淡い緑。見本: [`1220`](../../lessons/screenshots/1220-practice-result-1366x650.png) | `$font-size-heading`・`$color-success-background` |
 | 通し練習: 前の回との比べ | 1 回 1 行で、名前・棒（高さ 0.75rem）・点・小さい日付。棒は日本語の緑、地は枠線の色。**下がった・同じときは何も書かない**（棒の色も変えない） | `$color-language-japanese`・`$color-border`・`$font-size-small` |
