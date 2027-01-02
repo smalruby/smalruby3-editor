@@ -1026,6 +1026,7 @@ test/unit/containers/*
 !test/unit/containers/lesson-answer.test.jsx
 !test/unit/containers/lesson-practice.test.jsx
 !test/unit/containers/sb3-downloader-lesson.test.jsx
+!test/unit/containers/ruby-tab-lesson-focus.test.jsx
 !test/unit/containers/ruby-tab-lesson-locale.test.jsx
 !test/unit/containers/ruby-tab-lesson-save.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
