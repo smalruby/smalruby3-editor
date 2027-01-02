@@ -6,6 +6,7 @@
 // 時計は、画面の Date.now を進めて早送りする。画面の画像は SHOTS（既定 tmp/lesson-practice）に出す。1 つでも外れたら exit 1。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { ANSWERS, byId, practiceId as id } from './lesson-practice-kit.mjs';
 
 const BASE = (process.env.BASE_URL || 'http://localhost:8601').replace(/\/$/, '');
 const SHOTS = process.env.SHOTS || 'tmp/lesson-practice';
@@ -16,26 +17,6 @@ const SIZES = [
     [1300, 600],
     [1024, 600],
 ];
-// 正しい答え（表は左上から順。問 3 の ク〜コ は問 2 から引き継ぐ）
-const ANSWERS = {
-    1: {
-        table: ['8', '2', '2', '8', '3', '3', '5'],
-        blank: { ク: 'notta + Ninzu[i] > teiin', ケ: 'notta = 0', コ: 'Ninzu[i]' },
-        extend: { サ: 'teiin * kai - goukei', シ: 'aki < saishou', ス: 'teiin' },
-        last: '10',
-        why: '回数は同じで、1 回に乗れる人数だけが増えるから',
-    },
-    3: {
-        table: ['9', '2', '4', '9', '3', '2', '3'],
-        blank: { ク: 'yonda + Peiji[i] > jougen', ケ: 'hi = hi + 1', コ: 'yonda + Peiji[i]' },
-        extend: { サ: 'jougen * hi - zenbu', シ: 'chiisai', ス: 'chiisai = amari' },
-        last: '14',
-        why: '読み終えるまでの日数が、1 日減るから',
-    },
-};
-
-const byId = (name) => `[data-testid="${name}"]`;
-const id = (name) => byId(`lesson-practice-${name}`);
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1366, height: 650 }, locale: 'ja-JP' });
 await context.addInitScript(() => {
