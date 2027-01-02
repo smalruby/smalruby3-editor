@@ -39,14 +39,22 @@ function splitTalks(t, now) {
 
 const madeOf = (t) => t.made || (t.result && t.result.issue ? t.result : null);
 
+/** 順番の元。分けたものが答えたあとにもう一度分かれて、自分の順番が無ければ、はじめに分けたときの順番を引きつぐ */
+function orderOf(t, talks) {
+    const up = t.split.after ? null : talks.find((x) => x.id === t.split.from);
+    return up && up.split ? orderOf(up, talks) : t.split;
+}
+
 /** 先に済ませる分が、いまどうなっているか。番号があるときだけ、公開される文に順番を書く */
 function afterOf(t, talks) {
-    const { from, after } = t.split;
+    const { from, after } = orderOf(t, talks);
     if (!after) return { afterIssue: null, afterNote: '' };
     const no = (note) => ({ afterIssue: null, afterNote: `${after} つめのあとで、という頼みです。${note}` });
     const waits = ['epic', 'small'].includes((talkPlace(t) || {}).kind);
     const o = talks.find((x) => x.id === `${from}-${after}`);
     if (!o) return no(`${after} つめは、もうありません。待たずに進みます。`);
+    // 聞いたことに答えて、読み直しているあいだ
+    if (!talkPlace(t)) return no('種類が決まると、待つかどうかも決まります。');
     if (!waits) return no('この種類では、autopilot は順番を待ちません。');
     const made = madeOf(o);
     // 定期タスクはくり返すので、閉じるのを待つと、ずっと始まらない
@@ -62,14 +70,15 @@ function afterOf(t, talks) {
  * @returns {{family?:{id:string, n:number, title:string, label:string, state:string, issue:(number|null)}[], afterIssue?:(number|null), afterNote?:string}}
  */
 function familyOf(t, talks) {
-    const from = t.split ? t.split.from : T.isSplit(t) ? t.id : null;
+    // 分けたものがもう一度分かれたら、そこから分けた先を見せる
+    const from = T.isSplit(t) ? t.id : t.split ? t.split.from : null;
     if (!from) return {};
     const family = talks.filter((x) => x.split && x.split.from === from).sort((a, b) => a.split.n - b.split.n).map((x) => ({
-        id: x.id, n: x.split.n, title: (x.reply && x.reply.title) || talkText(x).slice(0, 80), 
+        id: x.id, n: x.split.n, title: (x.reply && x.reply.title) || talkText(x).slice(0, 80),
         // 聞いたことに答えて、読み直しているあいだは決まっていない
         label: talkPlace(x) ? talkPlaceWords(talkPlace(x)).label : '種類はこれから', state: talkState(x).label, issue: (madeOf(x) || {}).issue || null,
     }));
-    return { family, ...(t.split ? afterOf(t, talks) : {}) };
+    return { family, ...(t.split && !T.isSplit(t) ? afterOf(t, talks) : {}) };
 }
 
 module.exports = { splitTalks, familyOf };

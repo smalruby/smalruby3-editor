@@ -188,3 +188,28 @@ test('作業机の行に、聞いていることが出る。答えると AI の�
         assert.equal(M.talkDeskRow(s.view(id)), null);
     }
 });
+
+test('分けたもののうち、あとでする分に答えて読み直しているあいだは、「順番を待ちません」と言わない', () => {
+    const s = setup();
+    const part = (o) => ({ text: WORDS, title: 'x', kind: 'small', fields: STORY, ...o });
+    const id = s.say({ kind: 'split', parts: [part(), part({ after: 1, ask: ASK })] });
+    const b = s.press('split', id).body.talks[1].id;
+    s.press('answer', b, { text: 'トップ' });
+    assert.match(s.view(b).afterNote, /1 つめのあとで.*種類が決まる/);
+    assert.match(s.view(s.reply(b, without(KINDS.small)).id).afterNote, /先に 1 つめを GitHub に出すと/);
+});
+
+test('答えたあとにもう一度分かれても、順番は失われず、分けたものへ行ける', () => {
+    const s = setup();
+    const part = (o) => ({ text: WORDS, title: 'x', kind: 'small', fields: STORY, ...o });
+    const id = s.say({ kind: 'split', parts: [part(), part({ after: 1, ask: ASK })] });
+    const [a, b] = s.press('split', id).body.talks.map((x) => x.id);
+    s.press('answer', b, { text: 'トップと一覧' });
+    s.reply(b, { kind: 'split', parts: [part(), part({ after: 1 })] });
+    const [c, d] = s.press('split', b).body.talks.map((x) => x.id);
+    assert.deepEqual(s.view(b).family.map((x) => x.id), [c, d], '分けた先を開ける');
+    assert.deepEqual(s.view(id).family.map((x) => x.id), [a, b]);
+    s.state.talkStore.put({ ...s.get(a), made: { issue: 70, kind: 'small' } });
+    assert.equal(s.view(c).afterIssue, 70, 'はじめに分けたときの順番を引きつぐ');
+    assert.match(s.view(d).afterNote, /先に 1 つめを GitHub に出すと/, '自分の順番があれば、そちら');
+});

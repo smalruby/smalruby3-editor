@@ -61,7 +61,7 @@ function tkMoreWordsHtml(t) {
 // いっしょに分けたもの。もとのもの・分けたもののどれからも、ほかへ行ける
 function tkFamilyHtml(t) {
   if (!t.family) return '';
-  return '<div class="tk-form" data-testid="talk-family"><h4>' + (t.split ? 'いっしょに分けたもの' : '分けたもの') + '</h4>' + (t.afterNote ? '<p class="tk-sub" data-testid="talk-after">' + lr(t.afterNote) + '</p>' : '')
+  return '<div class="tk-form" data-testid="talk-family"><h4>' + (t.result && t.result.kind === 'split' ? '分けたもの' : 'いっしょに分けたもの') + '</h4>' + (t.afterNote ? '<p class="tk-sub" data-testid="talk-after">' + lr(t.afterNote) + '</p>' : '')
     + '<ul class="tk-parts">' + t.family.map((x) => '<li><b>' + Number(x.n) + '. ' + lr(x.title) + '</b><span class="tk-sub">' + esc(x.label) + ' · ' + (x.id === t.id ? 'いま見ているもの' : esc(x.state) + (x.issue ? ' ' + lr('#' + x.issue) : '')) + '</span>'
       + (x.id === t.id ? '' : tkBtn('tk-show', '開く', { id: x.id })) + '</li>').join('') + '</ul></div>';
 }
