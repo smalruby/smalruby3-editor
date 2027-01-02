@@ -42,6 +42,11 @@
 ![全部を外したとき](../screenshots/monitor-aside-empty.png)
 ![止まっている worker があるとき](../screenshots/monitor-desk-blocked.png)
 
+## 話したこと
+
+「新しいアイデアを話す」で渡したもののうち、読み終わって人間が決めるのを待つものと、めやすを過ぎたものが行になる（`inbox-talk`。[talk.md](talk.md)）。
+Issue の番号がまだ無いので、「いまはやらない」の鍵は話の id を使う。同じ優先度・後ろで待つ数なら、番号のある行のあとに、話した順で並べる。
+
 ## 並べ方と、数えるもの
 
 （`monitor-desk.js` の `deskModel`）

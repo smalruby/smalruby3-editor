@@ -70,11 +70,13 @@ function undatedNotice() {
   }
   return plan.show;
 }
+// 外す行の鍵。Issue の番号・'learn'・話の id（t-…。#6133）
+const asideKey = (k) => (/^\d+$/.test(k) ? Number(k) : k);
 // 外した鍵。押したばかりのものは、板が追いつくまで手元の向きに合わせる
 function asideList(d) {
   const keys = (d.aside || []).filter((k) => !(asidePending[k] && !asidePending[k].desired));
   for (const k of Object.keys(asidePending)) {
-    const key = k === 'learn' ? k : Number(k);
+    const key = asideKey(k);
     if (asidePending[k].desired && keys.indexOf(key) < 0) keys.push(key);
   }
   return keys;
@@ -84,11 +86,11 @@ function settleAside(askedAt) {
   for (const k of Object.keys(asidePending)) if (asidePending[k].doneAt && askedAt >= asidePending[k].doneAt) delete asidePending[k];
 }
 async function setAside(raw, aside) {
-  const key = raw === 'learn' ? raw : Number(raw);
+  const key = asideKey(raw);
   if (asidePending[key] && !asidePending[key].doneAt) return;
   const needs = ((lastBoard && lastBoard.deskNeeds) || {})[key] || [];
   const mine = asidePending[key] = { desired: aside, doneAt: 0 };
-  const name = key === 'learn' ? '学びの行' : '#' + key;
+  const name = key === 'learn' ? '学びの行' : typeof key === 'string' ? '話したこと' : '#' + key;
   rerender();
   await runOp({ op: 'aside', key: opKey('aside', key), body: aside ? { key, aside, needs } : { key, aside },
     ok: () => name + (aside ? ' を「いまはやらない」に移しました。優先度は変わりません' : ' を戻しました'),
@@ -101,7 +103,7 @@ const ICON_ASIDE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" 
 // 「いまはやらない」と［戻す］。where は 'next'（文字のボタン）/ 'row'（↓）/ 'aside'（外した行）
 function asideBtn(r, where) {
   if (!lastBoard || !Array.isArray(lastBoard.aside)) return ''; // 更新前の daemon
-  const key = r.type === 'learn' ? 'learn' : r.issue;
+  const key = r.type === 'learn' ? 'learn' : r.type === 'talk' ? r.talk.id : r.issue;
   const head = '<button type="button" class="' + (where === 'row' ? 'ibtn dk-aside' : 'ibtn') + '" data-act="' + (where === 'aside' ? 'aside-back' : 'aside') + '" data-key="' + key
     + '" data-op-key="' + opKey('aside', key) + '" data-testid="' + (where === 'aside' ? 'desk-aside-back' : 'desk-aside-btn') + '"';
   if (where === 'aside') return head + ' title="作業机に戻す">戻す</button>';
@@ -128,6 +130,12 @@ function deskParts(r, isNext) {
     return { btn: '<button type="button" class="vbtn a-check" data-act="learn-act"' + (r.learn.disabled ? ' disabled' : '') + '>' + esc(r.button) + '</button>'
       + '<button type="button" class="ibtn" data-drawer="tasks">中身を見る</button>',
     below: r.learn.error ? '<div class="fy-state">前回の失敗: ' + esc(r.learn.error) + '</div>' : '' };
+  }
+  if (r.type === 'talk') {
+    const t = r.talk;
+    const open = (cls, label) => '<button type="button" class="' + cls + '" data-act="tk-show" data-talk="' + t.id + '" data-testid="desk-talk-open">' + label + '</button>';
+    return { btn: t.phase === 'late' ? '<button type="button" class="vbtn a-check" data-act="tk-again" data-talk="' + t.id + '" data-op-key="' + opKey('talks', t.id) + '" data-testid="desk-talk-again">' + esc(r.button) + '</button>' + open('ibtn', '開く')
+      : open('vbtn a-' + r.tag.key, esc(r.button)), below: '' };
   }
   const w = r.w;
   if (!w) return { btn: moreBtn(r.issue), below: '' };
@@ -166,7 +174,7 @@ function deskParts(r, isNext) {
       + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
   return { btn: btn + sec + moreBtn(w.issue), below: refusedNote + confirm + handOver };
 }
-const DESK_TESTID = { host: 'inbox-host', question: 'inbox-question', assist: 'inbox-assist', learn: 'inbox-learning', wait: 'inbox-wait' };
+const DESK_TESTID = { host: 'inbox-host', question: 'inbox-question', assist: 'inbox-assist', learn: 'inbox-learning', talk: 'inbox-talk', wait: 'inbox-wait' };
 // 1 件の行。isNext は「次の 1 件」の大きい形。quiet はたたんだ欄の行（札の代わりに、いつ出るかを書く）
 function deskRow(r, isNext, quiet, aside) {
   const w = r.w || {};
@@ -236,7 +244,7 @@ function renderInbox(d) {
   const withLater = Object.assign({}, d, { items });
   lastInbox = inboxModel(withLater, lastLearn);
   const desk = { board: withLater, inbox: lastInbox, forYou: forYouModel(withLater, { repoUrl, now: Date.now() }),
-    blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery(), aside: asideList(d) };
+    blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery(), aside: asideList(d), talks: lastTalks };
   const m = deskModel(desk);
   lastDeskAll = m.filtered ? deskModel(Object.assign({}, desk, { query: '' })) : m;
   const small = smallModel({ board: withLater, desk: m, blocked: deskBlocked, today: deskToday(), query: findQuery() });

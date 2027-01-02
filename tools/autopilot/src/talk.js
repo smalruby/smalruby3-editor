@@ -8,6 +8,8 @@
  * 置き場は talk-io.js、見分ける worker は talk-sort-job.js。I/O・時計を持ち込まない（`now` は引数）。
  */
 
+const { talkPlace, talkPlaceKey, talkChoices, talkFields } = require('./monitor-talk');
+
 /** AI が返してよい行き先（`prompts/parts/talk-sorting.md` の表と同じ） */
 const KINDS = Object.freeze(['which', 'split', 'send', 'host', 'answer', 'task', 'vague', 'epic', 'small', 'unsure']);
 /** GitHub に作れる行き先 */
@@ -86,7 +88,8 @@ function imageTypeOf(buf) {
 }
 
 /**
- * 話したこと 1 件。`picked`・`result` は、行き先を選ぶ・GitHub に作る続きの子が書く。
+ * 話したこと 1 件。`picked`・`moves`・`fields`・`unknown` は人間が画面で決めたもの、`result` は GitHub に作る続きの子が書く。
+ * `rev` は、人間が押すか、返事が来ると進む。押した画面で見ていたものと違えば断るために使う（D64）。
  * @param {{id:string, text:string, images?:object[], issue?:(number|null), purpose?:string}} o
  * @param {{now:number, waiting:number, limits:object}} c
  */
@@ -94,9 +97,13 @@ function newTalk({ id, text, images = [], issue = null, purpose = 'idea' }, { no
     return {
         id, purpose, issue, text, images, at: now, state: 'reading', try: 1, askedAt: now,
         etaAt: now + etaMinutes(waiting, limits) * MIN_MS, error: null, readAt: null, reply: null, marks: [],
-        picked: null, result: null, endedAt: null,
+        picked: null, moves: [], fields: {}, unknown: [], result: null, endedAt: null, rev: 1,
     };
 }
+
+/** 押すたびに進める番号（前からあるものには無い） */
+const revOf = (t) => t.rev || 0;
+const pressed = (t) => ({ rev: revOf(t) + 1 });
 
 /** 画面に出す様子。`late` は置かずに時刻から決める（daemon を起動し直しても、書き直さずに正しく出る） */
 function talkPhase(t, now) {
@@ -106,7 +113,7 @@ function talkPhase(t, now) {
 /** もう一度頼む。めやすを過ぎたか、読めなかったときだけ。それ以外は null */
 function askAgain(t, { now, waiting, limits }) {
     if (talkPhase(t, now) !== 'late') return null;
-    return { ...t, try: t.try + 1, askedAt: now, etaAt: now + etaMinutes(waiting, limits) * MIN_MS, error: null };
+    return { ...t, ...pressed(t), try: t.try + 1, askedAt: now, etaAt: now + etaMinutes(waiting, limits) * MIN_MS, error: null };
 }
 
 /**
@@ -117,7 +124,7 @@ function askAgain(t, { now, waiting, limits }) {
  */
 function takeReply(t, { no, reply, now }) {
     if (t.state !== 'reading' || t.picked) return t;
-    return { ...t, state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: (reply.secret || []).map((m) => ({ ...m, state: 'open' })) };
+    return { ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: (reply.secret || []).map((m) => ({ ...m, state: 'open' })) };
 }
 
 /** 読めなかった。前の回の失敗は、いまの回を待つあいだは関係が無い */
@@ -127,7 +134,45 @@ function failTry(t, { no, error }) {
 
 /** 済み・やめた・閉じた。終えたものは、もう変わらない（D10） */
 function endTalk(t, state, now) {
-    return ENDS.includes(t.state) || !ENDS.includes(state) ? t : { ...t, state, endedAt: now };
+    return ENDS.includes(t.state) || !ENDS.includes(state) ? t : { ...t, ...pressed(t), state, endedAt: now };
+}
+
+// ---- 人間が画面で決めること（#6133）。読む側は monitor-talk.js。受けられないときは null ----
+
+/**
+ * 行き先を替える。替えられる先は {@link talkChoices} だけ。欄には触らない（同じ名前の欄はそのまま引きつがれる・D6）。
+ * 読み終わる前に選んだら、もう AI を待たない（あとから来た返事は使わない・D81）。
+ * @param {object} t
+ * @param {string} to `epic`・`small`・`bug`・`task`・`host`
+ * @param {number} now
+ */
+function pickPlace(t, to, now) {
+    if (!talkChoices(t).some((c) => c.key === to && c.ok)) return null;
+    const cur = talkPlace(t);
+    const kind = to === 'bug' ? 'small' : to;
+    // 小さなタスクと EPIC の行き来では、欄の形（不具合か）を保つ（D40）
+    const form = to === 'bug' ? 'bug' : to === 'epic' ? (cur && cur.form) || (t.reply && t.reply.form) || 'story' : to === 'small' ? 'story' : null;
+    return {
+        ...t, ...pressed(t), state: 'read', error: null, picked: { kind, form, at: now },
+        // 替えた言葉と先をためる（D43）。話したことと一緒に置くので、消すと一緒に消える
+        moves: [...(t.moves || []), { from: cur ? talkPlaceKey(cur) : null, to, at: now }],
+        unknown: kind === 'epic' ? t.unknown || [] : [],
+    };
+}
+
+/** 「まだ分からない（設計で決める）」。EPIC の空の欄だけ（D51） */
+function setUnknown(t, name) {
+    const place = talkPlace(t);
+    if (ENDS.includes(t.state) || !place || place.kind !== 'epic' || !talkFields(t).some((f) => f.name === name && f.missing)) return null;
+    return { ...t, ...pressed(t), unknown: [...(t.unknown || []), name] };
+}
+
+/** 書いた欄を置く。書いているだけなので rev は進めない（ほかの画面のボタンを止めない） */
+function writeFields(t, fields) {
+    const known = new Set(Object.values(FIELDS).flat());
+    const names = fields && typeof fields === 'object' && !Array.isArray(fields) ? Object.keys(fields) : [];
+    if (ENDS.includes(t.state) || !names.length || !names.every((n) => known.has(n) && typeof fields[n] === 'string' && fields[n].length <= TEXT_MAX)) return null;
+    return { ...t, fields: { ...t.fields, ...fields }, unknown: (t.unknown || []).filter((n) => !(fields[n] || '').trim()) };
 }
 
 /** 動いている worker の名前。もう一度頼むと、同じものに 2 つ動くことがある */
@@ -322,6 +367,7 @@ function workingNow(items, running) {
 
 module.exports = {
     KINDS, MAKE_KINDS, PLACE_KINDS, ENDS, FIELDS, TEXT_MAX, IMAGES_MAX, DEFAULT_TALK_LIMITS,
+    revOf, pickPlace, setUnknown, writeFields,
     talkLimits, etaMinutes, waitingCount, checkTalkInput, imageTypeOf, newTalk, talkPhase, askAgain, takeReply, failTry, endTalk, runKey, nextReads,
     checkReply, parseSortingExamples, openMarks, looksSimilar, relatedTalks, addUnshownSimilar, workingNow,
 };

@@ -23,7 +23,8 @@ const RELEASE_VIEW_CSS = `
 
 const RELEASE_VIEW_HTML = `<div id="relview" role="dialog" aria-modal="true" aria-label="確認の画面" data-testid="release-view">
   <div class="rv-top"><button type="button" class="ibtn" id="relviewback" data-testid="release-view-close">← 作業机に戻る</button>
-    <a id="relviewpage" target="_blank" rel="noopener" data-testid="release-view-page" hidden>claude.ai の確認ページを開く ↗</a></div>
+    <a id="relviewpage" target="_blank" rel="noopener" data-testid="release-view-page" hidden>claude.ai の確認ページを開く ↗</a>
+    <button type="button" class="ibtn" data-act="tk-open" data-testid="release-view-talk">新しいアイデアを話す</button></div>
   <iframe id="relviewframe" title="確認の画面" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="about:blank"></iframe>
 </div>`;
 

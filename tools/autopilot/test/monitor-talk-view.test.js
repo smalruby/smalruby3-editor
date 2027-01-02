@@ -1,0 +1,187 @@
+'use strict';
+/**
+ * monitor-talk-view.test.js — 「新しいアイデアを話す」の窓の描画（#6133）。ブラウザの代わりに、最小の document で動かす。
+ */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const vm = require('node:vm');
+const { MONITOR_HTML } = require('../src/monitor');
+const T = require('../src/talk');
+const { scriptOf } = require('./helpers/page-script');
+
+const script = scriptOf(MONITOR_HTML);
+const EVIL = '<img src=x onerror=alert(1)>';
+const NOW = Date.now();
+const ID = 't-20270102-aaaa';
+
+/** ページのスクリプトを、起動の所（イベント）の手前まで動かす。要素は id ごとに 1 つずつ作る */
+function page({ store = {}, fetch = async () => { throw new Error('offline'); } } = {}) {
+    const els = {};
+    const make = (id) => ({ id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, open: false, contains: () => false, focus() { ctx.document.activeElement = this; },
+        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
+    const el = (id) => (els[id] = els[id] || make(id));
+    const ctx = vm.createContext({
+        console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
+        document: { getElementById: el, querySelector: (s) => el('q:' + s), querySelectorAll: () => [], addEventListener() {}, activeElement: null, visibilityState: 'visible', documentElement: el('html'), body: el('body') },
+        localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
+        navigator: {}, location: { hash: '', href: 'http://127.0.0.1/', origin: 'http://127.0.0.1' }, fetch,
+    });
+    ctx.window = ctx;
+    ctx.addEventListener = () => {};
+    ctx.open = () => null;
+    ctx.getComputedStyle = () => ({ getPropertyValue: () => '0' });
+    ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
+    vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
+        + '\nvar toasts = []; toast = (m) => { toasts.push(m); };'
+        + 'this.api = { set: (list) => { setTalks({ talks: list }); }, open: openTalk, act: talkAction, draw: renderTalk, input: talkFieldInput, flush: flushTalkFields, get: getTalk, toasts, sync: syncTalk, log: loadTalkLog, send: () => sendTalk(null), images: () => tkImages, attach: (im) => { tkImages.push(im); }, desk: (d) => { lastBoard = d; renderInbox(d); } };', ctx);
+    return { ...ctx.api, store, el, body: () => el('talkbody').innerHTML, desk: (d) => { ctx.api.desk(d); return el('inbox-wait').innerHTML; } };
+}
+const talk = (o = {}) => ({ id: ID, at: NOW - 60000, text: '話した言葉', images: [], state: 'read', phase: 'read', etaAt: NOW + 60000, readAt: NOW, rev: 2, seq: 2, similar: [], reply: { kind: 'epic', fields: {}, similar: [] }, ...o });
+const board = (o = {}) => ({ updatedAt: NOW, items: [], running: [], monitorQuestions: [], aside: [], ...o });
+
+test('書く前に 6 つの行き先が見え、まだできない 2 つに札が付く（I1）', () => {
+    const p = page();
+    p.open(null);
+    assert.strictEqual(p.body().match(/<li>/g).length, 6);
+    assert.strictEqual(p.body().match(/>まだできない</g).length, 2);
+});
+
+test('渡した直後に「読みました」とめやすが見え、過ぎると「もう一度頼む」が出る（I2・D9）', () => {
+    const p = page();
+    p.set([talk({ state: 'reading', phase: 'reading', reply: null })]);
+    p.open(ID);
+    assert.match(p.body(), /読みました/);
+    assert.match(p.body(), /ごろ<\/b>までに読み終わります/);
+    assert.ok(!p.body().includes('data-act="tk-again"'));
+    p.set([talk({ state: 'reading', phase: 'late', reply: null, error: EVIL, seq: 3 })]);
+    p.draw();
+    assert.match(p.body(), /data-act="tk-again"/);
+    assert.ok(!p.body().includes('<img src=x'));
+});
+
+test('替えるボタンに「答える」「いまの作業に送る」は無く、言葉は HTML にならない', () => {
+    const p = page();
+    p.set([talk({ text: EVIL, reply: { kind: 'epic', second: 'small', fields: { trouble: EVIL }, similar: [{ issue: 12, why: EVIL }], mismatch: EVIL } })]);
+    p.open(ID);
+    assert.ok(p.body().includes('data-act="tk-pick"'), '迷っているときは、はじめから開く（D41）');
+    assert.ok(!/data-to="(answer|send)"/.test(p.body()));
+    assert.ok(!p.body().includes('<img src=x'));
+});
+
+test('作るボタンは無く、そろったかと、まだ作れないことを文で伝える', () => {
+    const p = page();
+    p.set([talk()]);
+    p.open(ID);
+    assert.match(p.el('talkready').textContent, /「教えてください」の所（.+）を書くと、そろいます/);
+    assert.match(p.body(), /まだ分からない（設計で決める）/);
+    assert.ok(!/GitHub に作る<\/button>/.test(p.body()));
+    assert.ok(!p.body().includes('AI の案'), '案が無いのに、案と言わない');
+});
+
+test('終えたものの中は見られるが、替える・欄を直すことはできない', () => {
+    const p = page();
+    p.set([talk({ state: 'stopped', phase: 'stopped' })]);
+    p.open(ID);
+    assert.ok(!/tk-pick|tk-field|tk-stop/.test(p.body()));
+    assert.match(p.body(), /data-act="tk-copy"/);
+});
+
+test('欄の書きかけは、届くまでブラウザに残り、届いたら消える', async () => {
+    const sent = [];
+    const p = page({ fetch: async (url, init) => { sent.push([String(url), JSON.parse(init.body)]); return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ ok: true, talk: talk({ seq: 3, fields: { trouble: '困る' } }) }), text: async () => '' }; } });
+    p.set([talk()]);
+    p.open(ID);
+    p.input({ dataset: { talk: ID, field: 'trouble' }, value: '困る' });
+    assert.match(p.store['autopilot:talkFields'], /困る/);
+    await p.flush();
+    assert.deepStrictEqual(sent[0], ['/talks/draft', { id: ID, fields: { trouble: '困る' } }]);
+    assert.strictEqual(p.store['autopilot:talkFields'], '{}');
+});
+
+test('ほかの画面で先に押されていたら、知らせて、いまの中身を見せる（D64）', async () => {
+    const now = talk({ rev: 5, seq: 9, state: 'stopped', phase: 'stopped' });
+    const p = page({ fetch: async () => ({ ok: false, status: 409, headers: { get: () => null }, json: async () => ({ ok: false, notNow: true, message: '様子が変わりました', talk: now }), text: async () => '' }) });
+    p.set([talk()]);
+    p.open(ID);
+    await p.act('tk-pick', { dataset: { talk: ID, to: 'small' } });
+    assert.match(p.toasts.join(), /様子が変わりました/);
+    assert.strictEqual(p.get(ID).rev, 5);
+    assert.match(p.body(), /やめました/);
+});
+
+test('先に頼んだ古い一覧が届いても、押したあとの中身を戻さない', () => {
+    const p = page();
+    p.set([talk({ rev: 3, seq: 8 })]);
+    p.set([talk({ rev: 2, seq: 7 })]);
+    assert.strictEqual(p.get(ID).seq, 8);
+});
+
+test('作業机の人間の番に、読み終わったもの・過ぎたものが出て、「いまはやらない」の鍵は話の id', () => {
+    const p = page();
+    p.set([talk({ text: EVIL })]);
+    const html = p.desk(board());
+    assert.match(html, /data-testid="inbox-talk"/);
+    assert.ok(html.includes('data-act="tk-show"') && html.includes('data-talk="' + ID + '"'));
+    assert.ok(html.includes('data-key="' + ID + '"'));
+    assert.ok(!html.includes('<img src=x'));
+    p.set([talk({ state: 'reading', phase: 'late', reply: null, seq: 3 })]);
+    assert.match(p.desk(board()), /data-act="tk-again"/);
+});
+
+/** 決まった返事を順に返す fetch。GET /talks は list() の中身 */
+const answers = (list, post) => async (url, init) => {
+    const body = init && init.method === 'POST' ? await post(JSON.parse(init.body)) : { talks: list(), broken: [] };
+    return { ok: !body.status, status: body.status || 200, headers: { get: () => null }, json: async () => body, text: async () => '' };
+};
+
+test('似ているものの id は AI の返事なので、HTML にならない', () => {
+    const p = page();
+    p.set([talk({ reply: { kind: 'epic', fields: {}, similar: [{ issue: null, talk: 't-1">' + EVIL, why: 'x' }] } })]);
+    p.open(ID);
+    assert.match(p.body(), /data-testid="talk-similar"/);
+    assert.ok(!p.body().includes('<img src=x'));
+});
+
+test('開いている話が、ほかの画面でやめた・終えたものになったら、いまの様子に替わる（前に話したことを読んだあとも）', async () => {
+    let all = [talk()];
+    const p = page({ fetch: answers(() => all) });
+    p.set(all);
+    p.open(ID);
+    await p.log();
+    all = [talk({ state: 'stopped', phase: 'stopped', rev: 3, seq: 3 })];
+    p.set([]);
+    await p.sync();
+    assert.match(p.body(), /data-phase="stopped"/);
+});
+
+test('終えた話も、似ているものの［見る］からすぐに開く。消えていれば知らせる', async () => {
+    const old = 't-20270101-bbbb';
+    let all = [talk(), talk({ id: old, text: '前の話', state: 'stopped', phase: 'stopped' })];
+    const p = page({ fetch: answers(() => all) });
+    p.set([talk()]);
+    p.open(ID);
+    await p.act('tk-show', { dataset: { talk: old } });
+    assert.match(p.body(), /前の話/);
+    all = [talk()];
+    const q = page({ fetch: answers(() => all) });
+    q.set([talk()]);
+    await q.act('tk-show', { dataset: { talk: old } });
+    assert.match(q.toasts.join(), /もうありません/);
+});
+
+test('渡しているあいだに足した画像は、消えずに残る', async () => {
+    const p = page({ fetch: answers(() => [], async () => { p.attach({ type: 'image/png', data: 'b' }); return { ok: true, talk: talk({ state: 'reading', phase: 'reading', reply: null }) }; }) });
+    p.attach({ type: 'image/png', data: 'a' });
+    await p.send();
+    assert.strictEqual(p.images().map((im) => im.data).join(), 'b');
+});
+
+test('書いた欄を置けなかったら、このブラウザにだけあると伝え、書きかけは残す', async () => {
+    const p = page({ fetch: answers(() => [], async () => ({ status: 500, message: '書いた所を保存できませんでした。' })) });
+    p.set([talk()]);
+    p.open(ID);
+    p.input({ dataset: { talk: ID, field: 'who' }, value: '先生' });
+    await p.flush();
+    assert.match(p.el('talkready').textContent, /このブラウザにだけ残しています/);
+    assert.match(p.store['autopilot:talkFields'], /先生/);
+});
