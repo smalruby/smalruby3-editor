@@ -58,7 +58,8 @@ const versionsNeeded = (comments) => versionsOf(priorAnswers(comments, Infinity)
 /**
  * いまの回。
  * - open: 答える点がある
- * - sent: 答えは PR に届いているが、AI の返事が 1 つも無く、版も同じ（🙋 を外す途中で止まった）。続きを送れる
+ * - sent: 答えは PR に届いているが、AI の返事が 1 つも無く、版も同じ（🙋 を外す途中で止まった）。続きを送れる。
+ *   気づきに返事が無いのに、開く点が 1 つも無いときも同じ（「全部よい」に見えて、気づきが埋もれるのを防ぐ）
  * - ok: 全部［よい］が届いていて、そのあと関わる所が変わっていない（D13・D31）
  * @param {{comments:object[], points:object[], changes:Object<string, object|null>}} p points は PR の分けの見る点、
  *   changes は答えた版 → いまの版の変更（release-version-io.js の changeBetween。null は分からない）
@@ -76,8 +77,11 @@ function planRound({ comments, points, changes }) {
     const want = replyTargets(last.review);
     const change = last.review.version ? changes[last.review.version] : null;
     const still = Boolean(change) && !change.own.length && !change.develop.length;
-    if (want.length && still && !repliesOf(comments, last.round).length) return { round: last.round, state: 'sent', points: list, at: last.at };
-    return { round: last.round + 1, state: list.every((p) => p.carriedFrom) ? 'ok' : 'open', points: list, at: last.at };
+    const replies = repliesOf(comments, last.round).filter((r) => r.kind !== 'left');
+    const waits = want.some((id) => !replies.some((r) => r.id === id));
+    const all = list.every((p) => p.carriedFrom);
+    if (want.length && ((still && !replies.length) || (all && waits))) return { round: last.round, state: 'sent', points: list, at: last.at };
+    return { round: last.round + 1, state: all ? 'ok' : 'open', points: list, at: last.at };
 }
 
 /** 答えのコメントの後ろに付ける「見た点」。release-check.js の観点のコメントと同じ形 */
@@ -151,6 +155,8 @@ function screenTasks(comments) {
     return { round: last.round, version: last.review.version || null, items };
 }
 
+/** Issue の本文の上限（GitHub は 65536 字）。書きかけは Issue にしたあと消すので、言葉を途中で切らない */
+const ISSUE_BODY_MAX = 65000;
 /** 残った言葉の Issue */
 function wordsIssue({ issue, pr, title, text, why }) {
     const scope = (String(title || '').match(/^[a-z]+\(([^)]*)\)/i) || [])[1];
@@ -158,7 +164,7 @@ function wordsIssue({ issue, pr, title, text, why }) {
     return {
         title: sanitizeForSurface(`fix${scope ? `(${scope})` : ''}: 画面の確認で残った気になる所 — ${what || `#${issue}`}`, 140),
         body: sanitizeForSurface([`#${issue}（PR #${pr}）の画面の確認で、人間が書いた言葉です。${why}`, '', '## 人間の言葉', '',
-            ...escapeMarkers(text).split('\n').map((l) => `> ${l}`), '', '## すること', '', 'いまの develop で起きるかを確かめて、直す。もう起きなければ、そう書いて閉じる。'].join('\n'), 12000),
+            ...escapeMarkers(text).split('\n').map((l) => `> ${l}`), '', '## すること', '', 'いまの develop で起きるかを確かめて、直す。もう起きなければ、そう書いて閉じる。'].join('\n'), ISSUE_BODY_MAX),
         labels: [AUTOPILOT_LABEL],
     };
 }

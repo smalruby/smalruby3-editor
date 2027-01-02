@@ -10,7 +10,8 @@
  * - {@link newIssueOnce}: `POST /screen-check/new-issue`。終わったあとに残った書きかけを Issue にする
  */
 const project = require('./project');
-const { sanitizeForSurface, getAutopilotBot, HITL_LABEL } = require('./phases');
+const { setTimeout: sleep } = require('timers/promises');
+const { sanitizeForSurface, getAutopilotBot, isAutopilotMarkerComment, HITL_LABEL } = require('./phases');
 const { normalizeReleaseReviewBody, renderReleaseReviewComment, humanReviewsOf } = require('./release-check');
 const { shortVersion, touchedPoints, changeText } = require('./release-version');
 const { changeBetween } = require('./release-version-io');
@@ -22,6 +23,7 @@ const c = require('./screen-check');
 
 const MAX_WORDS = 20000;
 const KEEP_TRIES = 3;
+const KEEP_WAIT_MS = 5000;
 const LEFT_HEAD = '<!-- autopilot-screen-left ';
 
 const mapOf = (state, name) => { if (!(state[name] instanceof Map)) state[name] = new Map(); return state[name]; };
@@ -29,8 +31,12 @@ const talksOf = (state) => mapOf(state, 'screenTalks');
 const rowOf = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
 const log = (ctx, issue, text) => ctx.log(`#${issue}: ${sanitizeForSurface(text)}`);
 
-/** PR の会話を覚える（ほかの用で読んだものを使い回す） */
-function rememberTalk(state, issue, pr, comments) { talksOf(state).set(pr, { issue, comments, plan: null, key: null }); }
+/** PR の会話を覚える（ほかの用で読んだものを使い回す）。作り直した PR があれば、前の PR の会話は忘れる（prOf が古いほうを返さないように） */
+function rememberTalk(state, issue, pr, comments) {
+    const talks = talksOf(state);
+    for (const [n, t] of talks) if (t.issue === issue && n !== pr) talks.delete(n);
+    talks.set(pr, { issue, comments, plan: null, key: null });
+}
 
 /** 会話と版から、いまの回を決める。版を手元に取ってこられなければ投げる */
 async function planFor(cfg, comments, points, head, deps) {
@@ -84,8 +90,10 @@ async function startShoot(ctx, item, { pr, sort, head, ids }, deps) {
 async function watchScreens(ctx, deps = {}) {
     const { state } = ctx;
     if (!state.board || state.boardError || state.paused) return;
+    const { inFlight } = require('./release-check-http'); // 読み込みが循環するので、ここで読む
     for (const item of state.board.items) {
         const s = item.screenSort;
+        if (inFlight.has(item.issue)) continue; // 答えを送っている途中。送る口が、自分で版を確かめる
         if (item.status !== 'DoD' || !item.hitl || !s || s.kind !== 'human' || !s.shot || (state.running && state.running.has(item.issue))) continue;
         const pr = (item.prs || []).find((p) => p.number === s.pr && p.state === 'OPEN');
         if (!pr || !pr.head) continue;
@@ -226,7 +234,7 @@ function overTurn(pull, meta, pr) {
  * マージせずに閉じた PR・EPIC・EPIC の子では、何もしない。
  * @param {object} ctx { cfg, state, log, enrollFollowUps }
  * @param {object} item tick か run の item
- * @param {object} [deps] `pr` は分かっている PR の番号
+ * @param {object} [deps] `pr` は分かっている PR の番号（run が持っているもの）。無ければ板の行の、いちばん新しい開いている・マージ済みの PR
  * @returns {Promise<string|null>} 失敗した訳（次の tick でやり直す）。null なら先へ進んでよい
  */
 async function keepWords(ctx, item, deps = {}) {
@@ -234,16 +242,19 @@ async function keepWords(ctx, item, deps = {}) {
     const { issue } = item;
     if (item.kind === 'EPIC' || item.kind === 'Task' || item.tracker) return null;
     const row = rowOf(state, issue);
-    const pr = prOf(state, issue) || deps.pr || ((((row || item).prs || []).find((p) => p.base === 'develop')) || {}).number;
-    if (!pr) return null;
+    const pr = deps.pr || Math.max(0, ...((row || item).prs || []).filter((p) => p.base === 'develop' && p.state !== 'CLOSED').map((p) => p.number)) || prOf(state, issue);
+    // 起動した直後は、板がまだ無くて PR が分からない。閉じてしまうと、もう見直さない
+    if (!pr) return state.boardBooting ? '板をまだ読んでいない' : null;
     const tries = mapOf(state, 'screenKeepTries');
     const made = mapOf(state, 'screenKept');
     const io = { ...project, ...deps };
+    let answered = humanReviewsOf((talksOf(state).get(pr) || {}).comments || []).length > 0;
     try {
         const token = await io.readToken();
         const comments = await io.listIssueComments(cfg.repo, pr, token);
+        answered = humanReviewsOf(comments).length > 0;
         // 答えの無い PR（画面の確認をしていないもの・EPIC の子）は、ここで終わる
-        if (!humanReviewsOf(comments).length || comments.some((x) => String(x.body || '').startsWith(LEFT_HEAD))) return null;
+        if (!answered || comments.some((x) => isAutopilotMarkerComment(x) && String(x.body || '').startsWith(LEFT_HEAD))) return null;
         const pull = await io.getPrInfo(cfg.repo, pr, token);
         if (!pull.merged) return null;
         const left = c.wordsLeft(comments, Date.parse(pull.mergedAt || '') || null);
@@ -259,9 +270,18 @@ async function keepWords(ctx, item, deps = {}) {
         tries.set(pr, (tries.get(pr) || 0) + 1);
         log(ctx, issue, `残った言葉を Issue にできない（${tries.get(pr)}/${KEEP_TRIES}）: ${e.message || ''}`);
         if (tries.get(pr) < KEEP_TRIES) return '残った言葉を Issue にできない';
+        // あきらめて閉じる。黙って失わないよう、PR に残す（EPIC の keepLeft と同じ）
+        if (answered) {
+            try { await io.postIssueComment(cfg.repo, pr, '⚠️ 直している途中でマージされましたが、残った気になる所を、新しい Issue にできませんでした。この PR の、いちばん新しい確認の答えの［気になる］と気づきを見て、要るものを Issue にしてください。', await io.botToken()); } catch (err) { log(ctx, issue, `残った言葉の知らせを書けない: ${err.message}`); }
+        }
     }
     tries.delete(pr);
     return null;
+}
+
+/** run の終わりに呼ぶ {@link keepWords}。このあと Issue を Close にすると次の tick では見直さないので、失敗したらその場でやり直す */
+async function keepWordsNow(ctx, item, deps = {}) {
+    while (await keepWords(ctx, item, deps)) await (deps.sleep || sleep)(KEEP_WAIT_MS);
 }
 
 /**
@@ -312,4 +332,4 @@ async function newIssueOnce(ctx, body, deps = {}) {
     } finally { http.inFlight.delete(issue); }
 }
 
-module.exports = { talksOf, rememberTalk, planFor, refreshTalk, watchScreens, prOf, isSmall, overTurn, screenReviewOnce, keepWords, newIssueOnce };
+module.exports = { talksOf, rememberTalk, planFor, refreshTalk, watchScreens, prOf, isSmall, overTurn, screenReviewOnce, keepWords, keepWordsNow, newIssueOnce };

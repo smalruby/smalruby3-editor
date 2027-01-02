@@ -14,7 +14,8 @@ const { stickyUpsertPlan, phaseForItem } = require('../src/phases');
 const { attachSorts } = require('../src/screen-sort-io');
 const { renderSortComment, latestSort } = require('../src/screen-sort');
 const { settlePoints, screenTasks } = require('../src/screen-check');
-const { watchScreens, keepWords, newIssueOnce } = require('../src/screen-check-io');
+const { watchScreens, keepWords, keepWordsNow, newIssueOnce, rememberTalk } = require('../src/screen-check-io');
+const { inFlight } = require('../src/release-check-http');
 const { humanAction } = require('../src/human-action');
 const { answerTurn } = require('../src/release-turn');
 
@@ -314,4 +315,87 @@ test('address-review が読む仕事: いちばん新しい答えの［気にな
     assert.deepStrictEqual(screenTasks(w.comments).items, []);
     w.comments.push({ id: 99, body: w.comments.find((c) => c.body.startsWith('<!-- autopilot-release-review')).body.replace('round=1', 'round=5'), user: { login: 'someone', type: 'User', id: 5 }, createdAt: new Date(w.clock += 1000).toISOString() });
     assert.strictEqual(screenTasks(w.comments).round, 1, 'Bot でない人の同じ目印は読まない');
+});
+
+test('気づきに返事が無いまま、関わらない版で戻ったら、「全部よい」にせず［続きを送る］を出す', async () => {
+    const w = world();
+    await w.board();
+    await w.send({ R1: ok, R2: ok }, '色も気になる');
+    w.diff['b>c'] = own('docs/a.md');
+    const row = await w.back({ to: 'c', byte: 1 });
+    assert.strictEqual(row.screenSort.check.state, 'sent');
+    const d = await w.page();
+    assert.deepStrictEqual([d.monitor.turn.key, d.monitor.turn.resume], ['answered', true]);
+    const r = await releaseReviewOnce(w.ctx, { issue: 7, round: d.round, resume: true }, w.deps);
+    assert.deepStrictEqual([r.status, w.labels], [200, []], JSON.stringify(r.body));
+    w.reply(1, { id: 'C', kind: 'answer', text: '決まった色です' });
+    assert.strictEqual((await w.back({ to: 'c' })).screenSort.check.state, 'ok', '返事が付けば、［よい］のまま');
+});
+
+test('長い言葉も、切らずに新しい Issue に写す（書きかけは、そのあと消えるため）', async () => {
+    const w = world();
+    await w.board();
+    w.closed = true;
+    await w.board();
+    const words = `${'あ'.repeat(19000)}おわり`;
+    assert.strictEqual((await newIssueOnce(w.ctx, { issue: 7, words }, w.deps)).status, 200);
+    assert.ok(w.issues[0].body.includes(words) && /## すること/.test(w.issues[0].body));
+});
+
+test('残った言葉を Issue にできないとき: run の終わりではその場でやり直し、だめなら PR に書き残す', async () => {
+    const w = world();
+    await w.board();
+    await w.send({ R1: ng('あ'), R2: ok });
+    w.merged = true;
+    const make = w.deps.createIssue;
+    let fails = 1;
+    const deps = { ...w.deps, sleep: async () => {}, createIssue: async (...a) => { if (fails-- > 0) throw new Error('HTTP 502'); return make(...a); } };
+    await keepWordsNow(w.ctx, w.row, deps);
+    assert.strictEqual(w.issues.length, 1, '1 回の失敗で、言葉を失わない');
+    const x = world();
+    await x.board();
+    await x.send({ R1: ng('あ'), R2: ok });
+    x.merged = true;
+    await keepWordsNow(x.ctx, x.row, { ...x.deps, sleep: async () => {}, createIssue: async () => { throw new Error('HTTP 502'); } });
+    assert.match(x.comments.at(-1).body, /新しい Issue にできませんでした/);
+    assert.strictEqual(x.postedTo, 9);
+    const y = world();
+    y.down = true;
+    await keepWordsNow(y.ctx, y.row, { ...y.deps, sleep: async () => {} });
+    assert.strictEqual(y.comments.length, 1, '答えの無い PR には、書き残さない');
+});
+
+test('残った言葉は、いまの PR から取る。前に閉じた PR・Bot でない人の目印に惑わされない', async () => {
+    const w = world();
+    rememberTalk(w.state, 7, 5, []);
+    await w.board();
+    await w.send({ R1: ng('あ'), R2: ok });
+    w.merged = true;
+    w.comments.push({ id: 98, body: '<!-- autopilot-screen-left issue=1 -->', user: { login: 'someone', type: 'User', id: 5 } });
+    const read = [];
+    const deps = { ...w.deps, listIssueComments: async (repo, n) => { read.push(n); return n === 9 ? w.comments.slice() : []; } };
+    const row = { ...w.row, screenSort: null, prs: [{ number: 5, state: 'CLOSED', base: 'develop' }, { ...w.row.prs[0], state: 'MERGED' }] };
+    w.state.board = { items: [row] };
+    await keepWords(w.ctx, row, deps);
+    assert.deepStrictEqual([read, w.issues.length], [[9], 1]);
+});
+
+test('起動した直後で板がまだ無いときは、閉じずに待つ（PR が分からず、言葉を見落とすため）', async () => {
+    const w = world();
+    w.state.board = null;
+    w.state.boardBooting = true;
+    const item = { issue: 7, kind: 'Issue', status: 'DoD' };
+    assert.ok(await keepWords(w.ctx, item, w.deps));
+    w.state.boardBooting = false;
+    assert.strictEqual(await keepWords(w.ctx, item, w.deps), null);
+});
+
+test('答えを送っている途中は、版の見張りが割りこまない', async () => {
+    const w = world();
+    await w.board();
+    w.head = V('e'); w.diff['b>e'] = own(B);
+    await w.board();
+    inFlight.add(7);
+    try { await watchScreens(w.ctx, w.deps); } finally { inFlight.delete(7); }
+    assert.strictEqual(w.intents.length, 0);
 });
