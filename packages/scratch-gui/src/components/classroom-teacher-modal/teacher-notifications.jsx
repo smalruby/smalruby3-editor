@@ -134,6 +134,7 @@ const TeacherNotifications = ({
     loading = false,
     notifications,
     opened = null,
+    openerRef = null,
     target = null,
     unreadCount,
     onBackToList,
@@ -147,13 +148,19 @@ const TeacherNotifications = ({
     const intl = useIntl();
     // 外側を押すと閉じる（開いたままだと、名前のメニューがパネルの下に隠れる）。Esc はパネルを閉じ、
     // フォーカスをベルへ戻す（#3484）。⋮ のメニューか説明が開いていれば、先にそちらを閉じる。
+    // 帯のボタンから開いたときは、そのボタンへ戻す（もう無ければベル）。
     const wrapperRef = useRef(null);
     const bellRef = useRef(null);
-    useDismissMenu(isOpen, onClose, wrapperRef, { opener: bellRef });
+    const findPanelOpener = useCallback(() => {
+        const opener = openerRef && openerRef.current;
+        return opener && opener.isConnected ? opener : bellRef.current;
+    }, [openerRef]);
+    useDismissMenu(isOpen, onClose, wrapperRef, { opener: findPanelOpener });
     const handleCloseDetail = useCallback(() => {
         onClose();
-        if (bellRef.current) bellRef.current.focus();
-    }, [onClose]);
+        const opener = findPanelOpener();
+        if (opener) opener.focus();
+    }, [onClose, findPanelOpener]);
     const openedId = opened && opened.notificationId;
     // 5 件の外へ出ていれば（取り直して並びが変わった）、⋮ へ戻す。
     const findOpener = useCallback(
@@ -253,6 +260,8 @@ TeacherNotifications.propTypes = {
     notifications: PropTypes.arrayOf(notificationShape).isRequired,
     /** 説明を開いているお知らせ。一覧のときは null。 */
     opened: notificationShape,
+    /** パネルを開いた帯のボタン。ベルから開いたときは、中が null。 */
+    openerRef: PropTypes.shape({ current: PropTypes.object }),
     target: targetShape,
     unreadCount: PropTypes.number.isRequired,
     onBackToList: PropTypes.func.isRequired,

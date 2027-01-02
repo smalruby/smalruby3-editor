@@ -947,6 +947,9 @@ export default {
     'gui.classroom.notifications.go.guide': '使い方のページを開く',
     'gui.classroom.notifications.backToList': '← お知らせの一覧',
     'gui.classroom.notifications.close': 'お知らせを閉じる',
+    'gui.classroom.notifications.band.close': '「{title}」を閉じる',
+    'gui.classroom.notifications.band.detail': 'くわしく',
+    'gui.classroom.notifications.band.more': 'ほか {count} 件',
     'gui.classroom.notifications.failed': 'お知らせを読めませんでした',
     'gui.classroom.notifications.classArchived':
         'このお知らせの課題のクラスはアーカイブされています。開くには、クラスをアーカイブから戻してください。',

@@ -51,6 +51,11 @@ jest.mock('../../../src/components/classroom-teacher-modal/classroom-teacher-mod
     },
 }));
 
+jest.mock('../../../src/containers/alerts.jsx', () => ({
+    __esModule: true,
+    default: () => 'mock-alerts',
+}));
+
 const makeTeacher = () => ({
     idToken: 'cached-token',
     authProvider: 'google',
@@ -501,5 +506,38 @@ describe('ClassroomTeacherModal — the login expires (#1990 M1)', () => {
         act(() => mockSetPhase('teacher-login'));
         rerenderWith(store, jwt('a@example.com'));
         expect(mockComponentProps.containerProps.phase).toBe('teacher-login');
+    });
+});
+
+describe('ClassroomTeacherModal — the important notice in the band (#5982)', () => {
+    const notice = { notificationId: 'b1', category: 'important', title: 'Stops at 22:00', dismissedAt: null };
+    const renderInBand = () => {
+        mockTeacher = makeTeacher();
+        mockTeacher.notificationsCenter = { ...mockTeacher.notificationsCenter, notifications: [notice], band: {} };
+        const store = renderModal();
+        return () => {
+            const { container } = render(
+                <Provider store={store}>
+                    <IntlProvider locale="en">{mockComponentProps.band}</IntlProvider>
+                </Provider>,
+            );
+            return container.textContent;
+        };
+    };
+
+    test.each([['teacher-class-list'], ['teacher-dashboard'], ['teacher-class-detail'], ['teacher-evaluation']])(
+        'is under the alerts of the editor: %s',
+        (phase) => {
+            const bandText = renderInBand();
+            act(() => mockSetPhase(phase));
+            const text = bandText();
+            expect(text).toMatch(/^mock-alerts.*Stops at 22:00/);
+        },
+    );
+
+    test('is not on the login screen', () => {
+        const bandText = renderInBand();
+        act(() => mockSetPhase('teacher-login'));
+        expect(bandText()).toBe('mock-alerts');
     });
 });

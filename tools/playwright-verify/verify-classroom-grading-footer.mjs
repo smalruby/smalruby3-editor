@@ -27,6 +27,7 @@
  *
  *   node tools/playwright-verify/verify-classroom-grading-footer.mjs
  *   PARTS=replaced LOCALES=ja node tools/playwright-verify/verify-classroom-grading-footer.mjs（場面・言語・課題名（NAMES）を絞る）
+ *   BAND=1 PARTS=steps NAMES=short node tools/playwright-verify/verify-classroom-grading-footer.mjs（大事なお知らせの帯を出して）
  *   BASE=http://localhost:8624 LABEL=before node tools/playwright-verify/verify-classroom-grading-footer.mjs
  */
 import { createRequire } from 'node:module';
@@ -137,10 +138,25 @@ const grading = {
     confirmedAt: null,
 };
 
+// BAND=1: 大事なお知らせの帯（#5982）が出ているときも、下の行が隠れないかを見る。題は 40 字（いちばん長い形）。
+const notice = {
+    notificationId: 'stop',
+    category: 'important',
+    title: '1月10日（日）夜22時から23時まで、点検のためクラス管理が止まります。ご注意',
+    body: '点検のため止まります。',
+    link: null,
+    startsAt: '2026-01-01T00:00:00.000Z',
+    endsAt: '2099-01-01T00:00:00.000Z',
+    readAt: null,
+    dismissedAt: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+};
+const broadcasts = process.env.BAND ? [notice, { ...notice, notificationId: 'stop2' }] : [];
+
 const stub = async (page, holdProjects, assignmentName, lesson = null, returning = null) => {
     const classroom = classroomOf(assignmentName, Boolean(lesson));
     const json = (pattern, body) => page.route(pattern, (route) => route.fulfill({ json: body }));
-    await json('**/notifications', { notifications: [], unreadCount: 0 });
+    await json('**/notifications', { notifications: [], unreadCount: 0, broadcasts });
     await json('**/kick-requests/pending**', { requests: [], activeAssignmentCount: 1 });
     await json('**/teacher/evaluation-quota', { quota: { limit: 200, used: 30, remaining: 170 } });
     await json('**/classroom-groups', {

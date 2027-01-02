@@ -591,6 +591,9 @@ export default {
     'gui.classroom.notifications.go.guide': 'Open the guide page',
     'gui.classroom.notifications.backToList': '← All notifications',
     'gui.classroom.notifications.close': 'Close notifications',
+    'gui.classroom.notifications.band.close': 'Close “{title}”',
+    'gui.classroom.notifications.band.detail': 'Details',
+    'gui.classroom.notifications.band.more': '{count} more',
     'gui.classroom.notifications.failed': 'The notifications could not be read',
     'gui.classroom.notifications.classArchived':
         'The class of the assignment in this notification is archived. Restore the class from the archive to open it.',

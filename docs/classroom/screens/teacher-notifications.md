@@ -1,8 +1,8 @@
 # 先生: お知らせセンター（🔔）
 
-- **部品**: `teacher-notifications.jsx`（ベルとパネル）・`teacher-notifications-list.jsx`（全件のページ）・`teacher-notification-sections.jsx`（見出しと一覧）・`teacher-notification-detail.jsx`（説明）
+- **部品**: `teacher-notifications.jsx`（ベルとパネル）・`teacher-notifications-list.jsx`（全件のページ）・`teacher-notification-sections.jsx`（見出しと一覧）・`teacher-notification-detail.jsx`（説明）・`teacher-important-band.jsx`（大事なお知らせの帯）
 - **出る所**: クラス管理のヘッダーの右端。送る側は [admin の docs](../../admin/README.md)
-- **画像の撮り直し**: `tools/playwright-verify/verify-notification-center.mjs`（`layout` を付けて流すと、`tmp/notification-*.png` に撮る）
+- **画像の撮り直し**: `tools/playwright-verify/verify-notification-center.mjs`（`layout` か `band` を付けて流すと、`tmp/notification-*.png` に撮る）
 
 ![お知らせセンター](../screenshots/0218-teacher-notifications.png)
 
@@ -11,6 +11,18 @@
 - **アバターメニュー**: メール頭文字（`kouji@…`→`K` / `kouji.takao@…`→`KT`）の丸アイコン + ▼。クリックでポップアップ（メール表示 + ログアウト。将来の設定項目もここに集約）。紫背景で視認できる白丸 + 紫文字
 - パネルは、**外側を押しても閉じる**（マウス・タッチ・キーボードのどれでも。名前のメニューや ⋮ のメニューと同じ `use-dismiss-menu.js`）。開いたまま名前を押すと、パネルが閉じて名前のメニューが出る（［ログアウト］がパネルの下に隠れない）
 - パネルが画面に入りきらないときは、一覧か説明の本文だけがスクロールする。題・⋮・青いボタンは、いつも見える
+
+## 大事なお知らせの帯
+
+![大事なお知らせの帯](../screenshots/0286-teacher-important-band.png)
+
+まだ閉じていない「大事なお知らせ」があるとき、ログイン画面のほかのどの画面でも、ヘッダーのすぐ下（[知らせの帯の場所](common-teacher.md)）に橙の帯を出す。
+
+- 出すのは、出し始めた日が新しい **1 件の題**と「**ほか N 件**」。N は、まだ閉じていない残りの数（0 なら出さない）
+- ［くわしく］は、その 1 件の説明をベルのパネルで開く（既読になる）。「ほか N 件」は、パネルの一覧を開く。パネルを閉じると、フォーカスは押したボタンへ戻る
+- **×** は、出ている 1 件だけを閉じ、次の 1 件を出す。既読にもなり、ほかの端末でも出なくなる。一覧には、終わりの日まで残る。続けて 2 回押しても（ダブルクリック）、次の 1 件は閉じない。最後の 1 件を閉じると、フォーカスは画面へ移る
+- × を押すまでは、［くわしく］で読んでも「すべて既読にする」でも残る。終わりの日が来たら、取り直さなくても消える
+- 高さは 1 行。1023px 以下の画面だけ、長い題を 2 行まで出す。入りきらない題は「…」で、［くわしく］で全部読める
 
 ## 一覧
 
@@ -60,6 +72,11 @@
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
+| `classroom-important-band` | section | 大事なお知らせの帯（無いときは出ない） |
+| `classroom-important-band-title` | span | 出ている 1 件の題 |
+| `classroom-important-band-more` | button | 「ほか N 件」（ベルの一覧を開く） |
+| `classroom-important-band-detail` | button | ［くわしく］（説明を開く） |
+| `classroom-important-band-close` | button | ×（この 1 件を閉じる。名前は「「{題}」を閉じる」） |
 | `classroom-notifications-button` | button | ベル（クリックでパネル開閉） |
 | `classroom-notifications-badge` | span | 未読数（10 以上は「9+」。未読 0 で非表示） |
 | `classroom-notifications-panel` | div | パネル（一覧か説明） |

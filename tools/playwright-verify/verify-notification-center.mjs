@@ -4,10 +4,12 @@
  * 画面の大きさ 3 つ（1300×600・1024×600・667×320）× 言葉 3 つ（日本語・ひらがな・英語）で、見出し・説明・全件のページ・
  * 行き先が無い理由を開き、収まり（パネルが画面の中・スクロールは一覧か本文だけ・青いボタンと ⋮ がいつも押せる）を測る。
  * あわせて、先生メニューの「!」・既読の送り直し・書きかけがあるときの確認・ログアウトで端末から消えることを見る。
+ * band は、大事なお知らせの帯（#5982）: どの画面でもヘッダーのすぐ下・行の数・本文に重ならないこと、×・［くわしく］・
+ * 「ほか N 件」・もう 1 つのブラウザ・保存の失敗・終わりの時刻・ログイン画面を見る。
  * classroom の API は route interception で答えるので、ログインも stg も要らない。1 つでも外れたら exit 1。
  *
  *   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-notification-center.mjs
- * 最後に layout か flow を付けると、その部分だけを流す（全部で 1 分ほど）。
+ * 最後に layout・flow・band のどれかを付けると、その部分だけを流す（全部で 2 分ほど）。
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -44,7 +46,10 @@ const LONG = Array.from({ length: 14 }, (_, i) => `${i + 1} 行目。長いお�
 const makeState = () => ({
     classrooms: [classroom('c1', '迷路'), classroom('c2', 'チャット')],
     failMarks: false,
+    // 印をサーバーが覚える（ほかのブラウザにも返す）。
+    keepMarks: false,
     marks: [],
+    members: [],
     reads: 0,
     personal: [
         {
@@ -68,15 +73,20 @@ let state = makeState();
 
 const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', args: ['--disable-dev-shm-usage'] });
 const context = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
-const page = await context.newPage();
-page.on('pageerror', (e) => check('pageerror', false, e.message));
-await page.route((url) => /classroom/.test(url.host), (route) => {
+const stub = (target) => target.route((url) => /classroom/.test(url.host), (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const id = (path.match(/\/classrooms\/(c\d)/) || [])[1];
     const json = (value, status = 200) => route.fulfill({ json: value, status });
     if (/\/mark(-read)?$/.test(path)) {
-        if (request.method() === 'POST') state.marks.push({ path, ...request.postDataJSON() });
+        const mark = request.method() === 'POST' ? request.postDataJSON() : null;
+        if (mark) state.marks.push({ path, ...mark });
+        if (mark && state.keepMarks && !state.failMarks) {
+            const at = iso(0);
+            state.broadcasts = state.broadcasts.map((n) => (mark.notificationIds.includes(n.notificationId)
+                ? { ...n, readAt: mark.read ? at : n.readAt, dismissedAt: mark.dismissed ? at : n.dismissedAt }
+                : n));
+        }
         return state.failMarks ? json({ error: 'x' }, 500) : json({ updated: 1 });
     }
     if (/\/notifications$/.test(path)) {
@@ -88,12 +98,15 @@ await page.route((url) => /classroom/.test(url.host), (route) => {
     if (/\/kick-requests/.test(path)) return json({ requests: [] });
     if (/\/classroom-groups$/.test(path)) return json({ groups: [group] });
     if (/\/classrooms$/.test(path)) return json({ classrooms: state.classrooms });
-    if (/\/members$/.test(path)) return json({ members: [] });
+    if (/\/members$/.test(path)) return json({ members: state.members });
     if (/\/submissions$/.test(path)) return json({ submissions: [] });
     if (/\/assignment$/.test(path)) return json({ assignment: { pages: [{ text: 'はじめの説明' }] } });
     if (id && /\/c\d$/.test(path)) return json(state.classrooms.find((c) => c.classroomId === id) || {});
     return json({});
 });
+const page = await context.newPage();
+page.on('pageerror', (e) => check('pageerror', false, e.message));
+await stub(page);
 
 const tid = (id) => `[data-testid="${id}"]`;
 const has = async (id) => !!(await page.$(tid(id)));
@@ -311,8 +324,225 @@ const flow = async () => {
     check('ログアウトで、端末から消える', true);
 };
 
+const BAND = 'classroom-important-band';
+// 題は 40 字まで送れる（いちばん長い形）。
+const TITLE_40 = '1月10日（日）夜22時から23時まで、点検のためクラス管理が止まります。ご注意';
+const notice = (notificationId, title, startsAt, over = {}) => ({
+    notificationId, category: 'important', title, body: LONG, link: null, startsAt, endsAt: iso(9),
+    readAt: null, dismissedAt: null, createdAt: startsAt, ...over,
+});
+const bandState = (broadcasts) => ({
+    ...makeState(),
+    classrooms: [{ ...classroom('c1', '迷路'), studentCount: 40 }, classroom('c2', 'チャット')],
+    members: Array.from({ length: 40 }, (_, i) => ({ memberId: `seat-${String(i + 1).padStart(2, '0')}`, seatNumber: i + 1 })),
+    personal: [],
+    keepMarks: true,
+    broadcasts,
+});
+/** 帯・ヘッダー・本文の並びと、題の行の数。 */
+const measureBand = () => page.evaluate((band) => {
+    const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const rect = (el) => el.getBoundingClientRect();
+    const title = q(`${band}-title`);
+    const main = q('classroom-teacher-modal').querySelector('main');
+    return {
+        header: Math.round(rect(q('classroom-teacher-header')).bottom), top: Math.round(rect(q(band)).top),
+        bottom: Math.round(rect(q(band)).bottom), height: Math.round(rect(q(band)).height),
+        main: Math.round(rect(main).top), mainBottom: Math.round(rect(main).bottom), h: window.innerHeight,
+        lines: Math.round(rect(title).height / parseFloat(getComputedStyle(title).lineHeight)),
+        cut: title.scrollWidth > title.clientWidth + 1 || title.scrollHeight > title.clientHeight + 1,
+        wide: document.scrollingElement.scrollWidth > window.innerWidth,
+    };
+}, BAND);
+
+const bandLayout = async (locale) => {
+    await page.setViewportSize({ width: 1300, height: 600 });
+    state = bandState([notice('first', TITLE_40, iso(-1)), notice('second', '2 つめ', iso(-2)), notice('third', '3 つめ', iso(-3))]);
+    await open(locale);
+    await openClassManagement();
+    const screen = async (name, extra) => {
+        for (const [width, height] of SIZES) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(200);
+            const at = `帯 ${locale} ${width}x${height} ${name}`;
+            const m = await measureBand();
+            const buttons = await Promise.all(['more', 'detail', 'close'].map((id) => box(`${BAND}-${id}`)));
+            check(`${at}: ヘッダーのすぐ下で、本文に重ならない`,
+                m.top >= m.header && m.top - m.header <= 8 && m.bottom <= m.main && m.mainBottom <= m.h && !m.wide, JSON.stringify(m));
+            check(`${at}: ${width < 1024 ? '2 行まで' : '1 行'}・題が切れない・ボタンを押せる`,
+                m.lines <= (width < 1024 ? 2 : 1) && !m.cut && buttons.every((b) => inside(b) && b.pressable));
+            if (extra) await extra(at);
+            await shot(`band-${name}-${locale}-${width}`);
+        }
+        await page.setViewportSize({ width: 1300, height: 600 });
+    };
+    await screen('class-list');
+    await click('classroom-class-open-g1');
+    await wait('classroom-board');
+    for (const tab of ['stream', 'classwork', 'now', 'grading']) {
+        await click(`classroom-board-tab-${tab}`);
+        await screen(tab);
+    }
+    await click('classroom-board-tab-classwork');
+    await click('classroom-board-row-toggle-c1');
+    await click('classroom-board-open-c1');
+    await click('classroom-tab-members');
+    await wait('classroom-member-seat-40');
+    await screen('members', async (at) => {
+        for (const id of ['classroom-member-seat-01', 'classroom-member-seat-40']) {
+            await page.locator(tid(id)).first().scrollIntoViewIfNeeded();
+            const seat = await box(id);
+            check(`${at}: ${id} を押せる`, inside(seat) && seat.pressable, JSON.stringify(seat));
+        }
+        await page.locator(tid('classroom-member-seat-01')).first().scrollIntoViewIfNeeded();
+    });
+    await click('classroom-notifications-button');
+    await click('classroom-notifications-menu-button');
+    await click('classroom-notifications-open-all');
+    await wait('classroom-notifications-page');
+    await screen('page');
+    // 1 件だけのとき（合意した絵と同じ形）。
+    await toClassList();
+    await click(`${BAND}-close`);
+    await click(`${BAND}-close`);
+    await page.waitForTimeout(600);
+    check(`帯 ${locale}: 1 件だけなら「ほか N 件」は出ない`, !(await has(`${BAND}-more`)) && (await has(BAND)));
+};
+
+const bandFlow = async () => {
+    await page.setViewportSize({ width: 1300, height: 600 });
+    const title = async (p = page) => ((await p.$(tid(BAND))) ? p.textContent(tid(`${BAND}-title`)) : null);
+    const stop = () => notice('stop', '今夜 22:00 から 1 時間、クラス管理が止まります', iso(-1));
+    const reload = async (p = page) => {
+        // 1 分より前に取ったことにして、開き直す。
+        await p.evaluate((key) => {
+            const cache = JSON.parse(localStorage.getItem(key));
+            if (cache) localStorage.setItem(key, JSON.stringify({ ...cache, at: null }));
+        }, KEY);
+        await p.goto('about:blank');
+    };
+    await open('ja');
+    await page.evaluate((key) => localStorage.removeItem(key), KEY);
+
+    state = bandState([]);
+    await open('ja');
+    await openClassManagement();
+    await page.waitForTimeout(500);
+    const empty = await page.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().height, tid('classroom-teacher-band'));
+    check('帯 0 件: 何も出ず、高さ 0', !(await has(BAND)) && empty === 0);
+    await page.evaluate((key) => localStorage.removeItem(key), KEY);
+
+    state = bandState([notice('old', '前から出ているお知らせ', iso(-3)), stop()]);
+    await open('ja');
+    // もう 1 つのブラウザ（同じ先生）。先に読んでおく。
+    const other = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+    const page2 = await other.newPage();
+    await stub(page2);
+    const open2 = async () => {
+        await page2.goto(`${BASE}/?no_beforeunload=1&class_hours=off&locale=ja&devlogin=${TOKEN}`, { waitUntil: 'load' });
+        await page2.locator(tid('classroom-teacher-menu-button')).click({ timeout: 60000 });
+        await page2.locator(tid('classroom-teacher-menu-class-list')).click({ timeout: T });
+        await page2.waitForSelector(tid('classroom-class-open-g1'), { timeout: T });
+    };
+    await open2();
+    await page2.waitForSelector(tid(BAND), { timeout: T });
+    check('帯: もう 1 つのブラウザにも出る', (await title(page2)).startsWith('今夜'));
+
+    await openClassManagement();
+    check('帯: 出し始めた日が新しい 1 件と「ほか 1 件」',
+        (await title()).startsWith('今夜') && (await page.textContent(tid(`${BAND}-more`))) === 'ほか 1 件');
+    await shot('band-two');
+    await click(`${BAND}-detail`);
+    check('［くわしく］: 説明が開き、帯は残る', (await has('classroom-notification-detail')) && (await title()).startsWith('今夜'));
+    await shot('band-detail');
+    await page.keyboard.press('Escape');
+    check('Esc で一覧へ', !(await has('classroom-notification-detail')) && (await has('classroom-notifications-panel')));
+    await page.keyboard.press('Escape');
+    check('もう一度 Esc で閉じ、フォーカスは［くわしく］', (await focused()) === `${BAND}-detail`, await focused());
+    await click(`${BAND}-more`);
+    check('「ほか 1 件」は一覧を開く', (await has('classroom-notifications-panel')) && !(await has('classroom-notification-detail')));
+    await click('classroom-notifications-menu-button');
+    await click('classroom-notifications-mark-all-read');
+    await gone('classroom-notifications-badge');
+    check('すべて既読にしても、帯は残る', (await title()).startsWith('今夜'));
+    await closePanel();
+
+    state.marks = [];
+    await page.locator(tid(`${BAND}-close`)).dblclick();
+    check('× は 1 件だけ（ダブルクリックでも）。次の 1 件が出る', (await title()) === '前から出ているお知らせ' && !(await has(`${BAND}-more`)));
+    await page.waitForTimeout(300);
+    check('閉じた印は、既読と一緒に送る', state.marks.length === 1 && state.marks[0].read === true && state.marks[0].dismissed === true, JSON.stringify(state.marks));
+    await reload(page2);
+    await open2();
+    await page2.waitForFunction(([sel, text]) => document.querySelector(sel)?.textContent === text, [tid(`${BAND}-title`), '前から出ているお知らせ'], { timeout: T });
+    check('もう 1 つのブラウザでも、次に取ったときに消える', true);
+    await other.close();
+
+    // 保存に失敗しても、開き直して消えたまま。送り直す。
+    state.failMarks = true;
+    await page.waitForTimeout(600);
+    await click(`${BAND}-close`);
+    await gone(BAND);
+    await page.waitForTimeout(100);
+    check('最後の 1 件を閉じると、フォーカスは画面へ', (await focused()) === 'MAIN', await focused());
+    await click('classroom-notifications-button');
+    check('閉じても、一覧には残る', (await page.locator('[data-testid^="classroom-notification-item-"]').count()) === 2);
+    await closePanel();
+    await page.waitForTimeout(300);
+    state.failMarks = false;
+    state.marks = [];
+    await reload();
+    await open('ja');
+    await openClassManagement();
+    await page.waitForTimeout(500);
+    check('保存に失敗しても、開き直して消えたまま。送り直した', !(await has(BAND)) && state.marks.some((m) => m.dismissed && m.notificationIds.includes('old')));
+
+    // 終わりの時刻が来たら、取り直さずに消える。
+    await page.evaluate((key) => localStorage.removeItem(key), KEY);
+    state = bandState([{ ...stop(), endsAt: new Date(Date.now() + 15000).toISOString() }]);
+    await open('ja');
+    await openClassManagement();
+    await wait(BAND);
+    const reads = state.reads;
+    await gone(BAND);
+    check('終わりの時刻が来たら、取り直さずに消える', state.reads === reads);
+
+    // エディタの知らせ（ログイン切れ）と同時: 知らせが上、お知らせが下。
+    await page.evaluate((key) => localStorage.removeItem(key), KEY);
+    state = bandState([stop()]);
+    await open('ja');
+    await openClassManagement();
+    await wait(BAND);
+    await page.evaluate(() => {
+        const holder = [...document.querySelectorAll('*')].find((el) => Object.keys(el).some((k) => k.startsWith('__reactFiber$')));
+        let fiber = holder[Object.keys(holder).find((k) => k.startsWith('__reactFiber$'))];
+        while (fiber && !fiber.memoizedProps?.store?.dispatch) fiber = fiber.return;
+        fiber.memoizedProps.store.dispatch({ type: 'scratch-gui/alerts/SHOW_ALERT', alertId: 'classroomTeacherSessionExpired' });
+    });
+    await page.waitForSelector('text=ログインが切れました', { timeout: T });
+    const both = await page.evaluate((sel) => {
+        const top = (el) => el.getBoundingClientRect();
+        const alert = [...document.querySelectorAll('[class*="alert_alert_"]')].find((el) => el.textContent.includes('ログインが切れました'));
+        const main = document.querySelector('[data-testid="classroom-teacher-modal"] main');
+        return { alert: top(alert).bottom, band: top(document.querySelector(sel)).top, bottom: top(document.querySelector(sel)).bottom, main: top(main).top };
+    }, tid(BAND));
+    check('ログイン切れの知らせが上、お知らせが下', both.alert <= both.band && both.bottom <= both.main, JSON.stringify(both));
+    await shot('band-with-alert');
+
+    await click('classroom-avatar-button');
+    await click('classroom-teacher-logout');
+    if (await has('classroom-logout-confirm-ok')) await click('classroom-logout-confirm-ok');
+    await gone('classroom-notifications-button');
+    check('ログイン画面には出ない', (await has('classroom-teacher-modal')) && !(await has(BAND)));
+    await shot('band-login');
+};
+
 if (part('layout')) for (const locale of ['ja', 'ja-Hira', 'en']) await layout(locale);
 if (part('flow')) await flow();
+if (part('band')) {
+    for (const locale of ['ja', 'ja-Hira', 'en']) await bandLayout(locale);
+    await bandFlow();
+}
 
 await browser.close();
 console.log(failed ? `${failed} 件が外れた` : 'ぜんぶ通った');
