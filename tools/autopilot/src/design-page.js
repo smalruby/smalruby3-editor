@@ -36,6 +36,8 @@ a { color: inherit; }
 .sum { margin-top: 6px; }
 .it { border: 0; border-top: 1px solid var(--ap-line); margin: 0; padding: 10px 0; }
 h1 ~ .it:first-of-type { margin-top: 10px; }
+/* legend は枠線の上に重なるので、線を引かない */
+#next { border-top: 0; margin-top: 8px; }
 .it strong { display: block; font-weight: 600; }
 .it .id { color: var(--ap-muted); font-weight: 400; margin-right: 6px; }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0; font-size: 13px; }

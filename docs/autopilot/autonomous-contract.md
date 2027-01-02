@@ -419,10 +419,21 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 |---|---|---|
 | `design.epic` | number | 設計する EPIC（`AUTOPILOT_DESIGN_EPIC`） |
 | `design.run` | number | 頼まれた回（`AUTOPILOT_DESIGN_RUN`）。いまの回と違えば捨てる |
-| `design.draft.stage` | `"story"` | いまの段（`AUTOPILOT_DESIGN_STAGE`）。違う段・ほかの段の欄が混ざった案は差し戻す |
+| `design.draft.stage` | `"story"`\|`"criteria"` | いまの段（`AUTOPILOT_DESIGN_STAGE`）。違う段・ほかの段の欄が混ざった案は差し戻す |
 | `design.draft.summary` | string | 何がどう変わるか（1000 字まで） |
 | `design.draft.items` | object[]（1〜30） | `{id, text, earlier}`。`id` は `T1` の形で重ねない |
 | `design.draft.questions` | object[]（30 まで） | `{id, text, earlier, options（2〜6）, recommend（0 から）}` |
+
+`stage:"criteria"` では、次も書く（`story` に書くと差し戻す）。
+
+| key | 型 | 説明 |
+|---|---|---|
+| `design.draft.items[].now` / `gone` / `check` | string（必須） | いまの動き・消えるもの・確かめ方 |
+| `design.draft.decided` | object[]（30 まで） | AI が決めたこと。`{id, text, earlier}` |
+| `design.draft.samples` | object[]（5 まで） | 見本。`{id, text, html}`。`html` は 1 枚で閉じたページで、合わせて 20 万字まで。`earlier` は要らない |
+| `design.draft.noSample` | string | 見本が無い理由（`samples` が空のとき必須） |
+
+人間の答えは、次の回の `AUTOPILOT_DESIGN_FILE` の `answers`（古い順）に、見ていたページ（`page`）と一緒に入る。`next` は `again`（同じ段をもう一度）か `agree`（合意）。
 
 `earlier`（前の決め）は**項目と質問の全部**に要る。「中身（日付・番号）」か「無かった（探した言葉: …）」。欠けた案は人間に見せず、
 理由を `AUTOPILOT_DESIGN_FILE` の `problems` に入れて、もう一度 worker を起こす（3 回続いたら人間の番に出す）。
