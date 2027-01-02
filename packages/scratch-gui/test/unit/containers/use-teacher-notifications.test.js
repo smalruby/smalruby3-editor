@@ -186,3 +186,57 @@ describe('全件のページ', () => {
         expect(result.current).toMatchObject({ isOpen: false, opened: null, pageOpened: null, page: 0 });
     });
 });
+
+describe('大事なお知らせの帯から (#5982)', () => {
+    const important = (id) => ({ ...notice(id), category: 'important', startsAt: notice(id).createdAt });
+    beforeEach(() => {
+        mockList.mockResolvedValue({
+            notifications: [],
+            unreadCount: 0,
+            broadcasts: [important('b2'), important('b1')],
+        });
+    });
+    const button = document.createElement('button');
+
+    test('［くわしく］は説明を開いて既読にする。閉じた印は付けない', async () => {
+        const { result } = await open();
+        const [first] = result.current.notifications;
+        await act(async () => result.current.handleOpenFromBand(button, first));
+        expect(result.current).toMatchObject({ isOpen: true, unreadCount: 1 });
+        expect(result.current.opened.notificationId).toBe(first.notificationId);
+        expect(result.current.openerRef.current).toBe(button);
+        expect(result.current.notifications[0].dismissedAt).toBeFalsy();
+        expect(mockMarkBroadcasts).toHaveBeenCalledWith(TOKEN, [first.notificationId], { read: true });
+    });
+
+    test('「ほか N 件」は一覧を開き、ベルと同じく取りに行く。開いていても閉じない', async () => {
+        const { result } = await open();
+        pass(61000);
+        await act(async () => result.current.handleOpenFromBand(button));
+        expect([result.current.isOpen, result.current.opened]).toEqual([true, null]);
+        expect(mockList).toHaveBeenCalledTimes(2);
+        await act(async () => result.current.handleOpenFromBand(button));
+        expect(result.current.isOpen).toBe(true);
+        expect(result.current.unreadCount).toBe(2);
+    });
+
+    test('ベルで開くと、帯から開いたことを忘れる', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleOpenFromBand(button));
+        act(() => result.current.handleCloseNotifications());
+        await act(async () => result.current.handleToggleNotifications());
+        expect(result.current.openerRef.current).toBeNull();
+    });
+
+    test('× は 1 件だけを閉じて既読にし、一覧には残す。すべて既読にしても閉じない', async () => {
+        const { result } = await open();
+        await act(async () => result.current.handleDismiss('b2'));
+        expect(mockMarkBroadcasts).toHaveBeenCalledWith(TOKEN, ['b2'], { read: true, dismissed: true });
+        await act(async () => result.current.handleMarkAllRead());
+        const states = result.current.notifications.map((n) => [n.notificationId, !!n.readAt, !!n.dismissedAt]);
+        expect(states).toEqual([
+            ['b2', true, true],
+            ['b1', true, false],
+        ]);
+    });
+});

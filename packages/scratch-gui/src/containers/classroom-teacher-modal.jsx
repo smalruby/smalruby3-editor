@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import modalStyles from '../components/classroom-teacher-modal/classroom-teacher-modal.css';
 import ClassroomTeacherModalComponent from '../components/classroom-teacher-modal/classroom-teacher-modal.jsx';
+import TeacherImportantBand from '../components/classroom-teacher-modal/teacher-important-band.jsx';
 import classroomAPI from '../lib/classroom-api.js';
 import { teacherEmailFromToken } from '../lib/classroom-class-label.js';
 import {
@@ -704,7 +705,19 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     if (!visible) return null;
     return (
         <ClassroomTeacherModalComponent
-            band={<Alerts className={modalStyles.bandAlerts} inClassManagement />}
+            band={
+                <React.Fragment>
+                    <Alerts className={modalStyles.bandAlerts} inClassManagement />
+                    {phase !== 'teacher-login' && notificationsCenter && notificationsCenter.band && (
+                        <TeacherImportantBand
+                            notifications={notificationsCenter.notifications}
+                            onDismiss={notificationsCenter.band.handleDismiss}
+                            onOpenDetail={notificationsCenter.band.handleOpenDetail}
+                            onOpenList={notificationsCenter.band.handleOpenList}
+                        />
+                    )}
+                </React.Fragment>
+            }
             containerProps={teacherContainerProps}
             boardRowMemory={boardRowMemory}
             boardTabMemoryRef={boardTabMemoryRef}

@@ -102,6 +102,16 @@ describe('課題への青いボタン', () => {
         expect(props.phase).toBe('teacher-class-detail');
     });
 
+    test('帯の［くわしく］で開いても、行き先を先に確かめておく (#5982)', async () => {
+        const { center } = await render();
+        const button = document.createElement('button');
+        await act(async () => center().band.handleOpenDetail(toClassroom('gone'), button));
+        expect(center().isOpen).toBe(true);
+        expect(center().target.state).toBe('notFound');
+        await act(async () => center().band.handleOpenList(button));
+        expect([center().isOpen, center().opened]).toEqual([true, null]);
+    });
+
     test('課題だけの共同の先生（クラスは一覧に無い）も開ける。ほかのクラスの中には見せない', async () => {
         const joined = { classroomId: 'c9', groupId: 'others', assignmentName: '共同の課題', status: 'active' };
         classroomAPI.listClassrooms.mockResolvedValue({ classrooms: [c1, joined] });

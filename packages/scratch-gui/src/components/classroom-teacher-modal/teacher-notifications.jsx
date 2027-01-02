@@ -8,7 +8,7 @@
  * 1 件を押すと、パネルの中で説明が開く。説明の青いボタンで行き先へ移る。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import { panelSections } from '../../lib/teacher-notifications.js';
 import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
@@ -134,6 +134,7 @@ const TeacherNotifications = ({
     loading = false,
     notifications,
     opened = null,
+    openerRef = null,
     target = null,
     unreadCount,
     onBackToList,
@@ -147,13 +148,27 @@ const TeacherNotifications = ({
     const intl = useIntl();
     // 外側を押すと閉じる（開いたままだと、名前のメニューがパネルの下に隠れる）。Esc はパネルを閉じ、
     // フォーカスをベルへ戻す（#3484）。⋮ のメニューか説明が開いていれば、先にそちらを閉じる。
+    // 帯のボタンから開いたときは、そのボタンへ戻す（もう無ければベル）。
     const wrapperRef = useRef(null);
     const bellRef = useRef(null);
-    useDismissMenu(isOpen, onClose, wrapperRef, { opener: bellRef });
+    const findPanelOpener = useCallback(() => {
+        const opener = openerRef && openerRef.current;
+        return opener && opener.isConnected ? opener : bellRef.current;
+    }, [openerRef]);
+    useDismissMenu(isOpen, onClose, wrapperRef, { opener: findPanelOpener });
     const handleCloseDetail = useCallback(() => {
         onClose();
-        if (bellRef.current) bellRef.current.focus();
-    }, [onClose]);
+        const opener = findPanelOpener();
+        if (opener) opener.focus();
+    }, [onClose, findPanelOpener]);
+    // 帯から一覧を開くと、帯のボタンはパネルの下に隠れる。フォーカスを残さず、一覧の見出しへ移す（説明は自分で題へ移す）。
+    const headingRef = useRef(null);
+    const isListOpen = isOpen && !opened;
+    useEffect(() => {
+        const opener = openerRef && openerRef.current;
+        if (isListOpen && opener && document.activeElement === opener)
+            headingRef.current.focus({ preventScroll: true });
+    }, [isListOpen, openerRef]);
     const openedId = opened && opened.notificationId;
     // 5 件の外へ出ていれば（取り直して並びが変わった）、⋮ へ戻す。
     const findOpener = useCallback(
@@ -197,7 +212,12 @@ const TeacherNotifications = ({
                     ) : (
                         <React.Fragment>
                             <div className={styles.notificationsHeader}>
-                                <span>
+                                <span
+                                    className={styles.notificationsHeading}
+                                    data-testid="classroom-notifications-heading"
+                                    ref={headingRef}
+                                    tabIndex={-1}
+                                >
                                     <FormattedMessage
                                         defaultMessage="Notifications"
                                         description="Heading of the notification center panel"
@@ -253,6 +273,8 @@ TeacherNotifications.propTypes = {
     notifications: PropTypes.arrayOf(notificationShape).isRequired,
     /** 説明を開いているお知らせ。一覧のときは null。 */
     opened: notificationShape,
+    /** パネルを開いた帯のボタン。ベルから開いたときは、中が null。 */
+    openerRef: PropTypes.shape({ current: PropTypes.object }),
     target: targetShape,
     unreadCount: PropTypes.number.isRequired,
     onBackToList: PropTypes.func.isRequired,

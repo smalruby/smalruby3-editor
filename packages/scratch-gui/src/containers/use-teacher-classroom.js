@@ -568,6 +568,14 @@ const useTeacherClassroom = ({
             handleCloseNotifications: notifications.handleCloseNotifications,
             handleOpenNotification: openNotification(notifications.handleOpenNotification),
             handleBackToList: notifications.handleBackToList,
+            openerRef: notifications.openerRef,
+            // 大事なお知らせの帯
+            band: {
+                handleDismiss: notifications.handleDismiss,
+                handleOpenDetail: (notification, opener) =>
+                    openNotification((item) => notifications.handleOpenFromBand(opener, item))(notification),
+                handleOpenList: notifications.handleOpenFromBand,
+            },
             // 全件のページ
             page: notifications.page,
             pageOpened: notifications.pageOpened,

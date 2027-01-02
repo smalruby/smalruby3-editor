@@ -4,9 +4,11 @@
  * 取得と既読は、先生メニューの「!」と同じ置き場（lib/teacher-notifications-store.js）を使う。取りに行くのは、
  * ログインしたとき・クラス管理を出したとき・ベルを開いたとき・全件のページを開いたとき（1 分以内は前の結果）。
  * 一覧を開くだけでは既読にしない。説明を開いた 1 件だけが既読になる。
+ * 大事なお知らせの帯（teacher-important-band.jsx）も、同じパネルを開く。
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+    dismissNotification,
     getTeacherNotifications,
     markNotificationsAsRead,
     refreshTeacherNotifications,
@@ -33,6 +35,8 @@ const useTeacherNotifications = ({ idToken, handleTeacher401, visible = true, pl
     const [page, setPage] = useState(0);
     // 「変更を破棄しますか？」のために閉じた説明。次にベルを押したとき、1 回だけここから開く。
     const resumeRef = useRef(null);
+    // パネルを開いた帯のボタン。閉じたあとのフォーカスを戻す。ベルから開いたときは null。
+    const openerRef = useRef(null);
 
     const refresh = useCallback(async () => {
         if (!idToken) return;
@@ -64,6 +68,7 @@ const useTeacherNotifications = ({ idToken, handleTeacher401, visible = true, pl
             handleCloseNotifications();
             return;
         }
+        openerRef.current = null;
         setOpened(resumeRef.current);
         resumeRef.current = null;
         setIsOpen(true);
@@ -78,6 +83,23 @@ const useTeacherNotifications = ({ idToken, handleTeacher401, visible = true, pl
         [idToken],
     );
     const handleBackToList = useCallback(() => setOpened(null), []);
+
+    /** 帯から開く: ［くわしく］は出ている 1 件の説明、「ほか N 件」は一覧。開いていても閉じない。 */
+    const handleOpenFromBand = useCallback(
+        (opener, notification = null) => {
+            openerRef.current = opener;
+            resumeRef.current = null;
+            setIsOpen(true);
+            if (notification) {
+                handleOpenNotification(notification);
+            } else {
+                setOpened(null);
+                refresh();
+            }
+        },
+        [handleOpenNotification, refresh],
+    );
+    const handleDismiss = useCallback((notificationId) => dismissNotification(idToken, notificationId), [idToken]);
 
     const handleOpenPage = useCallback(() => {
         setPage(0);
@@ -121,10 +143,13 @@ const useTeacherNotifications = ({ idToken, handleTeacher401, visible = true, pl
         opened,
         page,
         pageOpened,
+        openerRef,
         handleToggleNotifications,
         handleCloseNotifications,
         handleOpenNotification,
         handleBackToList,
+        handleOpenFromBand,
+        handleDismiss,
         handleOpenPage,
         handlePageChange: setPage,
         handleOpenOnPage,

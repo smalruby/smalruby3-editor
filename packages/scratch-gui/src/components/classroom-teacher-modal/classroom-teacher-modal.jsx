@@ -67,11 +67,13 @@ const messages = { title: breadcrumbMessages.top };
 // Below this width the class tabs do not fit in the header: they are a row above the screen (#5832).
 const NARROW_TABS_QUERY = '(max-width: 1023px)';
 
-// Buttons that move to another screen and are gone there (the focus goes to main).
+// Buttons that are gone once pressed: they move to another screen, or close the last important notice (the focus
+// goes to main).
 const MOVE_TEST_IDS = [
     'classroom-breadcrumb-assignment-detail',
     'classroom-board-class-settings',
     'classroom-close-row-discard',
+    'classroom-important-band-close',
 ];
 
 const PHASES_OUTSIDE_CLASS = [
@@ -1001,6 +1003,7 @@ const ClassroomTeacherModal = ({
                                 loading={notificationsCenter.loading}
                                 notifications={notificationsCenter.notifications}
                                 opened={notificationsCenter.opened}
+                                openerRef={notificationsCenter.openerRef}
                                 target={notificationsCenter.target}
                                 unreadCount={notificationsCenter.unreadCount}
                                 onBackToList={notificationsCenter.handleBackToList}
