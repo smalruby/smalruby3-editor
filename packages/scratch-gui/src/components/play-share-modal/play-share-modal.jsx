@@ -4,9 +4,11 @@
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
+import ConfirmNotice from '../confirm-notice/confirm-notice.jsx';
+import PlayShareMesh from './play-share-mesh.jsx';
 import styles from './play-share-modal.css';
 
 const messages = defineMessages({
@@ -93,7 +95,7 @@ const pad = (number) => String(number).padStart(2, '0');
 
 const lineBreak = { br: <br /> };
 
-const Confirm = ({ busy, onCancel, onIssue, stageImage }) => {
+const Confirm = ({ busy, mesh = null, onCancel, onIssue, stageImage }) => {
     const intl = useIntl();
     return (
         <div data-testid="play-share-confirm">
@@ -120,6 +122,8 @@ const Confirm = ({ busy, onCancel, onIssue, stageImage }) => {
                     </p>
                 </div>
             </div>
+            {/* QR コードの期限が来ても、つないだメッシュは続く */}
+            {mesh ? <PlayShareMesh {...mesh} /> : null}
             <button
                 className={styles.primary}
                 data-testid="play-share-issue"
@@ -152,14 +156,68 @@ const Confirm = ({ busy, onCancel, onIssue, stageImage }) => {
     );
 };
 
+// スマホとつなぐ前に、いまのメッシュのグループから抜けることを確かめる。窓のボタンの並びの代わりに出す
+const MeshLeave = ({ isHost, onCancel, onConfirm }) => (
+    <div className={styles.meshLeave}>
+        <ConfirmNotice
+            confirmLabel={
+                <FormattedMessage
+                    defaultMessage="Leave and connect with phones"
+                    description="Button that leaves the mesh group and starts waiting for the phones"
+                    id="gui.playShare.mesh.proceed"
+                />
+            }
+            testId="play-share-mesh-leave"
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+        >
+            <FormattedMessage
+                defaultMessage="You will leave the group you are in now."
+                description="The check before leaving the mesh group to connect with phones"
+                id="gui.playShare.mesh.leave"
+            />
+            {isHost ? (
+                <React.Fragment>
+                    <br />
+                    <FormattedMessage
+                        defaultMessage="The mesh of the others in your group will be disconnected too."
+                        description="Added to the check for the student who made the group"
+                        id="gui.playShare.mesh.leaveHost"
+                    />
+                </React.Fragment>
+            ) : null}
+        </ConfirmNotice>
+    </div>
+);
+
+MeshLeave.propTypes = {
+    /** いまのグループを作った人か */
+    isHost: PropTypes.bool.isRequired,
+    onCancel: PropTypes.func.isRequired,
+    onConfirm: PropTypes.func.isRequired,
+};
+
 Confirm.propTypes = {
     busy: PropTypes.bool.isRequired,
+    mesh: PropTypes.shape(PlayShareMesh.propTypes),
     onCancel: PropTypes.func.isRequired,
     onIssue: PropTypes.func.isRequired,
     stageImage: PropTypes.string,
 };
 
-const Showing = ({ address, busy, code, expiresAt, onClose, onStop, projectName, qrImage, reopened }) => {
+const Showing = ({
+    address,
+    busy,
+    code,
+    expiresAt,
+    mesh = null,
+    meshLeave = null,
+    onClose,
+    onStop,
+    projectName,
+    qrImage,
+    reopened,
+}) => {
     const intl = useIntl();
     return (
         <React.Fragment>
@@ -197,6 +255,7 @@ const Showing = ({ address, busy, code, expiresAt, onClose, onStop, projectName,
                             values={{ time: `${pad(expiresAt.getHours())}:${pad(expiresAt.getMinutes())}` }}
                         />
                     </p>
+                    {mesh ? <PlayShareMesh {...mesh} /> : null}
                     {reopened ? (
                         <p className={styles.reopened} data-testid="play-share-reopened">
                             <FormattedMessage
@@ -209,28 +268,37 @@ const Showing = ({ address, busy, code, expiresAt, onClose, onStop, projectName,
                     ) : null}
                 </div>
             </div>
-            <div className={styles.footer}>
-                <button
-                    className={styles.link}
-                    data-testid="play-share-stop"
-                    disabled={busy}
-                    type="button"
-                    onClick={onStop}
-                >
-                    <FormattedMessage
-                        defaultMessage="Stop showing it"
-                        description="Link that ends the QR code and the code at once"
-                        id="gui.playShare.stop"
-                    />
-                </button>
-                <button className={styles.secondary} data-testid="play-share-close" type="button" onClick={onClose}>
-                    <FormattedMessage
-                        defaultMessage="Close"
-                        description="Button that closes the window; the QR code can still be used"
-                        id="gui.playShare.close"
-                    />
-                </button>
-            </div>
+            {meshLeave ? (
+                <MeshLeave {...meshLeave} />
+            ) : (
+                <div className={styles.footer}>
+                    <button
+                        className={styles.link}
+                        data-testid="play-share-stop"
+                        disabled={busy}
+                        type="button"
+                        onClick={onStop}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Stop showing it"
+                            description="Link that ends the QR code and the code at once"
+                            id="gui.playShare.stop"
+                        />
+                    </button>
+                    <button
+                        className={styles.secondary}
+                        data-testid="play-share-close"
+                        type="button"
+                        onClick={onClose}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Close"
+                            description="Button that closes the window; the QR code can still be used"
+                            id="gui.playShare.close"
+                        />
+                    </button>
+                </div>
+            )}
         </React.Fragment>
     );
 };
@@ -240,6 +308,8 @@ Showing.propTypes = {
     busy: PropTypes.bool.isRequired,
     code: PropTypes.string.isRequired,
     expiresAt: PropTypes.instanceOf(Date).isRequired,
+    mesh: PropTypes.shape(PlayShareMesh.propTypes),
+    meshLeave: PropTypes.shape(MeshLeave.propTypes),
     onClose: PropTypes.func.isRequired,
     onStop: PropTypes.func.isRequired,
     projectName: PropTypes.string.isRequired,
@@ -250,6 +320,8 @@ Showing.propTypes = {
 const PlayShareModal = ({
     busy,
     error = null,
+    mesh = null,
+    meshLeave = null,
     notice = null,
     onCancel,
     onClose,
@@ -259,6 +331,12 @@ const PlayShareModal = ({
     stageImage,
 }) => {
     const intl = useIntl();
+    const bodyRef = useRef(null);
+    // メッシュの枠の押したボタンは、つながる・切れると消える。フォーカスが窓の外へ出ると、Esc で閉じられない
+    useEffect(() => {
+        const dialog = bodyRef.current && bodyRef.current.closest('[role="dialog"]');
+        if (dialog && document.activeElement === document.body) dialog.focus();
+    }, [mesh && mesh.state, mesh && mesh.canConnect]);
     return (
         <Modal
             className={styles.modalContent}
@@ -266,7 +344,7 @@ const PlayShareModal = ({
             id="playShareModal"
             onRequestClose={onClose}
         >
-            <div className={styles.body} data-testid="play-share-modal">
+            <div className={styles.body} data-testid="play-share-modal" ref={bodyRef}>
                 {notice ? (
                     <p className={styles.notice} role="status">
                         {intl.formatMessage(noticeMessages[notice])}
@@ -278,9 +356,16 @@ const PlayShareModal = ({
                     </p>
                 ) : null}
                 {showing ? (
-                    <Showing {...showing} busy={busy} onClose={onClose} onStop={onStop} />
+                    <Showing
+                        {...showing}
+                        busy={busy}
+                        mesh={mesh}
+                        meshLeave={meshLeave}
+                        onClose={onClose}
+                        onStop={onStop}
+                    />
                 ) : (
-                    <Confirm busy={busy} stageImage={stageImage} onCancel={onCancel} onIssue={onIssue} />
+                    <Confirm busy={busy} mesh={mesh} stageImage={stageImage} onCancel={onCancel} onIssue={onIssue} />
                 )}
             </div>
         </Modal>
@@ -291,6 +376,10 @@ PlayShareModal.propTypes = {
     /** 預けている・やめている途中 */
     busy: PropTypes.bool.isRequired,
     error: PropTypes.oneOf(Object.keys(errorMessages)),
+    /** ［スマホとメッシュでつなぐ］の枠。無ければ出さない */
+    mesh: PropTypes.shape(PlayShareMesh.propTypes),
+    /** いまのグループから抜ける確かめ。出しているあいだは、枠と窓のボタンを出さない */
+    meshLeave: PropTypes.shape(MeshLeave.propTypes),
     notice: PropTypes.oneOf(Object.keys(noticeMessages)),
     /** ［やめて、作品を直す］。預けている途中なら、それもやめる */
     onCancel: PropTypes.func.isRequired,

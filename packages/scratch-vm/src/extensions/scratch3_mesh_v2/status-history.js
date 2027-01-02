@@ -86,12 +86,13 @@ const StatusHistoryMixin = {
      * Ask the server for the node ids in the joined group, at most once per 30 seconds.
      * A failure keeps the previous list. Concurrent calls share one request.
      * @param {number} [now] - current time in ms.
+     * @param {number} [minInterval] - shortest time between two requests in ms.
      * @returns {Promise<?Array<string>>} node ids, or null when unknown / not connected.
      */
-    refreshGroupNodes(now = Date.now()) {
+    refreshGroupNodes(now = Date.now(), minInterval = NODE_LIST_MIN_INTERVAL_MS) {
         if (!this.groupId) return Promise.resolve(null);
         if (this._groupNodesRequest) return this._groupNodesRequest;
-        if (this.groupNodesFetchedAt && now - this.groupNodesFetchedAt < NODE_LIST_MIN_INTERVAL_MS) {
+        if (this.groupNodesFetchedAt && now - this.groupNodesFetchedAt < minInterval) {
             return Promise.resolve(this.getGroupNodeIds());
         }
         this.groupNodesFetchedAt = now;

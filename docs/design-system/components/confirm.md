@@ -94,6 +94,7 @@ if (await askConfirm(messages)) replaceProject();
 | メッシュで、選ばれていない席のグループにつなぐ | つなぐ | `connection-modal/mesh-v2-scanning-step.jsx` |
 | 「問題の約束」で、ほかの約束を頼む | フォームを開く | `problem-settings-modal/problem-settings-modal.jsx` |
 | 生徒の「クラス」で、スターター・提出物を開いて、保存していない作品を置きかえる | 置きかえて開く | `classroom-modal/student-replace-confirm.jsx` |
+| 「作品をスマホで見せる」で、いまのメッシュのグループから抜けて、スマホとつなぐ | 抜けて、スマホとつなぐ | `play-share-modal/play-share-modal.jsx` |
 
 ## クラス管理の確認
 

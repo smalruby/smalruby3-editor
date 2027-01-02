@@ -15,6 +15,7 @@ const MeshV2Service = require('./mesh-service');
 const { TEACHER_HOST, buildGroupName, parseGroupName, parseNodeSeat, withSeatSuffix } = require('./seat-naming');
 const { THREAD_MESSAGE_VALUE_KEY, toMessageValue } = require('./message-value');
 const { buildStatusSnapshot } = require('./status-snapshot');
+const { OneTimeConnection } = require('./one-time-connection');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -74,6 +75,10 @@ class Scratch3MeshV2Blocks {
         this.seatGroupSeats = null;
         this.connectionState = 'disconnected';
         this.isExplicitDisconnect = false;
+        // 1 回の接続だけ別のドメインでつなぐ (#6022)。pendingConnect は返事を待っているふつうの接続
+        this.oneTime = new OneTimeConnection(this);
+        this.pendingConnect = null;
+        this.connectSeq = 0;
         // 「メッセージの値」を、受け取りのスクリプトの外で読んだときの値 (#1843)。
         // 最後に受け取った値つきメッセージの値。値なしのメッセージでは変えない。
         this.lastMessageValue = '';
@@ -81,7 +86,7 @@ class Scratch3MeshV2Blocks {
         try {
             createClient();
             this.meshService = new MeshV2Service(this, this.nodeId, this.domain);
-            this.meshService.setDisconnectCallback((reason) => {
+            this.meshService.setDisconnectCallback((reason, expiresAt) => {
                 // Check if error is caused by network filter (HTTP 503 from proxy like i-Filter)
                 const errorType =
                     this.meshService &&
@@ -90,12 +95,14 @@ class Scratch3MeshV2Blocks {
                         ? 'networkFilter'
                         : null;
 
-                if (reason === 'GroupNotFound' || reason === 'expired') {
-                    // Pass errorType to setConnectionState for network filter error handling
-                    this.setConnectionState('error', errorType);
-                } else {
-                    this.setConnectionState('disconnected');
-                }
+                this.oneTime.onServiceDisconnected(reason, expiresAt, () => {
+                    if (reason === 'GroupNotFound' || reason === 'expired') {
+                        // Pass errorType to setConnectionState for network filter error handling
+                        this.setConnectionState('error', errorType);
+                    } else {
+                        this.setConnectionState('disconnected');
+                    }
+                });
             });
             log.info(`Mesh V2: Initialized with domain ${this.domain || 'null (auto)'} and nodeId ${this.nodeId}`);
         } catch (error) {
@@ -120,11 +127,14 @@ class Scratch3MeshV2Blocks {
 
     /**
      * Set the domain for the mesh service.
+     * During a one-time connection (#6022) the domain is remembered for after it: the
+     * classroom binding of the GUI does not call this again when the connection ends.
      * @param {string} domain - The new domain.
      * @returns {string|null} - Error message if failed, null if success.
      */
     setDomain(domain) {
-        if (this.connectionState === 'connected' || this.connectionState === 'connecting') {
+        const isOneTime = !!this.meshService && this.meshService.isOneTime();
+        if (!isOneTime && (this.connectionState === 'connected' || this.connectionState === 'connecting')) {
             return formatMessage({
                 id: 'mesh.domainConnectedAlert',
                 default: 'Mesh V2 is connected. To change the domain, please disconnect first.',
@@ -134,7 +144,7 @@ class Scratch3MeshV2Blocks {
         this.domain = domain;
         saveDomainToLocalStorage(domain);
         if (this.meshService) {
-            this.meshService.domain = domain;
+            this.meshService.setHomeDomain(domain);
         }
         debug(() => `Mesh V2: Domain set to ${domain || 'null (auto)'}`);
         return null;
@@ -153,6 +163,7 @@ class Scratch3MeshV2Blocks {
         const teacher = !!(info && info.teacher);
         this.classroomSeat = seat || teacher ? { seat, teacher } : null;
         if (this.connectionState === 'connected' || this.connectionState === 'connecting') return false;
+        if (this.meshService && this.meshService.isOneTime()) return false;
         this.applyClassroomSeatToMeshId();
         return true;
     }
@@ -267,12 +278,13 @@ class Scratch3MeshV2Blocks {
      */
     getStatusSnapshot() {
         if (!this.meshService) return null;
+        const isOneTime = this.meshService.isOneTime();
         return buildStatusSnapshot({
             connectionState: this.connectionState,
             service: this.meshService,
-            domain: this.domain,
+            domain: isOneTime ? this.meshService.domain : this.domain,
             groupLabel: this.makeMeshIdLabel(this.meshService.groupName),
-            inClassroom: !!this.classroomSeat,
+            inClassroom: !!this.classroomSeat && !isOneTime,
         });
     }
 
@@ -309,6 +321,35 @@ class Scratch3MeshV2Blocks {
      */
     resumeBoost() {
         return !!this.meshService && this.meshService.resumeBoost();
+    }
+
+    // One-time connection (#6022): a domain for one connection only, without the seat number.
+    // `MESH_V2_ONE_TIME_CHANGED` of the runtime tells when getOneTimeStatus() changed.
+    // disconnect() ends it. See docs/mesh-v2/one-time-connection.md.
+
+    /**
+     * Create a group in a domain used for this connection only.
+     * @param {string} domain - the one-time domain.
+     * @returns {Promise<{result: string, errorType: ?string}>} see OneTimeConnection.start.
+     */
+    createOneTimeGroup(domain) {
+        return this.oneTime.start(true, domain);
+    }
+
+    /**
+     * Join the group of a domain used for this connection only.
+     * @param {string} domain - the one-time domain.
+     * @returns {Promise<{result: string, errorType: ?string}>} result is 'noGroup' when there is no group yet.
+     */
+    joinOneTimeGroup(domain) {
+        return this.oneTime.start(false, domain);
+    }
+
+    /**
+     * @returns {object} see OneTimeConnection.getStatus.
+     */
+    getOneTimeStatus() {
+        return this.oneTime.getStatus();
     }
 
     /**
@@ -596,6 +637,16 @@ class Scratch3MeshV2Blocks {
         this.setVariableFunctionHOC();
 
         if (!this.meshService) return;
+        if (this.oneTime.isActive()) this.disconnect();
+
+        // A one-time connection started later must not be touched by this connection.
+        const connectSeq = this.connectSeq;
+        const track = (promise) => {
+            this.pendingConnect = promise;
+            promise.then(() => {
+                if (this.pendingConnect === promise) this.pendingConnect = null;
+            });
+        };
 
         // Whatever path started this connection, use the latest seat (a seat
         // set while connected was deferred until now).
@@ -606,16 +657,18 @@ class Scratch3MeshV2Blocks {
             const groupName = this.makeHostGroupName();
             // The chosen seats are for this one group; a later "ホストになる" must not reuse them.
             this.setSeatGroupSeats(null);
-            this.meshService
-                .createGroup(groupName)
-                .then(() => {
-                    this.setConnectionState('connected');
-                })
-                /* istanbul ignore next */
-                .catch((err) => {
-                    log.error(`Mesh V2: Connect (host) failed: ${err}`);
-                    this.setConnectionState('error');
-                });
+            track(
+                this.meshService
+                    .createGroup(groupName)
+                    .then(() => {
+                        if (connectSeq === this.connectSeq) this.setConnectionState('connected');
+                    })
+                    /* istanbul ignore next */
+                    .catch((err) => {
+                        log.error(`Mesh V2: Connect (host) failed: ${err}`);
+                        if (connectSeq === this.connectSeq) this.setConnectionState('error');
+                    }),
+            );
         } else {
             const group = this.discoveredGroups && this.discoveredGroups.find((g) => g.id === id);
 
@@ -632,16 +685,18 @@ class Scratch3MeshV2Blocks {
             const domain = group ? group.domain : null;
             const groupName = group ? group.name : id;
             const hostId = group ? group.hostId || null : null;
-            this.meshService
-                .joinGroup(id, domain, groupName, hostId)
-                .then(() => {
-                    this.setConnectionState('connected');
-                })
-                /* istanbul ignore next */
-                .catch((err) => {
-                    log.error(`Mesh V2: Connect (peer) failed: ${err}`);
-                    this.setConnectionState('error');
-                });
+            track(
+                this.meshService
+                    .joinGroup(id, domain, groupName, hostId)
+                    .then(() => {
+                        if (connectSeq === this.connectSeq) this.setConnectionState('connected');
+                    })
+                    /* istanbul ignore next */
+                    .catch((err) => {
+                        log.error(`Mesh V2: Connect (peer) failed: ${err}`);
+                        if (connectSeq === this.connectSeq) this.setConnectionState('error');
+                    }),
+            );
         }
     }
 
@@ -702,6 +757,10 @@ class Scratch3MeshV2Blocks {
 
     /* istanbul ignore next */
     disconnect() {
+        if (this.oneTime.isActive()) {
+            this.oneTime.cancel();
+            return;
+        }
         if (this.meshService) {
             this.isExplicitDisconnect = true;
             this.setConnectionState('disconnected');
@@ -803,6 +862,11 @@ class Scratch3MeshV2Blocks {
         this.runtime._primitives.event_broadcastandwait = this.broadcastAndWait.bind(this);
         this.runtime._primitives.data_setvariableto = this.setVariableTo.bind(this);
         this.runtime._primitives.data_changevariableby = this.changeVariableBy.bind(this);
+        // 一度動いたブロックは、関数を覚えている（engine/execute.js）。忘れさせないと、つなぐ前に動いた
+        // 「送る」は、つないだあとも相手に届かない（パレットで押したブロックも同じ）
+        const containers = (this.runtime.targets || []).map((target) => target.blocks);
+        if (this.runtime.flyoutBlocks) containers.push(this.runtime.flyoutBlocks);
+        containers.forEach((blocks) => blocks.resetCache());
     }
 
     /* istanbul ignore next */

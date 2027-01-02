@@ -18,11 +18,12 @@ QR コードか 8 文字の合言葉で開く。
 | 動かす | ［はじめる］のあと。ステージ・［最初から］と、作品が使うキーのボタンだけ | [0102](screenshots/0102-run-667x320.png)・[0103（タブレット）](screenshots/0103-run-1024x768.png) |
 | 答える | 作品が質問しているとき。ステージの下のボタン（0102）を押すと、質問の文と欄が画面の上に並ぶ | [0106](screenshots/0106-answer-667x150.png)・[0107（コンソール）](screenshots/0107-console-667x320.png) |
 | キー | キーで動かす作品 | [0108](screenshots/0108-keys-667x320.png)・[0109（文字盤）](screenshots/0109-keyboard-667x320.png)・[0110（多いとき）](screenshots/0110-many-keys-667x320.png) |
+| メッシュ | メッシュのブロックを使う作品を動かしているあいだ。ステージの左に、つながっているかと［もう一度つなぐ］ | [0112](screenshots/0112-mesh-connected-667x320.png)・[0113（切れた）](screenshots/0113-mesh-lost-667x320.png)・[0111（生徒がまだ）](screenshots/0111-mesh-not-yet-667x320.png) |
 | 横に向けて | 縦に持っているあいだ（作品は動き続ける） | [0104](screenshots/0104-portrait-320x667.png) |
 | 合言葉 | QR コードの値なしで開いたとき（`smalruby.app/play`） | [0201](screenshots/0201-code-667x320.png) |
 | いまは、開けません | 期限が切れた・やめた・切にした など（わけは出さない） | [0202](screenshots/0202-unavailable-667x320.png) |
 
-合意した絵と並べたもの: [0901](screenshots/0901-agreed-and-built.png)・[0902（キー）](screenshots/0902-agreed-and-built-keys.png)。
+合意した絵と並べたもの: [0901](screenshots/0901-agreed-and-built.png)・[0902（キー）](screenshots/0902-agreed-and-built-keys.png)・[0905（メッシュ）](screenshots/0905-agreed-and-built-phone-mesh.png)。
 
 - 合言葉は、`i`・`I`・`1` を `l` として送る（全角も同じ。`play-api.js`）。欄は大文字で見せるので、`l` を `I` と打っても見分けられないため。
   `i` と `1` は合言葉に使わない文字なので、別の合言葉とぶつからない。サーバーの `normalizePlayCode` は `i` と `1` を断るだけなので、
@@ -39,6 +40,7 @@ QR コードか 8 文字の合言葉で開く。
 | `play-code-input` / `play-code-open` | 合言葉の欄 / ［開く］ |
 | `play-retry` | ［もう一度ためす］ |
 | `play-notices` | 動かない所の知らせ |
+| `play-mesh` / `play-mesh-state` / `play-mesh-connect` | メッシュの枠 / つながっているか / ［もう一度つなぐ］ |
 | `play-answer-open` / `play-answer` | ［おして こたえる］ / 質問の文と欄 |
 | `play-answer-input` / `play-answer-submit` | 答える欄 / ［送る］ |
 | `play-key-<キー>` | キーのボタン（`play-key-space`・`play-key-left-arrow`・`play-key-A` など） |
@@ -52,6 +54,7 @@ QR コードか 8 文字の合言葉で開く。
    `project.json` を見て、動かない所の知らせと、使うキーを決める。そろったら［はじめる］を出す。
 3. ［はじめる］で、まだ開けるか（期限・やめた など）を確かめ直し（`/play/open`）、使っている拡張機能だけを取ってから、作品を VM に渡す。
    作品を先に取るのは、動かない所を［はじめる］の前に知らせるため。
+   メッシュを使う作品なら、ここで生徒の端末とつなぐ（下の「[作った生徒の端末とつながる](#作った生徒の端末とつながる)」）。
 4. 緑の旗を 1 回押したのと同じ動きで始まる。
 
 ## 見せる（エディタの側）
@@ -119,6 +122,76 @@ QR コードか 8 文字の合言葉で開く。
 | `play-share-reopened` | 見せている作品の題（開きなおしたとき） |
 | `play-share-stop` / `play-share-close` | ［見せるのをやめる］ / ［閉じる］ |
 
+### スマホとメッシュでつなぐ
+
+QR コードを読んだスマホだけと、生徒の端末をメッシュでつなぐ（設計の元は Issue #5772）。QR コードの窓の、使える時刻の下の枠から始める。
+接続のしくみ（1 回の接続だけのドメイン・席番号を外す・元に戻す）は [`docs/mesh-v2/one-time-connection.md`](../mesh-v2/one-time-connection.md)。
+
+| 枠の中身 | いつ | 画像 |
+|---|---|---|
+| ［スマホとメッシュでつなぐ］ | 作品がメッシュのブロックを使っていて、QR コードが使えるあいだ。使っていなければ、枠ごと出ない | [0311](screenshots/0311-mesh-connect-1300x600.png) |
+| いまのグループから抜けます。［抜けて、スマホとつなぐ］［やめる］ | 押したときに、どこかのグループにいた。グループを作った人には「はんの人のメッシュも切れます。」も出す。枠と窓のボタンの代わりに出し、Esc は［やめる］と同じ（[`confirm.md`](../design-system/components/confirm.md) の「モーダルの中の確かめる知らせ」） | [0312](screenshots/0312-mesh-leave-1300x600.png) |
+| スマホを待っています・あと N 分・［つなぐのをやめる］ | グループを作った。スマホが 0 台に戻ったときも | [0313](screenshots/0313-mesh-waiting-1300x600.png) |
+| スマホ N 台とつながっています・あと N 分・［つなぐのをやめる］ | つながっているあいだ | [0314](screenshots/0314-mesh-connected-1300x600.png) |
+| 時間が来たので切れました。／メッシュが切れました。／つながりませんでした。 | 切れた・つながらなかった。もう一度押せる | [0316](screenshots/0316-mesh-time-up-1300x600.png) |
+
+合意した絵と並べたもの: [0904](screenshots/0904-agreed-and-built-mesh.png)。
+
+- **窓を閉じても、つながったまま**（生徒がエディタで作品を動かすため）。閉じているあいだに、はじめのスマホがつながる・切れる・つながらないと、
+  お知らせで 1 度出す（[0315](screenshots/0315-mesh-alert-1300x600.png)）。メッシュのいつもの「切れました」は、これに替えて、2 つ重ねない。
+  お知らせは、切れたら「つながりました」を、クラスから出る・課題を移る・つなぎ直すと「切れました」を消す。
+- つなぐ準備は 15 秒であきらめ、「つながりませんでした」を出す。通信が全部止まっていると、メッシュの通信の部品がずっと送り直し、返事が来ないため。
+- ドメインは、QR コードを出したときにサーバーが返す `meshDomain`。QR コードを出し直すと変わる。スマホは、作品を開いたときの返事で同じ値を受け取る。
+- 確かめている途中で窓を閉じる・ログアウトするのは、やめるのと同じ。そのあいだに前のグループが終わっても、確かめは残る。
+- つないでいるあいだに、いつものメッシュの画面でつなぐと、先にスマホとのメッシュが切れる。
+- QR コードの期限が来ても、つながっているメッシュは続く。窓は出す前の確かめに戻るので、その中に同じ枠を出す
+  （[0317](screenshots/0317-mesh-after-qr-1300x600.png)）。［スマホとメッシュでつなぐ］は、QR コードを出し直すと押せる。
+
+| 起きたこと | メッシュ |
+|---|---|
+| つなぐのをやめる・35 分たつ・通信が切れる・ページを読み直す | 切れる |
+| 見せるのをやめる・QR コードを出し直す | 切れる |
+| クラスから出る・別の課題へ移る・次の生徒が参加する・参加が切れたと分かって、この画面がクラスから出る | 切れる |
+| 先生: ログアウト・別の生徒の作品を開く・別の作品を読みこむ | 切れる |
+| 先生が設定を切にする・課題を終える・席を空ける（生徒の画面がまだクラスにいるあいだ）・先生のログインの期限が切れる | 続く（35 分まで） |
+| 別のタブで QR コードを出し直す | 前のタブは続く |
+
+切れたあとは「つないでいない」になり、元のグループには自動で戻らない。「出席番号でつながる」は、いつもどおり、いまのクラスでつながる。
+どこにも保存しない（つないでいることは、ページを読み直すと忘れる）。
+
+| data-testid | 要素 |
+|---|---|
+| `play-share-mesh` / `play-share-mesh-minutes` | 枠 / あと何分か |
+| `play-share-mesh-connect` / `play-share-mesh-stop` | ［スマホとメッシュでつなぐ］ / ［つなぐのをやめる］ |
+| `play-share-mesh-leave` / `play-share-mesh-leave-confirm` / `play-share-mesh-leave-cancel` | 抜ける確かめ / ［抜けて、スマホとつなぐ］ / ［やめる］ |
+| `play-mesh-alert-<id>` | お知らせ（`playMeshJoined`・`playMeshTimeLimit`・`playMeshLost`・`playMeshFailed`） |
+
+## 作った生徒の端末とつながる
+
+メッシュのブロックを使う作品は、［はじめる］を押すと、作った生徒の端末とメッシュでつながってから動き出す（`phone-mesh.js`・`mesh-status.jsx`）。
+生徒の側は上の「[スマホとメッシュでつなぐ](#スマホとメッシュでつなぐ)」、接続のしくみは
+[`docs/mesh-v2/one-time-connection.md`](../mesh-v2/one-time-connection.md)。メッシュを使わない作品では、何も出さず、通信もしない。
+
+| 表示 | いつ | ［もう一度つなぐ］ |
+|---|---|---|
+| つながりました | つながっているあいだ、ずっと | 無い |
+| 切れました | 生徒がやめた・35 分たった・通信が切れた | 押せる |
+| 作った人の画面で［スマホとメッシュでつなぐ］を押してもらってください | 生徒がまだつないでいない。やめた・時間が来たあとに押したときも | 押せる |
+| つながりませんでした | 10 秒待ってもつながらない・通信が止められている | 押せる |
+| つないでいます… | ［もう一度つなぐ］を押したあと | 押せない（薄い色） |
+
+- ［はじめる］から 10 秒待ってもつながらなければ、つながないまま動かす。作品は、つながっていなくても最後まで使える。
+- **自動で探すのは［はじめる］のときの 1 回だけ。** あとは、押されたときだけ探す（通信の量と費用を増やさないため）。
+- 生徒がやめたことは、すぐ分かる。生徒の端末が急に消えたとき（閉じた・通信が切れた）は、次の合図まで分からず、長くて 5 分ほどかかる。
+- 通信の短い切れは、自動で戻る。切れているあいだの文は、あとから届かない。
+- つなぎ直すのに QR コードの期限は関わらない（ドメインは、作品を開いたときに受け取ったものを使う）。ページを読み直すと［はじめる］からになる。
+- 通信の方式（WebSocket・ポーリング）は生徒の側で決まる。学校で WebSocket が通り、スマホで通らないときは「つながりませんでした」になる。
+- スマホから送るものに、参加コードと出席番号は入らない。スマホのノードの id は、ページを開くたびに変わるでたらめな文字。ドメインは画面のあいだだけ覚え、端末に残さない。
+- **同じ作品を 2 台で動かすと、「センサーの値」は、どちらが書いたかによらず、最後に書いたほうになる**（授業のメッシュと同じ）。
+  「受け取ったとき」も、自分が送ったものと相手が送ったものの両方で動く。
+- ステージの左に置く。矢印のボタンがある作品では、文を矢印の上、［もう一度つなぐ］を矢印の下に分ける（667×320 で重ならない）。
+  文字のキーは左に置かず、右に入りきらなければ［文字盤］にする。
+
 ## 質問に答える
 
 「聞いて待つ」と、コンソールの「入力する」は、どちらもこのページの欄（`answer-bar.jsx`）で答える。
@@ -137,7 +210,7 @@ QR コードか 8 文字の合言葉で開く。
 
 | 作品 | 出すボタン |
 |---|---|
-| 決まったキー | 矢印は左、スペース・Enter・文字は右。右に入りきらず、矢印を使わなければ、左にも置く |
+| 決まったキー | 矢印は左、スペース・Enter・文字は右。右に入りきらず、矢印もメッシュも使わなければ、左にも置く |
 | 「どれかのキー」だけ | スペース |
 | 変数やほかのブロックで決まるキーがある | 矢印・スペース・［文字盤］ |
 | 文字のキーが多くて入りきらない | 文字のかわりに［文字盤］ |
@@ -157,7 +230,6 @@ QR コードか 8 文字の合言葉で開く。
 | 知らせ | 作品 |
 |---|---|
 | この作品の一部は、スマホでは動きません | カメラ（ビデオモーションセンサー・TM2Scratch・顔認識）・マイク（音量）・マイコンのボード・スモウルビー甲子園（練習ゲームの盤面を出す場所が無い） |
-| メッシュは、まだつながりません | メッシュ |
 
 拡張機能を足したら、スマホで動くかを決めて `project-notices.js` か、そのテストの「動くもの」に足す（どちらにも無いとテストが落ちる）。
 
@@ -203,9 +275,10 @@ category は `play_share`。使われた数だけを数え、`action` のほか�
 | 種類 | 名前 | 中身 |
 |---|---|---|
 | 環境変数 | `CLASSROOM_API_ENDPOINT` | 作品を開く API（エディタと同じ） |
+| 環境変数 | `MESH_*` | メッシュの設定（エディタと同じ）。拡張機能が読む名前を増やしたら `webpack.play.config.js` にも足す（足りないと、プレビューでもスマホだけが本番のメッシュにつながる。`phone-mesh.test.js` が落ちる） |
 | `history.state` | `playShare` | `{id}` か `{code}`。タブを閉じると消える |
 | localStorage | — | 使わない（開く側） |
-| localStorage | `smalruby:classroom` の `playShareEnabled`・`studentPlayShare` | 出す側（生徒）: 設定と、見せているもの（値・合言葉・題・期限）。クラスから出る・参加しなおすと消える。課題を移っただけなら残る |
+| localStorage | `smalruby:classroom` の `playShareEnabled`・`studentPlayShare` | 出す側（生徒）: 設定と、見せているもの（値・合言葉・題・期限・メッシュのドメイン）。クラスから出る・参加しなおすと消える。課題を移っただけなら残る |
 
 先生が見せているものは画面のあいだだけ覚え（redux の `teacherPlayShare`）、ログアウトで消える。読みこみなおすと忘れるので、出しなおすと前のものは使えなくなる。
 
@@ -215,6 +288,7 @@ category は `play_share`。使われた数だけを数え、`action` のほか�
 |---|---|
 | `webpack.play.config.js` | ビルド。`webpack.config.js` のマーカー `phone play page` から呼ぶ |
 | `src/components/play-share-modal/`・`src/containers/play-share-modal.jsx` | 見せる窓と、その動き |
+| `src/containers/use-play-mesh.js`・`src/components/play-share-modal/play-share-mesh.jsx` | ［スマホとメッシュでつなぐ］の動きと枠。お知らせの文は `src/lib/play-mesh-alerts.js` |
 | `src/lib/play-share.js` | QR コードの中身・預ける流れ・失敗のわけ。QR コードは `assignments/src/pages/qrcode.mjs` で描く |
 | `src/lib/play-share-analytics.js` | 使われた数を数える |
 | `src/reducers/classroom.js` | 設定と見せているもの。だれが出せるかは `selectPlaySource` |
@@ -227,6 +301,7 @@ category は `play_share`。使われた数だけを数え、`action` のほか�
 | `src/play/no-camera.js` | カメラとマイクの代わり |
 | `src/play/answer-bar.jsx`・`questions.js` | 質問に答える欄・質問の受け取り |
 | `src/play/key-pad.jsx`・`key-presses.js`・`project-keys.js` | キーのボタン・押したキーの記録・使うキーの洗い出し |
+| `src/play/phone-mesh.js`・`mesh-status.jsx` | 作った生徒の端末とのメッシュ・ステージの左の表示 |
 | `src/play/split-fingers.js` | ボタンの指とステージの指を分ける |
 | `src/play/project-notices.js` | 動かないものの知らせ |
 | `src/play/controls.css`・`player.css` | 欄とキーのボタン・ステージのまわりの見た目 |
@@ -236,6 +311,7 @@ category は `play_share`。使われた数だけを数え、`action` のほか�
 ## 確かめ方
 
 - 見せる側の通し（stg の API。生徒・先生・スマホのページまで）: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-share-e2e.mjs`（`DOCS_SHOTS=1` で 03xx の画像を撮り直す）
+- スマホと生徒の端末の 2 台の通し（stg のクラスと stg のメッシュ）: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-phone-mesh.mjs`（場面は `ONLY=` で選ぶ。`DOCS_SHOTS=1` で 0111〜0113 を撮り直す）
 - 見せる側の単体テスト: `test/unit/lib/play-share.test.js`・`test/unit/containers/play-share-modal.test.jsx`・`test/unit/reducers/classroom-play-share.test.js`
 - 単体テスト: `test/unit/play/`・`test/unit/lib/play-share-analytics.test.js`
 - 計測: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-analytics.mjs`（本物の GTM を読ませ、GA4 へ送ろうとした中身に QR コードの値・合言葉・題が無いことを見る。GA4 には送らない）

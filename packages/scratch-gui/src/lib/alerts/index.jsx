@@ -21,6 +21,9 @@ import {messages as rubyVersionMessages} from '../settings/ruby-version/index.js
 // === Smalruby: Start of mesh v1 migration alert ===
 import sharedMessages from '../shared-messages';
 // === Smalruby: End of mesh v1 migration alert ===
+// === Smalruby: Start of play mesh alerts ===
+import {playMeshMessages} from '../play-mesh-alerts.js';
+// === Smalruby: End of play mesh alerts ===
 
 const AlertTypes = keyMirror({
     STANDARD: null,
@@ -89,6 +92,20 @@ const googleConnectionsLink = (
     </a>
 );
 // === Smalruby: End of Google Drive alerts ===
+
+// === Smalruby: Start of play mesh alerts ===
+const playMeshAlert = (alertId, options) => ({
+    alertId,
+    clearList: Object.keys(playMeshMessages),
+    closeButton: true,
+    content: (
+        <span data-testid={`play-mesh-alert-${alertId}`}>
+            <FormattedMessage {...playMeshMessages[alertId]} />
+        </span>
+    ),
+    ...options
+});
+// === Smalruby: End of play mesh alerts ===
 
 const alerts = [
     // === Smalruby: Start of ruby alerts ===
@@ -623,8 +640,15 @@ const alerts = [
             </span>
         ),
         level: AlertLevels.INFO_BLUE
-    }
+    },
     // === Smalruby: End of mesh v1 migration alert ===
+    // === Smalruby: Start of play mesh alerts ===
+    // スマホとのメッシュの知らせ（containers/use-play-mesh.js が、QR コードの窓を閉じているときだけ出す）
+    playMeshAlert('playMeshJoined', {level: AlertLevels.SUCCESS, iconURL: successImage, maxDisplaySecs: 10}),
+    playMeshAlert('playMeshTimeLimit', {level: AlertLevels.INFO_BLUE}),
+    playMeshAlert('playMeshLost', {level: AlertLevels.WARN}),
+    playMeshAlert('playMeshFailed', {level: AlertLevels.WARN})
+    // === Smalruby: End of play mesh alerts ===
 ];
 
 export {

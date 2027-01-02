@@ -2,7 +2,14 @@
 const log = require('../../util/log');
 const debugLogger = require('../../util/debug-logger');
 const debug = debugLogger(process.env.DEBUG);
-const { CREATE_DOMAIN, CREATE_GROUP, JOIN_GROUP, LEAVE_GROUP, DISSOLVE_GROUP } = require('./gql-operations');
+const {
+    CREATE_DOMAIN,
+    CREATE_GROUP,
+    CREATE_UNLISTED_GROUP,
+    JOIN_GROUP,
+    LEAVE_GROUP,
+    DISSOLVE_GROUP,
+} = require('./gql-operations');
 
 /**
  * Group lifecycle. グループの作成 (host) / 参加 (member) / 解散 (host) /
@@ -24,21 +31,30 @@ const GroupLifecycleMixin = {
                 mutation: CREATE_DOMAIN,
             });
 
-            this.domain = result.data.createDomain;
-            debug(() => `Mesh V2: Created domain ${this.domain} from source IP`);
-            return this.domain;
+            const domain = result.data.createDomain;
+            this.setHomeDomain(domain);
+            debug(() => `Mesh V2: Created domain ${domain} from source IP`);
+            return domain;
         } catch (error) {
             log.error(`Mesh V2: Failed to create domain: ${error}`);
             throw error;
         }
     },
 
-    async createGroup(groupName) {
+    /**
+     * Create a group as the host.
+     * @param {string} groupName - group name.
+     * @param {?{domain: string, nodeId: string}} [oneTime] - domain and node id for this connection only
+     *   (#6022, one-time-domain.js). The group does not appear in the search by name.
+     * @returns {Promise<object>} the created group.
+     */
+    async createGroup(groupName, oneTime = null) {
         if (!this.client) throw new Error('Client not initialized');
 
+        // issue #1859: この参加の世代番号。待つ間に切断・繋ぎ直しがあれば変わる。
+        const connectionSeq = ++this._connectionSeq;
         try {
-            // issue #1859: この参加の世代番号。待つ間に切断・繋ぎ直しがあれば変わる。
-            const connectionSeq = ++this._connectionSeq;
+            if (oneTime) this._beginOneTime(oneTime);
 
             // Simulate network filter (503) for testing when MESH_NETWORK_FILTER=true
             this._checkSimulateNetworkFilter();
@@ -51,7 +67,9 @@ const GroupLifecycleMixin = {
             if (this.forcePolling) {
                 this.useWebSocket = false;
             } else {
-                this.useWebSocket = await this.testWebSocket();
+                const available = await this.testWebSocket();
+                if (oneTime) this._ensureCurrentConnection(connectionSeq);
+                this.useWebSocket = available;
             }
             log.info(`Mesh V2: WebSocket available: ${this.useWebSocket}`);
 
@@ -63,16 +81,21 @@ const GroupLifecycleMixin = {
             this.clearMessageHistory();
             debug(() => `Mesh V2: Initialized lastFetchTime to ${this.lastFetchTime} (before createGroup)`);
             const result = await this.client.mutate({
-                mutation: CREATE_GROUP,
+                mutation: oneTime ? CREATE_UNLISTED_GROUP : CREATE_GROUP,
                 variables: {
                     name: groupName,
                     hostId: this.meshId,
                     domain: this.domain,
                     useWebSocket: this.useWebSocket,
+                    ...(oneTime ? { unlisted: true } : {}),
                 },
             });
 
             const group = result.data.createGroup;
+            if (oneTime && this._connectionSeq !== connectionSeq) {
+                this._takeBackLateOneTime(oneTime, group.id, true);
+                this._ensureCurrentConnection(connectionSeq);
+            }
             this.groupId = group.id;
             this.groupName = group.name;
             this.domain = group.domain; // Update domain from server
@@ -106,6 +129,7 @@ const GroupLifecycleMixin = {
             this.startConnectionTimer();
 
             await this.sendAllGlobalVariables();
+            if (oneTime) this._ensureCurrentConnection(connectionSeq);
 
             log.info(
                 `Mesh V2: Created group ${this.groupName} (${this.groupId}) in domain ${this.domain} ` +
@@ -116,6 +140,7 @@ const GroupLifecycleMixin = {
             log.error(`Mesh V2: Failed to create group: ${error}`);
             // Store error for network filter detection
             this.lastError = error;
+            if (oneTime) this._giveUpOneTime(connectionSeq);
             throw error;
         }
     },
@@ -127,20 +152,25 @@ const GroupLifecycleMixin = {
      * @param {?string} groupName - group name.
      * @param {?string} [hostId] - host node id recorded by the server (listGroupsByDomain),
      *   for the status window (#1844); listNodesInGroup does not return the host.
+     * @param {?{domain: string, nodeId: string}} [oneTime] - domain and node id for this connection only
+     *   (#6022, one-time-domain.js).
      * @returns {Promise<object>} the joined node.
      */
-    async joinGroup(groupId, domain, groupName, hostId = null) {
+    async joinGroup(groupId, domain, groupName, hostId = null, oneTime = null) {
         if (!this.client) throw new Error('Client not initialized');
 
+        // issue #1859: この参加の世代番号。待つ間に切断・繋ぎ直しがあれば変わる。
+        const connectionSeq = ++this._connectionSeq;
         try {
-            // issue #1859: この参加の世代番号。待つ間に切断・繋ぎ直しがあれば変わる。
-            const connectionSeq = ++this._connectionSeq;
+            if (oneTime) this._beginOneTime(oneTime);
 
             // Simulate network filter (503) for testing when MESH_NETWORK_FILTER=true
             this._checkSimulateNetworkFilter();
 
             this.costTracking.mutationCount++;
             this.lastFetchTime = new Date().toISOString();
+            // サーバーの記録は秒の単位なので、ミリ秒まで付けると、同じ 1 秒のうちの合図（ホストが抜けた）を読めない
+            if (oneTime) this.lastFetchTime = this.lastFetchTime.slice(0, 19);
             // issue #556: orderKey の連番をリセット
             this.eventSequence = 0;
             // 新しいグループでは履歴を始めからにする (#1844)
@@ -157,6 +187,10 @@ const GroupLifecycleMixin = {
             });
 
             const node = result.data.joinGroup;
+            if (oneTime && this._connectionSeq !== connectionSeq) {
+                this._takeBackLateOneTime(oneTime, groupId, false);
+                this._ensureCurrentConnection(connectionSeq);
+            }
             this.groupId = groupId;
             this.groupName = groupName || groupId;
             this.domain = node.domain; // Update domain from server
@@ -189,6 +223,7 @@ const GroupLifecycleMixin = {
 
             await this.sendAllGlobalVariables();
             await this.fetchAllNodesData();
+            if (oneTime) this._ensureCurrentConnection(connectionSeq);
 
             log.info(
                 `Mesh V2: Joined group ${this.groupId} in domain ${this.domain} ` +
@@ -199,6 +234,7 @@ const GroupLifecycleMixin = {
             log.error(`Mesh V2: Failed to join group: ${error}`);
             // Store error for network filter detection
             this.lastError = error;
+            if (oneTime) this._giveUpOneTime(connectionSeq);
             throw error;
         }
     },
@@ -268,6 +304,8 @@ const GroupLifecycleMixin = {
         const isHost = this.isHost;
         const hostId = this.meshId;
         const nodeId = this.meshId;
+        const goodbye = this._goodbyeRequest();
+        if (goodbye) this.costTracking.mutationCount++;
 
         // Count the leave/dissolve mutation before cleanup() outputs the cost summary
         this.costTracking.mutationCount++;
@@ -278,6 +316,11 @@ const GroupLifecycleMixin = {
         if (!this.client) return;
 
         try {
+            if (goodbye) {
+                await this.client.mutate(goodbye).catch((error) => {
+                    log.warn(`Mesh V2: Failed to tell that the host leaves: ${error}`);
+                });
+            }
             if (isHost) {
                 await this.client.mutate({
                     mutation: DISSOLVE_GROUP,

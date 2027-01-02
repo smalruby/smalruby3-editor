@@ -90,6 +90,52 @@
     font-size: $font-size-small;
 }
 
+/* ［スマホとメッシュでつなぐ］の枠（EPIC #5772） */
+.mesh {
+    margin-top: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $color-info;
+    border-radius: $radius-small;
+    background-color: $color-info-background;
+}
+
+.body .mesh-waiting,
+.body .mesh-connected {
+    font-size: inherit;
+    font-weight: $font-weight-bold;
+}
+
+.body .mesh-connected {
+    color: $color-done-mark;
+}
+
+.mesh-connected::before {
+    content: '●';
+    margin-inline-end: 0.25rem;
+}
+
+.mesh-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.mesh-button {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid $color-action;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-action;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.mesh-button:hover {
+    background-color: $color-background;
+}
+
 .body .notice,
 .body .error {
     margin-bottom: 1rem;
@@ -138,6 +184,10 @@
     cursor: default;
 }
 
+.mesh-leave {
+    margin-top: 1.375rem;
+}
+
 .footer {
     display: flex;
     align-items: center;
@@ -174,6 +224,7 @@
 
 .primary:focus-visible,
 .secondary:focus-visible,
+.mesh-button:focus-visible,
 .link:focus-visible {
     outline: 2px solid $color-action;
     outline-offset: 2px;

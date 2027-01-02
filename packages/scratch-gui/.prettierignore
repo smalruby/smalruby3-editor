@@ -322,6 +322,7 @@ src/containers/*
 !src/containers/classroom-teacher-panel.jsx
 !src/containers/classroom-peer-panel.jsx
 !src/containers/play-share-modal.jsx
+!src/containers/use-play-mesh.js
 !src/containers/use-teacher-kick-request-polling.js
 !src/containers/use-teacher-panel-polling.js
 !src/containers/use-classroom-mesh-status.js
@@ -433,6 +434,7 @@ src/lib/*
 !src/lib/release-button-focus.js
 !src/lib/text-separator.js
 !src/lib/use-full-screen-inert.js
+!src/lib/play-mesh-alerts.js
 !src/lib/play-share.js
 !src/lib/play-share-analytics.js
 !src/lib/reset-display.js
@@ -1009,6 +1011,7 @@ test/unit/components/*
 
 # Level 3: test/unit/containers/*
 test/unit/containers/*
+!test/unit/containers/play-share-mesh.test.jsx
 !test/unit/containers/play-share-modal.test.jsx
 !test/unit/containers/studuino-japanese-guard.test.jsx
 !test/unit/containers/dncl-project-mode-sync.test.jsx

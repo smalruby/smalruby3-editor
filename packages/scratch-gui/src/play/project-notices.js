@@ -25,9 +25,9 @@ const usesMicrophone = ({ opcode, fields }) =>
     (opcode === 'event_whengreaterthan' && fields?.WHENGREATERTHANMENU?.[0] === 'LOUDNESS');
 
 /**
- * ［はじめる］の前に知らせること。
+ * ［はじめる］の前に知らせること。メッシュは、動かすあいだの表示（mesh-status.jsx）が知らせる。
  * @param {object} project - `project.json` の中身。
- * @returns {string[]} `unsupported`（一部が動かない）・`mesh`（メッシュにつながらない）。
+ * @returns {string[]} `unsupported`（一部が動かない）。
  */
 const noticesOf = (project) => {
     const ids = extensionIdsOf(project);
@@ -35,7 +35,7 @@ const noticesOf = (project) => {
     const monitors = (project.monitors || []).filter((monitor) => monitor.visible);
     const unsupported =
         ids.some((id) => UNSUPPORTED_EXTENSIONS.includes(id)) || [...blocks, ...monitors].some(usesMicrophone);
-    return [...(unsupported ? ['unsupported'] : []), ...(ids.includes('meshV2') ? ['mesh'] : [])];
+    return unsupported ? ['unsupported'] : [];
 };
 
 export { noticesOf };

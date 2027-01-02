@@ -115,6 +115,10 @@ const PollingClientMixin = {
                     debug(() => `Mesh V2: Polled ${events.length} events`);
 
                     const newEvents = this._takeNewPolledEvents(events);
+                    if (this._hasGoodbye(newEvents)) {
+                        this.cleanupAndDisconnect('dissolved');
+                        return;
+                    }
 
                     // Filter out events from self and sort by timestamp to preserve order
                     const otherEvents = this._takeBoostSignals(

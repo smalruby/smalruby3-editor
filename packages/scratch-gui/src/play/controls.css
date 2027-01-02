@@ -227,3 +227,72 @@
     font-weight: bold;
     cursor: pointer;
 }
+
+/* メッシュがつながっているかと［もう一度つなぐ］。ステージにかからない、左の列の上に置く */
+.mesh {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 104px;
+}
+
+.mesh-state {
+    margin: 0;
+    padding: 7px 4px;
+    border-radius: 8px;
+    background: $ui-alert-orange;
+    color: #7a4300;
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1.3;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.mesh-connected {
+    background: $extensions-light;
+    color: #0b6b4f;
+}
+
+.mesh-connect {
+    width: 104px;
+    height: 54px;
+    margin-top: 24px;
+
+    /* 1 行に 4 文字。「もう一度」と「つなぐ」で折り返す */
+    padding: 0 20px;
+    border: none;
+    border-radius: 8px;
+    background: $looks-secondary;
+    color: white;
+    font: inherit;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.mesh-connect:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* 左に矢印があるとき: 文は矢印の上（高さ 320px で 84px まで）、ボタンは矢印の下 */
+.mesh-around-keys {
+    bottom: 6px;
+    pointer-events: none;
+}
+
+.mesh-around-keys .mesh-state {
+    padding: 2px;
+    line-height: 1.25;
+}
+
+.mesh-around-keys .mesh-connect {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 46px;
+    margin: 0;
+    pointer-events: auto;
+}

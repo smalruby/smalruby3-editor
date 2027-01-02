@@ -115,15 +115,6 @@ const Notices = ({ notices }) => (
                 />
             </li>
         )}
-        {notices.includes('mesh') && (
-            <li>
-                <FormattedMessage
-                    defaultMessage="The mesh does not connect yet"
-                    description="Shown before the start of a shared work that uses the mesh"
-                    id="gui.play.meshNotYet"
-                />
-            </li>
-        )}
     </ul>
 );
 
@@ -146,6 +137,8 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, track, onShareCh
     const [projectName, setProjectName] = useState('');
     const [notices, setNotices] = useState([]);
     const playerRef = useRef(null);
+    // メッシュのドメイン。端末のどこにも残さない
+    const meshDomainRef = useRef(null);
 
     const countFailure = useCallback(
         (error) => {
@@ -158,9 +151,13 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, track, onShareCh
     const openShare = useCallback(
         async (next) => {
             // 動かない所を［はじめる］の前に知らせるため、作品も先に受け取る
-            const [{ projectName: name, projectUrl }, player] = await Promise.all([start(next), loadPlayer()]);
+            const [{ meshDomain, projectName: name, projectUrl }, player] = await Promise.all([
+                start(next),
+                loadPlayer(),
+            ]);
             const { notices: found } = await player.read(projectUrl);
             playerRef.current = player;
+            meshDomainRef.current = meshDomain;
             setProjectName(name);
             setNotices(found);
             setShare(next);
@@ -200,6 +197,8 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, track, onShareCh
             // 受け取ったあとに期限が切れた・やめた作品は、始めない
             await open(share);
             await playerRef.current.load();
+            // つながるか、あきらめてから動かす。はじめに送るメッセージを、相手に届けるため
+            await playerRef.current.connectMesh(meshDomainRef.current);
             setPhase('playing');
             track('opened');
         } catch (error) {

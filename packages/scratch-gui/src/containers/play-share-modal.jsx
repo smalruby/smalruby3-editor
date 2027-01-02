@@ -30,6 +30,7 @@ import {
     setPlayShareEnabled,
 } from '../reducers/classroom.js';
 import teacherCaller from './classroom-teacher-caller.js';
+import { usePlayMesh } from './use-play-mesh.js';
 import {
     getCachedTeacherAuthProvider,
     getCachedTeacherIdToken,
@@ -73,6 +74,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
     const hasTeacherWork = Boolean(classroom?.teacherPlaySource);
     const role = source && source.role;
     const share = source && source.share;
+    const mesh = usePlayMesh({ open: open && Boolean(source), role, share });
 
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
@@ -169,8 +171,11 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
                 : store.getState().scratchGui.classroom.sessionToken === sessionToken;
         // 先生が、待っているあいだに別の生徒の作品を開いたら、その作品の窓には、わけも知らせも出さない
         const isSameWork = () => selectPlaySource(store.getState())?.work === source.work;
-        const show = (next) =>
+        // やめた・出し直した QR コードでつないだメッシュは、ここで切る
+        const show = (next) => {
+            mesh.disconnect();
             dispatch(setPlayShare(role, next && source.work ? { ...next, work: source.work } : next));
+        };
         const call = isTeacher
             ? teacherCaller(getCachedTeacherIdToken(), renewTeacherLogin)
             : (request) => request(sessionToken);
@@ -269,6 +274,8 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         <PlayShareModalComponent
             busy={busy}
             error={error}
+            mesh={mesh.view}
+            meshLeave={mesh.leave}
             notice={notice}
             showing={showing}
             stageImage={stageImage}

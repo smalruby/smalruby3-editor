@@ -19,6 +19,7 @@ const { EventSenderMixin } = require('./event-sender');
 const { GroupLifecycleMixin } = require('./group-lifecycle');
 const { StatusHistoryMixin } = require('./status-history');
 const { BoostMixin } = require('./boost');
+const { OneTimeDomainMixin } = require('./one-time-domain');
 
 /**
  * Parses an environment variable as an integer with validation.
@@ -45,6 +46,8 @@ class MeshV2Service {
         this.runtime = blocks.runtime;
         this.meshId = meshId;
         this.domain = domain;
+        // 1 回の接続だけのドメインを使っているあいだの、元のドメインとノード ID (#6022)
+        this._home = null;
         this.client = getClient();
         this.groupId = null;
         this.groupName = null;
@@ -211,20 +214,26 @@ class MeshV2Service {
     }
 
     cleanupAndDisconnect(reason = 'unknown') {
+        const expiresAt = this.expiresAt;
         this.cleanup();
         if (this.disconnectCallback) {
-            this.disconnectCallback(reason);
+            this.disconnectCallback(reason, expiresAt);
         }
     }
 
-    async listGroups() {
+    /**
+     * List the live groups of a domain.
+     * @param {?string} [domain] - domain (default: the domain of this device, also during a one-time connection).
+     * @returns {Promise<Array<object>>} groups.
+     */
+    async listGroups(domain = null) {
         if (!this.client) throw new Error('Client not initialized');
 
         try {
             // Simulate network filter (503) for testing when MESH_NETWORK_FILTER=true
             this._checkSimulateNetworkFilter();
 
-            if (!this.domain) {
+            if (!domain && !this.getHomeDomain()) {
                 await this.createDomain();
             }
 
@@ -232,7 +241,7 @@ class MeshV2Service {
             const result = await this.client.query({
                 query: LIST_GROUPS_BY_DOMAIN,
                 variables: {
-                    domain: this.domain,
+                    domain: domain || this.getHomeDomain(),
                 },
                 fetchPolicy: 'network-only',
             });
@@ -384,6 +393,7 @@ class MeshV2Service {
         // 次のグループのメッセージが、前のグループの変数の返事を待たないようにする (#5237)
         this.lastDataSendPromise = Promise.resolve();
         this._resetBoost();
+        this._endOneTime();
     }
 }
 
@@ -401,5 +411,6 @@ Object.assign(MeshV2Service.prototype, EventSenderMixin);
 Object.assign(MeshV2Service.prototype, GroupLifecycleMixin);
 Object.assign(MeshV2Service.prototype, StatusHistoryMixin);
 Object.assign(MeshV2Service.prototype, BoostMixin);
+Object.assign(MeshV2Service.prototype, OneTimeDomainMixin);
 
 module.exports = MeshV2Service;
