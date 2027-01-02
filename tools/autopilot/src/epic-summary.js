@@ -11,6 +11,7 @@
 // まとまりの優先度は、作業を始める順番（scheduler.orderByPriority）と同じ決め方にする（#2411）
 const { DEFAULT_PRIORITY, normalizePriority } = require('./scheduler');
 const { isTaskItem } = require('./phases');
+const { epicUnsplit } = require('./human-action');
 
 /** EPIC の段（左から順に進む）。単独の Issue のまとまりは段を持たない（null）。 */
 const EPIC_STAGES = ['design', 'implement', 'topic-review', 'develop'];
@@ -118,7 +119,7 @@ function averageIssueDurationMs(history, opts = {}) {
 /**
  * EPIC の段を決める。
  * - develop: EPIC が終端（Close / Done）か、EPIC の PR（topic → develop）が merge 済み
- * - design: sub-issue がまだ無い（設計・分解の前）
+ * - design: sub-issue がまだ無い（設計・分解の前。先に付いていただけの子は数えない・#5553）
  * - implement: 済みの sub-issue が全部に届いていない
  * - topic-review: sub-issue が全部済んだ（topic を人間がまとめて確かめる番）
  * @param {object|null} epic EPIC の board item（ボードに無ければ null）
@@ -128,7 +129,7 @@ function averageIssueDurationMs(history, opts = {}) {
 function epicStage(epic, counts) {
     if (epic && DONE_STATUSES.has(epic.status)) return 'develop';
     if (epic && Array.isArray(epic.prs) && epic.prs.some((p) => p && p.state === 'MERGED')) return 'develop';
-    if (!counts || !counts.total) return 'design';
+    if (!counts || !counts.total || epicUnsplit(epic)) return 'design';
     if (counts.done < counts.total) return 'implement';
     return 'topic-review';
 }
