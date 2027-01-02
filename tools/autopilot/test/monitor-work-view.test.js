@@ -10,7 +10,7 @@ const { page } = require('./helpers/talk-page');
 const EVIL = '<img src=x onerror=alert(1)>';
 const NOW = Date.now();
 const ITEMS = [
-    { issue: 10, kind: 'EPIC', title: '大きな作業', status: 'In Progress', labels: [], prs: [] },
+    { issue: 10, kind: 'EPIC', title: '大きな作業', status: 'In Progress', agreed: true, labels: [], prs: [] },
     { issue: 11, kind: 'Issue', title: '子', status: 'In Progress', labels: [], prs: [], parent: { number: 10, title: '大きな作業' } },
     { issue: 20, kind: 'Issue', title: '小さなタスク', status: 'In Progress', labels: [], prs: [] },
     { issue: 30, kind: 'Task', title: '定期', status: 'In Progress', labels: [], prs: [] },
@@ -238,7 +238,7 @@ test('設計待ちの EPIC は、出る文をそのまま見せてから足す�
     assert.match(p.body(), /data-act="tk-reword"/);
 });
 
-const WAYS = { design: true, later: true, designText: '戻す文 ' + EVIL, laterText: 'あとの文', sumText: '', marks: false };
+const WAYS = { design: true, later: true, designText: '戻す文 ' + EVIL, laterText: 'あとの文', sumText: '', marks: false, now: 'going' };
 const wayTalk = (o = {}) => asked({ phase: 'changes', ways: WAYS, ...o }, { state: 'changes' });
 
 test('合意を変える頼みに、2 つのボタンと公開される文・押すと起きることが出る（#6276）', async () => {
@@ -461,4 +461,79 @@ test('5 秒ごとの一覧のほうが新しければ、窓もすぐ描き直す
     // 同じ新しさなら、窓に見えているほうを使う（道の文は、話の番号が変わらずに変わることがある）
     p.set([{ ...t, rev: 4, seq: 6, ways: ways({ laterText: 'まだ見えていない文' }) }]);
     assert.equal(p.get(t.id).ways.laterText, '新しい文');
+});
+
+// ---- 道を選んだあとの結果・作業の様子に合う文（#6327・H7・T8） ----
+const RESULTS = [
+    ['あとの EPIC に入れた', { kind: 'later', issue: 50, epic: 60 }, {}, 'あとの EPIC に入れました', [50, 60]],
+    ['別の小さなタスクにした', { kind: 'small', talk: 't-20270102-aaaa-s' }, { small: true }, '別の小さなタスクにしました', []],
+    ['続きから動かした', { kind: 'undone' }, {}, '設計に戻すのを取り消しました', []],
+    ['続きから動かした（小さなタスク）', { kind: 'undone' }, { small: true }, 'EPIC にするのを取り消しました', []],
+    ['本文に足した', { kind: 'added', issue: 10 }, {}, '本文に足しました', [10]],
+    ['設計しなおした', { kind: 'returned' }, {}, '設計しなおしました', []],
+    ['閉じた', { kind: 'closed' }, {}, 'EPIC が閉じたので終わりました', []],
+];
+
+test('済んだ話に、「前に話したこと」と同じ結果と、入った先の番号が出る（#6327・T8）', async () => {
+    for (const [name, result, o, label, links] of RESULTS) {
+        const t = asked({ state: 'done', phase: 'done', result, ...o }, { state: 'changes' });
+        const p = setup({ talks: [t] });
+        await p.work.open(10);
+        const end = (p.body().match(/<div class="tk-note end" data-testid="work-result">.*?<\/p>/) || [''])[0];
+        vm.runInContext(`talkAll = ${JSON.stringify([t])}; document.getElementById('talklog').open = true; renderTalkRows();`, p.ctx);
+        const row = p.el('talkrows').innerHTML;
+        for (const [where, html] of [['窓', end], ['一覧', row]]) {
+            assert.ok(html.includes(label), `${name}: ${where}`);
+            for (const n of links) assert.match(html, new RegExp(`href="[^"]*issues/${n}"`), `${name}: ${where} #${n}`);
+        }
+        if (result.kind === 'added') assert.equal(row.match(/issues\/10"/g).length, 1, '一覧に同じ番号を 2 つ出さない');
+    }
+});
+
+test('答え・直したものには、結果の札を重ねて出さない（#6327）', async () => {
+    const p = setup({ talks: [talk(), asked({ id: 't-20270102-cccc', state: 'done', phase: 'done', result: { kind: 'fixed', by: 11 } }, { state: 'done', did: 'fixed', said: '短くした' })] });
+    await p.work.open(10);
+    assert.doesNotMatch(p.body(), /work-result/);
+});
+
+test('「あとの EPIC に入れる」の説明は、作業の様子に合わせる。続くと書くのは、動いているときだけ（#6327）', async () => {
+    for (const [now, has] of [['going', /いまの作業は続きます/], ['returned', /設計に戻したので、作業は止まったままです/], ['over', /もう済んでいます/], ['design', null], ['stopped', null], ['', null]]) {
+        const p = setup({ talks: [wayTalk({ ways: { ...WAYS, design: false, designText: '', now } })] });
+        await p.work.open(10);
+        const later = p.body().match(/data-testid="work-later">.*?<h4>/)[0];
+        if (has) assert.match(later, has, now);
+        if (now !== 'going') assert.doesNotMatch(later, /続きます/, now);
+        assert.match(later, /あとの EPIC の子になります/, now);
+        const q = setup({ place: SMALL_PLACE, talks: [smallTalk({ ways: { ...SMALL_WAYS, now } })] });
+        await q.work.open(20);
+        assert.equal(/いまの作業は続きます/.test(q.body()), now === 'going', `小さなタスク: ${now}`);
+        assert.doesNotMatch(q.body(), EPIC_WORDS);
+    }
+});
+
+test('「確かめには進みません」は、確かめがこれからある所だけに、窓にも流れのカードにも出る（#6327）', async () => {
+    const reading = { state: 'reading', phase: 'reading', reply: null, result: null };
+    const [epic, small] = [ITEMS[0], ITEMS[2]];
+    for (const [name, item, shown, o = {}] of [
+        ['作っている EPIC', epic, true],
+        ['確かめる番の EPIC', { ...epic, aiStatus: 'Release Check' }, true],
+        ['作っている小さなタスク', small, true],
+        ['確かめる番の小さなタスク', { ...small, status: 'Review', hitl: true }, true],
+        ['設計待ちの EPIC', { ...epic, status: 'Backlog', agreed: false }, false],
+        ['設計に戻した EPIC', { ...epic, returned: 10 }, false],
+        ['済んだ EPIC', { ...epic, status: 'Done' }, false],
+        ['済んだ小さなタスク', { ...small, status: 'Done' }, false],
+        ['済んで一覧から外れた小さなタスク', small, false, { off: true }],
+    ]) {
+        const t = talk({ ...reading, issue: item.issue });
+        const p = setup({ place: { ...SMALL_PLACE, issue: item.issue, small: item.kind !== 'EPIC' }, talks: [t], d: board({ items: o.off ? [] : [item] }) });
+        await p.work.open(item.issue);
+        assert.equal(/確かめには進みません/.test(p.body()), shown, `窓: ${name}`);
+        p.set([t]);
+        vm.runInContext(`this.hold = workHoldHtml(${item.issue});`, p.ctx);
+        assert.equal(/確かめには進みません/.test(p.ctx.hold), shown, `カード: ${name}`);
+        const c = setup({ place: { ...SMALL_PLACE, issue: item.issue, small: false }, talks: [wayTalk({ issue: item.issue })], d: board({ items: o.off ? [] : [item] }) });
+        await c.work.open(item.issue);
+        assert.equal(/選ぶまで、確かめには進みません/.test(c.body()), shown, `決めてもらう文: ${name}`);
+    }
 });

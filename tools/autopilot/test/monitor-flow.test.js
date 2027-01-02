@@ -2,7 +2,7 @@
 /** monitor-flow.test.js — EPIC の流れ（4 つの段・だれの番か）の判断（#6029・M4）。 */
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { flowModel } = require('../src/monitor-flow');
+const { flowModel, flowNow } = require('../src/monitor-flow');
 const { inboxModel } = require('../src/monitor-inbox');
 const { forYouModel } = require('../src/human-action');
 const { deskModel } = require('../src/monitor-desk');
@@ -141,4 +141,27 @@ test('設計に戻した EPIC は設計の段で順番を待ち、子の人間�
 test('分解の前に付いた子が済んでいても、受け入れ確認の段に出さない（#5553）', () => {
     const early = E(2, { status: 'Sprint Backlog', aiStatus: null, hitl: false, labels: [], subIssues: { total: 1, completed: 1 } });
     assert.strictEqual(at(flow([early]), 2).stage, 1);
+});
+
+test('flowNow: 作業のいまの様子。「続きます」と言えるのは、動いているとき（確かめる番も）だけ（#6327）', () => {
+    const epic = { issue: 1, kind: 'EPIC', status: 'In Progress', agreed: true, labels: [] };
+    const small = { issue: 1, kind: 'Issue', status: 'In Progress', labels: [] };
+    for (const [name, it, want] of [
+        ['作っている EPIC', epic, 'going'],
+        ['分けるのを待つ EPIC', { ...epic, status: 'Sprint Backlog' }, 'going'],
+        ['確かめる番の EPIC', { ...epic, aiStatus: 'Release Check', hitl: true }, 'going'],
+        ['人間が止めた EPIC', { ...epic, hitl: true }, 'stopped'],
+        ['しまった EPIC', { ...epic, status: 'Icebox' }, 'stopped'],
+        ['設計待ちの EPIC', { ...epic, status: 'Backlog', agreed: false }, 'design'],
+        ['設計に戻した EPIC', { ...epic, returned: 1 }, 'returned'],
+        ['済んだ EPIC', { ...epic, status: 'Done', returned: 1 }, 'over'],
+        ['作っている小さなタスク', small, 'going'],
+        ['確かめる番の小さなタスク', { ...small, status: 'Review', labels: ['🙋 HITL'] }, 'going'],
+        ['人間が止めた小さなタスク', { ...small, labels: ['🙋 HITL'] }, 'stopped'],
+        ['相談中の小さなタスク', { ...small, aiStatus: 'Discussing' }, 'stopped'],
+        ['閉じた小さなタスク', { ...small, status: 'Close' }, 'over'],
+    ]) assert.strictEqual(flowNow([it], 1), want, name);
+    assert.strictEqual(flowNow([], 1, [{ issue: 1 }]), 'over');
+    assert.strictEqual(flowNow([], 1, [{ issue: 2 }]), '');
+    assert.strictEqual(flowNow(null, 1), '');
 });
