@@ -13,14 +13,14 @@
 const fs = require('fs');
 const path = require('path');
 const project = require('./project');
-const { sanitizeForSurface } = require('./phases');
+const { sanitizeForSurface, HITL_LABEL } = require('./phases');
 const { draftReleasePageData, renderReleasePageHtml } = require('./release-page');
 const { releasePageTemplateDir } = require('./release-check-http');
 const { parseAgreedPictures, releaseViewData } = require('./release-view');
 const { takeFreshTurn } = require('./epic-turn-http');
 const { releaseCheckView, isHumanReleaseRound, releaseCheckRounds, parseReleaseResultMarker } = require('./release-check');
-const { answerTurn, talkTurn } = require('./release-turn');
-const { visibleAnswers, leftoverText } = require('./release-draft');
+const { answerTurn, talkTurn, githubTurn } = require('./release-turn');
+const { visibleAnswers, leftoverText, MAX_DRAFT_TEXT } = require('./release-draft');
 const { approveOf } = require('./release-approve');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
 const { talkOf } = require('./release-reply');
@@ -102,8 +102,11 @@ async function releaseViewOnce(ctx, q, deps = {}) {
         draft = draftOf(state, issue);
     }
     const note = (versionOf(state, issue) || {}).round === data.round ? versionOf(state, issue).note : null;
+    // 本文といっしょに読めた様子で、板より新しい「閉じた・🙋 が外れた」を映す。答えが届いている回は、🙋 だけが外れた途中かもしれない（［続きを送る］で進む）
+    const fresh = (t) => (meta ? githubTurn(t, onBoard(), { closed: meta.state === 'CLOSED', boardAt: (state.board && state.board.updatedAt) || 0,
+        hitl: !Array.isArray(meta.labels) || meta.labels.includes(HITL_LABEL) || (Boolean(review) && t.open) }) : t);
     const turn = head && head.merged ? answerTurn(null, { finished: {} })
-        : talkTurn(turnFor(state, issue), { human, reviewed: Boolean(review) });
+        : talkTurn(fresh(turnFor(state, issue)), { human, reviewed: Boolean(review) });
     const over = ['waiting', 'done', 'closed'].includes(turn.key);
     const ok = ['approve', 'thinking'].includes(turn.key) ? parseReleaseResultMarker((releaseCheckRounds(comments).resultComment || {}).body) : null;
     const approve = ok && ok.allOk && ok.pr && ok.head ? { ...approveOf(comments, ok), reason: (draft && draft.notYet) || '' } : null;
@@ -111,7 +114,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
         approve, leftover: over || approve ? leftoverText(draft, { reason: over }) : '',
         data, issue, pictures: meta ? parseAgreedPictures(meta.body) : null, records: listShots(shotsRoot(cfg.repoRoot, ctx.env), issue),
         hasPicture: (file) => Boolean(readAgreed(cfg.repoRoot, { issue, file })), head: head && head.headSha,
-        note, turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES,
+        note, turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES, textMax: MAX_DRAFT_TEXT,
         talk: talkOf(comments, data.round),
     }));
 }

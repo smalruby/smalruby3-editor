@@ -24,25 +24,28 @@ const CHOICES = ['recommended', 'alternative', 'comment'];
 
 const same = (a, b) => String(a || '').replace(/\s+/g, ' ').trim() === String(b || '').replace(/\s+/g, ' ').trim();
 const text = (v) => String(v == null ? '' : v);
-const isText = (v, max) => v == null || (typeof v === 'string' && v.length <= max);
+const isText = (v, max = Infinity) => v == null || (typeof v === 'string' && v.length <= max);
 const isMap = (v) => v == null || (typeof v === 'object' && !Array.isArray(v));
 
 /**
  * 画面から届いた書きかけの変更を確かめる。
  * @param {object} body `{issue, round, results?, decisions?, comment?, event?('open'|'close'|'away'), from?}`
  * @param {number} now ms（離れた時刻が先の時刻でないかを見る）
- * @returns {{ok:true, issue:number, round:number, results:object, decisions:object, comment:(string|null), event:(object|null)}|{ok:false, error:string}}
+ * @returns {{ok:true, issue:number, round:number, results:object, decisions:object, comment:(string|null), event:(object|null), long:Array<{id:string, size:number}>}|{ok:false, error:string}}
+ *   long は、長すぎて保存できない欄（観点・決定待ちの番号か、`comment`・`notYet`）。ほかの欄は保存できる（{@link withoutLong}）
  */
 function cleanPatch(body, now) {
     const no = (error) => ({ ok: false, error });
     const b = body && typeof body === 'object' ? body : {};
     if (!Number.isInteger(b.issue) || b.issue <= 0 || !Number.isInteger(b.round) || b.round <= 0) return no('issue and round (positive integers) required');
     if (!isMap(b.results) || !isMap(b.decisions)) return no('results and decisions must be objects');
-    if (!isText(b.comment, MAX_DRAFT_TEXT)) return no('comment must be a string and not too long');
-    if (!isText(b.notYet, MAX_DRAFT_TEXT)) return no('notYet must be a string and not too long');
+    if (!isText(b.comment) || !isText(b.notYet)) return no('comment and notYet must be strings');
+    const long = [];
+    const measure = (id, ...texts) => { const size = Math.max(...texts.map((t) => text(t).length)); if (size > MAX_DRAFT_TEXT) long.push({ id, size }); };
     const results = {};
     for (const [id, r] of Object.entries(b.results || {})) {
-        if (!/^R\d{1,3}$/.test(id) || !r || ![undefined, null, 'ok', 'ng'].includes(r.verdict) || !isText(r.note, MAX_DRAFT_TEXT) || !isText(r.title, 500)) return no(`results ${id.slice(0, 10)} is malformed`);
+        if (!/^R\d{1,3}$/.test(id) || !r || ![undefined, null, 'ok', 'ng'].includes(r.verdict) || !isText(r.note) || !isText(r.title, 500)) return no(`results ${id.slice(0, 10)} is malformed`);
+        measure(id, r.note);
         const marks = cleanMarks(r.marks);
         if (!marks) return no(`results ${id}: marks are malformed`);
         results[id] = { verdict: r.verdict || null, note: text(r.note), title: text(r.title), ...(marks.length ? { marks } : {}), ...(/^[0-9a-f]{8}$/.test(r.sig) ? { sig: r.sig } : {}) };
@@ -51,13 +54,31 @@ function cleanPatch(body, now) {
     }
     const decisions = {};
     for (const [id, r] of Object.entries(b.decisions || {})) {
-        if (!/^D\d{1,4}$/.test(id) || !r || !(r.choice == null || CHOICES.includes(r.choice)) || !isText(r.note, MAX_DRAFT_TEXT) || !isText(r.alternative, MAX_DRAFT_TEXT) || !isText(r.title, 2000)) return no(`decisions ${id.slice(0, 10)} is malformed`);
+        if (!/^D\d{1,4}$/.test(id) || !r || !(r.choice == null || CHOICES.includes(r.choice)) || !isText(r.note) || !isText(r.alternative) || !isText(r.title, 2000)) return no(`decisions ${id.slice(0, 10)} is malformed`);
+        measure(id, r.note, r.alternative);
         decisions[id] = { choice: r.choice || null, alternative: text(r.alternative), note: text(r.note), title: text(r.title) };
     }
+    measure('comment', b.comment);
+    measure('notYet', b.notYet);
     if (b.event != null && !['open', 'close', 'away'].includes(b.event)) return no('event must be open, close or away');
     if (b.event === 'away' && !(Number.isFinite(b.from) && b.from > 0 && b.from < now)) return no('away needs from');
     const event = b.event ? { type: b.event, ...(b.event === 'away' ? { from: b.from } : {}) } : null;
-    return { ok: true, issue: b.issue, round: b.round, results, decisions, comment: b.comment == null ? null : b.comment, ...(b.notYet == null ? {} : { notYet: b.notYet }), event };
+    return { ok: true, issue: b.issue, round: b.round, results, decisions, comment: b.comment == null ? null : b.comment, ...(b.notYet == null ? {} : { notYet: b.notYet }), event, long };
+}
+
+/** 長すぎる欄を除いた変更。1 つが長すぎるだけで、ほかの観点の答えまで保存できなくならないようにする */
+function withoutLong(p) {
+    const over = new Set(p.long.map((x) => x.id));
+    const keep = (map) => Object.fromEntries(Object.entries(map).filter(([id]) => !over.has(id)));
+    const { notYet, ...rest } = p;
+    return { ...rest, results: keep(p.results), decisions: keep(p.decisions), comment: over.has('comment') ? null : p.comment, ...(notYet == null || over.has('notYet') ? {} : { notYet }) };
+}
+
+/** 長すぎて保存できない欄の文。無ければ空 */
+function longText(long) {
+    if (!long.length) return '';
+    const name = (id) => ({ comment: 'ほかに気づいたこと', notYet: '［まだ出さない］の理由' }[id] || (id[0] === 'D' ? `決定待ちの ${id}` : id));
+    return `${long.map((x) => name(x.id)).join('・')} の言葉が長すぎて保存できません（${MAX_DRAFT_TEXT} 字まで。いま ${Math.max(...long.map((x) => x.size))} 字）。短くしてください。書いた言葉は、この画面に残っています。`;
 }
 
 /** 画面の開け閉めを、確認ページの［はじめる］［待っててね］［続ける］と同じ種類の時刻にする。変わらないときは足さない */
@@ -298,6 +319,6 @@ function pruneDrafts(drafts, items, now) {
 }
 
 module.exports = {
-    withNotYet, leftoverText,
+    withNotYet, leftoverText, withoutLong, longText,
     MAX_DRAFT_TEXT, cleanPatch, applyPatch, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
 };

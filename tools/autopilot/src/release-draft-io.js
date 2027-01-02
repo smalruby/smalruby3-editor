@@ -73,7 +73,7 @@ function openDraft(ctx, issue, data, { answered, review }) {
 /**
  * `POST /release-check/draft` を 1 回受ける。
  * @param {object} ctx { state, log, now?, env? }
- * @param {object} body release-draft.js の cleanPatch
+ * @param {object} body release-draft.js の cleanPatch。`current` は窓がいま開いている回（前の回の言葉をあとから渡すとき、round より大きい）
  * @returns {{status:number, body:object}}
  */
 function draftOnce(ctx, body) {
@@ -81,7 +81,9 @@ function draftOnce(ctx, body) {
     const p = d.cleanPatch(body, now);
     if (!p.ok) return { status: 400, body: { error: p.error, message: '書きかけの形が正しくないので、保存できませんでした。' } };
     const turn = turnFor(ctx.state, p.issue);
-    const was = draftOf(ctx.state, p.issue);
+    // 書きかけが無いまま前の回の言葉を受けると、前の回の書きかけができて、いまの回の答えを断り続ける
+    const late = Number.isInteger(body.current) && body.current > p.round;
+    const was = draftOf(ctx.state, p.issue) || (late ? { round: body.current, results: {}, decisions: {}, comment: '', events: [] } : null);
     if (turn.key === 'closed' && !was && !((ctx.state.board || {}).items || []).some((x) => x && x.issue === p.issue)) {
         return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue: p.issue, message: `#${p.issue} は、モニターの一覧にありません。` } };
     }
@@ -92,7 +94,7 @@ function draftOnce(ctx, body) {
         const words = Object.values(p.results).filter((r) => r.verdict !== 'ok').map(d.wordsOf).filter(Boolean)
             .concat([p.comment, p.notYet].filter((t) => t && t.trim()).map((t) => t.trim())).filter((t) => !was.comment.includes(t));
         next = words.length ? { ...was, comment: [was.comment, ...words].filter(Boolean).join('\n'), updatedAt: now } : was;
-    } else next = d.settleDraft(d.applyPatch(was, p, { now, shut: !turn.open }), turn.at);
+    } else next = d.settleDraft(d.applyPatch(was, d.withoutLong(p), { now, shut: !turn.open }), turn.at);
     try { putDraft(ctx, p.issue, next); } catch (e) {
         ctx.log(`#${p.issue}: release draft not saved: ${e.message}`);
         return { status: 500, body: { error: 'draft not saved', issue: p.issue, message: '書きかけを保存できませんでした。窓を閉じずに、もう一度書いてください。' } };
@@ -100,6 +102,9 @@ function draftOnce(ctx, body) {
     if (stale) {
         return { status: 409, body: { error: 'the round has changed', code: 'stale-round', notNow: true, issue: p.issue,
             message: '観点が新しくなりました。開き直してください。書いた言葉は「ほかに気づいたこと」に移してあります。' } };
+    }
+    if (p.long.length) {
+        return { status: 400, body: { error: 'too long to keep', code: 'too-long', notNow: true, issue: p.issue, long: p.long.map((x) => x.id), message: d.longText(p.long), turn } };
     }
     return { status: 200, body: { ok: true, issue: p.issue, turn } };
 }

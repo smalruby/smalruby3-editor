@@ -281,3 +281,14 @@ test('2 つの窓の確かめが重なっても、断らずに同じ結果を返
     assert.strictEqual((await w.check()).status, 200);
     assert.strictEqual(w.reads.filter((k) => k === 'facts').length, 2, '終わったあとは、もう一度読む');
 });
+
+test('［まだ出さない］を GitHub で閉じた・🙋 が外れたあとに押すと、理由と板の時刻を返し、読み直しても「認める」に戻らない', async () => {
+    for (const meta of [{ state: 'CLOSED' }, { labels: [] }]) {
+        const w = world(); w.state.board.updatedAt = 900; w.meta = { ...w.meta, ...meta }; w.write({ notYet: 'まだ早い' });
+        const r = await w.ask();
+        assert.deepStrictEqual([r.status, r.body.turn.boardAt, r.body.turn.open, w.posted.length], [409, 900, false, 0]);
+        const m = (await w.open()).monitor;
+        assert.strictEqual(m.turn.key, r.body.turn.key);
+        assert.strictEqual(w.draft().notYet, 'まだ早い');
+    }
+});

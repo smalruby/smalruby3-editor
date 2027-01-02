@@ -98,7 +98,15 @@ test('確かめ直しの頼み: 済みの目印が付くまで、段は recheck�
 test('画面に出す知らせ: 1 度も答えていない観点に「もう一度」と出さない（D36）', () => {
     const t = v.changeText({ from: 'aaaaaaa', to: 'bbbbbbb', points: ['R2'] }, { sent: true });
     assert.match(t, /答えたあとで.*aaaaaaa → bbbbbbb.*R2 だけ、もう一度見てください/);
-    const first = v.changeText({ from: 'aaaaaaa', to: 'bbbbbbb', points: ['R2'] }, { sent: false });
+    const first = v.changeText({ from: 'aaaaaaa', to: 'bbbbbbb', points: ['R2'], reset: ['R2'], words: ['R2'] }, { sent: false });
     assert.ok(!/もう一度/.test(first) && /R2 の選んだ答えを戻しました/.test(first) && /印と言葉は残/.test(first));
     assert.match(v.changeText({ from: 'aaaaaaa', to: 'bbbbbbb', points: [] }, { sent: false }), /見直すものはありません/);
+});
+
+test('画面に出す知らせ: 戻した答え・残した言葉があるときだけ、そう書く（答えていない・1 つだけ・全部）', () => {
+    const say = (reset, words) => v.changeText({ from: 'aaaaaaa', to: 'bbbbbbb', points: ['R1', 'R2'], reset, words }, { sent: false });
+    assert.strictEqual(say([], []), '版が変わりました（aaaaaaa → bbbbbbb）。R1・R2 に関わる所が変わりました。いまの画面を見て、選んでください。');
+    assert.strictEqual(say(['R1'], []), '版が変わりました（aaaaaaa → bbbbbbb）。R1・R2 に関わる所が変わりました。R1 の選んだ答えを戻しました。いまの画面を見て、選んでください。');
+    assert.strictEqual(say(['R1', 'R2'], ['R2']), '版が変わりました（aaaaaaa → bbbbbbb）。R1・R2 の選んだ答えを戻しました。R2 の印と言葉は残しています。いまの画面を見て、選んでください。');
+    assert.ok(!/戻しました|残して/.test(say(undefined, undefined)), '前の daemon が残した覚えには、戻したかが無い');
 });
