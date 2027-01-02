@@ -127,3 +127,67 @@ describe('BoardMenu — focus after an item runs (#3018)', () => {
         expect(document.activeElement).toBe(byTestId('menu'));
     });
 });
+
+// jsdom has no layout, so the boxes are given here. The real screen is measured by
+// tools/playwright-verify/verify-classroom-class-list.mjs (#6319).
+describe('BoardMenu — the list stays where it can be seen (#6319)', () => {
+    const box = (left, top, right, bottom) => ({
+        bottom,
+        height: bottom - top,
+        left,
+        right,
+        top,
+        width: right - left,
+    });
+    // The frame that scrolls is 0..400 x 100..500.
+    const openAt = (toggle, list) => {
+        jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+            const id = this.getAttribute('data-testid');
+            if (id === 'frame') return box(0, 100, 400, 500);
+            if (id === 'menu-list') return list;
+            return toggle;
+        });
+        render(
+            <div data-testid="frame" style={{ overflowY: 'auto' }}>
+                <BoardMenu alignRight label="⋮" testId="menu">
+                    {(close) => (
+                        <BoardMenuItem close={close} testId="menu-item" onSelect={jest.fn()}>
+                            Item
+                        </BoardMenuItem>
+                    )}
+                </BoardMenu>
+            </div>,
+        );
+        fireEvent.click(byTestId('menu'));
+        return byTestId('menu-list').getAttribute('data-placement');
+    };
+    const scrollIntoView = jest.fn();
+    beforeEach(() => {
+        scrollIntoView.mockClear();
+        // jsdom does not have it.
+        Element.prototype.scrollIntoView = scrollIntoView;
+    });
+    afterEach(() => {
+        delete Element.prototype.scrollIntoView;
+        jest.restoreAllMocks();
+    });
+
+    test('opens below, toward the left, when there is room', () => {
+        expect(openAt(box(300, 200, 330, 230), box(130, 234, 330, 274))).toBe('below-left');
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    test('opens above when the frame cuts it below', () => {
+        expect(openAt(box(300, 460, 330, 490), box(130, 494, 330, 534))).toBe('above-left');
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    test('stays below and scrolls the frame when there is no room above either', () => {
+        expect(openAt(box(300, 120, 330, 150), box(130, 154, 330, 554))).toBe('below-left');
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    });
+
+    test('opens toward the right when the frame cuts it on the left', () => {
+        expect(openAt(box(100, 200, 130, 230), box(-70, 234, 130, 274))).toBe('below-right');
+    });
+});

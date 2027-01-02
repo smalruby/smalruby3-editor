@@ -19,6 +19,9 @@
 //   waiting   a notification of みんなの課題 pressed before the classes arrive waits for them (#5483).
 //   archived  「アーカイブ済みのクラス」 switches to the archived cards with ［元に戻す］ (docs 0216),
 //             and ⋮ › アーカイブ on a card asks first (docs 0235).
+//   menu      ⋮ on a card can be pressed where it is seen (#6319): every corner of its item is the item
+//             itself (not cut by the card or the frame, nothing over it), on every card, at 1300x600,
+//             1024x600, 1023x600 and 667x320 (a phone on its side). The same for the ⋮ of the assignments and topics.
 //   long      long class names and sections are cut with「…」 on one line.
 //   keyboard  Tab reaches the cards and their buttons; Enter opens ⋮, Escape closes it.
 //
@@ -27,6 +30,7 @@
 //   LOCALE=en node verify-classroom-class-list.mjs        # the badges wrap under the longer English summary, so the checks that
 //                                                         # need 8 cards on one screen or an unchanged card height fail
 //   LOCALE=ja-Hira node verify-classroom-class-list.mjs   # ひらがなで測る (DOCS_SHOTS は ja のときだけ)
+//   PART=menu (or PART=list) node verify-classroom-class-list.mjs   # only the menu scenario (or all the others)
 //   BASE=http://localhost:8621 node verify-classroom-class-list.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -136,6 +140,8 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+// Anything not stubbed below: the real API would answer 401 to the stub token and log out.
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: state.notifications, unreadCount: state.notifications.length } }));
 await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', async (r) => {
@@ -214,7 +220,97 @@ const r6 = (m) => m.bottom !== null && m.bottom <= VIEWPORT.height && m.bodyOk &
 const r6Detail = (m) =>
     `create bottom=${m.bottom}/${VIEWPORT.height} page=${m.pageOk ? 'no scroll' : 'SCROLLS'} body=${m.body} frame=${m.frame} cards=${m.visible}/${m.cards} visible card=${m.cardSize} last-card bottom=${m.lastBottom}`;
 
-try {
+// Presses a ⋮ and looks at its items where they are drawn: a locator's click scrolls to the item, and
+// jsdom has no layout, so neither sees an item that is cut off. Returns what is wrong, or null.
+// `scroll`: on a phone the frame of the assignments is lower than the list, so each item may be scrolled to first.
+const cutMenu = async (menuId, scroll) => {
+    await page.locator(tid(menuId)).click({ timeout: 5000 });
+    await page.waitForSelector(tid(`${menuId}-list`), { timeout: 5000 });
+    const wrong = await page.evaluate(([listId, scrollFirst]) => {
+        const list = document.querySelector(`[data-testid="${listId}"]`);
+        const seen = [];
+        for (const item of list.querySelectorAll('[role="menuitem"]')) {
+            if (scrollFirst) item.scrollIntoView({ block: 'nearest' });
+            const r = item.getBoundingClientRect();
+            const points = [
+                [r.left + 3, r.top + 3],
+                [r.right - 3, r.top + 3],
+                [r.left + 3, r.bottom - 3],
+                [r.right - 3, r.bottom - 3],
+            ];
+            const cut = points.filter(([x, y]) => !item.contains(document.elementFromPoint(x, y)));
+            if (cut.length) seen.push(`${item.dataset.testid}:${cut.map((p) => p.map(Math.round)).join('/')}`);
+        }
+        return seen.join(' ') || null;
+    }, [`${menuId}-list`, scroll]);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(tid(`${menuId}-list`), { state: 'detached', timeout: 5000 });
+    return wrong;
+};
+const checkMenus = async (name, prefix, shotName, scroll = false) => {
+    const ids = await page.evaluate(
+        (p) => Array.from(document.querySelectorAll(`button[data-testid^="${p}"]`)).map((e) => e.dataset.testid),
+        prefix,
+    );
+    const wrong = [];
+    for (const id of ids) {
+        const cut = await cutMenu(id, scroll).catch((e) => e.message.split('\n')[0]);
+        if (cut) wrong.push(`${id} → ${cut}`);
+    }
+    record(name, ids.length > 0 && wrong.length === 0, `menus=${ids.length} cut=${wrong.length} ${wrong.slice(0, 3).join(' | ')}`);
+    // The last one, open.
+    if (ids.length) {
+        await page.locator(tid(ids[ids.length - 1])).click({ timeout: 5000 }).catch(() => {});
+        await shot(shotName);
+        await page.keyboard.press('Escape');
+    }
+};
+const MENU_SIZES = [
+    [1300, 600],
+    [1024, 600],
+    [1023, 600],
+    [667, 320],
+];
+
+// PART=menu / PART=list runs one half, so the two can run side by side.
+const PART = process.env.PART || 'all';
+const menuPart = async () => {
+    const menuGroups = makeGroups(11).map((g) => ({ ...g, topics: ['はじめ', 'おわり'] }));
+    const menuClassrooms = makeClassrooms(menuGroups);
+    for (let i = 0; i < 12; i++) {
+        menuClassrooms.push({ ...menuClassrooms[0], classroomId: `m${i}`, joinCode: `mn${i}`, topic: i < 6 ? 'はじめ' : 'おわり' });
+    }
+    await openList({ groups: menuGroups, classrooms: menuClassrooms });
+    for (const [width, height] of MENU_SIZES) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(500);
+        await checkMenus(`⋮ of the class cards ${width}x${height}`, 'classroom-class-menu-', `menu-${width}`);
+        const spill = await page.evaluate(() =>
+            Array.from(document.querySelectorAll('[data-testid^="classroom-class-card-"]')).filter((card) => {
+                const c = card.getBoundingClientRect();
+                return Array.from(card.querySelectorAll('button')).some((b) => {
+                    const r = b.getBoundingClientRect();
+                    return r.right > c.right + 0.5 || r.left < c.left - 0.5 || r.bottom > c.bottom + 0.5;
+                });
+            }).length,
+        );
+        record(`nothing sticks out of the cards ${width}x${height}`, spill === 0, `cards=${spill}`);
+    }
+    await page.setViewportSize(VIEWPORT);
+    await page.locator(tid('classroom-class-open-g1')).click();
+    await page.locator(tid('classroom-board-tab-classwork')).click({ timeout: 10000 });
+    await page.waitForSelector(tid('classroom-topic-menu-おわり'), { timeout: 10000 });
+    await shot('menu-classwork');
+    for (const [width, height] of MENU_SIZES) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(500);
+        await checkMenus(`⋮ of the topics ${width}x${height}`, 'classroom-topic-menu-', `topic-menu-${width}`, height < 600);
+        await checkMenus(`⋮ of the assignments ${width}x${height}`, 'classroom-board-row-menu-', `row-menu-${width}`, height < 600);
+    }
+    await page.setViewportSize(VIEWPORT);
+};
+
+const listPart = async () => {
     // eight
     const eight = makeGroups(8);
     await openList({ groups: eight, classrooms: withCounts(makeClassrooms(eight)) });
@@ -422,6 +518,11 @@ try {
         seen.join() === 'classroom-class-open-g1,classroom-class-evaluate-g1,classroom-class-settings-open-g1,classroom-class-menu-g1' && menuOpen && menuClosed,
         `tab order=${seen.join(' → ')} ⋮ enter=${menuOpen} escape=${menuClosed}`,
     );
+};
+
+try {
+    if (PART !== 'list') await menuPart();
+    if (PART !== 'menu') await listPart();
 } catch (e) {
     record('script', false, e.message);
 } finally {
