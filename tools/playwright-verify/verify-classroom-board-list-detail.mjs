@@ -415,7 +415,6 @@ const measureUnit = () => {
             // 授業日まで、名前と同じ段にある。
             oneLine: box(part('row-date')).top < box(name).bottom,
             share: part('share-suggested') && {
-                shown: box(part('share-suggested')).width > 0,
                 whole: whole(part('share-suggested')) && box(part('share-suggested')).width >= 24,
                 title: part('share-suggested').title === part('share-suggested').textContent,
                 width: Math.round(box(part('share-suggested')).width),
@@ -511,7 +510,7 @@ const runUnit = async (locale) => {
             if (over.recommendedForSharing) {
                 record(
                     `${name}: 「共有おすすめ」 stays, its whole text in the title and on the right`,
-                    rows.every((r) => (gone(r) ? !r.share.shown : r.share?.whole && r.share.title && !r.share.needless)) && !!(await page.$(tid('classroom-board-pane-share-suggested'))),
+                    rows.every((r) => (gone(r) ? !r.share : r.share?.whole && r.share.title && !r.share.needless)) && !!(await page.$(tid('classroom-board-pane-share-suggested'))),
                     rows.map((r) => `${r.share?.cut ? '…' : ''}${r.share?.width}`).join(' '),
                 );
             }
