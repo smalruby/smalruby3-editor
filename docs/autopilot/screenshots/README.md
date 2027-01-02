@@ -19,6 +19,9 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-flow-compare.png` | 合意した絵（左）と実装した画面（右）。上から PC・ダーク・スマホ（#6029） |
 | `monitor-design-queue-light.png` / `monitor-design-queue-dark.png` / `monitor-design-queue-phone.png` | 作業机の「次に設計する EPIC」（1470×830・スマホの幅）（#6124） |
 | `monitor-design-queue-error.png` | 同じ欄で、GitHub のビューを読めなかったとき（#6124） |
+| `monitor-design-crit-light.png` / `monitor-design-crit-dark.png` / `monitor-design-crit-phone.png` | 設計中の枠の相談のページ（見本と基準の段。1470×830・スマホの幅）（#6128） |
+| `monitor-design-story-compare.png` / `monitor-design-crit-compare.png` | 合意した絵（左）と実装した枠（右）（#6128） |
+| `monitor-design-answer-states.png` | 送れない理由・言葉だけのときの選び・先を越された言葉・広げた見本（#6128） |
 | `monitor-design-queue-compare.png` | 合意した絵（上）と実装した欄（下）（#6124） |
 | `monitor-d-phone.png` | 幅 400px のとき。欄をタブに切りかえる（#2404） |
 | `monitor-for-you-light.png` / `monitor-for-you-dark.png` / `monitor-for-you-phone.png` | 作業机。「次の 1 件」と「そのあと」の 1 列（#6028） |

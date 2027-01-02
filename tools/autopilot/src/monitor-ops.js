@@ -41,6 +41,8 @@ const MONITOR_OPERATIONS = [
     { op: 'finished/seen', label: '済みを見たと覚える', background: false },
     { op: 'aside', label: '「いまはやらない」に移す・戻す', background: false },
     { op: 'design/ask', label: '設計を頼む', background: false },
+    { op: 'design/draft', label: '相談の書きかけを保存する', background: false },
+    { op: 'design/answer', label: '相談の答えを送る', background: false },
     { op: 'design-order/sync', label: '設計の順番を読み直す', background: false },
     { op: 'tick', label: 'tick を走らせる', background: true },
     { op: 'resolve-conflict', label: 'コンフリクトを解消する', background: false },

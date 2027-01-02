@@ -15,6 +15,7 @@ const path = require('path');
 const project = require('./project');
 const { sanitizeForSurface, HITL_LABEL } = require('./phases');
 const { draftReleasePageData, renderReleasePageHtml } = require('./release-page');
+const { framePageHeaders, frameNotice } = require('./frame-page');
 const { releasePageTemplateDir } = require('./release-check-http');
 const { parseAgreedPictures, releaseViewData } = require('./release-view');
 const { takeFreshTurn } = require('./epic-turn-http');
@@ -29,21 +30,8 @@ const { reviewOf, topicPrOf } = require('./release-review-http');
 const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
 const { shotsRoot, listShots, readShot, readAgreed, sweepShots } = require('./release-shots-io');
 
-const PAGE_HEADERS = {
-    'content-type': 'text/html; charset=utf-8',
-    'cache-control': 'no-store',
-    'referrer-policy': 'no-referrer',
-    'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; "
-        + "base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
-};
-const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-/** 出せないときの 1 枚（窓の中に出るので、JSON ではなく文にする） */
-const notice = (status, message) => ({
-    status,
-    html: '<!doctype html><html lang="ja"><meta charset="utf-8"><title>確認の画面</title><style>:root{color-scheme:light dark}'
-        + `body{font:15px/1.7 system-ui,sans-serif;margin:24px}</style><p>${escapeHtml(message)}</p></html>`,
-});
+const PAGE_HEADERS = framePageHeaders({ img: "'self'" });
+const notice = (status, message) => frameNotice('確認の画面', status, message);
 
 /**
  * 確認の画面を 1 回作る。

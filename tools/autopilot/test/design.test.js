@@ -105,9 +105,9 @@ test('EPIC が閉じたら記録を消す。あとから届いた結果は捨て
     assert.deepStrictEqual([r.ok, r.rec], [true, null]);
 });
 
-test('まだ作っていない操作（答え・戻す・やめる・検証・渡す）と知らない操作は、何も変えない', () => {
+test('まだ作っていない操作（戻す・やめる・検証・渡す）と知らない操作は、何も変えない', () => {
     const rec = result(started()).rec;
-    for (const type of ['answer', 'back', 'quit', 'verified', 'handoff', 'nazo']) {
+    for (const type of ['back', 'quit', 'verified', 'handoff', 'nazo']) {
         const r = designStep(rec, { type, at: 1 });
         assert.deepStrictEqual([r.ok, r.rec], [false, rec], type);
     }
