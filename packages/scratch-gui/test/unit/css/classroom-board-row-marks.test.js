@@ -79,4 +79,107 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         expect(name['flex-shrink'] === undefined || Number(name['flex-shrink']) === 1).toBe(true);
         expect(name['min-width']).toBe('0');
     });
+
+    test('beside the chosen assignment, a near deadline gives way before the name and shows「…」(#6046)', () => {
+        // 札と授業日は 1 つのまとまりで、「⚠ …」の幅から始めて、名前より先に広がる。次の行へは 2 つそろって回る。
+        const slot = declsOf('.board-row-expiry-slot');
+        const near = declsOf('.board-row-in-list .board-row-trailing-near');
+        const nameGrow = Number(declsOf('.board-row-in-list .board-row-name').flex.split(' ')[0]);
+        expect(Number(near.flex.split(' ')[0])).toBeGreaterThan(nameGrow);
+        // 幅は中身で決める: 「12/31」より長い授業日（Undecided）でも、空きがあれば全文を出す。
+        expect(near['min-width']).toBe('min-content');
+        expect(near['max-width']).toBe('max-content');
+        expect(near['grid-template-columns']).toBe(
+            `minmax(${declsOf('.board-row-expiry-short').width}, max-content)`,
+        );
+        expect(slot['min-width']).toBe('0');
+        // 札は途中で切らない: 入らなければ次の行へ回って隠れ、短い札だけが残る。
+        expect(slot['flex-wrap']).toBe('wrap');
+        expect(slot.overflow).toBe('hidden');
+        // 短い札は場所を取らず、入った札がその上に重なる。
+        const short = declsOf('.board-row-expiry-short');
+        expect(declsOf('.board-row-expiry-slot .board-row-expiry-mark')['margin-left']).toBe(`-${short.width}`);
+        // 札が隠れたときは、短い札を授業日のすぐ左へ寄せる。
+        expect(short['margin-left']).toBe('auto');
+        expect(declsOf('.board-row-expiry-short::after').content).toBe("'…'");
+        expect(declsOf('.board-row-expiry-slot .board-row-expiry-mark').position).toBe('relative');
+    });
+
+    test('beside the chosen assignment,「共有おすすめ」shrinks to「…」instead of taking a second line (#6058)', () => {
+        const growOf = (selector) => {
+            const { flex, 'flex-grow': grow } = declsOf(selector);
+            return Number(grow ?? flex.split(' ')[0]);
+        };
+        const share = declsOf('.board-row-in-list .board-row-main > .board-row-share-suggested');
+        // 基準の幅は 0（行を折り返すかは最小の幅で決まる）。空きがあれば全文の幅まで広がる。
+        const [, , basis] = share.flex.split(' ');
+        expect(basis).toBe('0');
+        expect(share['min-width']).toMatch(/rem$/);
+        expect(share['max-width']).toBe('max-content');
+        expect(share.overflow).toBe('hidden');
+        expect(share['text-overflow']).toBe('ellipsis');
+        expect(share['white-space']).toBe('nowrap');
+        // 空きを使う順: 保存期限 → 共有おすすめ → 数の札 → 名前。入らない数の札に空きを取られない。
+        const grow = growOf('.board-row-in-list .board-row-main > .board-row-share-suggested');
+        expect(growOf('.board-row-tag')).toBeGreaterThan(growOf('.board-row-in-list .board-row-name'));
+        expect(grow).toBeGreaterThan(growOf('.board-row-tag'));
+        expect(grow).toBeLessThan(growOf('.board-row-in-list .board-row-trailing-near'));
+        // 「第 N 時」と「レッスン」も並ぶ行では、保存期限の全文は入らないので、共有おすすめが先。
+        const crowded =
+            '.board-row-in-list .board-row-main > .board-row-standard-mark ~ .board-row-lesson-mark ~ .board-row-share-suggested';
+        expect(Number(declsOf(crowded)['flex-grow'])).toBeGreaterThan(
+            growOf('.board-row-in-list .board-row-trailing-near'),
+        );
+        // 「第 N 時」と「今日の課題」が並ぶ行も同じ。
+        const today =
+            '.board-row-in-list .board-row-main > .board-row-standard-mark ~ .board-row-current-mark ~ .board-row-share-suggested';
+        expect(declsOf(today)['flex-grow']).toBe(declsOf(crowded)['flex-grow']);
+        // ほかの印と、1023px 以下の行の印は縮めない。
+        expect(declsOf('.board-row-share-suggested').flex).toBe('none');
+        ['standard', 'current', 'lesson'].forEach((mark) => {
+            expect(declsOf(`.board-row-in-list .board-row-main > .board-row-${mark}-mark`).flex).toBeUndefined();
+        });
+    });
+
+    test('beside the chosen assignment,「いま N 人」is never cut to「…」(#6157)', () => {
+        // 縮まないので、入らなければ次の段へ回る。「…」も、札を隠す折り返しも持たない。
+        const now = declsOf('.board-row-in-list .board-row-tag-now-whole');
+        expect(now.flex).toBe('none');
+        expect(now['flex-wrap']).toBe('nowrap');
+        expect(declsOf('.board-row-in-list .board-row-tag-now-whole::before').display).toBe('none');
+        // 「返却していない N」は、これまでどおり「…」になる。
+        expect(declsOf('.board-row-tag')['flex-wrap']).toBe('wrap');
+        expect(declsOf('.board-row-tag::before').content).toBe("'…'");
+        // 英語の「Undecided」は、「いま N 人」と並びきらなければ縮む。空きは共有おすすめより先に使う。
+        const date = declsOf('.board-row-in-list .board-row-trailing-undecided-now');
+        const share = declsOf('.board-row-in-list .board-row-main > .board-row-share-suggested');
+        expect(Number(date.flex.split(' ')[0])).toBeGreaterThan(Number(share.flex.split(' ')[0]));
+        expect(date['min-width']).toBe('1.75rem');
+        expect(date['max-width']).toBe('max-content');
+        expect(declsOf('.board-row-in-list .board-row-trailing-undecided-now .board-row-meta')['text-overflow']).toBe(
+            'ellipsis',
+        );
+    });
+
+    test('the marks beside the title on the right go below it instead of squeezing it (#6058)', () => {
+        expect(declsOf('.board-pane-heading')['flex-wrap']).toBe('wrap');
+        // 下の段へ回っても、題と左端がそろう。
+        expect(declsOf('.board-pane-heading > .board-row-share-suggested')['margin-left']).toBe('0');
+        expect(declsOf('.board-pane-heading > .board-row-current-mark')['margin-left']).toBe('0');
+    });
+});
+
+describe('classroom-modal.css — the retention notice (#6047)', () => {
+    test('the mark stays beside the first line of the text when the notice is narrow', () => {
+        // 折り返すのは外の箱（まとまりとボタン）だけ。印と文のまとまりの中は折り返さず、文が縮む。
+        expect(declsOf('.board-row-retention-warning')['flex-wrap']).toBe('wrap');
+        expect(declsOf('.expires-at-alert')['flex-wrap']).toBe('wrap');
+        const lead = declsOf('.retention-lead');
+        expect(lead.display).toBe('flex');
+        expect(lead['flex-wrap']).toBeUndefined();
+        expect(lead['min-width']).toBe('0');
+        // 文が 2 行でも、印は真ん中ではなく 1 行めにそろう。
+        expect(lead['align-items']).toBe('baseline');
+        expect(declsOf('.retention-lead-text')['min-width']).toBe('0');
+    });
 });

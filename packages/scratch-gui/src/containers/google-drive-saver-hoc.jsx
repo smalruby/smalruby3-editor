@@ -264,6 +264,22 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         }
 
         /**
+         * The auto-save stopped because the Google sign-in ran out. It never
+         * opens the sign-in window. The menu bar tells it with its save button,
+         * and the mobile screen, which has no such button, with an alert (#5967).
+         * @param {string} scope - What noticeScope returned.
+         * @param {Function} onStatusSet - Called after the status is set.
+         */
+        tellSignInExpired(scope, onStatusSet) {
+            this.setState({ saveDirectStatus: 'auth_error' }, onStatusSet);
+            if (!forMobileGui) return;
+            driveWritesOf(this.props.vm).notices.failed(GOOGLE_DRIVE_ALERT.SIGN_IN_EXPIRED, {
+                scope,
+                show: this.props.onShowGoogleDriveAlert,
+            });
+        }
+
+        /**
          * A save went through: close the alerts of the failed ones, and forget
          * that they were told. It may be a late save of the project before, and
          * its success closes the alert of this one too, so forget them all:
@@ -481,13 +497,13 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
 
                 // The Google sign-in itself failed: asking for a token again
                 // would fail the same way, so say what to do instead (#3456).
-                // Auto-save stays quiet and shows the auth error status.
+                // Auto-save does not say which: the user's own save does.
                 if (googleAuthErrorKind(error)) {
                     if (isUserInitiated) {
                         this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
                         this.showFileSaveError(error, notice);
                     } else {
-                        this.setState({ saveDirectStatus: 'auth_error' }, resumeIfChanged);
+                        this.tellSignInExpired(notice.scope, resumeIfChanged);
                     }
                     return;
                 }
@@ -516,8 +532,8 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                             this.showFileSaveError(reAuthError, notice);
                         }
                     } else {
-                        // Auto-save - don't show auth dialog, just set auth error status
-                        this.setState({ saveDirectStatus: 'auth_error' }, resumeIfChanged);
+                        // Auto-save - don't show auth dialog, just tell it
+                        this.tellSignInExpired(notice.scope, resumeIfChanged);
                     }
                 } else {
                     // Regular error - show the alert and reset to idle

@@ -278,6 +278,19 @@ describe('TeacherClassDetail — retention banner (issue #1052)', () => {
         expect(onDownloadAll).toHaveBeenCalled();
     });
 
+    test.each([
+        ['near', 5],
+        ['expired', -2],
+    ])('the mark and the text of the %s line wrap together, apart from the button (#6047)', (kind, days) => {
+        renderDetail({ selectedClassroom: classroom({ expiresAt: inDays(days) }) });
+        expect(byTestId('classroom-detail-expires-at').getAttribute('data-expiry')).toBe(kind);
+        const [lead, hint, button] = byTestId('classroom-retention-banner').children;
+        expect(lead.children).toHaveLength(2);
+        expect(lead.children[1].textContent).toContain('deleted automatically');
+        expect(hint.textContent).toBe('Download them to keep a copy.');
+        expect(button).toBe(byTestId('classroom-retention-banner-download'));
+    });
+
     test('formats the deadline with the intl locale, not the browser locale (#4059)', () => {
         const expiresAt = '2027-03-05T12:00:00.000Z';
         render(

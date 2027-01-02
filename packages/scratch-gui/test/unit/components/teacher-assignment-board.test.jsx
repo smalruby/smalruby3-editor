@@ -6,6 +6,17 @@ import { IntlProvider } from 'react-intl';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 import TeacherAssignmentBoard from '../../helpers/teacher-board-with-tabs.jsx';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
+import mockWindowWidth from '../../helpers/window-width.js';
+
+// Rows open in place only on a narrow window (#6002); the wide one is in teacher-assignment-board-list-detail.
+let windowWidth = null;
+const narrowWindow = () => {
+    windowWidth = mockWindowWidth(1000);
+};
+afterEach(() => {
+    if (windowWidth) windowWidth.restore();
+    windowWidth = null;
+});
 
 const classroom = (over = {}) => ({
     classroomId: 'c1',
@@ -263,6 +274,21 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
             expect(withYear).toContain(String(date.getFullYear()));
         },
     );
+
+    test.each([
+        ['near', 5],
+        ['expired', -2],
+    ])('the mark and the text of the %s notice wrap together, apart from the button (#6047)', (kind, days) => {
+        renderBoard({ classrooms: [classroom({ expiresAt: inDays(days) })] });
+        openRow('c1');
+        const notice = byTestId('classroom-board-expiry-c1');
+        expect(notice.getAttribute('data-expiry')).toBe(kind);
+        const [lead, button, ...rest] = notice.children;
+        expect(rest).toHaveLength(0);
+        expect(button).toBe(byTestId('classroom-board-download-c1'));
+        expect(lead.children).toHaveLength(2);
+        expect(lead.children[1].textContent).toContain('deleted automatically');
+    });
 
     test('within 7 days: a small red mark on the closed row and the warning inside', () => {
         renderBoard({ classrooms: [classroom({ expiresAt: inDays(5) })] });
@@ -1034,6 +1060,8 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
 });
 
 describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
+    beforeEach(narrowWindow);
+
     const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('the closed row shows the name and a labelled lesson date only', () => {
@@ -1188,7 +1216,7 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
     };
     const summary = { submitted: 12, joined: 24, joinedToday: 24, capacity: 40, descriptionLine: '' };
 
-    test('the color band says the class name, year, section and the number of students', () => {
+    test('the class card says the class name, year, section and the number of students', () => {
         renderStream({
             group: { groupId: 'g1', name: '技術', year: 2026, section: '2年1組', studentCount: 40, topics: [] },
             allGroups: [{ groupId: 'g1', name: '技術', year: 2026 }],
@@ -1200,7 +1228,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(band.textContent).toContain('40 students');
         // 英語の画面に全角の区切りを出さない（#5194）
         expect(band.textContent).toContain(' · 2年1組 · 40 students');
-        expect(band.style.backgroundColor).not.toBe('');
+        // The class color is a line on the card, not a band (#6001).
+        expect(band.style.borderLeftColor).not.toBe('');
+        expect(band.style.backgroundColor).toBe('');
     });
 
     test("the current assignment is today's lesson, with its join code and counts", async () => {
@@ -1297,7 +1327,11 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
         const { unmount } = renderStream({
             classrooms: [
-                classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() }),
+                classroom({
+                    assignmentName: 'ずっと先',
+                    expiresAt: new Date(Date.now() + 30 * DAY).toISOString(),
+                    unreturnedCount: 0,
+                }),
             ],
         });
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'false');
@@ -1317,7 +1351,114 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
     });
 });
 
+describe('TeacherAssignmentBoard — 「確かめること」 on the stream (#6001)', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const inDays = (n) => new Date(Date.now() + n * DAY).toISOString();
+    const row = (classroomId, over = {}) =>
+        classroom({ classroomId, assignmentName: classroomId, unreturnedCount: 0, expiresAt: inDays(60), ...over });
+    const card = () => byTestId('classroom-board-retention-card');
+    const buttons = () => Array.from(card().querySelectorAll('button')).map((b) => b.getAttribute('data-testid'));
+    const originalMatchMedia = window.matchMedia;
+    afterEach(() => {
+        window.matchMedia = originalMatchMedia;
+    });
+
+    test('the deadlines come first, then the assignments not returned; one with both is listed twice', () => {
+        renderStream({
+            classrooms: [
+                row('a', { unreturnedCount: 2, sortDate: inDays(-9) }),
+                row('both', { unreturnedCount: 3, sortDate: inDays(-2), expiresAt: inDays(5) }),
+            ],
+            archivedClassrooms: [row('old', { status: 'archived', expiresAt: inDays(2), unreturnedCount: 9 })],
+        });
+        expect(buttons()).toEqual([
+            'classroom-board-retention-card-item-old',
+            'classroom-board-retention-card-item-both',
+            'classroom-board-check-unreturned-both',
+            'classroom-board-check-unreturned-a',
+        ]);
+        expect(byTestId('classroom-board-check-unreturned-both')).toHaveTextContent('Not returned 3');
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).not.toBeInTheDocument();
+    });
+
+    test('not returned opens the members of the assignment', () => {
+        const onSelectClassroom = jest.fn();
+        renderStream({ classrooms: [row('a', { unreturnedCount: 2 })], onSelectClassroom });
+        fireEvent.click(byTestId('classroom-board-check-unreturned-a'));
+        expect(onSelectClassroom).toHaveBeenCalledWith('a', { tab: 'members' });
+    });
+
+    test('a deadline opens the assignment on［授業］; an archived one opens the archived list', () => {
+        const { unmount } = renderStream({ classrooms: [row('a', { expiresAt: inDays(2) })] });
+        fireEvent.click(byTestId('classroom-board-retention-card-item-a'));
+        expect(byTestId('classroom-board-open-a')).toBeInTheDocument();
+        unmount();
+
+        renderStream({ archivedClassrooms: [row('old', { status: 'archived', expiresAt: inDays(2) })] });
+        fireEvent.click(byTestId('classroom-board-retention-card-item-old'));
+        expect(byTestId('classroom-board-restore-old')).toBeInTheDocument();
+    });
+
+    test('nothing to check is told only when every count is known', () => {
+        const { unmount } = renderStream({ classrooms: [row('a')] });
+        expect(byTestId('classroom-board-retention-card-none')).toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).not.toBeInTheDocument();
+        unmount();
+
+        renderStream({ classrooms: [row('a'), row('b', { unreturnedCount: undefined })] });
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).toBeInTheDocument();
+    });
+
+    test('an unknown count is told next to the others, and the next deadline stays', () => {
+        renderStream({
+            classrooms: [row('a', { unreturnedCount: 1 }), row('b', { unreturnedCount: undefined })],
+        });
+        expect(buttons()).toEqual(['classroom-board-check-unreturned-a']);
+        expect(byTestId('classroom-board-check-unknown')).toBeInTheDocument();
+        expect(byTestId('classroom-board-retention-card-next')).toBeInTheDocument();
+    });
+
+    test('a class without assignments has nothing to check; while they load it does not say so', () => {
+        const { unmount } = renderStream({ classrooms: [] });
+        expect(byTestId('classroom-board-retention-card-none')).toBeInTheDocument();
+        unmount();
+
+        renderStream({ classrooms: [], classroomsLoaded: false });
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-loading')).toBeInTheDocument();
+    });
+
+    test('a list that could not be read is unknown, not nothing to check', () => {
+        renderStream({ classrooms: [], classroomsListed: false });
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['wide: the class and the checks on the left', false, ['stream-band', 'retention-card', 'current', 'stream']],
+        ["narrow: one column, today's assignment on top", true, ['current', 'stream-band', 'retention-card', 'stream']],
+    ])('%s', (name, narrow, order) => {
+        window.matchMedia = jest.fn(() => ({
+            matches: narrow,
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+            addListener: jest.fn(),
+            removeListener: jest.fn(),
+        }));
+        renderStream({ classrooms: [row('a')] });
+        const wanted = order.map((id) => `classroom-board-${id}`);
+        const shown = Array.from(document.querySelectorAll('[data-testid]'))
+            .map((el) => el.getAttribute('data-testid'))
+            .filter((id) => wanted.includes(id));
+        expect(shown).toEqual(wanted);
+    });
+});
+
 describe('TeacherAssignmentBoard — count tags on the rows (#1960)', () => {
+    beforeEach(narrowWindow);
+
     test('a closed row shows only the not-returned count from the list', () => {
         renderBoard({
             classrooms: [classroom({ unreturnedCount: 3 }), classroom({ classroomId: 'c2', unreturnedCount: 0 })],
@@ -1455,6 +1596,8 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
 });
 
 describe('TeacherAssignmentBoard — the open row is kept while class management is hidden (#3254)', () => {
+    beforeEach(narrowWindow);
+
     const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('hiding and showing again opens the same row, with the counts already read', async () => {
@@ -1512,16 +1655,17 @@ describe('TeacherAssignmentBoard — the open row is kept while class management
         expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
     });
 
-    test('leaving the board while shown (an assignment, the class list) forgets the row', async () => {
+    test('coming back from another screen of the class opens the same row, and reads its counts again (#6002)', async () => {
         const rowMemory = { hidden: false, rows: null };
         const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
         const first = renderBoard({ ...props, rowMemory });
         openRow('c1');
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
         first.unmount();
-        expect(rowMemory.rows).toBe(null);
         renderStream({ ...props, initialTab: 'classwork', rowMemory });
-        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('true');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+        await act(async () => {});
     });
 
     test('another class does not open the row kept for the first one', async () => {
@@ -1783,6 +1927,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
     });
 
     test('［授業］reads the counts of the rows students have open, without opening them (#3849)', async () => {
+        narrowWindow();
         // Today's assignment is pinned to c2 so that the row students have open (c1) is not
         // also today's one by its lesson date, whatever the date the test runs on.
         const classrooms = [
@@ -1808,6 +1953,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
     });
 
     test("［授業］also reads today's assignment, where students move to (#3849)", async () => {
+        narrowWindow();
         const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
         const onLoadAssignmentSummary = jest
             .fn()
@@ -1897,6 +2043,23 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
     });
     afterEach(() => {
         delete global.fetch;
+    });
+
+    test('「確かめること」 says which session of the unit the assignment is (#6001)', async () => {
+        renderStream({
+            classrooms: [
+                classroom({
+                    assignmentName: '入力と出力',
+                    standardSource: { id: 'chat-input-output', version: '0.1.1' },
+                    unreturnedCount: 3,
+                }),
+                // The number is shown when the class has more than one session of the unit.
+                classroom({ classroomId: 'c2', standardSource: { id: 'chat-intro', version: '0.1.1' } }),
+            ],
+        });
+        await waitFor(() =>
+            expect(byTestId('classroom-board-check-unreturned-c1')).toHaveTextContent('Session 2: 入力と出力'),
+        );
     });
 
     test('「標準課題」 sits after「レッスン」 only when the board can create from it', () => {
@@ -2019,6 +2182,87 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(await createOne({ made: 1, found: 1 })).toContain(
             'Created 1 assignment. 1 already created was not created again.',
         );
+    });
+
+    describe('the first one made is opened on［授業］ (#6000)', () => {
+        beforeEach(narrowWindow);
+
+        const scrolled = jest.fn();
+        beforeEach(() => {
+            scrolled.mockReset();
+            Element.prototype.scrollIntoView = function () {
+                scrolled(this.getAttribute('data-testid'));
+            };
+        });
+        afterEach(() => {
+            delete Element.prototype.scrollIntoView;
+        });
+        const undecided = { topic: '単元', lessonDateUndecided: true };
+        const classrooms = [
+            classroom(),
+            classroom({ classroomId: 's1', assignmentName: '第1時', ...undecided }),
+            classroom({ classroomId: 's2', assignmentName: '第2時', ...undecided }),
+        ];
+        const group = { ...defaultProps().group, topics: ['単元'] };
+        const create = async (result, { prepare, onLoadAssignmentSummary } = {}) => {
+            renderBoard({
+                classrooms,
+                group,
+                onCreateFromStandard: jest.fn(() => Promise.resolve(result)),
+                onLoadAssignmentSummary,
+            });
+            if (prepare) prepare();
+            clickCreateItem('classroom-board-create-standard');
+            await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toBeInTheDocument());
+            fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+            scrolled.mockReset();
+            await act(async () => {
+                fireEvent.click(byTestId('classroom-standard-create'));
+            });
+        };
+        const openRows = () =>
+            classrooms
+                .map((c) => c.classroomId)
+                .filter((id) => {
+                    const toggle = byTestId(`classroom-board-row-toggle-${id}`);
+                    return toggle && toggle.getAttribute('aria-expanded') === 'true';
+                });
+
+        test.each([
+            ['several', { made: 2, found: 0, firstId: 's1' }, 's1'],
+            ['only one', { made: 1, found: 0, firstId: 's2' }, 's2'],
+        ])('%s: its row is open, with its counts read, and in sight', async (_name, result, id) => {
+            const onLoadAssignmentSummary = jest.fn(() => Promise.resolve(null));
+            await create(result, { onLoadAssignmentSummary });
+            expect(openRows()).toEqual([id]);
+            expect(scrolled).toHaveBeenCalledWith(`classroom-board-row-${id}`);
+            expect(onLoadAssignmentSummary.mock.calls.map(([c]) => c.classroomId)).toEqual([id]);
+        });
+
+        test('another row was open: it closes', async () => {
+            await create({ made: 2, found: 0, firstId: 's1' }, { prepare: () => openRow('c1') });
+            expect(openRows()).toEqual(['s1']);
+        });
+
+        test('its row was open already (left empty, and filled in now): it stays open', async () => {
+            await create({ made: 2, found: 0, firstId: 's1' }, { prepare: () => openRow('s1') });
+            expect(openRows()).toEqual(['s1']);
+        });
+
+        test('「これからの課題」 was closed: it is opened', async () => {
+            await create(
+                { made: 2, found: 0, firstId: 's1' },
+                { prepare: () => fireEvent.click(byTestId('classroom-board-later-toggle-単元')) },
+            );
+            expect(openRows()).toEqual(['s1']);
+            expect(scrolled).toHaveBeenCalledWith('classroom-board-row-s1');
+        });
+
+        test('nothing was made (all were there already): no row is opened', async () => {
+            await create({ made: 0, found: 2, firstId: null });
+            expect(byTestId('classroom-standard-success')).toBeInTheDocument();
+            expect(openRows()).toEqual([]);
+        });
     });
 
     describe('another tab is creating assignments (#5457)', () => {
@@ -2773,6 +3017,7 @@ describe('TeacherAssignmentBoard — a following week (#5489)', () => {
     });
 
     test("today's assignment counts those who entered today, on the card and on its row", async () => {
+        narrowWindow();
         const onLoadAssignmentSummary = jest
             .fn()
             .mockResolvedValue({ joined: 28, joinedToday: 3, capacity: 30, submitted: 12 });
@@ -2790,6 +3035,7 @@ describe('TeacherAssignmentBoard — a following week (#5489)', () => {
     });
 
     test('left open until another day: coming back reads who entered that day, on both tabs', async () => {
+        narrowWindow();
         const counts = { joined: 28, joinedToday: 28, capacity: 30, submitted: 12 };
         const onLoadAssignmentSummary = jest.fn().mockResolvedValue(counts);
         const onLoadGroupPresence = jest.fn().mockResolvedValue([]);

@@ -115,10 +115,13 @@ function renderTaskIssuesHtml(rows, o) {
                 + '<div class="tk-n">動かしてよければ、GitHub で 🙋 を外してください。以後は、本文を変えないかぎり、聞かずに予定どおり行います</div>'
                 + '<div class="tk-a"><a class="vbtn a-go" data-testid="task-go" target="_blank" rel="noopener" href="' + taskEsc(o.repoUrl) + '/issues/' + n + '">GitHub で 🙋 を外す</a>'
                 + '<span class="tk-n">やめるときは、Issue を閉じるか Icebox に置く</span></div>' : '';
+        // 最後に人間かホストがすること（#6138）。用意ができていれば、作業机と同じ窓を開ける
+        const turn = r.lasts ? '<div class="tk-n">用意ができています。</div><div class="tk-a"><button type="button" class="vbtn a-hand" data-act="tl-open" data-issue="' + n + '" data-testid="task-last-open">用意できたものを見る</button></div>'
+            : r.lastTurn ? '<div class="tk-n">最後は' + (r.lastTurn.who === 'host' ? 'ホストの Claude' : '人間') + ': ' + taskEsc(r.lastTurn.what) + '</div>' : '';
         return '<div class="tk" data-testid="task-issue-row" data-issue="' + n + '" data-state="' + taskEsc(r.state) + '"><div class="tk-h"><span class="kind ' + v.cls + '">' + v.chip + '</span>'
             + '<span class="tk-t">' + taskEsc(r.title) + ' <a class="ilink" target="_blank" rel="noopener" href="' + taskEsc(o.repoUrl) + '/issues/' + n + '">#' + n + '</a></span>'
             + (r.state === 'running' ? '<button type="button" class="ibtn" data-task-log="issue:' + n + '">ログ</button>' : '') + '</div>'
-            + (meta ? '<div class="tk-m">' + meta + '</div>' : '') + (v.note ? '<div class="tk-n">' + taskEsc(v.note) + '</div>' : '') + ask + last + '</div>';
+            + (meta ? '<div class="tk-m">' + meta + '</div>' : '') + (v.note ? '<div class="tk-n">' + taskEsc(v.note) + '</div>' : '') + turn + ask + last + '</div>';
     }).join('');
 }
 

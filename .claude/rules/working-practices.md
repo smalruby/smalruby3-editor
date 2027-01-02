@@ -29,11 +29,15 @@
 - 後方互換な変更だけにする。`cdk deploy` は AI が行わない（stg は `deploy-stg` ラベル、prod は develop へのマージで出る）。
 - GUI の Issue が infra の直しを待つなら、`autopilot-after: #<infra>` を足す。手順の正は `.claude/rules/infra/development.md`。
 
+## 落ちたテストを、例外で黙らせない
+
+- テストが落ちたら実装を直す。例外（対象から外す・`skip` など）は足さず、先に人間に聞く。後回しにもしない（ `docs/autopilot/decision-promises.md`）。
+
 ## 本番ビルドだけで起きる不具合
 
 - terser の名前の縮め（`node.constructor.name` が使えないなど）のように、本番ビルドだけで起きる不具合は、
   PR の CI が出すブランチのプレビュー `https://preview.smalruby.app/<slug>/` で確かめる。
-- unit テスト（縮めていないコード）では見つからない疑いがあるときは、headless chromium でプレビューを開いて確かめる。
+- unit テストでは見つからない疑いがあるときは、headless でプレビューを開いて確かめる。
 
 ## 「Simulate した」モバイルの不具合報告
 
@@ -41,7 +45,7 @@
   コードを調べる前に次を確かめる。
     1. 実機で再現するか（できなければ、報告者に端末・OS の版・実機かシミュレータかを聞く）。
     2. upstream（scratch.mit.edu）でも同じ症状が出るか。出るなら Smalruby だけの問題ではない。
-- headless の Playwright のスクリーンショットは、描画の合成で起きる劣化を写せない。実機での様子は、報告者に聞く（下の節のとおり、人間に実機での確認を頼まない）。
+- headless のスクリーンショットは、描画の合成で起きる劣化を写せない。実機の様子は報告者に聞く。
 
 ## iPad・スマホの実機での確認を、人間に頼まない
 
@@ -62,8 +66,7 @@
 
 ## upstream への追従を軽く保つ
 
-- upstream の Scratch を定期的に取り込むので、upstream のファイルとぶつかりやすい直しは、あとの手間を大きくする。
-- 同じ使い心地にできる道がいくつかあるときは、**upstream のファイルの変更が少ない道**を選ぶ。
+- upstream を定期的に取り込むので、同じ使い心地にできる道がいくつかあるときは、**upstream のファイルの変更が少ない道**を選ぶ。
 - upstream のファイルに大きく手を入れる前に、Smalruby マーカーで囲んだ独立の部品に切り出せないかを考える。
 - マーカーの決まりは `.claude/rules/code-style.md`。
 

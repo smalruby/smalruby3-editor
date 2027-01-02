@@ -521,6 +521,7 @@ const useTeacherClassroom = ({
         // Classrooms
         classrooms: classrooms.classrooms,
         classroomsLoaded: classrooms.classroomsLoaded,
+        classroomsListed: classrooms.classroomsListed,
         archivedClassrooms: classrooms.archivedClassrooms,
         handleRestoreClassroom: classrooms.handleRestoreClassroom,
         selectedClassroom: classrooms.selectedClassroom,

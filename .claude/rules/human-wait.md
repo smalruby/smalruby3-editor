@@ -78,6 +78,6 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
   なので、閉じたものは Close にそろえる。
 - Project のフィールドを変える・🙋 を付け外しするのは、人間の代わりにセッションが行う操作として扱う
   （daemon の単一ライターの決まりは、daemon と worker の間の決まり。`.claude/rules/autopilot/state-and-labels.md`）。
-- **分解の前の EPIC に、sub-issue を付けない。** 子が 1 つでもあると、daemon は分解済みと見て `🧭 tracking` を付け、分解を始めない（#5514 で起きた）。
-  一緒にやりたい Issue は、EPIC の本文に番号で書き、分解のあとで子にする。
+- **分解の前の EPIC に付ける sub-issue は、Icebox に置く**（Sprint Backlog だと、topic ができる前に始まる）。
+  分解は、先にある子を残して進む。始めるときに Sprint Backlog へ動かす。
 - daemon を止めずに一度にたくさんの Issue を Project に入れない。入れる前に `POST /pause` で一時停止する。
