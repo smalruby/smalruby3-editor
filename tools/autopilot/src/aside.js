@@ -48,10 +48,13 @@ function hitlNeeds(it, ctx) {
     // 止まったのは、確認とは別の用（#6067）
     if (it.status === 'Blocked') return ['blocked'];
     // AI が動けない EPIC は、🙋 を外しても同じ用（#6071）。下の鍵は 🙋 の有無で変わる材料（全部 OK の記録など）を見るので、先に決める
-    if (epicHalted(it)) return [`check#${it.status}/${it.aiStatus || ''}`];
+    if (epicHalted(it) || (it.aiStatus === 'Release Check' && it.status !== 'In Progress')) return [`check#${it.status}/${it.aiStatus || ''}`];
     if (it.aiStatus === 'Release Check') {
         // 確かめの回は、最後の印の時刻で見分ける。画面を見ていないあいだに AI が確かめ直した「次の回」に気づくため
-        return [it.releaseMerge && it.releaseMerge.pr ? `merge#${it.releaseMerge.pr}:${it.releaseMerge.round || ''}` : `release#${ctx.markAt || ''}`];
+        const m = it.releaseMerge;
+        if (!m || !m.pr) return [`release#${ctx.markAt || ''}`];
+        // 代わりの案が返ったのは、マージ待ちとは別の用（#6101）。分けておくと、版が変わって案が消えただけでは戻らない
+        return [`merge#${m.pr}:${m.round || ''}`, ...(m.plan ? [`plan#${m.round || ''}:${m.plan}`] : [])];
     }
     if (a.proposalUrl) return ['proposal'];
     if (it.aiStatus === 'Awaiting Continuation') return ['continue'];
@@ -81,7 +84,9 @@ function itemNeeds(it, ctx) {
     else if (turn && turn.stale) out.push(`stalled-${turn.state}#${turn.at || ''}`);
     if (closing) return [...out, `close#${closing}`];
     const halted = epicHalted(it);
-    if (it.releaseHandover && !it.hitl && !halted) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
+    if (it.releaseHandover && it.status === 'In Progress' && !it.hitl && !halted) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
+    // 送った言葉に返事が無いまま止まっている（#6079）。残りが変われば、別の用
+    if (!it.hitl && !halted && it.status !== 'Backlog' && it.releaseReply && it.releaseReply.stale) return [...out, `reply#${it.releaseReply.round}:${it.releaseReply.left.join(',')}`];
     return it.hitl || halted ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;
 }
 

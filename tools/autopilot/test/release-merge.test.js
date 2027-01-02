@@ -9,7 +9,7 @@ const rc = require('../src/release-check');
 const rm = require('../src/release-merge');
 const { humanAction, forYouModel } = require('../src/human-action');
 const {
-    releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, readyReleasePr, releaseMergeOf, handleReleaseCheckHttp,
+    inFlight, releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, readyReleasePr, releaseMergeOf, handleReleaseCheckHttp,
     rememberEpicTopicPr, loadEpicTopicPrs, epicTopicPrsPath,
 } = require('../src/release-check-http');
 const { TRACKING_LABEL, HITL_LABEL } = require('../src/phases');
@@ -193,7 +193,7 @@ test('humanAction: 全部 OK の EPIC だけ主ボタンが「GitHub で Approve
     assert.ok(!/昼休み|マージの時間の外/.test(daytime), daytime);
     assert.match(daytime, /本番へは授業の時間の外に出る/);
     // 全部 OK の材料が無ければ今までどおり確認ページ
-    assert.equal(humanAction(epicItem(), { now: LUNCH }).button, '確認ページを開く');
+    assert.equal(humanAction(epicItem(), { now: LUNCH }).button, '確かめる');
     // 🙋 が外れて AI が結果を受けているあいだは出さない
     assert.notEqual(humanAction(epicItem({ hitl: false, releaseMerge: { pr: 2479 } }), {}).button, 'GitHub で Approve してマージする');
     // forYouModel でも「確かめる」の欄に出る
@@ -311,16 +311,20 @@ test('releaseMergeCheckOnce: 断るとき・時間の外・二重押し', async 
     assert.equal((await releaseMergeCheckOnce(busy, 2438, mergeDeps().deps)).body.notNow, true, '「いまはできない」の断り（#3026）');
     // Release Check の 🙋 待ちでない
     assert.equal((await releaseMergeCheckOnce(ctxFor(epicItem({ hitl: false })), 2438, mergeDeps().deps)).body.code, 'not-release-check');
-    // 二重押し: 1 回目の最中の 2 回目は断る
+    // 二重押し: 読むだけで、自動でも走るので、1 回目の最中の 2 回目は断らずに同じ結果を返す（#6080）。ほかの操作の最中は断る
     let release;
-    m = mergeDeps({ listIssueComments: () => new Promise((res) => { release = () => res(okComments()); }) });
+    let reads = 0;
+    m = mergeDeps({ listIssueComments: () => { reads += 1; return new Promise((res) => { release = () => res(okComments()); }); } });
     const ctx = ctxFor(epicItem({ itemId: 'I' }));
     const first = releaseMergeCheckOnce(ctx, 2438, m.deps);
-    const second = await releaseMergeCheckOnce(ctx, 2438, m.deps);
-    assert.equal(second.body.code, 'in-flight');
-    assert.equal(second.body.notNow, true);
+    const second = releaseMergeCheckOnce(ctx, 2438, m.deps);
+    await new Promise(setImmediate);
     release();
-    assert.equal((await first).status, 200);
+    assert.deepEqual([(await first).status, (await second).status, reads], [200, 200, 1]);
+    inFlight.add(2438);
+    const other = await releaseMergeCheckOnce(ctx, 2438, m.deps);
+    inFlight.delete(2438);
+    assert.deepEqual([other.body.code, other.body.notNow], ['in-flight', true]);
     // 読み取りの失敗はサニタイズして返す
     m = mergeDeps({ getEpicMergeFacts: async () => { throw new Error('boom token=ghs_abcdefghijklmnopqrstuvwxyz0123456789'); } });
     r = await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, m.deps);
