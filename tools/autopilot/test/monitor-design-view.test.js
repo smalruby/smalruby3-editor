@@ -275,3 +275,15 @@ test('書けずに止まったら、理由と［もう一度頼む］を出す�
     p.render(board([epic(3, { design: view(rec) })]));
     assert.match(part(p.html(), 'design-card'), /書けませんでした（3 回め）[\s\S]*HTTP 502[\s\S]*もう一度頼む/);
 });
+
+test('2 つとも人間の番なら、2 つあることと番号を出し、どのページにも番号と題を入れる（D33）', () => {
+    const p = page();
+    const second = { ...human(), epic: 2 };
+    p.render(board([epic(3, { design: view(human()) })]));
+    assert.ok(!p.html().includes('data-testid="design-both"'));
+    p.render(board([epic(2, { design: view(second) }), epic(3, { design: view(human()) })]));
+    assert.match(part(p.html(), 'design-both'), /相談のページが 2 つ[\s\S]*data-act="design-open" data-issue="2"[\s\S]*data-issue="3"/);
+    const html = require('../src/design-page').renderDesignPage({ page: draft, form: require('../src/design-answer').emptyForm(1), repo: 'o/r', epic: { issue: 3, title: '題 <b>' } });
+    assert.match(html, /#3[\s\S]*題 &lt;b&gt;/);
+    assert.match(html, /#3 の続きを始めます/);
+});

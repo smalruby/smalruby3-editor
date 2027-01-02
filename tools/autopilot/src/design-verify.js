@@ -347,7 +347,7 @@ function verifyNote(rec, o) {
             : rec.draft.items.length ? '検証で、合意した内容に変わる所が出ました。' : '検証の途中で、決めてほしいことが出ました。';
     }
     if (rec.startedAt) return `AI が試作で検証しています。全部合格して、合意が変わらなければ、次へ進みます。${v ? DOING[v.step] : ''}`;
-    return o.paused ? '検証の続きは、autopilot を再開すると自動で始まります。' : '検証の続きは、AI の手が空くと、自動で始まります。';
+    return o.paused ? '検証の続きは、autopilot を再開すると自動で始まります。' : o.wait ? `検証の続きを待っています。${o.wait}` : '検証の続きは、AI の手が空くと、自動で始まります。';
 }
 
 /** 合格した結果の 1 文 */
