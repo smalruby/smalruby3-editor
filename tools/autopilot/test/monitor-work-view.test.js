@@ -365,3 +365,69 @@ test('済んだ小さなタスクで合意を変える頼みと分かったら�
     assert.doesNotMatch(p.body(), /選ぶまで、確かめには進みません/);
     assert.match(p.body(), /もう済んでいるので、別の小さなタスクにするか/);
 });
+
+// 一覧は 3 つある（5 秒ごとの lastTalks・全部の talkAll・窓の wkTalks）。画面に見えているいちばん新しいものの番号を送る（#6329・T8）
+const CHANGES = { state: 'read', phase: 'changes', result: null, small: false, reply: { ...ANSWER, kind: 'request', text: null, request: '色を替える', changes: '色' }, fix: { state: 'changes' } };
+const ways = (o = {}) => ({ design: true, later: true, designText: '戻す文', laterText: '入れる文', marks: false, ...o });
+const LISTS = (p, o) => vm.runInContext(`lastTalks = ${JSON.stringify(o.last || [])}; talkAll = ${JSON.stringify(o.all || null)}; wkTalks = ${JSON.stringify(o.win || [])};`, p.ctx);
+
+test('同じ話が 2 つ以上の一覧にあれば、いちばん新しいものを使う（#6329）', () => {
+    const p = setup();
+    const [old, now] = [talk({ rev: 2, seq: 2 }), talk({ rev: 3, seq: 5 })];
+    for (const [name, lists] of Object.entries({
+        '窓のほうが新しい': { last: [old], win: [now] },
+        '5 秒ごとの一覧のほうが新しい': { last: [now], win: [old] },
+        '全部の一覧のほうが新しい': { last: [old], all: [now], win: [old] },
+        '窓にだけある': { win: [now] },
+        '5 秒ごとの一覧にだけある': { last: [now] },
+        '全部の一覧にだけある': { all: [now] },
+    })) {
+        LISTS(p, lists);
+        assert.equal(p.get(now.id).rev, 3, name);
+    }
+    LISTS(p, {});
+    assert.equal(p.get(now.id), null);
+});
+
+test('返事が付いた直後に押すと、窓に見えている番号を送り、1 回で通る（#6329・T8）', async () => {
+    const wait = talk({ state: 'reading', phase: 'reading', reply: null, result: null });
+    const t = talk({ ...CHANGES, rev: 3, seq: 5, ways: ways() });
+    const p = setup({ talks: [t], post: (u, json) => json(200, { ok: true, talk: { ...t, rev: 4, seq: 6 } }) });
+    p.set([wait]); // 5 秒ごとの一覧は、まだ返事の前
+    await p.work.open(10);
+    assert.match(p.body(), /data-act="wk-later"/);
+    await p.work.act('wk-later', { dataset: { talk: t.id } });
+    const sent = p.calls.find((c) => c[0].includes('talks/later'))[1];
+    assert.deepEqual([sent.rev, sent.text], [3, '入れる文']);
+});
+
+test('別の画面で様子が変わっていたら断られ、いまの様子に替わる（#6329）', async () => {
+    const t = talk({ ...CHANGES, rev: 3, seq: 5, ways: ways() });
+    const now = { ...t, state: 'stopped', phase: 'stopped', rev: 4, seq: 6 };
+    const p = setup({ talks: [t], post: (u, json) => json(409, { error: 'the talk has changed', message: '様子が変わりました。いまの様子を見てください。', notNow: true, talk: now }) });
+    await p.work.open(10);
+    await p.work.act('wk-pick', { dataset: { talk: t.id } });
+    assert.equal(p.calls.find((c) => c[0].includes('talks/pick'))[1].rev, 3);
+    assert.match(p.toasts.join(), /様子が変わりました/);
+    assert.match(p.body(), /data-phase="stopped"/);
+});
+
+test('窓で新しい答えが届いたら、作業机の印もすぐ出る（#6329・D48）', async () => {
+    const p = setup({ talks: [talk({ rev: 3, seq: 5 })] });
+    p.set([talk({ state: 'reading', phase: 'reading', reply: null, result: null })]);
+    p.desk(board());
+    assert.ok(!p.el('inbox-wait').innerHTML.includes('desk-news-row'));
+    await p.work.open(10);
+    assert.match(p.el('inbox-wait').innerHTML, /desk-news-row/);
+});
+
+test('5 秒ごとの一覧のほうが新しければ、窓もすぐ描き直す。見えていない文を送らない（#6329）', async () => {
+    const t = talk({ ...CHANGES, rev: 3, seq: 5, ways: ways() });
+    const p = setup({ talks: [t] });
+    await p.work.open(10);
+    p.set([{ ...t, rev: 4, seq: 6, ways: ways({ laterText: '新しい文' }) }]);
+    assert.match(p.body(), /新しい文/);
+    // 同じ新しさなら、窓に見えているほうを使う（道の文は、話の番号が変わらずに変わることがある）
+    p.set([{ ...t, rev: 4, seq: 6, ways: ways({ laterText: 'まだ見えていない文' }) }]);
+    assert.equal(p.get(t.id).ways.laterText, '新しい文');
+});

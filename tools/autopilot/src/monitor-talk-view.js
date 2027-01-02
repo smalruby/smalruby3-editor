@@ -124,24 +124,40 @@ try { tkDirty = JSON.parse(localStorage.getItem(TALK_FIELDS_KEY) || '{}') || {};
 
 const tkEl = (id) => document.getElementById(id);
 const tkSeq = (t) => t.seq || 0;
-const getTalk = (id) => lastTalks.find((t) => t.id === id) || (talkAll || []).find((t) => t.id === id) || wkTalks.find((t) => t.id === id) || null;
+// 同じ話が 2 つ以上の一覧にあれば、いちばん新しいもの。同じ新しさなら、いま見えている窓のもの
+const tkLists = () => (wkShown ? [wkTalks, lastTalks, talkAll || []] : [lastTalks, talkAll || [], wkTalks]);
+const getTalk = (id) => tkLists().reduce((best, list) => { const t = list.find((x) => x.id === id); return t && (!best || tkSeq(t) > tkSeq(best)) ? t : best; }, null);
 // 届いた中身を当てる。押したあとに、先に頼んだ古い一覧が届いても戻さない
+function tkPut(list, t) { const i = list.findIndex((x) => x.id === t.id); if (i < 0) list.push(t); else if (tkSeq(t) >= tkSeq(list[i])) list[i] = t; }
 function putTalk(t) {
-  const put = (list) => { const i = list.findIndex((x) => x.id === t.id); if (i < 0) list.push(t); else if (tkSeq(t) >= tkSeq(list[i])) list[i] = t; };
-  put(lastTalks);
-  if (talkAll) put(talkAll);
-  if (wkTalks.some((x) => x.id === t.id)) put(wkTalks);
+  tkPut(lastTalks, t);
+  if (talkAll) tkPut(talkAll, t);
+  if (wkTalks.some((x) => x.id === t.id)) tkPut(wkTalks, t);
+}
+// 読んだ一覧を受け取る。返すのは、話ごとに新しいほう。前より新しい中身は、ほかの一覧にも当てて、すぐ描き直す
+// （古い姿を見せたまま新しい番号を送ると、見ていない様子に押したことになる）
+function takeTalks(list) {
+  let newer = false;
+  const out = list.map((t) => {
+    const mine = getTalk(t.id);
+    if (!mine || tkSeq(mine) === tkSeq(t)) return t;
+    if (tkSeq(mine) > tkSeq(t)) return mine;
+    newer = true;
+    for (const l of tkLists()) { const i = l.findIndex((x) => x.id === t.id); if (i >= 0) l[i] = t; }
+    return t;
+  });
+  if (newer) { rerender(); renderTalk(); }
+  return out;
 }
 function setTalks(r) {
   if (!r || !Array.isArray(r.talks)) return;
-  const old = lastTalks;
-  lastTalks = r.talks.map((t) => { const mine = old.find((x) => x.id === t.id); return mine && tkSeq(mine) > tkSeq(t) ? mine : t; });
-  if (talkAll) lastTalks.forEach(putTalk);
+  lastTalks = takeTalks(r.talks);
+  if (talkAll) lastTalks.forEach((t) => tkPut(talkAll, t));
 }
 async function loadTalkLog() {
   const r = await fetch('/talks').then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r) return false;
-  talkAll = r.talks.map((t) => { const mine = getTalk(t.id); return mine && tkSeq(mine) > tkSeq(t) ? mine : t; });
+  talkAll = takeTalks(r.talks);
   talkBroken = r.broken || [];
   return true;
 }
