@@ -63,10 +63,12 @@ const beingFixed = (t) => Boolean(t.fix) && !t.fix.error && (t.fix.state === 'gi
 /** まとめを本文に足せるか。戻したあとで、合意を変えると分かったほかの頼みも足せる（D94） */
 const canSum = (t, state) => t.purpose === 'work' && !T.ENDS.includes(t.state) && !t.summed && !t.picked && Boolean((state.returns || {})[t.issue])
     && (t.way === 'design' || (!t.way && Boolean(t.fix) && t.fix.state === 'changes'));
+/** 設計待ちの EPIC の本文に足す段か。まだ合意の前なので、選ばせずに受け取る（D18・talk-fix.js の placeFix） */
+const adding = (t) => Boolean(t.fix && t.fix.add);
 /** いま選べる道。画面も、受け口も、これで決める */
 const waysOf = (t, state) => ({
     design: t.purpose === 'work' && (R.canReturn(t, itemOf(state, t.issue), state.returns) || Small.canBeEpic(t, itemOf(state, t.issue), itemsOf(state), state.returns)),
-    later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.redone && !t.picked && !beingFixed(t) && Boolean(requestOf(t)),
+    later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.redone && !t.picked && !adding(t) && !beingFixed(t) && Boolean(requestOf(t)),
 });
 
 /** 画面に渡す値。作業の所の話だけ */

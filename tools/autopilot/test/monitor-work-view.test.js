@@ -267,6 +267,23 @@ test('済んだ EPIC では「あとの EPIC に入れる」だけ。AI が変�
     assert.ok(p.body().includes('data-act="wk-return"'));
 });
 
+test('たたんだ欄の見出しと、決めてもらう文は、選べる道の名前だけで作る（D18・D20）', async () => {
+    const DESIGN = { ...WAYS, later: false, laterText: '' };
+    const LATER = { ...WAYS, design: false, designText: '' };
+    const show = async (t) => { const p = setup({ talks: [t] }); await p.work.open(10); return p.body(); };
+    for (const [ways, title] of [[WAYS, '作業を止めて設計に戻す・あとの EPIC に入れる'], [DESIGN, '作業を止めて設計に戻す'], [LATER, 'あとの EPIC に入れる']]) {
+        const html = await show(asked({ phase: 'fixing', ways }, { state: 'waiting' }));
+        assert.equal((html.match(/data-testid="work-ways"[^>]*><summary>([^<]*)</) || [])[1], title);
+    }
+    assert.match(await show(wayTalk()), /設計に戻すか、あとの EPIC に入れるかを選んでください/);
+    const only = await show(wayTalk({ ways: LATER }));
+    assert.doesNotMatch(only, /設計に戻す/);
+    assert.match(only, /あとの EPIC に入れるかを選んでください/);
+    const add = await show(asked({ phase: 'add', addText: '足す文', marks: [], ways: { ...LATER, later: false, laterText: '' } }, { add: true }));
+    assert.doesNotMatch(add, /work-ways|work-later|work-return/);
+    assert.match(add, /data-act="wk-add"/);
+});
+
 test('止まった EPIC の所に、止まっていることと「続きから動かす」が出て、番号と文を送る', async () => {
     const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: false } };
     const p = setup({ place, talks: [wayTalk({ phase: 'returned', ways: { ...WAYS, design: false, later: false, sumText: 'まとめの文' } })] });

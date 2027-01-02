@@ -138,6 +138,35 @@ test('済んだ EPIC では「あとの EPIC に入れる」だけが残る（D2
     assert.equal((await s.go(W.laterTalk)).status, 200);
 });
 
+test('選べる道の表。設計待ちの EPIC への頼みは、本文に足すだけなので、どちらの道も出さない（D18）', () => {
+    const fits = { kind: 'request', request: '題名を消す', fits: true, saw: [], unsure: [], found: [], plan: [], outside: [] };
+    const WAITING = { status: 'Backlog', agreed: false, subIssues: { total: 0, completed: 0 } };
+    const small = { kind: 'Issue', subIssues: { total: 0, completed: 0 }, agreed: undefined };
+    for (const [name, epic, phases, design, later] of [
+        ['設計待ち', WAITING, ['add', 'add'], false, false],
+        ['作っている', {}, ['changes', 'fixing'], true, true],
+        ['確かめる番', { aiStatus: 'Release Check', hitl: true, subIssues: { total: 1, completed: 1 } }, ['changes', 'fixing'], true, true],
+        ['済んだ', { status: 'Done' }, ['changes', 'late'], false, true],
+        ['小さなタスク', small, ['changes', 'fixing'], true, true],
+        ['済んだ小さなタスク', { ...small, status: 'Done' }, ['changes', 'late'], false, true],
+    ]) {
+        for (const [i, over] of [{}, { reply: fits, fix: F.newFix({ reply: fits }, 2, T.DEFAULT_TALK_LIMITS) }].entries()) {
+            const s = setup(over, epic);
+            require('../src/talk-fix-io').routeTalks(s.state, s.ctx.cfg, () => {});
+            const { ways, phase } = talkIo.talkView(s.get(), s.ctx.cfg, false, s.state);
+            assert.deepEqual([phase, ways.design, ways.later, Boolean(ways.designText), Boolean(ways.laterText)], [phases[i], design, later, design, later], `${name} ${i}`);
+        }
+    }
+});
+
+test('設計待ちの EPIC への頼みでは、どちらの受け口も断り、GitHub に何も書かない（D18）', async () => {
+    const s = setup({}, { status: 'Backlog', agreed: false, subIssues: { total: 0, completed: 0 } });
+    require('../src/talk-fix-io').routeTalks(s.state, s.ctx.cfg, () => {});
+    const before = s.get();
+    for (const fn of [W.laterTalk, W.returnTalk]) assert.equal((await s.go(fn)).status, 409, fn.name);
+    assert.deepEqual([s.calls, s.killed, s.gh.revs.length, s.get()], [[], [], 1, before]);
+});
+
 test('画面は、選べる道と公開される文を受け取る。印を片づける操作も使える', async () => {
     const s = setup({ marks: [{ words: '基準', why: 'x', state: 'open' }] });
     const view = () => talkIo.talkView(s.get(), s.ctx.cfg, false, s.state);
