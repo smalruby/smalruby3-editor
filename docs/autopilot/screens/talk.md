@@ -12,6 +12,10 @@
 
 ![足す前に出る文](../screenshots/monitor-talk-add-light.png)
 
+![定期タスクの予定と、だれがするか](../screenshots/monitor-talk-task-light.png)
+
+![ホストの Claude に貼る文](../screenshots/monitor-talk-host-light.png)
+
 ## 開く・閉じる
 
 - 上の帯の「新しいアイデアを話す」か、キー `n`（文字を書いている欄の中では効かない）。
@@ -50,7 +54,10 @@
 - **GitHub に出る文（公開されます）**: 実際に書く題と本文の全部。欄を書くと、その場で変わる。
 - **作るボタン**: EPIC は「EPIC にして、設計を待つ」、小さなタスクは「小さなタスクにして、作ってもらう」（不具合は「直してもらう」）。押せないときは、下にわけが出る。
   押すと、AI がもう一度言葉を見る。見つかったら、作らずに印の枠へ移る。
-- ホストに貼る文・定期タスクを作るボタンは、まだ無い。
+- **定期タスク**: 欄の下に、読めた予定を日本時間で出す。最後に人間かホストがすることがあれば「だれがするか」の枠。［GitHub で作る画面を開く］で、言葉を見直してから新しいタブに開く。
+  開いたあとは「GitHub で作るのを待っています」と、作ったあとにすること・リンク・［もう一度開く］。文を変えたら、開き直すよう出す。長くて入らなかった本文は［本文をコピーする］。
+- **ホストの Claude に貼る文**: 文の全部と、［文をコピーする］・［渡した］。コピーしても「渡した」を押すまで残る。質問・作業への返事・決められなかったものも、いまはこの形。
+  渡したあとは、前に話したことから開いて、もう一度コピーできる。
 - **2 つの画面**: 先に押したほうが通り、あとの画面は「様子が変わりました」と知らせて、いまの中身に替わる。
 - **言い直す**: 言葉と画像を書く欄に戻す。書きかけがあれば、消さずに後ろに残す。
 
@@ -61,7 +68,7 @@
 ## 主な data-testid
 
 `talk-open`・`talk-float`・`release-view-talk`・`talk-window`・`talk-box`・`talk-send`・`talk-attach`・`talk-intro`・`talk-one`（`data-phase`）・`talk-place`・
-`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-similar`・`talk-near`・`talk-not-searched`・`talk-addto`・`talk-add`・`talk-find`・`talk-row`・作業机の行は `inbox-talk`
+`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-similar`・`talk-near`・`talk-not-searched`・`talk-addto`・`talk-add`・`talk-when`・`talk-last`・`talk-task`・`talk-opened`・`talk-opened-old`・`talk-paste`・`talk-paste-text`・`talk-find`・`talk-row`・作業机の行は `inbox-talk`
 
 ## License
 

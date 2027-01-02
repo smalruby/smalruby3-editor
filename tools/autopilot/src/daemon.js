@@ -4446,7 +4446,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         // 人間が話したこと（GET・POST /talks*・#6130）
         if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
-        if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
+        if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg, state, log })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
         if (learnTasks.handleLearnTasksHttp(req, res, url, { cfg, state, log, send, capture, deps: { workerCommand } })) return;
         if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {

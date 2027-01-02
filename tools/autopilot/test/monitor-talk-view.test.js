@@ -4,39 +4,14 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert');
-const vm = require('node:vm');
-const { MONITOR_HTML } = require('../src/monitor');
 const T = require('../src/talk');
 const P = require('../src/talk-public');
-const { scriptOf } = require('./helpers/page-script');
+const { page } = require('./helpers/talk-page');
 
-const script = scriptOf(MONITOR_HTML);
 const EVIL = '<img src=x onerror=alert(1)>';
 const NOW = Date.now();
 const ID = 't-20270102-aaaa';
 
-/** ページのスクリプトを、起動の所（イベント）の手前まで動かす。要素は id ごとに 1 つずつ作る */
-function page({ store = {}, fetch = async () => { throw new Error('offline'); } } = {}) {
-    const els = {};
-    const make = (id) => ({ id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, open: false, contains: () => false, focus() { ctx.document.activeElement = this; },
-        classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
-    const el = (id) => (els[id] = els[id] || make(id));
-    const ctx = vm.createContext({
-        console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
-        document: { getElementById: el, querySelector: (s) => el('q:' + s), querySelectorAll: () => [], addEventListener() {}, activeElement: null, visibilityState: 'visible', documentElement: el('html'), body: el('body') },
-        localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
-        navigator: {}, location: { hash: '', href: 'http://127.0.0.1/', origin: 'http://127.0.0.1' }, fetch,
-    });
-    ctx.window = ctx;
-    ctx.addEventListener = () => {};
-    ctx.open = () => null;
-    ctx.getComputedStyle = () => ({ getPropertyValue: () => '0' });
-    ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
-    vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
-        + '\nvar toasts = []; toast = (m) => { toasts.push(m); };'
-        + 'this.api = { set: (list) => { setTalks({ talks: list }); }, open: openTalk, act: talkAction, draw: renderTalk, input: talkFieldInput, word: talkWordInput, flush: flushTalkFields, get: getTalk, toasts, sync: syncTalk, log: loadTalkLog, send: () => sendTalk(null), images: () => tkImages, attach: (im) => { tkImages.push(im); }, desk: (d) => { lastBoard = d; renderInbox(d); } };', ctx);
-    return { ...ctx.api, store, el, body: () => el('talkbody').innerHTML, desk: (d) => { ctx.api.desk(d); return el('inbox-wait').innerHTML; } };
-}
 const talk = (o = {}) => ({ id: ID, at: NOW - 60000, text: '話した言葉', images: [], state: 'read', phase: 'read', etaAt: NOW + 60000, readAt: NOW, rev: 2, seq: 2, similar: [], reply: { kind: 'epic', fields: {}, similar: [] }, ...o });
 const board = (o = {}) => ({ updatedAt: NOW, items: [], running: [], monitorQuestions: [], aside: [], ...o });
 

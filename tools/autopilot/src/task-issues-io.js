@@ -38,13 +38,16 @@ const STALE_LIST_MS = 10 * 60 * 1000;
 
 function memo(state) {
     const s = learnTasksState(state);
+    // lastDone: issue → モニターで済みにした回（最後に人間かホストがすること・#6138）
     // facts: issue → 控え / jobs: issue → 書き終えていない結果 / written: issue → 最後に書いた目印
-    if (!s.taskIssues) s.taskIssues = { facts: new Map(), jobs: new Map(), written: new Map(), busy: false, ready: false };
+    if (!s.taskIssues) s.taskIssues = { facts: new Map(), jobs: new Map(), written: new Map(), lastDone: new Map(), busy: false, ready: false };
     return s.taskIssues;
 }
 
 const ioOf = (deps) => ({ ...project, ...(deps.io || {}) });
 const workerKey = (issue) => `task-issue-${issue}`;
+/** モニターで話して作ったタスクなら、その話を済みにする（#6138）。本文はもう読んであるので、GitHub は読まない */
+const linkTalk = (...args) => require('./talk-task-io').linkTaskTalk(...args);
 const errorText = (e) => sanitizeForSurface((e && e.message) || String(e), 300);
 
 /**
@@ -78,6 +81,14 @@ async function applyTaskIssues(items, cfg, state, log, deps = {}) {
     }
 }
 
+/** 読んだコメントが、モニターで済ませたより前のものでも、済んだ番を戻さない */
+const lastsOf = (m, n, lasts) => T.keepLasts(lasts.rows, m.lastDone.get(n) || 0, lasts.more);
+
+/** 控えを置く。GitHub を待つあいだに済ませた番が、待つ前の控えから戻らないように、いつもここを通す */
+function putFacts(m, n, f) {
+    m.facts.set(n, f.lasts ? { ...f, lasts: lastsOf(m, n, f.lasts) } : f);
+}
+
 /** 自分が起こした worker が動いているか、結果をまだ書き終えていない */
 function isActive(issue, state) {
     return learnTasksState(state).taskRuns.has(T.taskRunKey(issue)) || memo(state).jobs.has(issue);
@@ -91,6 +102,7 @@ async function forget(n, cfg, state, log, deps) {
     const m = memo(state);
     m.facts.delete(n);
     m.written.delete(n);
+    m.lastDone.delete(n);
     const exec = deps.execFileP || execFileP;
     const root = cfg.repoRoot || project.REPO_ROOT;
     const bin = path.join(root, 'bin', 'autopilot-worktree');
@@ -111,29 +123,32 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
     const io = ioOf(deps);
     const m = memo(state);
     const n = item.issue;
-    const base = { issue: n, title: item.title, status: item.status };
+    const known = m.facts.get(n);
+    // 止めているあいだも、用意のできた番は残す
+    const base = { issue: n, title: item.title, status: item.status, ...(known && known.lasts ? { lasts: known.lasts } : {}) };
     const token = await io.readToken();
     let meta = await io.getIssueMeta(cfg.repo, n, token);
     if (meta.state === 'CLOSED') { await forget(n, cfg, state, log, deps); return; }
     let hitl = meta.labels.includes(HITL_LABEL);
-    if (meta.labels.includes(AFTER_RELEASE_LABEL)) { m.facts.set(n, { ...base, held: 'after-release' }); return; }
+    if (meta.labels.includes(AFTER_RELEASE_LABEL)) { putFacts(m, n, { ...base, held: 'after-release' }); return; }
     // 信用できずに止めた（か、人間が止めた）もの。🙋 が外れたら確かめ直す
     if (item.status === 'Blocked' && hitl) {
         let held = T.blockedTaskHold(m.facts.get(n));
         if (held === undefined) held = T.blockedTaskHold(m.facts.get(n), T.latestTaskRecord(await io.listIssueComments(cfg.repo, n, token)));
-        if (held) { m.facts.set(n, { ...base, held }); return; }
+        if (held) { putFacts(m, n, { ...base, held }); return; }
     }
 
     // 本文が前に読んだときと同じで、することが無ければ、コメントと書き手は読まない（毎 tick の API を 1 回にする）
     const cached = m.facts.get(n);
     if (cached && (!cached.held || cached.held === 'after') && cached.sha === T.taskBodySha(meta.body)) {
+        linkTalk(state, n, meta.body, cfg, log); // 前の tick で書けなかったとき
         if (cached.held) { // 先の Issue を待つあいだ（何日も続く）も読み直さない
             const waitingOn = await deps.unresolvedAfter(n, meta.body);
-            if (waitingOn.length) { m.facts.set(n, { ...cached, ...base, waitingOn }); return; }
+            if (waitingOn.length) { putFacts(m, n, { ...cached, ...base, waitingOn }); return; }
         }
         const f = { ...cached, ...base, held: undefined, waitingOn: undefined };
         if (!f.errors) f.step = T.taskStepPlan(f.task, f.record, { ...f, nowMs: cfg.now(), hitl }).action;
-        m.facts.set(n, f);
+        putFacts(m, n, f);
         if (f.errors || !['ask', 'go', 'interrupted'].includes(f.step)) return;
         if (f.step === 'go' && !hasSlot(f, meta.body, cfg, state, deps)) return;
     }
@@ -144,7 +159,8 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
     let authorship = null;
     let why = null;
     const trust = await deps.checkTrust({ ...item, phase: 'task' }, (a) => { authorship = a; return a; }, (p) => { why = T.untrustedTaskWhy(p); });
-    if (trust !== 'ok') { m.facts.set(n, { ...base, why, held: trust === 'block' ? 'untrusted' : 'unavailable' }); return; }
+    if (trust !== 'ok') { putFacts(m, n, { ...base, why, held: trust === 'block' ? 'untrusted' : 'unavailable' }); return; }
+    linkTalk(state, n, meta.body, cfg, log);
     const written = m.written.get(n);
     if (written && cfg.now() - written.at < STALE_LIST_MS
         && !comments.some((c) => isAutopilotBot(c.user) && String(c.body || '').startsWith(written.marker))) {
@@ -161,7 +177,7 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
             await io.postIssueComment(cfg.repo, n, T.renderTaskInvalidComment(sha, parsed.errors), bot);
             log(`task #${n}: 本文の予定を読めません（${parsed.errors.length} 件）`);
         }
-        m.facts.set(n, { ...base, sha, errors: parsed.errors });
+        putFacts(m, n, { ...base, sha, errors: parsed.errors });
         return;
     }
 
@@ -170,11 +186,12 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
     const created = Date.parse(meta.createdAt || '');
     const f = {
         ...base, sha, what: T.taskWhatText(meta.body), task: parsed.task, record: latest ? latest.record : null, last: T.latestTaskResult(comments),
+        lasts: lastsOf(m, n, T.taskLasts(comments)),
         sinceMs: edits.length ? Math.max(...edits) : (Number.isFinite(created) ? created : undefined),
     };
     const plan = T.taskStepPlan(f.task, f.record, { ...f, nowMs: cfg.now(), hitl });
     f.step = plan.action;
-    m.facts.set(n, f);
+    putFacts(m, n, f);
     if (plan.action === 'interrupted') {
         await finishRun(newJob(f, f.record, {
             state: 'failed', summary: '実行の途中で autopilot が止まりました。どこまで済んだか分からないので、もう一度は動かしません。',
@@ -183,7 +200,7 @@ async function stepTaskIssue(item, cfg, state, log, deps) {
     }
     if (plan.action !== 'ask' && plan.action !== 'go') return;
     const waitingOn = deps.unresolvedAfter ? await deps.unresolvedAfter(n, meta.body) : [];
-    if (waitingOn.length) { m.facts.set(n, { ...f, held: 'after', waitingOn }); return; }
+    if (waitingOn.length) { putFacts(m, n, { ...f, held: 'after', waitingOn }); return; }
     if (plan.action === 'ask') { await askGo(f, plan, meta.body, hitl, cfg, state, log, deps); return; }
     if (!hasSlot(f, meta.body, cfg, state, deps)) return;
     if (!await checkRelease(f, plan, meta.body, cfg, state, log, deps)) return;
@@ -213,7 +230,7 @@ async function checkRelease(f, plan, body, cfg, state, log, deps) {
     if (f.record.state !== 'asked') { await askGo(f, { ...plan, refused: release }, body, false, cfg, state, log, deps); return false; }
     const token = await io.botToken();
     await io.editLabels(cfg.repo, f.issue, 'issue', { add: [HITL_LABEL] }, token);
-    memo(state).facts.set(f.issue, { ...f, step: 'asked' });
+    putFacts(memo(state), f.issue, { ...f, step: 'asked' });
     await io.postIssueComment(cfg.repo, f.issue, T.renderTaskReleaseRefusedComment(release), token);
     return false;
 }
@@ -231,7 +248,7 @@ async function backToHost(f, handoff, cfg, state, log, deps) {
     const io = ioOf(deps);
     const token = await io.botToken();
     await io.editLabels(cfg.repo, f.issue, 'issue', { add: [HITL_LABEL] }, token);
-    memo(state).facts.set(f.issue, { ...f, step: 'asked' });
+    putFacts(memo(state), f.issue, { ...f, step: 'asked' });
     if (!handoff.noticed) await io.postIssueComment(cfg.repo, f.issue, T.renderHostMissingComment(handoff.dir), token);
     log(`task #${f.issue}: ホストの RESULT.md が無いので、済みにせず 🙋 に戻しました`);
 }
@@ -240,7 +257,7 @@ async function backToHost(f, handoff, cfg, state, log, deps) {
 function remember(f, rec, cfg, state) {
     const m = memo(state);
     m.written.set(f.issue, { marker: T.taskMarker(rec), at: cfg.now() });
-    m.facts.set(f.issue, { ...f, record: T.parseTaskMarker(T.taskMarker(rec)) });
+    putFacts(m, f.issue, { ...f, record: T.parseTaskMarker(T.taskMarker(rec)) });
 }
 
 async function askGo(f, plan, body, hitl, cfg, state, log, deps) {
@@ -387,15 +404,20 @@ async function finishRun(job, cfg, state, log, deps) {
             const links = result ? [result.prUrl, ...(result.createdSubIssues || []).map((x) => `#${x}`),
                 ...(result.followUps || []).map((x) => `#${x.number}`)].filter(Boolean) : [];
             const comment = T.renderTaskResultComment(rec, {
-                type: f.task.type, issue: f.issue, summary: outcome.summary, links, builtin: f.task.builtin,
+                type: f.task.type, issue: f.issue, summary: outcome.summary, links, builtin: f.task.builtin, last: f.task.last,
                 ...(result ? { questions: result.questions, assist: result.assist } : {}),
             });
             await writeResult(job, comment, cfg, io, token);
             // 次の tick の taskStepPlan と同じ答えにする（それまでモニターが「予定を待つ」と出さないように）。一度きりは、もう予定が無い
             const next = rec.state === 'asked' ? 'asked' : stopped && !once ? 'paused' : 'idle';
-            remember({ ...f, last: T.parseTaskResult(comment), step: next }, rec, cfg, state);
+            // 動かしているあいだに前の番を済ませていることがあるので、いまの控えに足す
+            const before = (m.facts.get(f.issue) || f).lasts || { rows: [], more: 0 };
+            const prepared = T.parseTaskLast(comment);
+            const lasts = prepared ? lastsOf(m, f.issue, { rows: [prepared, ...before.rows.filter((x) => x.run !== prepared.run)], more: before.more }) : before;
+            remember({ ...f, last: T.parseTaskResult(comment), step: next, lasts }, rec, cfg, state);
         });
-        if (once && rec.state === 'done') await step('close', () => io.closeIssue(cfg.repo, f.issue, token));
+        // 最後に人間かホストがすることが残っていれば、済ませたときに閉じる（finishLast）
+        if (once && rec.state === 'done' && !f.task.last) await step('close', () => io.closeIssue(cfg.repo, f.issue, token));
     } catch (e) {
         log(`task #${f.issue}: 結果を書けませんでした。次の tick で書き直します: ${errorText(e)}`);
         return;
@@ -426,17 +448,54 @@ function draftTaskIssue(input, cfg) {
 }
 
 /**
- * `POST /tasks/draft`（下書き）を受ける。受けたら true。
- * @param {object} ctx { cfg }
+ * モニターの［済ませた］［渡した］: 最後に人間かホストがすることを、見えていた回まで済みにする（#6138）。ゴーサインではない（🙋 も予定も変えない）。
+ * 一度きりのタスクは、ここで閉じる。コメント → 閉じる の順に書き、途中で止まったら番を残す（もう一度押せる）。
+ * @param {object|null} input { issue, run } run は、押した画面に出ていたいちばん新しい回
+ * @returns {Promise<{status: number, body: object}>}
+ */
+async function finishLast(input, cfg, state, log, deps = {}) {
+    const io = ioOf(deps);
+    const m = memo(state);
+    const { issue: n, run } = input || {};
+    const f = m.facts.get(n);
+    const rows = (f && f.lasts && f.lasts.rows) || [];
+    if (!Number.isInteger(run) || !rows.some((r) => r.run === run)) return { status: 409, body: { error: 'nothing to finish', message: 'もう済んでいるか、様子が変わりました。いまの様子を見てください。', notNow: true } };
+    if (m.finishing && m.finishing.has(n)) return { status: 409, body: { error: 'busy', message: 'いま書いているところです。少し待ってください。', notNow: true } };
+    (m.finishing || (m.finishing = new Set())).add(n);
+    try {
+        const token = await io.botToken();
+        const posted = m.lastPosted || (m.lastPosted = new Map());
+        if ((posted.get(n) || 0) < run) {
+            await io.postIssueComment(cfg.repo, n, T.renderTaskLastDoneComment(run), token);
+            posted.set(n, run);
+        }
+        const closes = f.task && f.task.type === 'once' && !isActive(n, state) && !T.keepLasts(rows, run).rows.length;
+        if (closes) await io.closeIssue(cfg.repo, n, token);
+        m.lastDone.set(n, run);
+        const now = m.facts.get(n);
+        if (now) putFacts(m, n, now);
+        log(`task #${n}: 最後にすることを済みにしました（${run} 回目まで）`);
+        return { status: 200, body: { ok: true, closed: closes } };
+    } catch (e) {
+        log(`task #${n}: 最後にすることを済みにできませんでした: ${errorText(e)}`);
+        return { status: 502, body: { error: 'not finished', message: 'GitHub に書けなかったので、済みにできませんでした。もう一度押してください。' } };
+    } finally {
+        m.finishing.delete(n);
+    }
+}
+
+/**
+ * `POST /tasks/draft`（下書き）と `POST /tasks/last-done`（最後にすることを済みにする）を受ける。受けたら true。
+ * @param {object} ctx { cfg, state, log }
  */
 function handleTaskIssuesHttp(req, res, url, ctx) {
-    if (req.method !== 'POST' || url.pathname !== '/tasks/draft') return false;
-    readBody(req, (body) => {
-        const r = body ? draftTaskIssue(body, ctx.cfg) : { status: 400, body: { error: '送られた中身を読めません' } };
+    if (req.method !== 'POST' || !['/tasks/draft', '/tasks/last-done'].includes(url.pathname)) return false;
+    readBody(req, async (body) => {
+        const r = body ? (url.pathname === '/tasks/draft' ? draftTaskIssue(body, ctx.cfg) : await finishLast(body, ctx.cfg, ctx.state, ctx.log)) : { status: 400, body: { error: '送られた中身を読めません' } };
         res.writeHead(r.status, { 'content-type': 'application/json' });
         res.end(JSON.stringify(r.body));
     });
     return true;
 }
 
-module.exports = { applyTaskIssues, draftTaskIssue, handleTaskIssuesHttp };
+module.exports = { applyTaskIssues, draftTaskIssue, finishLast, handleTaskIssuesHttp };

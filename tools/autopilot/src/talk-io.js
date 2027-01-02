@@ -12,9 +12,11 @@ const fs = require('fs');
 const path = require('path');
 const { stateDir } = require('./current-status-job');
 const T = require('./talk');
-const { talkChoices } = require('./monitor-talk');
+const { talkPlace, talkChoices } = require('./monitor-talk');
+const { talkTaskPublic } = require('./talk-task');
 const P = require('./talk-public');
 const { similarRows } = require('./talk-similar');
+const { hostPasteOf } = require('./talk-host');
 
 const IMAGE_BYTES_MAX = 5 * 1024 * 1024;
 /** 画像は base64 で届くので 4/3 倍になる */
@@ -81,10 +83,10 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
 
 /** 似たもののいまの様子。手元の板とマージしたものの記録から決め、GitHub は読まない（画面が 5 秒ごとに読む） */
 const nearOf = (t, state) => similarRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list() });
-/** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す */
-const talkView = (t, cfg, making, state) => ({ ...t, phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state) });
+/** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文 */
+const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state) });
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
-const publicOf = (t, cfg) => P.talkPublic({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
+const publicOf = (t, cfg) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
 const additionOf = (t, cfg) => P.talkAddition({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
 
 /** 届いた画像を確かめる。1 枚でも合わなければ、何も置かない */
@@ -103,7 +105,7 @@ function readImages(images) {
 /**
  * POST の 1 回分。
  * @param {object} ctx { cfg, state, log }
- * @param {string} op `add`・`again`・`stop`・`close`・`pick`・`unknown`・`draft`・`mark`・`images`・`remove`
+ * @param {string} op `add`・`again`・`stop`・`close`・`pick`・`unknown`・`draft`・`mark`・`images`・`handed`・`remove`
  * @param {object} body
  * @returns {{status:number, body:object}}
  */
@@ -151,6 +153,11 @@ function talkOnce({ cfg, state, log }, op, body) {
     if (op === 'stop') return save(T.endTalk(t, 'stopped', now), [], '保存できなかったので、やめられませんでした。もう一度押してください。');
     if (t.made) return no(409, 'already made', `もう #${t.made.issue} ができているので、替えられません。続きを押すか、やめてください。`, { notNow: true, talk: talkView(t, cfg, false, state) });
     if (op === 'close') return save(T.endTalk(t, 'closed', now), [], '保存できなかったので、言い直せませんでした。もう一度押してください。');
+    if (op === 'handed') {
+        // コピーしたかは問わない（人間が自分で写して渡すこともある・D74）
+        const paste = hostPasteOf(t);
+        return paste ? save({ ...T.endTalk(t, 'done', now), paste, result: { kind: 'host' } }, [], '保存できませんでした。もう一度押してください。') : no(400, 'nothing to hand', 'この種類には、ホストに貼る文がありません。');
+    }
     if (op === 'pick') {
         const next = T.pickPlace(t, body.to, now);
         const choice = talkChoices(t).find((c) => c.key === body.to);
@@ -177,10 +184,10 @@ function talkOnce({ cfg, state, log }, op, body) {
 }
 
 const OPS = Object.freeze({ '/talks': 'add', '/talks/again': 'again', '/talks/stop': 'stop', '/talks/close': 'close', '/talks/pick': 'pick',
-    '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/mark': 'mark', '/talks/images': 'images', '/talks/make': 'make', '/talks/add': 'addTo', '/talks/remove': 'remove' });
+    '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/mark': 'mark', '/talks/images': 'images', '/talks/make': 'make', '/talks/task': 'task', '/talks/handed': 'handed', '/talks/add': 'addTo', '/talks/remove': 'remove' });
 
 /**
- * `GET /talks`・`GET /talks/image`・`POST /talks` と {@link OPS} の口。扱ったら true。GitHub に触るのは、人間が押した `/talks/make` と `/talks/add` だけ。
+ * `GET /talks`・`GET /talks/image`・`POST /talks` と {@link OPS} の口。扱ったら true。GitHub に触るのは、人間が押した `/talks/make`・`/talks/add`・`/talks/task` だけ。
  * @param {object} ctx { cfg, state, log, onChange, onMade } onChange は、読み始めるものができたとき。onMade は、GitHub に始めてよいものができたとき
  */
 function handleTalkHttp(req, res, url, ctx) {
@@ -214,8 +221,9 @@ function handleTalkHttp(req, res, url, ctx) {
         if (size > BODY_BYTES_MAX) return send(413, { error: 'too large', message: '画像が大きすぎます。枚数を減らしてください。' });
         let body;
         try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(400, { error: 'invalid json', message: '渡したものの形が正しくありません。' }); }
-        if (op === 'make' || op === 'addTo') {
-            (op === 'make' ? require('./talk-make').makeTalk(ctx, body) : require('./talk-add').addTalk(ctx, body)).then((r) => send(r.status, r.body), (e) => {
+        const slow = { make: () => require('./talk-make').makeTalk, addTo: () => require('./talk-add').addTalk, task: () => require('./talk-task-io').openTaskPage }[op];
+        if (slow) {
+            slow()(ctx, body).then((r) => send(r.status, r.body), (e) => {
                 ctx.log(`talks: ${op} failed: ${e.code || e.name}`);
                 send(500, { error: 'talk not made', message: 'GitHub に書けませんでした。もう一度押してください。' });
             });

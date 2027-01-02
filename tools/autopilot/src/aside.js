@@ -115,6 +115,11 @@ function boardNeeds(board, x = {}) {
             questions: open.map((q) => q.issue).filter((n) => n !== it.issue),
         });
     }
+    // 定期タスクの用意ができて、最後に人間かホストがすること（#6138）。いちばん新しい回で見分けるので、次の用意ができたら戻ってくる
+    for (const t of Object.values(taskOf)) {
+        const rows = (t.lasts && t.lasts.rows) || [];
+        if (rows.length && out[t.issue]) out[t.issue] = [...out[t.issue], `task-last#${rows[0].run}`];
+    }
     // 話したこと: めやすを過ぎた（何回めか）・読み終わって人間が決める。作業机に出す行（monitor-talk.js の talkDeskRow）と同じもの
     for (const t of x.talks || []) out[t.id] = t.phase === 'late' ? [`talk-late#${t.try}`] : t.phase === 'read' ? [`talk-read#${t.readAt || ''}`] : [];
     const learn = x.learn;
