@@ -25,7 +25,8 @@ const shots = src('release-shots-io');
 const rc = src('release-check');
 
 const NAME = 'example-mac.local';
-const [ADMIN, GATE] = [18792, 18793];
+const ADMIN = Number(process.env.PHONE_VERIFY_PORT) || 18792; // ほかの作業場でも流しているときは、替える
+const GATE = ADMIN + 1;
 const IPHONE =
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const out = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'phone-turns-shots-'));
@@ -228,6 +229,23 @@ try {
     const send = () => phone.getByRole('button', {name: '答えて、先へ進める'});
     const look = () => phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     const openAsk = () => row(5786).getByRole('button', {name: '答える'}).tap();
+    // 10 秒ごとの自動の読み直しを止めて、つなぎ直す。押す前に自分でつながると、ボタンが消えてしまう
+    // 前の画面の読み書き（板・書きかけの保存）が残っていると、つながった瞬間にそれが届いて、押す前に帯が替わる。済むまで待つ
+    // （waitForFunction は、ページの CSP が待つあいだの評価を止めるので使えない）
+    const idle = async () => {
+        for (let i = 0; i < 300; i++) {
+            if (await phone.evaluate('reading === null && !busyOps.size')) return;
+            await phone.waitForTimeout(100);
+        }
+        assert.fail('前の画面の読み書きが終わらない');
+    };
+    const pressAgain = async (mend, button) => {
+        await phone.evaluate(() => Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}));
+        await idle();
+        await mend();
+        await button.tap();
+        await phone.evaluate(() => { delete document.hidden; });
+    };
     const until = async (what, check) => {
         for (let i = 0; i < 100; i++) {
             if (check()) return;
@@ -375,8 +393,7 @@ try {
     await look();
     await phone.getByText('の様子です').waitFor();
     await shot('offlist');
-    down = false;
-    await phone.getByRole('button', {name: 'もう一度つなぐ'}).tap();
+    await pressAgain(() => { down = false; }, phone.getByRole('button', {name: 'もう一度つなぐ'}));
     await phone.getByText('の様子です').waitFor({state: 'detached'});
 
     // ---- つながりは切れずに、返事だけが来ない（#6202）。中継へ行く通信を、途中で止める ----
@@ -477,9 +494,73 @@ try {
     await row(5786).waitFor({state: 'detached'});
     ok('切れて、送り直しで届いたあとの残りの数は、一覧の件数と同じ');
 
+    // ---- 切れたまま確認の画面を開く（#6235）。つながったら、自分でも、押しても、中身が出る ----
+    const view = phone.frameLocator('#relviewframe');
+    const bar = phone.locator('#relviewoff');
+    const frame = phone.locator('#relviewframe');
+    let pageReads = 0;
+    phone.on('request', r => { if (r.url().endsWith('/api/monitor') && /release-check\/page/.test(r.postData() || '')) pageReads++; });
+    for (const [how, cut, mend] of [
+        ['電波が無い', () => mine.setOffline(true), () => mine.setOffline(false)],
+        ['返事だけが来ない', () => hang(), () => unhang()]
+    ]) {
+        for (const byHand of [false, true]) {
+            await idle();
+            await cut();
+            await row(6021).getByRole('button', {name: '見る'}).tap();
+            await bar.getByText('Mac につながりません。つながると、この画面を出します。').waitFor({timeout: 20000});
+            assert.equal(await frame.isVisible(), false, 'ブラウザの「つながらない」絵を見せない');
+            for (const b of await bar.locator('button, a').all()) await fits(b);
+            if (!byHand) await shot(`lost-look-${how === '電波が無い' ? 'off' : 'hang'}`, false);
+            pageReads = 0;
+            if (byHand) await pressAgain(mend, bar.getByRole('button', {name: 'もう一度つなぐ'}));
+            else await mend();
+            const from = Date.now();
+            await view.getByText('授業の一覧が出る').first().waitFor({timeout: 25000});
+            await bar.waitFor({state: 'hidden'});
+            assert.equal(pageReads, 1, '読み直しは 1 回');
+            ok(`切れたまま開いた確認の画面（${how}・${byHand ? '押す' : '自動'}）: 中身が出る（${Math.round((Date.now() - from) / 1000)} 秒）`);
+            await phone.locator('#relviewback').tap();
+            await row(6021).waitFor();
+        }
+    }
+    // 板は読めるのに、中身だけが読めない: 1 回でやめて、［もう一度読む］を出す
+    await mine.route('**/api/monitor', r => (/release-check\/page/.test(r.request().postData() || '') ? r.abort() : r.fallback()));
+    pageReads = 0;
+    await row(6021).getByRole('button', {name: '見る'}).tap();
+    await bar.getByText('確認の画面を読めませんでした。').waitFor({timeout: 25000});
+    for (let i = 0; i < 3; i++) { // 10 秒ごとの読み直しを待たずに、板を読ませる
+        await look();
+        await phone.waitForTimeout(700);
+    }
+    assert.equal(pageReads, 2, '続けて失敗したら、頼み続けない');
+    await phone.setViewportSize({width: 320, height: 640});
+    for (const b of await bar.locator('button, a').all()) await fits(b);
+    await shot('lost-look-failed-320', false);
+    await phone.setViewportSize({width: 390, height: 760});
+    await mine.unroute('**/api/monitor');
+    await bar.getByRole('button', {name: 'もう一度読む'}).tap();
+    await view.getByText('授業の一覧が出る').first().waitFor();
+    await phone.locator('#relviewback').tap();
+    await row(6021).waitFor();
+    ok('読み直しも失敗したら、頼み続けず、［もう一度読む］で出せる');
+    // 絵だけが、途中で切れて読めなかった: つながると、画面を作り直さずに、絵が入る
+    const noShots = r => (/release-check\/shot/.test(r.request().postData() || '') ? r.abort() : r.fallback());
+    await mine.route('**/api/monitor', noShots);
+    await row(6021).getByRole('button', {name: '見る'}).tap();
+    await view.getByTestId('release-page-shot').locator('img').first().waitFor({state: 'attached'});
+    await phone.waitForTimeout(500);
+    await mine.unroute('**/api/monitor');
+    await view.locator('body').evaluate(() => { window.same = true; });
+    await look();
+    await phone.waitForTimeout(1500);
+    assert.deepEqual(await view.locator('body').evaluate(() => [window.same, [...document.querySelectorAll('[data-testid="release-page-shot"] img')].map(i => i.naturalWidth)]), [true, [1280, 1280]]);
+    await phone.locator('#relviewback').tap();
+    await row(6021).waitFor();
+    ok('途中で切れて欠けた絵も、つながると入る。画面は作り直さない');
+
     // ---- 画面を確かめる ----
     await row(6021).getByRole('button', {name: '見る'}).tap();
-    const view = phone.frameLocator('#relviewframe');
     const inner = async () => (await phone.locator('#relviewframe').elementHandle()).contentFrame();
     await view.getByText('授業の一覧が出る').first().waitFor();
     const pics = view.getByTestId('release-page-shot').locator('img');
@@ -521,9 +602,21 @@ try {
     assert.equal(draftOf(state, 6021).results.R1.verdict, 'ok');
     await view.getByRole('button', {name: /答えを送る/}).first().scrollIntoViewIfNeeded();
     await shot('look-send', false);
+    // 中身が出たあとで切れて戻っても、作り直さない（#6235）。書いた言葉・フォーカスが残る
+    const typed = view.locator('textarea:visible').first();
+    await typed.fill('切れる前に書いた言葉');
+    await typed.evaluate(e => { e.focus(); window.same = true; });
+    await mine.setOffline(true);
+    await bar.getByText('つながっていません').waitFor({timeout: 20000});
+    assert.equal(await frame.isVisible(), true);
+    await mine.setOffline(false);
+    await bar.waitFor({state: 'hidden', timeout: 20000});
+    await phone.waitForTimeout(1500);
+    assert.deepEqual(await typed.evaluate(e => [e.value, document.activeElement === e, window.same]), ['切れる前に書いた言葉', true, true]);
+    await typed.fill('');
+    ok('出ている確認の画面は、切れて戻っても作り直さない。書いた言葉とフォーカスが残る');
     // 返事が来ないまま送る（#6202）。帯の下に出て、戻すと自分で届く
     await hang();
-    const bar = phone.locator('#relviewoff');
     await within(20, '確認の画面', bar.getByText('の様子です'));
     await view.getByRole('button', {name: /答えを送る/}).first().tap();
     await within(20, '確認の答えを送る', bar.getByText('まだ送れていません'));
@@ -592,8 +685,7 @@ try {
     await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await phone.getByText('の様子です').waitFor();
     await phone.getByRole('link', {name: 'GitHub で答える'}).waitFor();
-    down = false;
-    await phone.getByRole('button', {name: 'もう一度つなぐ'}).tap();
+    await pressAgain(() => { down = false; }, phone.getByRole('button', {name: 'もう一度つなぐ'}));
     await phone.getByText('の様子です').waitFor({state: 'detached'});
     await mac.getByRole('button', {name: /を忘れさせる/}).click();
     await mac.getByText('忘れさせました').waitFor();

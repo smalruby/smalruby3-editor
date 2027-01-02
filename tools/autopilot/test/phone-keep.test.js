@@ -370,6 +370,7 @@ async function look() {
     const p = open(mon, clock);
     await p.run('enterDesk()');
     await p.run('openReleaseView(7)');
+    await p.run("frameMessage({ source: document.getElementById('relviewframe').contentWindow, data: { type: 'phone:frame' } })"); // 枠の入れ物が、中身を頼む
     const tell = (m) => p.run(`releaseViewMessage({ source: document.getElementById('relviewframe').contentWindow, data: ${JSON.stringify(m)} })`);
     await tell({ type: 'autopilot:ready', round: 5, turn: { key: 'answer', open: true, tone: 'human' } });
     return { clock, mon, p, tell, draft: () => tell({ type: 'autopilot:draft', patch: { round: 5, results: { R1: { verdict: 'ng', note: '鳴らない', title: '音が鳴る' } } } }),
