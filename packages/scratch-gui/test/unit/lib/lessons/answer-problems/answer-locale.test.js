@@ -1,6 +1,8 @@
 // 答えを書く問題の文言が、3 つの locale にそろっているか。
 import { en, ja, jaHira } from '../../../../../src/lib/lessons/answer-problems/answer.locale';
 import { ARRAY_INDEX } from '../../../../../src/lib/lessons/answer-problems/array-index';
+import { NESTED_LOOPS } from '../../../../../src/lib/lessons/answer-problems/nested-loops';
+import { TIME_MODEL } from '../../../../../src/lib/lessons/answer-problems/time-model';
 import { TRACE_TABLE } from '../../../../../src/lib/lessons/answer-problems/trace-table';
 
 // 「{count}」と、複数形で書き分ける「{count, plural, …}」のどちらも、引数の名前だけにする
@@ -44,7 +46,7 @@ test.each([
 });
 
 describe('the names of the challenges', () => {
-    const ids = [TRACE_TABLE, ARRAY_INDEX].flatMap((course) =>
+    const ids = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL].flatMap((course) =>
         course.lessons.flatMap((lesson) => lesson.steps.map((step) => step.id)),
     );
     const nameOf = (locale, id) => locale[`gui.lessons.challenge.${id}.name`];
@@ -54,11 +56,27 @@ describe('the names of the challenges', () => {
         ['ja-Hira', jaHira],
         ['en', en],
     ])('are the same in %s exactly when they are the same in ja', (_, locale) => {
-        expect(ids).toHaveLength(19);
+        expect(ids).toHaveLength(43);
         ids.forEach((id) => {
             const sameAs = (strings) => ids.filter((other) => nameOf(strings, other) === nameOf(strings, id));
             expect({ id, sameNames: sameAs(locale) }).toEqual({ id, sameNames: sameAs(ja) });
         });
+    });
+
+    // 「途中の値」も答える問題は、課題の 1 行でもそう言う
+    test('a challenge which asks for a value on the way says so in its name and its task', () => {
+        const wordsOf = (id) =>
+            [ja, jaHira, en].map((locale) => [nameOf(locale, id), locale[`gui.lessons.challenge.${id}.task`]]);
+        ['nested-loops-l1-count', 'time-model-l3-count'].forEach((id) =>
+            expect(wordsOf(id)).toEqual([
+                ['回数と途中の値', '表を見ながら、回数と途中の値を答えましょう'],
+                ['かいすうととちゅうのあたい', 'ひょうをみながら、かいすうととちゅうのあたいをこたえましょう'],
+                [
+                    'Count the runs and read a value',
+                    'Look at the table and answer how many times a line runs and a value on the way',
+                ],
+            ]),
+        );
     });
 
     test.each([

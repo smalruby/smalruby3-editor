@@ -288,6 +288,21 @@ test('I2/I3: 人間ゲートは 🙋 を外すと必ず解除され、遷移先�
     }
 });
 
+test('#12a: 画面を撮る前の DoD（AI Status=Running DoD・🙋 なし）は verify へ。人間が 🙋 を外した DoD は、いままでどおり address-review（#6118）', () => {
+    const dod = { issue: 1, status: 'DoD', kind: 'Issue', labels: [], hitlLabel: false };
+    assert.equal(phaseForItem({ ...dod, aiStatus: 'Running DoD' }, {}), 'verify');
+    assert.equal(phaseForItem({ ...dod, aiStatus: null }, {}), 'address-review');
+    // 撮り終えると印が消えて 🙋 が付く。その 🙋 を外すと差し戻し
+    const after = applyIntentsToItem({ ...dod, aiStatus: 'Running DoD' }, applyResult({ phase: 'verify', signal: 'done', nextStatus: 'DoD', nextAiStatus: null, hitl: true }));
+    assert.deepEqual([after.status, after.aiStatus], ['DoD', null]);
+    // 🙋 が付いているあいだは動かない。Review では、印があっても差し戻し
+    assert.equal(phaseForItem({ ...dod, aiStatus: 'Running DoD', hitlLabel: true }, {}), null);
+    assert.equal(phaseForItem({ ...dod, status: 'Review', aiStatus: 'Running DoD' }, {}), 'address-review');
+    // 撮る前は、ホストへの引き継ぎを書かない。手で DoD にしたものには、いままでどおり書く
+    assert.equal(needsDodHandoff({ ...dod, aiStatus: 'Running DoD' }, { hasPr: true }), false);
+    assert.equal(needsDodHandoff({ ...dod, hitlLabel: true }, { hasPr: true }), true);
+});
+
 test('I2/I3: コメント・Request changes だけではゲートを開かない（ラベルが残っている限り待つ）', () => {
     for (const g of GATES) {
         const labeled = { ...(g.ctx || {}), hitlSignals: { issueLabel: true, prLabel: true } };
@@ -788,4 +803,23 @@ test('分解の途中で triage が先に走った EPIC の子は、Backlog で�
     assert.equal(mayStartEpicChild({ ...result, signal: 'hitl', nextAiStatus: 'Discussing' }, null), false);
     assert.equal(mayStartEpicChild({ ...result, kind: 'EPIC' }, null), false);
     assert.equal(mayStartEpicChild({ ...result, nextStatus: 'Icebox' }, null), false);
+});
+
+test('#16b・#16c: ［まだ出さない］と、マージ待ちの版の変更のどの並びにも出口がある（#6080）', () => {
+    const rc = require('../src/release-check');
+    const ap = require('../src/release-approve');
+    const bot = require('../src/phases').getAutopilotBot();
+    const [V1, V2] = ['a'.repeat(40), 'b'.repeat(40)];
+    const say = (body) => ({ body, user: { login: bot.login, type: 'Bot', id: bot.id } });
+    const ok = (head) => say(rc.releaseResultMarker(5, { allOk: true, pr: 9, head }));
+    const start = [say(`${rc.releaseCheckMarker(5)}\n### R1. 題`), say(rc.renderReleaseReviewComment({ round: 5, results: [{ id: 'R1', verdict: 'ok', note: '' }], comment: '' })), ok(V1)];
+    const ask = (n, head) => say(ap.askComment({ round: 5, head, n, reason: 'x' }));
+    const plan = (n, head) => say(ap.planComment({ round: 5, head, n, text: 'y' }));
+    const reopen = say(ap.reopenComment({ round: 5, from: V1, to: V2, points: ['R1'] }));
+    // 理由が残っているあいだだけ plan。案が付いた・戻した・版が変わって始めからにしたら、plan を抜ける（同じ段をくり返さない）
+    for (const [name, more, mode] of [
+        ['理由', [ask(1, V1)], 'plan'], ['案', [ask(1, V1), plan(1, V1)], 'collect'], ['考え中に戻した', [ask(1, V1), reopen], 'collect'],
+        ['考え中に版が変わった', [ask(1, V1), ok(V2)], 'collect'], ['そのあとの理由', [ask(1, V1), ok(V2), ask(2, V2)], 'plan'],
+        ['戻したあと、次の回の観点ができた', [reopen, say(`${rc.releaseCheckMarker(6)}\n### R1. 題`)], 'collect'],
+    ]) assert.equal(rc.releaseCheckMode([...start, ...more]).mode, mode, name);
 });

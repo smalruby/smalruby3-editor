@@ -13,9 +13,10 @@
    色・文字・間隔はモニターのデザインシステム（docs/autopilot/design-system.md）のトークンと同じ値。新しい色を足さない。 */
 :root {
   --ap-bg: #f4f6f7; --ap-surface: #ffffff; --ap-ink: #17202a; --ap-muted: #5a6672; --ap-faint: #8a949e; --ap-line: #d9dfe4;
-  --ap-human: #5a44b4; --ap-human-wash: #ebe7fa; --ap-done: #2e7553; --ap-done-wash: #e0f0e7;
+  --ap-ai: #0e6e7c; --ap-ai-wash: #dcf0f2; --ap-human: #5a44b4; --ap-human-wash: #ebe7fa; --ap-done: #2e7553; --ap-done-wash: #e0f0e7;
   --ap-stop: #8a3b5c; --ap-stop-wash: #f4e4ea; --ap-idle: #6b7785; --ap-idle-wash: #eceff2; --ap-on-solid: #ffffff;
   --ap-notice: #7c6514; --ap-notice-wash: #f4eed9;
+  --ap-mark: #c8321f; --ap-on-mark: #ffffff; /* 絵の上の印。絵は画面の明暗で変わらないので、ダークでも同じ値 */
   --ap-primary: var(--ap-done); --ap-primary-wash: var(--ap-done-wash);
   --ap-font-ui: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --ap-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -27,12 +28,12 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --ap-bg: #0f1418; --ap-surface: #161d23; --ap-ink: #e3e8ec; --ap-muted: #9aa6b1; --ap-faint: #6f7b86; --ap-line: #2a353e;
-  --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
+  --ap-ai: #5cc3cf; --ap-ai-wash: #163238; --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
   --ap-stop: #e39ab6; --ap-stop-wash: #3a2230; --ap-idle: #9aa6b1; --ap-idle-wash: #222b33; --ap-on-solid: #15121f;
   --ap-notice: #d9bf6a; --ap-notice-wash: #332c17; color-scheme: dark } }
 :root[data-theme="dark"] {
   --ap-bg: #0f1418; --ap-surface: #161d23; --ap-ink: #e3e8ec; --ap-muted: #9aa6b1; --ap-faint: #6f7b86; --ap-line: #2a353e;
-  --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
+  --ap-ai: #5cc3cf; --ap-ai-wash: #163238; --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
   --ap-stop: #e39ab6; --ap-stop-wash: #3a2230; --ap-idle: #9aa6b1; --ap-idle-wash: #222b33; --ap-on-solid: #15121f;
   --ap-notice: #d9bf6a; --ap-notice-wash: #332c17; color-scheme: dark }
 * { box-sizing: border-box; }
@@ -131,6 +132,13 @@ a.go { display: inline-flex; align-items: center; gap: var(--ap-space-2); text-d
 .chip.need { background: var(--ap-stop-wash); color: var(--ap-stop); }
 .chip.new { background: var(--ap-human-wash); color: var(--ap-human); }
 .chip[hidden] { display: none; }
+/* 版が変わった知らせ（#6078）・前の版で答えた観点・前の版で書いたもの */
+.band.changed { background: var(--ap-notice-wash); color: var(--ap-notice); font-weight: 700; }
+.hosted .band.changed { position: static; }
+.card.kept { padding-block: var(--ap-space-3); }
+.card.kept h3, .card.kept .id { color: var(--ap-muted); font-weight: 400; }
+.card.kept .chip { white-space: normal; }
+.oldwords { margin: 0; color: var(--ap-notice); overflow-wrap: anywhere; }
 .why-list { margin: var(--ap-space-2) 0 0; padding-left: 1.2em; display: grid; gap: var(--ap-space-1); }
 .why-list .linkish { text-align: left; }
 details.fold > summary { cursor: pointer; color: var(--ap-human); font-size: var(--ap-font-sm); padding: var(--ap-space-2) 0; }
@@ -148,7 +156,8 @@ footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px s
 .viewer { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: var(--ap-space-5); background: color-mix(in srgb, var(--ap-bg) 94%, transparent); }
 .viewer[hidden] { display: none; }
 .viewer-box { display: grid; gap: var(--ap-space-3); max-width: 100%; max-height: 100%; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
-.viewer-top { display: flex; gap: var(--ap-space-4); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
+.viewer-marks { flex: 1 1 320px; min-width: 0; display: flex; gap: var(--ap-space-3); align-items: center; }
+.viewer-top { display: flex; flex-wrap: wrap; gap: var(--ap-space-4); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
 .viewer figure { margin: 0; display: grid; gap: var(--ap-space-2); min-height: 0; }
 .viewer img { display: block; max-width: 100%; max-height: calc(100vh - 160px); object-fit: contain; margin: 0 auto; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface); }
 .viewer figcaption { font-size: var(--ap-font-sm); color: var(--ap-muted); text-align: center; }
@@ -172,6 +181,77 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .back { background: var(--ap-human-wash); border-radius: var(--ap-radius-md); padding: var(--ap-space-3) var(--ap-space-4); display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
 .back span { flex: 1 1 260px; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .hero { padding: var(--ap-space-5); } }
+/* モニターの中で出すとき（DATA.monitor）: 合意した絵といまの画面を並べ、その下で答える。AI の番は答える所を閉じ、帯に訳を出す（#6076） */
+.hosted .wrap { max-width: 1400px; padding: var(--ap-space-4) var(--ap-space-4) var(--ap-space-6); gap: var(--ap-space-4); }
+.htop { display: flex; flex-wrap: wrap; gap: var(--ap-space-3) var(--ap-space-4); align-items: center; background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: var(--ap-space-4) var(--ap-space-5); }
+.htop h1 { flex: 1 1 320px; min-width: 0; font-size: var(--ap-font-lg); overflow-wrap: anywhere; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ap-space-5); }
+.pair > div { display: grid; gap: var(--ap-space-3); align-content: start; min-width: 0; }
+.pair h4 { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ap-space-3); align-items: baseline; font-size: var(--ap-font-md); }
+.pair h4 .small { font-weight: 400; }
+.pair figure { margin: 0; }
+.pair .shot-open { display: block; width: 100%; padding: 0; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-sm); overflow: hidden; background: var(--ap-bg); cursor: zoom-in; }
+.pair .shot-open:focus-visible { outline: 3px solid var(--ap-human); outline-offset: 2px; }
+.pair img { display: block; max-width: 100%; max-height: 90vh; }
+/* 絵と同じ大きさの入れもの。印を割合で置くので、絵の大きさが変わってもずれない */
+.pic { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+.pin { position: absolute; transform: translate(-50%, -50%); }
+.pin, .markno { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ap-mark); color: var(--ap-on-mark); border: 2px solid var(--ap-on-mark); font-size: var(--ap-font-md); font-weight: 700; line-height: 1; }
+.aim { position: absolute; width: 28px; height: 28px; transform: translate(-50%, -50%); border: 3px solid var(--ap-mark); border-radius: 50%; box-shadow: 0 0 0 2px var(--ap-on-mark); }
+.shot-open.marking { cursor: crosshair; outline: 3px solid var(--ap-notice); outline-offset: 2px; touch-action: manipulation; }
+.marks { display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; font-size: var(--ap-font-sm); }
+.marks:empty { display: none; }
+.markrow { display: inline-flex; gap: var(--ap-space-3); align-items: center; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: var(--ap-space-2) var(--ap-space-3); min-width: 0; }
+/* 印が増えても絵の見える所が狭くならないように、一覧は折り返さず 1 行で横に送る */
+.hosted .viewer-box { grid-template-columns: minmax(0, 1fr); }
+.viewer-marks .marks { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+.viewer-marks .marks > * { flex: none; }
+.viewer-marks .marks .sendmsg { order: -1; }
+.hosted .viewer .shot-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: default; }
+.hosted .viewer .shot-open.marking { cursor: crosshair; outline-offset: -3px; }
+.pair figcaption { font-size: var(--ap-font-sm); color: var(--ap-muted); }
+/* 直す前と直したあとを大きく、合意した絵は小さく（違いは 2 枚で見比べる） */
+.pair.three { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 2.2fr)); }
+.chip.redo { background: var(--ap-notice-wash); color: var(--ap-notice); }
+.same { margin: 0; color: var(--ap-notice); font-weight: 700; }
+.talk { display: grid; gap: var(--ap-space-3); border-top: 1px solid var(--ap-line); padding-top: var(--ap-space-4); font-size: var(--ap-font-md); }
+.talk .say { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: var(--ap-space-3); }
+.talk p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk .noreply { color: var(--ap-notice); }
+.pair .none { border: 1px dashed var(--ap-line); border-radius: var(--ap-radius-sm); padding: var(--ap-space-4); font-size: var(--ap-font-md); display: grid; gap: var(--ap-space-2); overflow-wrap: anywhere; }
+/* 選んだ答えは塗りで出す。赤は使わない（［気になる］は誤りではなく、伝えたいこと） */
+.hosted .seg button[aria-pressed="true"].ok { background: var(--ap-ai); border-color: var(--ap-ai); color: var(--ap-on-solid); }
+.hosted .seg button[aria-pressed="true"].ng { background: var(--ap-notice); border-color: var(--ap-notice); color: var(--ap-on-solid); }
+/* 送ると AI が動くので、AI の番の色にそろえる */
+.hosted .go { background: var(--ap-ai); border-color: var(--ap-ai); }
+.hosted .acts { display: flex; flex-wrap: wrap; gap: var(--ap-space-3) var(--ap-space-4); align-items: center; }
+.hosted .send { border-color: var(--ap-line); border-radius: var(--ap-radius-md); }
+.hosted .send label { font-weight: 700; font-size: var(--ap-font-md); }
+.chip.ai { background: var(--ap-ai-wash); color: var(--ap-ai); }
+.band { border-radius: var(--ap-radius-md); padding: var(--ap-space-4) var(--ap-space-5); display: grid; gap: var(--ap-space-3); justify-items: start; overflow-wrap: anywhere;
+  background: var(--ap-idle-wash); color: var(--ap-ink); }
+.band p { margin: 0; }
+/* 下のほうを見ているあいだに閉じても理由が見えるように、上に残す（低い画面では、絵の場所を取らない） */
+@media (min-height: 600px) { .band { position: sticky; top: var(--ap-space-3); z-index: 2; } }
+.band.ai { background: var(--ap-ai-wash); color: var(--ap-ai); }
+.band.done { background: var(--ap-done-wash); color: var(--ap-done); }
+.band.human { background: var(--ap-human-wash); color: var(--ap-human); }
+.sendmsg { margin: 0; padding: var(--ap-space-3) var(--ap-space-4); border-radius: var(--ap-radius-md); background: var(--ap-notice-wash); color: var(--ap-notice); font-size: var(--ap-font-md); }
+.sendmsg[hidden] { display: none; }
+/* 大きく出すときは、縦に長い絵も縮めず、字の読める幅のまま中を送って見る */
+.hosted .viewer-box { width: 100%; height: 100%; }
+.hosted .viewer figure { overflow: auto; align-content: start; }
+.hosted .viewer img { max-height: none; }
+.approve dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ap-space-3) var(--ap-space-5); font-size: var(--ap-font-md); }
+.approve dt { font-weight: 700; }
+.approve dd { margin: 0; overflow-wrap: anywhere; }
+.approve h2 { font-size: var(--ap-font-lg); }
+.hosted .go.github { background: var(--ap-ai-wash); color: var(--ap-ai); }
+.hosted .acts button:disabled { opacity: .55; cursor: default; }
+.leftover textarea { min-height: 96px; }
+@media (max-width: 520px) { .approve dl { grid-template-columns: minmax(0, 1fr); gap: var(--ap-space-2); } .approve dd { margin-bottom: var(--ap-space-3); } }
+@media (max-width: 700px) { .pair, .pair.three { grid-template-columns: minmax(0, 1fr); } .pair.three > div:first-child figure { max-width: 50%; } }
 </style>
 </head>
 <body>
@@ -182,6 +262,9 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 const DATA = /*__RELEASE_CHECK_DATA__*/null;
 // 番号のリンクの先（release-page.js の repoUrl。古いデータには無いので、無ければ既定のリポジトリ）
 const REPO_URL = (DATA && DATA.repoUrl) || null;
+// モニターの中で出すときの分（release-view.js）。claude.ai のページには無い。答えは親（モニターの窓）に渡し、親が daemon に送る（#6076）
+const HOSTED = (DATA && DATA.monitor) || null;
+if (HOSTED) { document.body.classList.add('hosted'); if (HOSTED.theme && document.documentElement) document.documentElement.dataset.theme = HOSTED.theme; }
 // 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, shownDecisions, comment, updatedAt, submittedAt, timing}
 // 前の人間の回の OK を引き継いだ観点は、初めから OK で埋める（release-page.js の carriedOverAnswers・#3888）。
 // db に答えがあれば、そちらが正（人間が外した OK を埋め直さない）
@@ -189,6 +272,10 @@ function initialAnswers(d) { const out = {}; const src = d && d.prefill && d.pre
 // 前の人間の回で答えた決定待ちは、その答えを初めの値にする（release-page.js の applyPreviousDecisionAnswers・#4564）
 function initialDecisions(d) { const out = {}; const src = d && d.prefill && d.prefill.decisions && typeof d.prefill.decisions === 'object' ? d.prefill.decisions : {}; for (const [id, a] of Object.entries(src)) if (/^D\d{1,4}$/.test(id) && a && ['recommended', 'alternative', 'comment'].includes(a.choice)) out[id] = { choice: a.choice, alternative: typeof a.alternative === 'string' ? a.alternative : '', note: typeof a.note === 'string' ? a.note : '' }; return out; }
 const ans = { results: initialAnswers(DATA), decisions: initialDecisions(DATA), comment: '' };
+// モニターの中: いまの番（release-turn.js）・送っているか・送る欄に出す知らせ。答えは daemon に置いた書きかけが正
+let turn = (HOSTED && HOSTED.turn) || { label: '', note: '', open: false }; let sending = false; let notice = '';
+if (HOSTED && HOSTED.answers) takeAnswers(HOSTED.answers);
+function takeAnswers(v) { ans.results = Object.assign({}, v.results); ans.decisions = Object.assign({}, v.decisions); ans.comment = v.comment || ''; }
 let db = null; let ref = null; let submitted = null; let dbState = 'loading'; let saveTimer = null; let saving = false; let dirty = false; let confirming = false;
 // 送った直後か（送る欄を見えるところまで動かし、枠を 3 回だけ脈打たせる・#2687）
 let justSent = false;
@@ -228,7 +315,7 @@ function linked(tag, cls, text) { const e = el(tag, cls); for (const p of issueR
 function when(v) { if (!v) return ''; const d = new Date(v); if (isNaN(d)) return String(v); const p = (n) => String(n).padStart(2, '0'); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 // AI が答えを読んだ時刻（release-check の worker が db の答えに書き戻す receivedAt）
 function receivedAt() { return submitted && submitted.receivedAt ? submitted.receivedAt : null; }
-function locked() { return Boolean(submitted) || !db; }
+function locked() { return HOSTED ? !turn.open || sending : Boolean(submitted) || !db; }
 function points() { return (DATA && DATA.points) || []; }
 function decisions() { return (DATA && DATA.decisions) || []; }
 function verdictOf(p) { return (ans.results[p.id] || {}).verdict || null; }
@@ -255,7 +342,7 @@ function payload(status) {
   for (const r of results) if (ans.results[r.id].unverified && r.verdict === 'ok') { r.unverified = true; delete r.resolved; }
   // この回に出ていた決定待ちの題（答えていないものも）。次の round で「🆕 新しい」を、ここに無かったものだけに付ける（#4569）
   const shownDecisions = decisions().map((x) => x.title || '').filter(Boolean);
-  return { schema: 1, round: d.round, status, results, decisions: decs, shownDecisions, comment: ans.comment || '', updatedAt: Date.now() };
+  return { schema: 1, round: d.round, status, version: d.version || undefined, results, decisions: decs, shownDecisions, comment: ans.comment || '', updatedAt: Date.now() };
 }
 // 決定待ちの答えに足りないもの: 別の案は案かメモ、コメントはメモが要る（'alternative' | 'comment' | null）
 function needOf(x) {
@@ -264,6 +351,13 @@ function needOf(x) {
   if (a.choice === 'alternative' && !(a.alternative || '').trim() && !(a.note || '').trim()) return 'alternative';
   if (a.choice === 'comment' && !(a.note || '').trim()) return 'comment';
   return null;
+}
+// 見えている欄に、送れない長さの言葉があるか（release-draft.js の tooLongText と同じ数え方。送れる長さは daemon が渡す・#6104）。答える所の無い番では、直す欄も無い
+function tooLong(x) {
+  const a = ans.decisions[x.id]; const max = HOSTED && turn.open && HOSTED.sendMax;
+  if (!max || !a || !a.choice || a.choice === 'recommended') return false;
+  const over = (v, n) => (v || '').trim().length > n || (v || '').length > TEXT_MAX;
+  return over(a.note, max.note) || (a.choice === 'alternative' && over(a.alternative, max.alternative));
 }
 const NEED_LABEL = { alternative: '別の案が必要', comment: 'コメントが必要' };
 // まだ答えていない観点と「先に答えてほしい」の id（上から順）。「先に」以外は答えなくても送れるので、送れない理由には入れない
@@ -289,10 +383,100 @@ function problems() {
 }
 function scheduleSave() {
   if (locked()) return;
+  if (HOSTED) { tellDraft(); updateSend(); return; }
   if (timed() && !events.some((e) => e.type === 'first-answer')) mark('first-answer');
   dirty = true; clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 1200);
   updateSend();
+}
+// ---- モニターの中: 書きかけと答えを親に渡す ----
+function tell(m) { if (window.parent) window.parent.postMessage(m, '*'); }
+function seenAnswers() {
+  const r = {}; const ds = {};
+  // 隠れている言葉が長すぎるときは、無いものとして渡す（見えないものが、保存と送信を止めないように）。この画面には残り、戻すとまた出る
+  const shown = (v, hidden) => (hidden && (v || '').length > TEXT_MAX ? '' : v || '');
+  for (const p of points()) { const a = ans.results[p.id] || {}; r[p.id] = { verdict: a.verdict || null, note: shown(a.note, a.verdict === 'ok'), marks: marksOf(p.id), unverified: Boolean(a.unverified), resolved: Boolean(a.resolved) }; }
+  for (const x of decisions()) { const a = ans.decisions[x.id] || {}; ds[x.id] = { choice: a.choice || null, alternative: shown(a.alternative, a.choice !== 'alternative'), note: shown(a.note, a.choice === 'recommended') }; }
+  return { results: r, decisions: ds, comment: ans.comment || '' };
+}
+const TEXT_MAX = (HOSTED && HOSTED.textMax) || 20000; // 1 つの欄に置いておける長さ（release-draft.js の MAX_DRAFT_TEXT）
+let told = HOSTED ? seenAnswers() : null;
+// 変えたものだけを渡す。ほかの画面で書いた観点を、この画面の古い中身で上書きしないため
+function tellDraft() {
+  const now = seenAnswers(); const patch = { round: DATA.round }; let any = false;
+  const diff = (key, list) => { for (const x of list) if (JSON.stringify(now[key][x.id]) !== JSON.stringify(told[key][x.id])) { (patch[key] = patch[key] || {})[x.id] = Object.assign({ title: x.title || '', sig: x.sig }, now[key][x.id]); any = true; } };
+  diff('results', points()); diff('decisions', decisions());
+  if (now.comment !== told.comment) { patch.comment = now.comment; any = true; }
+  told = now;
+  if (any) tell({ type: 'autopilot:draft', patch });
+}
+function sendHosted(resume) {
+  if (sending || (!resume && (locked() || hostedProblems().length))) return;
+  sending = true; notice = '';
+  tell(resume ? { type: 'autopilot:resume', round: DATA.round } : { type: 'autopilot:send', round: DATA.round, seen: Object.assign({ version: HOSTED.version || undefined }, seenAnswers()) });
+  render();
+}
+// 送る前に足りないもの（release-draft.js の lacking と同じ決まり。受け口でももう一度確かめる）
+function hostedProblems() {
+  const out = [];
+  for (const p of points()) {
+    const a = ans.results[p.id] || {};
+    if (!a.verdict && !Number.isInteger(p.carriedFrom)) out.push({ text: p.id + ' に答える', id: p.id, field: false });
+    if (a.verdict === 'ng' && !(a.note || '').trim() && !marksOf(p.id).length) out.push({ text: p.id + ' の［気になる］に、印か言葉を付ける', id: p.id, field: true });
+  }
+  for (const x of decisions()) { const need = needOf(x); if (need || (tierOf(x) === 'now' && !choiceOf(x))) out.push({ text: '決定待ちの ' + x.id + ' に答える', id: x.id, field: Boolean(need) }); }
+  return out;
+}
+function hasWords() { return Boolean((ans.comment || '').trim() || points().some((p) => { const a = ans.results[p.id] || {}; return !Number.isInteger(p.carriedFrom) && (a.verdict || (a.note || '').trim() || marksOf(p.id).length); })); }
+// 「認める」を開いたまま版が変わった: 前の版への案を消す。小さな PR では、返事の無い最後の理由は残す（screen-approve.js の screenApproveOf と同じ決まり・#6213）
+function newVersion(version) {
+  const A = HOSTED.approve; const last = A.asks[A.asks.length - 1];
+  const keep = HOSTED.small && last && !last.plan ? [last] : [];
+  A.dropped = !keep.length && (A.dropped || A.asks.length > 0); A.asks = keep; A.version = version; HOSTED.version = version;
+}
+// 親（モニターの窓）からの知らせ。ほかの窓からのものは聞かない
+function onParent(e) {
+  if (e.source !== window.parent || !e.data) return;
+  const m = e.data;
+  if (m.type === 'autopilot:turn' && m.turn) { if (m.turn.key !== turn.key) notice = ''; turn = m.turn; sending = false; render(); if (viewer) renderViewer(); }
+  // 「認める」の自動の確かめの結果。押す直前にも確かめるので、そのたびに届く
+  if (m.type === 'autopilot:approve' && m.result && HOSTED.approve) {
+    const A = HOSTED.approve; const r = m.result; opening = false; check = r;
+    // 自動の確かめでも届くので、断った理由（notice）は消さない。番が変わったときだけ消す
+    if (m.blocked) notice = 'ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください。'; else if (r.turn && r.turn.key !== turn.key) notice = '';
+    if (r.version && r.version !== A.version) newVersion(r.version);
+    if (r.turn) turn = r.turn;
+    // 打っている途中の理由の欄から、フォーカスを取らない
+    const was = document.activeElement && document.activeElement.id === 'notyet' ? document.activeElement : null; const at = was ? [was.selectionStart, was.selectionEnd] : null;
+    render(); const t = was && document.getElementById('notyet'); if (t) { t.focus(); if (t.setSelectionRange) t.setSelectionRange(at[0], at[1]); }
+  }
+  if (m.type === 'autopilot:notyet-sent' && HOSTED.approve) {
+    const A = HOSTED.approve; sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
+    if (m.ok) { const said = { reason: A.reason.trim(), plan: null, waits: true }; A.asks = A.asks.concat([said]); if (HOSTED.small) HOSTED.lastAsk = said; A.reason = ''; asking = false; }
+    if (m.version && m.version !== A.version) { newVersion(m.version); check = null; tell({ type: 'autopilot:check' }); }
+    if (m.turn) turn = m.turn;
+    render();
+  }
+  if (m.type === 'autopilot:pending' && m.patch && HOSTED.approve && typeof m.patch.notYet === 'string') { HOSTED.approve.reason = m.patch.notYet; asking = Boolean(m.patch.notYet); render(); }
+  if (m.type === 'autopilot:newissue-done') {
+    making = false; madeText = m.ok ? '#' + m.number + ' を作りました。AI が続きから進めます。' : m.message || '作れませんでした'; madeUrl = m.ok ? m.url || '' : '';
+    if (m.ok) { HOSTED.leftover = ''; held = {}; heldApart = false; takeAnswers({}); told = seenAnswers(); }
+    render();
+  }
+  if (m.type === 'autopilot:saved') { unsaved = m.ok ? '' : m.message || '書きかけを保存できませんでした'; setStatus(unsaved || '書きかけを保存しました', unsaved ? 'stop' : ''); updateSend(); }
+  // 終わった画面（マージ済み・閉じた）は会話を読まずに作るので、回の番号が無いことがある。答える所が無いので、回を見ずに受け取り、写せるように見せる
+  if (m.type === 'autopilot:pending' && m.patch && isOver() && m.patch.round !== DATA.round) { held = m.patch; heldApart = true; render(); }
+  // 前の回の書きかけは、番号が別の観点を指すので重ねない（親が保存すると、気づきの欄に移る）
+  if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { held = m.patch; Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
+  if (m.type === 'autopilot:sent') {
+    sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
+    if (m.ok) takeAnswers({}); else if (m.answers) takeAnswers(m.answers);
+    if (m.turn) turn = m.turn;
+    // 送る直前に版が変わっていた: 見ている版と、上の帯の知らせを、いまのものにする
+    if (m.version) HOSTED.version = m.version;
+    if (m.change) HOSTED.change = m.change;
+    told = seenAnswers(); render();
+  }
 }
 async function saveDraft() {
   if (!ref || submitted || saving || !dirty) return;
@@ -311,20 +495,22 @@ async function submit() {
   try { await ref.set(p); submitted = p; confirming = false; justSent = true; render(); }
   catch (e) { setStatus('送れませんでした（' + ((e && e.code) || 'error') + '）。もう一度押してください', 'stop'); if (btn) btn.disabled = false; }
 }
+let unsaved = ''; // 保存できていない訳。画面を作り直しても、保存できるまで出しておく
+function statusLine() { const st = el('p', 'status' + (unsaved ? ' stop' : ''), unsaved); st.id = 'status'; return st; }
 function setStatus(text, cls) { const s = document.getElementById('status'); if (s) { s.textContent = text; s.className = 'status' + (cls ? ' ' + cls : ''); } }
 // 送る欄の下に並べる理由の数。多いときは残りを「ほか N 件」にする
 const WHY_MAX = 5;
 function updateSend() {
   const btn = document.getElementById('send'); const why = document.getElementById('why');
   if (!btn) return;
-  const pr = problems(); btn.disabled = locked() || pr.length > 0;
+  const pr = HOSTED ? hostedProblems() : problems(); btn.disabled = locked() || pr.length > 0;
   if (why) renderWhy(why, pr);
   // メモを打つあいだは作り直さないので、決定待ちの印と札だけをここで合わせる
   for (const x of decisions()) {
     const node = document.querySelector('[data-id="' + x.id + '"]'); if (!node) continue;
     const need = needOf(x);
     if (need) node.classList.add('need'); else node.classList.remove('need');
-    for (const n of node.childNodes || []) markNeedChip(n, need);
+    for (const n of node.childNodes || []) { markNeedChip(n, need); if (n.dataset && n.dataset.testid === 'release-page-fold') n.hidden = tooLong(x); }
   }
 }
 function markNeedChip(n, need) {
@@ -333,13 +519,17 @@ function markNeedChip(n, need) {
 }
 // 送れない理由を全部並べ、押すとその観点・決定待ちへ飛ぶ（#3909。1 件目だけでは、どこを直せばよいか分かっても辿り着けなかった）
 function renderWhy(why, pr) {
+  // モニターの中では、答えるたびに少しあとで「保存しました」が届く。中身が同じなら作り直さない（作り直すと、リンクにいたフォーカスが消える）
+  const now = HOSTED && pr.length ? JSON.stringify(pr) : ''; if (now && why.dataset.list === now) return;
+  why.dataset.list = now;
   why.textContent = '';
+  if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : unsaved ? '保存できるまで、送れません（押すと、もう一度保存します）' : '1 回押すと、AI に届きます')); return; }
   if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }
-  why.append(el('span', null, pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
+  why.append(el('span', null, HOSTED ? '残り ' + pr.length + ' つ。［気になる］には、印か言葉を付けてください。' : pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
   const ul = el('ul', 'why-list'); ul.dataset.testid = 'release-page-why';
   for (const p of pr.slice(0, WHY_MAX)) {
     const li = el('li');
-    if (p.id) li.append(button(p.text + ' →', 'linkish', null, () => jumpTo(p.id, p.field)));
+    if (p.id) li.append(button(p.text + ' →', 'linkish', null, (e) => jumpTo(p.id, p.field, e)));
     else li.append(p.text);
     ul.append(li);
   }
@@ -354,7 +544,7 @@ function firstField(n) {
   return null;
 }
 // 観点・決定待ちへ飛ぶ。閉じた群と行を開き、field なら入力の欄へフォーカスする
-function jumpTo(id, field) {
+function jumpTo(id, field, e) {
   const x = decisions().find((d) => d.id === id);
   if (x && tierOf(x) === 'any') open.add('any');
   if (points().some((p) => p.id === id && Number.isInteger(p.carriedFrom))) open.add('carried');
@@ -366,19 +556,32 @@ function jumpTo(id, field) {
   // focus は preventScroll にする（ふつうの focus は瞬時にスクロールし、なめらかなスクロールを打ち消す）
   const f = field ? firstField(node) : null;
   (f || node).scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (f) f.focus({ preventScroll: true });
+  if (f) f.focus({ preventScroll: true }); else if (byKey(e)) focusStill(node);
 }
 function button(label, cls, pressed, onClick) {
   const b = el('button', cls, label); b.type = 'button';
   if (pressed != null) b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
   b.onclick = onClick; return b;
 }
+// 描き直したあとに同じボタンを探す目印（pressedButton で読む）
+function keyed(key, b) { b.dataset.v = key; return b; }
 function segButton(label, cls, pressed, onClick) { const b = button(label, cls, pressed, onClick); b.disabled = locked(); return b; }
 function noteBox(value, placeholder, onInput) {
   const t = el('textarea'); t.value = value || ''; t.placeholder = placeholder; t.disabled = locked();
   t.oninput = () => { onInput(t.value); scheduleSave(); }; return t;
 }
-function toggle(id) { if (open.has(id)) open.delete(id); else open.add(id); render(); }
+function toggle(id, e) { if (open.has(id)) open.delete(id); else open.add(id); render(); refocus(e, id, 'fold'); }
+// render() は画面を作り直すので、押したボタンごとフォーカスが消え、次の Tab でページのいちばん上へ飛ぶ。モニターの中で、キーボードで押した
+// とき（click の detail が 0）だけ戻す。マウスや指で押したときは戻さない（言葉の欄に移すと、指ではキーボードが開く）
+function byKey(e) { return Boolean(HOSTED && e && !e.detail); }
+function focusStill(n) { if (!n) return; if (!['BUTTON', 'TEXTAREA', 'INPUT', 'SELECT'].includes(n.tagName)) n.tabIndex = -1; n.focus({ preventScroll: true }); }
+// 観点の hostedAnswer と同じく、［別の案］・［コメント］を選んだら言葉の欄、ほかは押したボタン。替わっていれば開け閉めのボタン、それも無ければカードそのもの
+function refocus(e, id, key) {
+  if (!byKey(e)) return;
+  const card = document.querySelector('[data-id="' + id + '"]'); const a = ans.decisions[id] || {};
+  const field = key === a.choice && key !== 'recommended' ? firstField(card) : null; const fold = pressedButton(card, 'fold');
+  focusStill(field || pressedButton(card, key) || (fold && !fold.hidden ? fold : card));
+}
 // ---- 人間の回: はじめる・待っててね・続ける ----
 // 押すと人間が得をするボタンにして、確認にかかった時間を自動で残す（測るために人間に作業を頼まない）。
 // 答えの下書きは文書ごと書き直すので、時刻は別の文書（db の timing/round-N）に置き、送る答えに写す（timing）。
@@ -386,7 +589,7 @@ function toggle(id) { if (open.has(id)) open.delete(id); else open.add(id); rend
 const AWAY_MS = 15 * 60000; const TIMING_MAX = 300;
 const TIMING_TYPES = ['start', 'first-answer', 'pause', 'resume', 'away', 'submit'];
 let timingRef = null; let timingReady = false; let events = []; let memo = ''; let leftAt = null; let back = false; let memoTimer = null; let saveFailed = false;
-function timed() { return Boolean(humanRound() && DATA.timingDoc); }
+function timed() { return Boolean(!HOSTED && humanRound() && DATA.timingDoc); }
 function readEvents(v) {
   return (v && Array.isArray(v.events) ? v.events : []).filter((e) => e && TIMING_TYPES.includes(e.type) && Number.isFinite(e.at))
     .map((e) => (Number.isFinite(e.from) ? { type: e.type, at: e.at, from: e.from } : { type: e.type, at: e.at }));
@@ -463,6 +666,11 @@ function backStrip() {
 // ページが長くかくれていた。プレビューを見ていただけかもしれないので、待っててねとは分けて残す
 function cameBack(at) { if (gate() || !timed() || submitted || Date.now() - at < AWAY_MS) return; back = true; mark('away', { from: at }); render(); }
 function onVisibility() {
+  if (HOSTED) { // 長く離れていた時刻だけを親に渡す（daemon の時計で残す）
+    if (document.hidden) { leftAt = Date.now(); return; }
+    const from = leftAt; leftAt = null; if (from && turn.open && Date.now() - from >= AWAY_MS) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'away', from } });
+    return;
+  }
   if (!timingReady || submitted || flowOf() !== 'working') { leftAt = null; return; }
   if (document.hidden) { leftAt = Date.now(); saveTiming(); return; }
   const at = leftAt; leftAt = null; if (at) { cameBack(at); saveTiming(); }
@@ -480,7 +688,7 @@ function applyTiming(v) {
 function renderBar() {
   const bar = document.getElementById('bar'); bar.textContent = ''; bar.className = 'bar';
   if (!DATA) return;
-  bar.hidden = Boolean(gate()); if (bar.hidden) return;
+  bar.hidden = Boolean(HOSTED || gate()); if (bar.hidden) return;
   const s = stats();
   const inner = el('div', 'bar-in'); inner.dataset.testid = 'release-page-bar';
   if (receivedAt()) {
@@ -525,16 +733,19 @@ function renderPoint(p) {
   const a = ans.results[p.id] || {};
   const c = el('div', 'card'); c.dataset.testid = 'release-page-point'; c.dataset.id = p.id;
   const h = el('div', 'head'); h.append(el('span', 'id', p.id), linked('h3', null, p.title || ''));
-  if (a.verdict) h.append(a.unverified ? el('span', 'chip', '⏭️ 今回は確かめない') : el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : humanRound() ? '💬 気になる' : '❌ NG'));
+  const mine = Boolean(HOSTED); // モニターの中では、選んだ答えはボタンで分かる
+  if (a.verdict && !mine) h.append(a.unverified ? el('span', 'chip', '⏭️ 今回は確かめない') : el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : humanRound() ? '💬 気になる' : '❌ NG'));
   if (/人間の判断/.test(p.rest || '')) h.append(el('span', 'chip ask', '判断あり'));
+  const back = (HOSTED && (HOSTED.points || {})[p.id]) || {}; if (back.chip) { const m = el('span', 'chip redo', back.chip); m.dataset.testid = 'release-page-back-chip'; h.append(m); }
   if (Number.isInteger(p.carriedFrom)) h.append(el('span', 'chip', '↩ round ' + p.carriedFrom + ' から引き継ぎ'));
   if (a.verdict === 'ok' && a.resolved) h.append(el('span', 'chip ans', '🗂 解決済み'));
   c.append(h);
-  if (a.verdict && !open.has(p.id)) {
+  if (a.verdict && !mine && !open.has(p.id)) {
     if (a.note) c.append(el('p', 'small muted', a.note.split('\n')[0].slice(0, 80) + (a.note.length > 80 ? '…' : '')));
     c.append(button('開く', 'linkish', null, () => toggle(p.id)));
     return c;
   }
+  if (HOSTED) return renderHostedPoint(p, a, c);
   if (humanRound()) return renderHumanPoint(p, a, c);
   renderDetail(p, c);
   renderQuestions(p, c);
@@ -548,10 +759,226 @@ function renderPoint(p) {
   if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
   return c;
 }
+// 合意した絵と、いまの画面を並べる。答えたあとで変わった観点は、合意した絵を小さくし、直す前と直したあとを大きく並べる（#6079）
+// 小さな PR（#6118）では、合意した絵の代わりに前の画面が並ぶ
+const AGREED = (HOSTED && HOSTED.small && HOSTED.small.side) || '合意した絵';
+function pairOf(p, c) {
+  const x = (HOSTED.points || {})[p.id] || { agreed: { shots: [], why: '', look: '' }, now: { shots: [], why: '' } };
+  const before = x.before; const was = x.fixed ? '直す前' : '前に答えたときの画面';
+  const pair = el('div', 'pair' + (before ? ' three' : '')); pair.dataset.testid = 'release-page-pair';
+  const side = (name, s, extra, from) => {
+    const d = el('div'); const h = el('h4', null, name); if (extra) h.append(el('span', 'small muted', extra)); d.append(h);
+    s.shots.forEach((q, i) => {
+      const u = shotSrc(q); if (!u) return;
+      const f = el('figure'); const b = button('', 'shot-open', null, null); b.dataset.testid = 'release-page-shot'; b.dataset.pic = p.id + ' ' + u;
+      const img = el('img'); img.src = u; img.alt = p.id + ' の' + name + (q.caption ? '（' + q.caption + '）' : '');
+      picture(b, img, p.id, q, () => openViewer(p.id, from + i, b), frames);
+      f.append(b); if (q.caption) f.append(linked('figcaption', null, q.caption)); d.append(f);
+    });
+    if (s.why) { const n = el('div', 'none'); n.append(linked('p', 'muted', s.why)); if (s.look) n.append(linked('p', null, '見ること: ' + s.look)); if (HOSTED.small && s === x.now && DATA.previewUrl) { const q = el('p'); q.append(link(DATA.previewUrl, '▶ プレビューを開いて見る')); n.append(q); } d.append(n); }
+    return d;
+  };
+  // 絵が無いのに版を書くと、撮ったように見える
+  const taken = (v) => (v.version && v.shots.length ? '撮った版 ' + v.version : ''); const n = x.agreed.shots.length;
+  pair.append(side(AGREED, x.agreed, HOSTED.small ? taken(x.agreed) : '', 0));
+  if (before) pair.append(side(was, before, taken(before), n));
+  pair.append(side(before && x.fixed ? '直したあと' : 'いまの画面', x.now, taken(x.now), n + (before ? before.shots.length : 0)));
+  c.append(pair);
+  if (x.unchanged) { const same = el('p', 'same', '画面は変わっていません。見た目に出ない直しなら、下のやりとりに書いてあります。'); same.dataset.testid = 'release-page-unchanged'; c.append(same); }
+}
+// ---- やりとり（#6079）: 人間の言葉と印、AI の返事を、古い順に並べる ----
+const REPLY_LEAD = { keep: '直さない: ', later: 'ここでは直さない: ', left: 'まだ直っていない所: ' };
+function renderTalk(list, into, name) {
+  // 返事の無い所は、人間の番に戻ったときだけ書く（AI が読んでいるあいだは、帯に出ている）
+  const rows = (list || []).filter((e) => e.who !== 'none' || turn.tone === 'human'); if (!rows.length) return;
+  const box = el('div', 'talk'); box.dataset.testid = 'release-page-talk'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', (name || 'ほかに気づいたこと') + ' のやりとり');
+  for (const e of rows) {
+    const line = el('div', 'say'); line.append(el('b', null, e.who === 'human' ? '人間' : 'AI'));
+    if (e.who === 'none') { line.append(el('p', 'noreply', 'まだ返事がありません')); box.append(line); continue; }
+    const body = el('div');
+    if (e.who === 'ai') {
+      const has = (n) => new RegExp('#' + n + '(?![0-9])').test(e.text);
+      const refs = [e.issue && !has(e.issue) ? '#' + e.issue : '', e.pr && !has(e.pr) ? 'PR #' + e.pr : ''].filter(Boolean).join('・');
+      body.append(linked('p', null, (REPLY_LEAD[e.kind] || '') + e.text + (refs ? '（' + refs + '）' : '')));
+    } else {
+      body.append(linked('p', null, e.text || (e.marks ? '印の所が気になる' : '（言葉はありません）')));
+      if (e.wordsFrom) body.append(el('p', 'small muted', '前の版（' + e.wordsFrom + '）で書いた言葉'));
+      if (e.marks) {
+        const seen = (e.shots || []).filter((s) => shotSrc(s));
+        if (seen.length) { const b = button('印 ' + e.marks + ' つ', 'linkish', null, () => openMarked(name || '', seen, b)); b.dataset.pic = [name, e.round].concat(seen.map(shotSrc)).join(' '); b.title = '印を付けた絵を開く'; b.dataset.testid = 'release-page-talk-marks'; body.append(b); }
+        if (seen.length < (e.shots || []).length) body.append(el('p', 'small muted', '印 ' + e.shots.filter((s) => !shotSrc(s)).reduce((a, s) => a + s.pins.length, 0) + ' つの絵は残っていません'));
+      }
+    }
+    line.append(body); box.append(line);
+  }
+  into.append(box);
+}
+const talkOf = (id) => ((HOSTED.points || {})[id] || {}).talk;
+// 送り終えた印は、付けたときの絵の上に重ねて見せる（動かせない）
+function openMarked(name, list, from) {
+  opener = from;
+  viewer = { id: name, i: 0, list: list.map((s) => ({ src: s.src, name: '印を付けた画面' + (s.version ? '（撮った版 ' + s.version + '）' : ''), pins: s.pins,
+    caption: s.pins.map((m) => '印 ' + m.n + ': ' + placeOf(m)).join('・') + (s.caption ? ' — ' + s.caption : '') })) };
+  renderViewer();
+}
+// 気づきへの返事と、いまは無い観点のやりとり。答える所が閉じていても読める（D4）
+function renderMoreTalk(app) {
+  const gone = HOSTED.gone || []; if (!(HOSTED.more || []).length && !gone.length) return;
+  const s = el('section', 'card'); s.dataset.testid = 'release-page-more-talk';
+  if ((HOSTED.more || []).length) { s.append(el('h3', null, 'ほかに気づいたことのやりとり')); renderTalk(HOSTED.more, s); }
+  for (const g of gone) { s.append(linked('h3', null, 'いまは無い観点: ' + g.title)); renderTalk(g.talk, s, g.title); }
+  app.append(s);
+}
+// 前の版で「よい」と答えた観点: 題と版だけを出してたたむ。この場では選び直せない（変えたいことは、気づきの欄に書く）
+function renderKept(p) {
+  const c = el('div', 'card kept'); c.dataset.testid = 'release-page-kept'; c.dataset.id = p.id;
+  const h = el('div', 'head'); h.append(el('span', 'id', p.id), linked('h3', null, p.title || ''));
+  h.append(el('span', 'chip', '前の版（' + (p.carriedVersion || 'round ' + p.carriedFrom) + '）で、よいと答えた'));
+  if (p.resolved) h.append(el('span', 'chip ans', '🗂 解決済み'));
+  const key = 'kept:' + p.id; const d = el('details', 'fold'); d.open = open.has(key); d.ontoggle = () => { if (d.open) open.add(key); else open.delete(key); };
+  d.append(el('summary', null, '画面を見る')); pairOf(p, d); renderTalk(talkOf(p.id), d, p.id); renderDetail(p, d); c.append(h, d);
+  return c;
+}
+// 版が変わって選んだ答えが戻った観点に、残っている印と言葉。いま書いたものと見分けられるようにする
+function oldWords(p, a) {
+  const n = marksOf(p.id).length; const words = (a.note || '').trim(); if (a.verdict || (!n && !words)) return null;
+  // いま出ている絵に付けた印は、前の版のものではない（選んだ答えを自分で取り消しただけのとき）
+  const shown = nowShots(p.id).map(shotKey); const from = a.wordsFrom || (marksOf(p.id).find((m) => !shown.includes(shotKey(m))) || {}).version || '';
+  const e = el('p', 'small oldwords', (from ? '前の版（' + from + '）で書いたもの: ' : '書いたもの: ') + [n ? '印 ' + n + ' つ' : '', words ? '「' + words.slice(0, 80) + (words.length > 80 ? '…' : '') + '」' : ''].filter(Boolean).join('・') + '。［気になる］を押すと、続きから書けます。');
+  e.dataset.testid = 'release-page-old-words'; return e;
+}
+// ---- モニターの中の観点: 合意した絵 | いまの画面 → くわしく（畳む） ----
+function renderHostedPoint(p, a, c) {
+  pairOf(p, c);
+  renderTalk(talkOf(p.id), c, p.id);
+  // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
+  // 小さな PR の見る点には、手順も問いも無い（#6118）
+  if (HOSTED.small) { if (turn.open) hostedAnswer(p, a, c); return c; }
+  const line = aiLine(p, null);
+  if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
+  // 相談のある観点は、読まないと答えられないので畳まず、答えるボタンより先に出す
+  const asks = /人間の判断|\bD\d+\b/.test(p.rest || '');
+  let body = c;
+  if (!asks) { if (turn.open) hostedAnswer(p, a, c); body = el('details', 'fold'); const key = 'detail:' + p.id; const d = body; d.open = open.has(key);
+    d.ontoggle = () => { if (d.open) open.add(key); else open.delete(key); }; body.append(el('summary', null, 'くわしく（手順と問い）')); c.append(body); }
+  renderDetail(p, body); renderQuestions(p, body);
+  if (asks && turn.open) hostedAnswer(p, a, c);
+  return c;
+}
+// ［よい］［気になる］と、［気になる］のときだけ言葉の欄。［よい］に変えても言葉は捨てず、隠すだけ（送るときは届けない）
+function hostedAnswer(p, a, c) {
+  const set = (v, skip) => {
+    const same = a.verdict === v && Boolean(a.unverified) === Boolean(skip);
+    ans.results[p.id] = { note: (ans.results[p.id] || {}).note || '', marks: marksOf(p.id), verdict: same ? null : v, wordsFrom: (ans.results[p.id] || {}).wordsFrom };
+    marking = v === 'ng' && !same && nowShots(p.id).length ? p.id : marking === p.id ? null : marking; aim = null;
+    if (!same && skip) ans.results[p.id].unverified = true;
+    notice = ''; scheduleSave(); render();
+    // 作り直したので、押したところ（［気になる］なら言葉の欄）へフォーカスを戻す
+    const card = document.querySelector('[data-id="' + p.id + '"]'); const f = v === 'ng' && !same ? firstField(card) : pressedButton(card, skip ? 'skip' : v);
+    if (f) f.focus({ preventScroll: true });
+  };
+  const seg = el('div', 'seg'); seg.dataset.testid = 'release-page-answer';
+  const add = (label, cls, on, key, fn) => { const b = segButton(label, cls, on, fn); b.dataset.v = key; seg.append(b); };
+  add('よい', 'ok', a.verdict === 'ok' && !a.unverified, 'ok', () => set('ok'));
+  add('気になる', 'ng', a.verdict === 'ng', 'ng', () => set('ng'));
+  if (p.needsReal) add('今回は確かめない', 'pick', Boolean(a.unverified), 'skip', () => set('ok', true));
+  c.append(seg);
+  const left = oldWords(p, a); if (left) c.append(left);
+  if (a.unverified) c.append(el('p', 'small muted', '「本物では確かめていない」と、よいと分けて記録します。リリースは止めません。'));
+  if (a.verdict === 'ng') {
+    if (nowShots(p.id).length) seg.append(markToggle(p.id));
+    c.append(markList(p.id));
+    const tag = a.wordsFrom && (a.note || '').trim() ? el('p', 'small oldwords', '前の版（' + a.wordsFrom + '）で書いた言葉です。いまの画面に合わせて、直せます。') : null; if (tag) c.append(tag);
+    const t = noteBox(a.note, 'どこが、どう気になるか', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v, wordsFrom: undefined }); if (tag) tag.hidden = true; });
+    t.setAttribute('aria-label', p.id + ' の気になること'); c.append(t);
+  }
+}
+// ---- 絵の印（#6077）: ［気になる］の観点の、いまの画面だけに付く。位置は絵に対する割合（release-marks.js と同じ形） ----
+let marking = null; // 印を付けている観点の番号
+let aim = null; // キーボードで決めている場所 {key, x, y}
+let frames = []; let bigFrames = []; let lists = []; // 出ている絵・大きく出した絵・印の一覧（印が変わったら、ここだけを描き直す）
+const MARKS = (HOSTED && HOSTED.marks) || { perShot: 0, max: 0, places: [] };
+const AIM_STEP = 2; const AIM_JUMP = 10; const PIN_RADIUS = 14; // 印の半径（px。CSS の .pin の半分）
+function marksOf(id) { const m = (ans.results[id] || {}).marks; return Array.isArray(m) ? m : []; }
+function nowShots(id) { const x = HOSTED && (HOSTED.points || {})[id]; return x ? x.now.shots.filter((s) => s.file && shotSrc(s)) : []; }
+function shotKey(s) { return s.round + '/' + s.version + '/' + s.file; }
+function markable(id) { return Boolean(HOSTED && !locked() && (ans.results[id] || {}).verdict === 'ng'); }
+function placeOf(m) { const t = (v) => Math.min(2, Math.floor(v * 3 / 100)); return MARKS.places[t(m.y) * 3 + t(m.x)] || ''; }
+// 絵 1 枚を、印を重ねられる形にする。file の無い絵（合意した絵）には付かない。openBig が無いのは、もう大きく出しているとき
+function picture(b, img, id, shot, openBig, into) {
+  const box = el('span', 'pic'); box.append(img); b.append(box);
+  if (!HOSTED || !shot.file) { b.onclick = openBig; if (openBig) b.title = '大きく出す'; return; }
+  const pins = el('span', 'pins'); box.append(pins);
+  const fr = { b, pins, id, key: shotKey(shot), big: !openBig }; into.push(fr);
+  const on = () => marking === id && markable(id);
+  b.onclick = (e) => {
+    if (!on()) { if (openBig) openBig(); return; }
+    const r = img.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const at = e.detail ? { x: 100 * (e.clientX - r.left) / r.width, y: 100 * (e.clientY - r.top) / r.height } : aimOf(fr); // detail が 0 なら、キーボードで押した
+    // 印の上を押したら取り消す（重なっていれば、上に見えているもの）。続けて 2 度押したときは、付けたばかりの印を消さない
+    const hit = marksOf(id).filter((m) => shotKey(m) === fr.key && Math.hypot((m.x - at.x) * r.width / 100, (m.y - at.y) * r.height / 100) <= PIN_RADIUS).pop();
+    if (!hit) addMark(id, shot, at.x, at.y);
+    else if (!(e.detail > 1)) setMarks(id, marksOf(id).filter((m) => m !== hit));
+  };
+  b.onkeydown = (e) => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d || !on()) return;
+    e.preventDefault(); e.stopPropagation();
+    const at = aimOf(fr); const k = e.shiftKey ? AIM_JUMP : AIM_STEP; const keep = (v) => Math.max(0, Math.min(100, v));
+    aim = { key: fr.key, x: keep(at.x + d[0] * k), y: keep(at.y + d[1] * k) }; paintMarks();
+  };
+}
+function aimOf(fr) { return aim && aim.key === fr.key ? aim : { key: fr.key, x: 50, y: 50 }; }
+function addMark(id, shot, x, y) {
+  if (!markable(id) || !(x >= 0 && x <= 100 && y >= 0 && y <= 100)) return;
+  const mine = marksOf(id); const key = shotKey(shot);
+  const total = points().reduce((n, p) => n + ((ans.results[p.id] || {}).verdict === 'ng' ? marksOf(p.id).length : 0), 0);
+  if (mine.filter((m) => shotKey(m) === key).length >= MARKS.perShot) { paintMarks({ id, text: '印は、1 つの絵に ' + MARKS.perShot + ' 個までです。' }); return; }
+  if (total >= MARKS.max) { paintMarks({ id, text: '印は、全部で ' + MARKS.max + ' 個までです。' }); return; }
+  const r1 = (v) => Math.round(v * 10) / 10;
+  setMarks(id, mine.concat([{ n: mine.reduce((n, m) => Math.max(n, m.n), 0) + 1, round: shot.round, version: shot.version, file: shot.file, x: r1(x), y: r1(y) }]));
+}
+function setMarks(id, list) { ans.results[id] = Object.assign({}, ans.results[id], { marks: list }); scheduleSave(); paintMarks(); }
+function toggleMarking(id) { marking = marking === id ? null : id; aim = null; paintMarks(); }
+function markToggle(id) { const b = button('絵に印を付ける', '', marking === id, () => toggleMarking(id)); b.disabled = locked(); b.dataset.testid = 'release-page-mark-toggle'; lists.push({ toggle: b, id }); return b; }
+function markList(id) { const box = el('div', 'marks'); box.dataset.testid = 'release-page-marks'; lists.push({ box, id }); return box; }
+// 印・一覧・印を付けるボタンだけを描き直す（観点ごと作り直すと、絵が読み直されて画面が動く）
+function paintMarks(warn) {
+  for (const f of frames.concat(bigFrames)) {
+    const on = marking === f.id && markable(f.id);
+    if (on) f.b.classList.add('marking'); else f.b.classList.remove('marking');
+    f.b.title = on ? '押した所に印を付ける。印を押すと取り消す（キーボードは、矢印で動かして Enter）' : f.big ? '' : '大きく出す';
+    f.pins.textContent = '';
+    const put = (n, m) => { n.style.left = m.x + '%'; n.style.top = m.y + '%'; f.pins.append(n); };
+    if (markable(f.id)) for (const m of marksOf(f.id)) if (shotKey(m) === f.key) { const s = el('span', 'pin', String(m.n)); s.dataset.testid = 'release-page-mark'; put(s, m); }
+    if (on && aim && aim.key === f.key) put(el('span', 'aim'), aim);
+  }
+  for (const l of lists) {
+    if (l.toggle) { l.toggle.setAttribute('aria-pressed', marking === l.id ? 'true' : 'false'); continue; }
+    paintMarkList(l.box, l.id, warn && warn.id === l.id ? warn.text : '');
+  }
+}
+function paintMarkList(box, id, warn) {
+  box.textContent = ''; if (!markable(id)) return;
+  const shown = nowShots(id).map(shotKey);
+  for (const m of marksOf(id)) {
+    const row = el('span', 'markrow'); row.append(el('span', 'markno', String(m.n)), el('span', null, placeOf(m) + (shown.includes(shotKey(m)) ? '' : '・前の絵（版 ' + m.version + '）')));
+    const off = button('取り消す', 'mini', null, () => {
+      setMarks(id, marksOf(id).filter((x) => x.n !== m.n));
+      // 押したボタンが消えるので、次の印（無ければ、印を付けるボタン）へフォーカスを移す
+      const next = box.childNodes.length ? findIn(box, (n) => n.tagName === 'BUTTON') : (lists.find((l) => l.toggle && l.id === id && Boolean(l.big) === Boolean(viewer)) || {}).toggle; if (next) next.focus({ preventScroll: true });
+    });
+    off.setAttribute('aria-label', '印 ' + m.n + '（' + placeOf(m) + '）を取り消す'); off.dataset.testid = 'release-page-mark-remove';
+    row.append(off); box.append(row);
+  }
+  if (warn) { const w = el('span', 'sendmsg', warn); w.setAttribute('role', 'alert'); box.append(w); } else if (marking === id) box.append(el('span', 'muted', 'いまの画面の、気になる所を押すと、印が付きます。'));
+}
+function findIn(n, ok) { if (ok(n)) return n; for (const c of n.childNodes || []) { const f = findIn(c, ok); if (f) return f; } return null; }
+function pressedButton(n, v) { if (!n) return null; if (n.dataset && n.dataset.v === v) return n; for (const x of n.childNodes || []) { const f = pressedButton(x, v); if (f) return f; } return null; }
 // 観点の手順（開く・する・OK・出どころ）と、本文の残り
 function renderDetail(p, c) {
   const dl = el('dl');
-  for (const [k, label] of [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ']]) {
+  for (const [k, label] of [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['agreed', '合意した絵'], ['look', '見ること'], ['source', '出どころ']]) {
     if (!p[k]) continue; dl.append(el('dt', null, label), linked('dd', null, p[k]));
   }
   if (dl.childNodes.length) c.append(dl);
@@ -636,7 +1063,7 @@ function renderShotImages(p, x, c) {
     const g = el('div', 'shots'); g.dataset.testid = 'release-page-shots';
     x.shots.forEach((s, i) => {
       const u = shotUrl(s.asset); if (!u) return;
-      const f = el('figure'); const b = button('', 'shot-open', null, () => openViewer(p.id, i));
+      const f = el('figure'); const b = button('', 'shot-open', null, () => openViewer(p.id, i, b)); b.dataset.pic = p.id + ' ' + u;
       b.title = '大きく出す'; b.dataset.testid = 'release-page-shot';
       const img = el('img'); img.src = u; img.alt = s.caption || p.id + ' の画面'; img.loading = 'lazy';
       b.append(img); f.append(b); if (s.caption) f.append(el('figcaption', null, s.caption)); g.append(f);
@@ -646,19 +1073,35 @@ function renderShotImages(p, x, c) {
 }
 // 画面の URL は /_blob/<id> だけ（id は決まった文字だけを通す）
 function shotUrl(asset) { const id = String(asset || ''); return SHOT_ID_RE.test(id) ? '/_blob/' + encodeURIComponent(id) : null; }
+// モニターの中では、daemon の絵の口の URL だけを通す
+function shotSrc(s) { return HOSTED ? (/^\/release-check\/shot\?[\w.=&%-]+$/.test(s.src || '') ? s.src : null) : shotUrl(s.asset); }
 // ---- 画面を大きく出す（ページの中に重ねる。Esc・外側・閉じるで閉じ、左右で同じ観点の画面を送る・#3625） ----
-function viewerList() { return viewer ? ((shots[viewer.id] || {}).shots || []).filter((s) => shotUrl(s.asset)) : []; }
-function openViewer(id, i) { viewer = { id, i }; renderViewer(); }
-function closeViewer() { viewer = null; renderViewer(); }
+function viewerList() {
+  if (!viewer) return [];
+  if (viewer.list) return viewer.list;
+  const h = HOSTED && (HOSTED.points || {})[viewer.id];
+  const name = (list, n) => list.map((s) => ({ src: s.src, name: n, caption: s.caption, round: s.round, version: s.version, file: s.file }));
+  const list = h ? name(h.agreed.shots, AGREED + (HOSTED.small && h.agreed.version ? '（撮った版 ' + h.agreed.version + '）' : '')).concat(h.before ? name(h.before.shots, (h.fixed ? '直す前' : '前に答えたときの画面') + (h.before.version ? '（撮った版 ' + h.before.version + '）' : '')) : [], name(h.now.shots, (h.before && h.fixed ? '直したあと' : 'いまの画面') + (h.now.version ? '（撮った版 ' + h.now.version + '）' : ''))) : (shots[viewer.id] || {}).shots || [];
+  return list.filter(shotSrc);
+}
+// 開いたボタン。閉じたらフォーカスを戻す（戻さないと、次の Tab でページのいちばん上へ飛ぶ）。画面が作り直されてボタンが替わっていれば、同じ目印（pic）のものを探す
+let opener = null;
+function openViewer(id, i, from) { opener = from; viewer = { id, i }; renderViewer(); }
+function focusOpener() {
+  const from = opener; opener = null; const app = from && document.getElementById('app'); if (!app) return;
+  const b = findIn(app, (n) => n === from) || findIn(app, (n) => Boolean(n.dataset) && n.dataset.pic === from.dataset.pic);
+  if (b) b.focus({ preventScroll: true });
+}
+function closeViewer() { viewer = null; renderViewer(); paintMarks(); }
 function moveViewer(d) { const n = viewerList().length; if (!viewer || n < 2) return; viewer.i = (viewer.i + d + n) % n; renderViewer(); }
 function renderViewer() {
   const root = document.getElementById('viewer'); if (!root) return;
   // 作り直す前に、重ねた画面の中のどのボタンにフォーカスがあったかを覚え、作り直したあとも同じボタンに戻す
   // （「次へ」を Enter で押したあと、フォーカスが「閉じる」へ飛んで、もう一度の Enter で閉じてしまわないように）
   const was = document.activeElement; const keep = was && was.dataset && /^release-page-viewer-/.test(was.dataset.testid || '') ? was.dataset.testid : null;
-  root.textContent = '';
+  root.textContent = ''; bigFrames = []; lists = lists.filter((l) => !l.big);
   const list = viewerList();
-  if (!viewer || !list.length) { viewer = null; root.hidden = true; document.body.classList.remove('noscroll'); return; }
+  if (!viewer || !list.length) { viewer = null; root.hidden = true; document.body.classList.remove('noscroll'); focusOpener(); return; }
   if (viewer.i >= list.length) viewer.i = list.length - 1;
   const s = list[viewer.i];
   root.hidden = false; document.body.classList.add('noscroll');
@@ -666,11 +1109,20 @@ function renderViewer() {
   root.setAttribute('aria-label', viewer.id + ' の画面');
   const box = el('div', 'viewer-box');
   const top = el('div', 'viewer-top');
-  top.append(el('span', null, viewer.id + ' の画面 ' + (viewer.i + 1) + ' / ' + list.length));
+  top.append(el('span', null, viewer.id + ' の' + (s.name || '画面') + ' ' + (viewer.i + 1) + ' / ' + list.length));
   const close = button('✕ 閉じる', 'plain', null, closeViewer); close.dataset.testid = 'release-page-viewer-close';
   top.append(close);
-  const f = el('figure'); const img = el('img'); img.src = shotUrl(s.asset); img.alt = s.caption || viewer.id + ' の画面';
-  f.append(img); if (s.caption) f.append(el('figcaption', null, s.caption));
+  const f = el('figure'); const img = el('img'); img.src = shotSrc(s); img.alt = s.caption || viewer.id + ' の画面';
+  const canMark = Boolean(HOSTED && s.file && markable(viewer.id));
+  if (canMark) {
+    const big = button('', 'shot-open', null, null); big.dataset.testid = 'release-page-viewer-shot'; picture(big, img, viewer.id, s, null, bigFrames); f.append(big);
+    const from = lists.length; const t = markToggle(viewer.id); t.className = 'plain'; const marks = markList(viewer.id); for (const l of lists.slice(from)) l.big = true;
+    const tools = el('div', 'viewer-marks'); tools.append(t, marks); top.append(tools);
+  } else if (s.pins) {
+    const pic = el('span', 'pic'); const over = el('span', 'pins'); pic.append(img, over); f.append(pic);
+    for (const m of s.pins) { const q = el('span', 'pin', String(m.n)); q.dataset.testid = 'release-page-mark'; q.style.left = m.x + '%'; q.style.top = m.y + '%'; over.append(q); }
+  } else f.append(img);
+  if (s.caption) f.append(el('figcaption', null, s.caption));
   box.append(top, f);
   let prev = null; let next = null;
   if (list.length > 1) {
@@ -679,12 +1131,13 @@ function renderViewer() {
     next = button('次へ ›', 'plain', null, () => moveViewer(1)); next.dataset.testid = 'release-page-viewer-next';
     nav.append(prev, next); box.append(nav);
   }
-  root.append(box);
+  root.append(box); paintMarks();
   const again = keep && [prev, next].find((b) => b && b.dataset.testid === keep);
   (again || close).focus();
 }
 function onViewerKey(e) {
-  if (!viewer) return;
+  // 大きい絵が無いときの Esc は、モニターの窓を閉じる合図
+  if (!viewer) { if (HOSTED && e.key === 'Escape' && window.parent) window.parent.postMessage({ type: 'autopilot:close' }, '*'); return; }
   if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); moveViewer(-1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); moveViewer(1); }
@@ -733,11 +1186,11 @@ function renderPersonaPoint(p, a, c) {
   return c;
 }
 // ---- 決定待ち ----
-function pick(x, v) {
+function pick(x, v, e) {
   const a = ans.decisions[x.id] || {};
   ans.decisions[x.id] = Object.assign({}, a, { choice: a.choice === v ? null : v });
   if (v === 'recommended') open.delete(x.id);
-  scheduleSave(); render();
+  scheduleSave(); render(); refocus(e, x.id, v);
 }
 function refs(x) {
   const r = el('div', 'links small');
@@ -782,20 +1235,23 @@ function renderDecisionCard(x) {
   const need = needOf(x); h.append(needChip(need)); if (need) c.classList.add('need');
   c.append(h);
   const r0 = refs(x); if (r0.childNodes.length) c.append(r0);
-  // 足りないものがあるカードは、開き直したあとでも畳まない（メモ欄が見えないまま止まらない・#3909）
-  if (a.choice && !open.has(x.id) && !need) { c.append(button('開く', 'linkish', null, () => toggle(x.id))); return c; }
+  // 足りないもの・長すぎるものがあるカードは、開き直したあとでも畳まない（直す欄が見えないまま止まらない・#3909・#6104）
+  const long = tooLong(x);
+  if (a.choice && !open.has(x.id) && !need && !long) { c.append(keyed('fold', button('開く', 'linkish', null, (e) => toggle(x.id, e)))); return c; }
   if (x.recommendation) { const r = el('div', 'rec'); r.append(el('div', 'small muted', 'AI の推奨'), linked('p', null, x.recommendation)); c.append(r); }
   if (x.adopted && x.adopted !== x.recommendation) c.append(linked('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(linked('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
   appendEvaluation(x, c, 'small muted');
+  if (HOSTED && !turn.open) return c;
   const seg = el('div', 'seg');
-  seg.append(segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', () => pick(x, 'recommended')),
-    segButton('🔀 別の案', 'pick', a.choice === 'alternative', () => pick(x, 'alternative')),
-    segButton('💬 コメント', 'pick', a.choice === 'comment', () => pick(x, 'comment')));
+  seg.append(keyed('recommended', segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', (e) => pick(x, 'recommended', e))),
+    keyed('alternative', segButton('🔀 別の案', 'pick', a.choice === 'alternative', (e) => pick(x, 'alternative', e))),
+    keyed('comment', segButton('💬 コメント', 'pick', a.choice === 'comment', (e) => pick(x, 'comment', e))));
   c.append(seg);
   if (a.choice === 'alternative') c.append(alternativeInput(x, a));
   if (a.choice && a.choice !== 'recommended') c.append(decisionNote(x, a));
-  if (a.choice) c.append(button('たたむ', 'linkish', null, () => toggle(x.id)));
+  // 長すぎるあいだは押しても畳めないので、縮めるまで出さない。モニターの中では、欄があるために開いていたカードも 1 回で畳む
+  if (a.choice) { const f = keyed('fold', button('たたむ', 'linkish', null, (e) => { if (HOSTED) { open.delete(x.id); render(); refocus(e, x.id, 'fold'); } else toggle(x.id); })); f.dataset.testid = 'release-page-fold'; f.hidden = long; c.append(f); }
   return c;
 }
 // できれば・おまかせ: 1 行で並べ、👍 だけで答えられる
@@ -809,13 +1265,16 @@ function renderDecisionRow(x) {
   row.append(t);
   const acts = el('div', 'acts');
   const talking = a.choice === 'comment' || a.choice === 'alternative';
-  acts.append(segButton('👍', 'mini', a.choice === 'recommended', () => pick(x, 'recommended')),
-    segButton('💬', 'mini c', talking, () => { open.add(x.id); pick(x, 'comment'); }),
-    button(open.has(x.id) ? '▴' : '▾', 'mini', null, () => toggle(x.id)));
-  acts.firstChild.title = '推奨でよい'; acts.childNodes[1].title = 'コメント'; acts.lastChild.title = 'くわしく';
+  if (!HOSTED || turn.open) {
+    acts.append(keyed('recommended', segButton('👍', 'mini', a.choice === 'recommended', (e) => pick(x, 'recommended', e))),
+      keyed('comment', segButton('💬', 'mini c', talking, (e) => { open.add(x.id); pick(x, 'comment', e); })));
+    acts.firstChild.title = '推奨でよい'; acts.childNodes[1].title = 'コメント';
+  }
+  acts.append(keyed('fold', button(open.has(x.id) ? '▴' : '▾', 'mini', null, (e) => toggle(x.id, e)))); acts.lastChild.title = 'くわしく';
   row.append(acts);
   // 別の案・コメントの答えは、行を開いていなくても（開き直したあとでも）メモ欄を出す。くわしい中身は開いたときだけ（#3909）
-  if (open.has(x.id) || talking) {
+  const write = talking && (!HOSTED || turn.open);
+  if (open.has(x.id) || write) {
     const m = el('div', 'more');
     if (open.has(x.id)) {
       const hd = el('div', 'head'); if (x.kindLabel) hd.append(el('span', 'chip', x.kindLabel)); hd.append(refs(x)); m.append(hd);
@@ -823,8 +1282,8 @@ function renderDecisionRow(x) {
       if ((x.alternatives || []).length) m.append(linked('p', 'muted', 'ほかの案: ' + x.alternatives.join(' / ')));
       appendEvaluation(x, m, 'muted');
     }
-    if (a.choice === 'alternative') m.append(alternativeInput(x, a));
-    if (talking) m.append(decisionNote(x, a));
+    if (write && a.choice === 'alternative') m.append(alternativeInput(x, a));
+    if (write) m.append(decisionNote(x, a));
     row.append(m);
   }
   return row;
@@ -837,9 +1296,11 @@ function renderTier(k) {
   const left = items.filter((x) => !choiceOf(x));
   gh.append(el('h2', null, T.name), el('span', 'count', items.length + ' 件・のこり ' + left.length));
   if (k !== 'now' && left.length && !locked()) {
-    gh.append(button('残り ' + left.length + ' 件をまとめて 👍 推奨でよい', 'bulk', null, () => {
+    gh.append(button('残り ' + left.length + ' 件をまとめて 👍 推奨でよい', 'bulk', null, (e) => {
       for (const x of left) ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { choice: 'recommended' });
       scheduleSave(); render();
+      // 押したボタンは無くなるので、次の Tab がこの群の先頭へ進むよう、群の見出しに戻す
+      if (byKey(e)) focusStill(findIn(document.getElementById('sec-' + k), (n) => n.tagName === 'H2'));
     }));
   }
   gh.append(el('p', 'why', T.why));
@@ -848,7 +1309,7 @@ function renderTier(k) {
   const body = el('div', 'rows'); for (const x of items) body.append(renderDecisionRow(x));
   if (k === 'any') {
     const d = el('details', 'fold'); d.append(el('summary', null, items.length + ' 件を開く'), body);
-    d.open = open.has('any'); d.ontoggle = () => { if (d.open) open.add('any'); else open.delete('any'); };
+    d.open = open.has('any') || items.some(tooLong); d.ontoggle = () => { if (d.open) open.add('any'); else open.delete('any'); };
     sec.append(d);
   } else sec.append(body);
   return sec;
@@ -887,12 +1348,189 @@ function renderSent(send, d) {
   ol.append(step(recv ? 'now' : '', '3', 'AI が NG と直しが要るものごとに sub-issue を作る', ['結果は' + tracker + ' にコメントで出ます。']));
   send.append(ol);
 }
+// 観点の並び。前の回から引き継いだものは分けて畳む
+function appendPoints(pts) {
+  if (!points().length) pts.append(el('p', 'muted', '観点はありません。'));
+  if (HOSTED) { for (const p of points()) pts.append(Number.isInteger(p.carriedFrom) ? renderKept(p) : renderPoint(p)); return; }
+  // 前の人間の回の OK を引き継いだ観点（解決済みにしたものを含む）は、確かめる観点と分けて畳む（#4564）。初めから OK で埋めてある
+  const carried = points().filter((p) => Number.isInteger(p.carriedFrom));
+  const active = points().filter((p) => !Number.isInteger(p.carriedFrom));
+  if (carried.length && !active.length) pts.append(el('p', 'muted', '確かめる観点はありません（全部、前の round から引き継いでいます）。'));
+  for (const p of active) pts.append(renderPoint(p));
+  if (carried.length) {
+    const d = el('details', 'fold'); d.dataset.testid = 'release-page-carried';
+    const rs = carried.filter((p) => p.resolved).length;
+    d.append(el('summary', null, '引き継ぎ・解決済み ' + carried.length + ' 件（' + (rs ? '解決済み ' + rs + ' 件・' : '') + '前の round の OK で埋めてあります。変えたいときだけ開いてください）'));
+    for (const p of carried) d.append(renderPoint(p));
+    d.open = open.has('carried'); d.ontoggle = () => { if (d.open) open.add('carried'); else open.delete('carried'); };
+    pts.append(d);
+  }
+}
+// 決定待ちの段。AI が決めて入れたもの（ai-decision）はページに出さず、記録の場所と数だけを 1 行で出す（#4281）
+function appendDecisionTiers(app) {
+  for (const k of TIER_KEYS) { const sec = renderTier(k); if (sec) app.append(sec); }
+  const hiddenAi = Number(DATA && DATA.hiddenAiDecisions) || 0;
+  if (hiddenAi > 0) {
+    const p = el('p', 'muted', 'AI が決めて入れたこと ' + hiddenAi + ' 件は、ここに出していません（記録は PR と EPIC のまとめコメント。AI が迷ったものは台帳にためて、たまったら別に確かめます）');
+    p.dataset.testid = 'release-page-hidden-ai-decisions'; app.append(p);
+  }
+}
+// モニターの中の画面: だれの番か・題・見ている版 → 閉じている訳の帯 → 観点と答え → 決定待ち → 気づきの欄と［答えを送る］
+function isOver() { return ['done', 'waiting', 'closed'].includes(turn.key); }
+const TURN_CHIP = { human: ' ask', ai: ' ai', done: ' ans' };
+function renderHosted(app, d) {
+  const approving = Boolean(HOSTED.approve) && ['approve', 'thinking'].includes(turn.key);
+  frames = []; lists = lists.filter((l) => l.big);
+  const over = isOver(); // マージしたもの・閉じたものは、番だけを出す
+  const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
+  if (turn.label) top.append(el('span', 'chip' + (TURN_CHIP[turn.tone] || ''), turn.label));
+  top.append(linked('h1', null, (HOSTED.small ? '画面の確認: ' : '受け入れ確認: ') + (d.title || '')));
+  if (!over) { const ver = el('span', 'small muted', HOSTED.version ? '見ている版 ' + HOSTED.version : '見ている版は、いま読めません'); ver.dataset.testid = 'release-page-version'; top.append(ver); }
+  app.append(top);
+  if (!turn.open && !(approving && turn.key === 'approve')) app.append(hostedBand());
+  else if (HOSTED.change) { const b = el('div', 'band changed'); b.dataset.testid = 'release-page-changed'; b.setAttribute('role', 'status'); b.append(el('p', null, HOSTED.change.text)); app.append(b); }
+  const links = el('div', 'links small');
+  if (d.previewUrl && !over) links.append(link(d.previewUrl, '▶ プレビューを開く'));
+  // 「認める」では、GitHub を開く口を［GitHub を開く］の 1 つだけにする（B10）
+  if (d.prNumber && !approving) links.append(link(d.prUrl, (HOSTED.small ? 'PR #' : 'topic → develop の PR #') + d.prNumber));
+  if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, (HOSTED.small ? 'Issue #' : 'トラッカー #') + d.epic));
+  // 前の画面が訳だけのときに撮った場所を書くと、訳と食い違う（#6191）
+  const shotBefore = Object.values(HOSTED.points || {}).some((x) => x.agreed.shots.some(shotSrc));
+  if (HOSTED.small && !over) { const w = linked('p', 'small muted', '変わる理由: ' + HOSTED.small.reason + '（' + HOSTED.small.when + '）。' + (shotBefore ? '前の画面は、develop のプレビューで撮ったものです。' : '')); w.dataset.testid = 'release-page-small-why'; app.append(w); }
+  if (approving) renderApprove(app);
+  if (over || approving) leftoverBox(app, over);
+  app.append(links);
+  if (over) return;
+  const pts = el('section', 'section'); pts.id = 'sec-points'; appendPoints(pts);
+  if (approving) { if (!HOSTED.approve.asks.length) renderLastAsk(app); renderMoreTalk(app); const f = el('details', 'fold'); f.open = open.has('answered'); f.ontoggle = () => { if (f.open) open.add('answered'); else open.delete('answered'); }; f.append(el('summary', null, '答えた観点を見る'), pts); app.append(f); paintMarks(); return; }
+  renderLastAsk(app);
+  app.append(pts); paintMarks();
+  renderMoreTalk(app);
+  appendDecisionTiers(app);
+  if (turn.open) app.append(hostedSend()); updateSend();
+}
+// ---- 認める（#6080・B10・B11）: 何を出すか・押すと起きること・元に戻せるか → ［GitHub を開く］［まだ出さない］ ----
+let check = null; // 自動の確かめの結果（親が daemon に聞く）。null は、確かめている途中
+let opening = false; let asking = Boolean(HOSTED && HOSTED.approve && HOSTED.approve.reason);
+// ［まだ出さない］の理由と返事を 1 組ずつ並べる。none は、返事がまだ無いときの文（空なら書かない）
+function sayAsk(box, x, none) {
+  const say = (who, text, cls) => { const l = el('div', 'say'); l.append(el('b', null, who), linked('p', cls, text)); box.append(l); };
+  say('人間', x.reason);
+  if (x.plan) say('AI', x.plan.text + (x.plan.issues.length ? '（' + x.plan.issues.map((n) => '#' + n).join('・') + '）' : '')); else if (none) say('AI', none, 'noreply');
+}
+// 小さな PR: 前の回の［まだ出さない］の理由と返事（#6192）。直した所をもう一度見る画面の上と、次の「認める」に出す
+function renderLastAsk(app) {
+  const x = HOSTED.lastAsk; if (!x) return;
+  const s = el('section', 'card'); s.dataset.testid = 'release-page-last-ask';
+  const box = el('div', 'talk'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', '前に書いた［まだ出さない］のやりとり');
+  sayAsk(box, x, x.waits && turn.tone === 'human' ? 'まだ返事がありません' : '');
+  s.append(el('h3', null, '［まだ出さない］の理由と、AI の返事'), box);
+  if (x.plan && x.version && x.version !== HOSTED.version) s.append(el('p', 'small muted', '返事は、前の版（' + x.version + '）のときに書いたものです。'));
+  app.append(s);
+}
+function renderApprove(app) {
+  const A = HOSTED.approve; const thinking = turn.key === 'thinking';
+  const c = el('section', 'card approve'); c.dataset.testid = 'release-page-approve';
+  const h = el('div', 'head'); h.append(el('span', 'chip ask', '認める'), el('h2', null, '全部よいと答えました。本番に出しますか')); c.append(h);
+  const dl = el('dl'); for (const w of (check && check.words) || A.words) dl.append(el('dt', null, w.k), el('dd', null, w.v)); c.append(dl);
+  if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は ' + (HOSTED.small ? 'PR' : 'Issue') + ' に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
+  if (A.asks.length) {
+    const box = el('div', 'talk'); box.dataset.testid = 'release-page-plan'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '［まだ出さない］のやりとり');
+    for (const x of A.asks) sayAsk(box, x, thinking ? '' : HOSTED.small ? 'まだ返事がありません' : 'まだ案がありません');
+    c.append(box);
+    if (!thinking && A.asks[A.asks.length - 1].plan) c.append(el('p', 'small muted', '案は読むだけです。案のとおりにしてほしいときも、［まだ出さない］の理由に書いてください。'));
+  }
+  // 小さな PR に直接書いて戻したときの、AI の一言（#6120・D31）
+  if (A.reply && !A.asks.length) { const p = linked('p', 'small', 'AI の返事: ' + A.reply); p.dataset.testid = 'release-page-approve-reply'; c.append(p); }
+  const why = thinking ? '' : !check ? '版と CI を確かめています…' : check.ok ? '' : '［GitHub を開く］は、まだ押せません。' + check.message;
+  if (why) { const p = el('p', check ? 'sendmsg' : 'small muted', why); p.dataset.testid = 'release-page-approve-why'; p.setAttribute('role', 'status'); c.append(p); }
+  for (const n of (check && check.ok && check.notes) || []) if (!/^release-/.test(n.code)) c.append(el('p', 'small', '⚠️ ' + n.text));
+  const acts = el('div', 'acts');
+  const go = button(opening ? '確かめています…' : 'GitHub を開く', 'go github', null, () => { opening = true; notice = ''; tell({ type: 'autopilot:github' }); render(); });
+  go.disabled = thinking || opening || sending || !(check && check.ok); go.dataset.testid = 'release-page-github';
+  const no = button('まだ出さない', 'plain', asking, (e) => { asking = !asking; render(); const t = document.getElementById('notyet'); if (asking && t) t.focus(); else if (byKey(e)) focusStill(findIn(document.getElementById('app'), (n) => Boolean(n.dataset) && n.dataset.testid === 'release-page-not-yet')); });
+  no.disabled = thinking || sending; no.dataset.testid = 'release-page-not-yet'; acts.append(go, no); c.append(acts);
+  if (asking && !thinking) {
+    const l = el('label', null, 'まだ出さない理由'); l.htmlFor = 'notyet';
+    const t = el('textarea'); t.id = 'notyet'; t.value = A.reason; t.placeholder = HOSTED.small ? '理由（AI が読んで、直すか、代わりの案を返します）' : '理由（AI が、代わりの案を返します）'; t.disabled = sending;
+    const send = button(sending ? '送っています…' : 'AI に伝える', 'go', null, () => { if (sending || !A.reason.trim()) return; sending = true; notice = ''; tell({ type: 'autopilot:notyet', round: A.round, reason: A.reason, version: A.version }); render(); });
+    send.dataset.testid = 'release-page-not-yet-send'; send.disabled = sending || !A.reason.trim();
+    t.oninput = () => { A.reason = t.value; send.disabled = sending || !t.value.trim(); tell({ type: 'autopilot:draft', patch: { round: DATA.round, notYet: t.value } }); };
+    c.append(l, t, send, statusLine());
+  }
+  if (notice && !thinking) c.append(noticeLine());
+  app.append(c);
+}
+// 送っていない書きかけ（D29・D34）。AI には届かないので、写せるようにして見せる
+let held = {}; // daemon が保存できず、親の窓だけが持っている言葉
+let heldApart = false; // 回が違うので、答え（ans）には重ねていない
+// 付けた印を写せる文にする。保存した書きかけの文（release-marks.js の marksLines）と同じ形
+function pinLines(marks) {
+  const by = new Map(); for (const m of marks || []) by.set(shotKey(m), (by.get(shotKey(m)) || []).concat(m));
+  return [...by.values()].map((l) => '絵 `round-' + shotKey(l[0]) + '` の' + l.map((m) => '印 ' + m.n + ': 左から ' + m.x + '%・上から ' + m.y + '%（' + placeOf(m) + '）').join('、'));
+}
+function unsentWords() {
+  const approving = turn.key === 'approve' || turn.key === 'thinking';
+  // 終わった画面には観点が無いので、窓が持っている言葉は、いっしょに届いた題で書く
+  const of = (list, map, hidden, key) => list.concat(Object.keys(map).filter((id) => !list.some((x) => x.id === id)).map((id) => ({ id }))).map((x) => {
+    const a = map[x.id] || {}; const w = [a.alternative, a.note].filter((s) => s && s.trim()).concat(pinLines(a.marks)).join('\n');
+    return w && a[key] !== hidden ? '「' + (a.title || x.title || x.id) + '」: ' + w : '';
+  });
+  const words = (v) => of(points(), v.results || {}, 'ok', 'verdict').concat(of(decisions(), v.decisions || {}, 'recommended', 'choice'), (v.comment || '').trim());
+  // 理由の欄が出ている「認める」では、理由を重ねて出さない
+  const reason = approving ? '' : ((HOSTED.approve ? HOSTED.approve.reason : held.notYet) || '').trim();
+  const mine = HOSTED.leftover || approving ? [HOSTED.leftover].concat(words(held)) : words(ans).concat(heldApart ? words(held) : []);
+  return mine.concat(reason).filter(Boolean).join('\n');
+}
+function leftoverBox(app, over) {
+  const words = unsentWords(); if (!words) { madeLine(app); return; }
+  const s = el('section', 'card leftover'); s.dataset.testid = 'release-page-leftover';
+  s.append(el('h3', null, '書きかけがあります'), el('p', 'small', 'AI には届いていません。' + (over ? (canNewIssue() ? '要るものは、新しい Issue にできます。' : '要るものは、写して、新しい Issue に書いてください。') : '伝えたいことは、写して［まだ出さない］の理由に書いてください。')));
+  const t = el('textarea'); t.value = words; t.readOnly = true; t.setAttribute('aria-label', '送っていない書きかけ');
+  const b = button('全部選ぶ', 'plain', null, () => { t.focus(); t.select(); }); b.dataset.testid = 'release-page-leftover-select';
+  s.append(t, b);
+  // 小さな PR だけ（#6119・D42）。EPIC は、残った気になる所をフォローアップに移すしくみが別にある
+  if (over && canNewIssue()) {
+    const acts = el('div', 'acts'); acts.append(b);
+    const n = button(making ? '作っています…' : '新しい Issue にする', 'go', null, () => { making = true; madeText = ''; tell({ type: 'autopilot:newissue', words }); render(); });
+    n.disabled = making; n.dataset.testid = 'release-page-new-issue'; acts.append(n); s.append(acts);
+  }
+  app.append(s);
+  madeLine(app);
+}
+let making = false; let madeText = ''; let madeUrl = '';
+function canNewIssue() { return Boolean(HOSTED && (HOSTED.small || HOSTED.newIssue)); }
+function madeLine(app) { if (!madeText) return; const p = el('p', 'sendmsg', madeText); p.dataset.testid = 'release-page-made'; p.setAttribute('role', 'status'); if (madeUrl) p.append(link(madeUrl, 'Issue を開く ↗')); app.append(p); }
+function hostedBand() {
+  const b = el('div', 'band ' + (turn.tone || '')); b.dataset.testid = 'release-page-band'; b.setAttribute('role', 'status');
+  b.append(linked('p', null, turn.note || ''));
+  const kept = points().filter((p) => !Number.isInteger(p.carriedFrom) && (verdictOf(p) === 'ok' || (HOSTED.kept || []).includes(p.id))).map((p) => p.id);
+  if (turn.key === 'fixing' && kept.length) b.append(el('p', null, 'よいと答えた ' + kept.join('・') + ' は、そのまま残ります。'));
+  if (hasWords() && !['done', 'waiting', 'closed'].includes(turn.key)) b.append(el('p', 'small', ['halted', 'parked'].includes(turn.key) ? '書きかけは残しています。止まったのが解けると、続きから送れます。' : '書きかけは残しています。人間の番に戻ると、続きを書けます。'));
+  if (turn.resume) { const r = button(sending ? '送っています…' : '続きを送る', 'go', null, () => sendHosted(true)); r.disabled = sending; r.dataset.testid = 'release-page-resume-send'; b.append(r); }
+  if (notice) b.append(noticeLine());
+  return b;
+}
+function noticeLine() { const n = el('p', 'sendmsg', notice); n.dataset.testid = 'release-page-notice'; n.setAttribute('role', 'alert'); return n; }
+function hostedSend() {
+  const s = el('section', 'send'); s.dataset.testid = 'release-page-send';
+  const l = el('label', null, 'ほかに気づいたこと（観点に無いもの。任意）'); l.htmlFor = 'more';
+  const t = noteBox(ans.comment, '', (v) => { ans.comment = v; }); t.id = 'more'; s.append(l, t);
+  if (notice) s.append(noticeLine());
+  const acts = el('div', 'acts'); const b = button('答えを送る', 'go', null, () => sendHosted(false)); b.id = 'send';
+  const why = el('div', 'small muted'); why.id = 'why'; why.dataset.testid = 'release-page-why-box';
+  acts.append(b, why); s.append(acts);
+  s.append(statusLine());
+  if (HOSTED.pageUrl) { const p = el('p', 'small muted', 'claude.ai の確認ページでも答えられます（先に届いたほうを使います）。'); p.append(link(HOSTED.pageUrl, '確認ページを開く ↗')); s.append(p); }
+  return s;
+}
 function render() {
   renderBar();
   const app = document.getElementById('app'); app.textContent = '';
   const d = DATA;
   if (!d) { app.append(el('p', 'muted', 'データがありません。')); return; }
   document.title = 'リリース確認' + (d.epic ? ' #' + d.epic : '');
+  if (HOSTED) { renderHosted(app, d); return; }
   const head = el('header', 'section');
   head.append(el('p', 'small muted', '🚀 リリース確認' + (d.round ? '（round ' + d.round + '）' : '') + (d.generatedAt ? '・' + when(d.generatedAt) + ' に作成' : '')));
   head.append(linked('h1', null, (d.epic ? '#' + d.epic + ' ' : '') + (d.title || '')));
@@ -916,30 +1554,11 @@ function render() {
     ? 'プレビューで触り、ペルソナ（先生・生徒）の目で、観点ごとに機能性・安全性・操作性の 3 つを判定します。どれかが NG なら NG、全部に答えて NG が無ければ OK になります。答えたあとも開いたままです（メモを足せます）。「たたむ」で 1 行にたためます。'
     : 'プレビューで触って OK / NG を選びます。必ず答えてください。答えたあとも開いたままです（メモを足せます）。「たたむ」で 1 行にたためます。'));
   pts.append(ph);
-  if (!points().length) pts.append(el('p', 'muted', '観点はありません。'));
-  // 前の人間の回の OK を引き継いだ観点（解決済みにしたものを含む）は、確かめる観点と分けて畳む（#4564）。初めから OK で埋めてある
-  const carried = points().filter((p) => Number.isInteger(p.carriedFrom));
-  const active = points().filter((p) => !Number.isInteger(p.carriedFrom));
-  if (carried.length && !active.length) pts.append(el('p', 'muted', '確かめる観点はありません（全部、前の round から引き継いでいます）。'));
-  for (const p of active) pts.append(renderPoint(p));
-  if (carried.length) {
-    const d = el('details', 'fold'); d.dataset.testid = 'release-page-carried';
-    const rs = carried.filter((p) => p.resolved).length;
-    d.append(el('summary', null, '引き継ぎ・解決済み ' + carried.length + ' 件（' + (rs ? '解決済み ' + rs + ' 件・' : '') + '前の round の OK で埋めてあります。変えたいときだけ開いてください）'));
-    for (const p of carried) d.append(renderPoint(p));
-    d.open = open.has('carried'); d.ontoggle = () => { if (d.open) open.add('carried'); else open.delete('carried'); };
-    pts.append(d);
-  }
+  appendPoints(pts);
   app.append(pts);
 
   if (!decisions().length) { const dec = el('section', 'section'); dec.append(el('h2', null, '決定待ち'), el('p', 'muted', '決定待ちはありません。')); app.append(dec); }
-  for (const k of TIER_KEYS) { const sec = renderTier(k); if (sec) app.append(sec); }
-  // AI が決めて入れたもの（ai-decision）はページに出さない。記録の場所と数だけを 1 行で出す（#4281）
-  const hiddenAi = Number(DATA && DATA.hiddenAiDecisions) || 0;
-  if (hiddenAi > 0) {
-    const p = el('p', 'muted', 'AI が決めて入れたこと ' + hiddenAi + ' 件は、ここに出していません（記録は PR と EPIC のまとめコメント。AI が迷ったものは台帳にためて、たまったら別に確かめます）');
-    p.dataset.testid = 'release-page-hidden-ai-decisions'; app.append(p);
-  }
+  appendDecisionTiers(app);
 
   const all = el('section', 'section'); all.append(el('h2', null, '全体のコメント'));
   all.append(noteBox(ans.comment, '観点に入らない気づき（直してほしいことは sub-issue になります）', (v) => { ans.comment = v; }));
@@ -994,6 +1613,7 @@ document.addEventListener('keydown', onViewerKey);
 document.addEventListener('visibilitychange', onVisibility);
 { const v = document.getElementById('viewer'); if (v) v.onclick = (e) => { if (e.target === v) closeViewer(); }; }
 (async () => {
+  if (HOSTED) { if (window.addEventListener) window.addEventListener('message', onParent); tell({ type: 'autopilot:ready', turn, round: DATA.round }); if (HOSTED.approve && turn.key === 'approve') tell({ type: 'autopilot:check' }); if (turn.open) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'open' } }); return; }
   if (!window.claude || typeof window.claude.use !== 'function' || !DATA || !DATA.answerDoc) { dbState = 'none'; render(); return; }
   try { db = await window.claude.use('db'); } catch (e) { db = null; }
   if (!db) { dbState = 'none'; render(); return; }

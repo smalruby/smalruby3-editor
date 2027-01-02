@@ -27,6 +27,9 @@ scripts/*
 !scripts/check-z-index.mjs
 !scripts/check-z-index.test.mjs
 !scripts/editor-head.cjs
+!scripts/play-l10n-loader.cjs
+!scripts/play-size-limit.cjs
+!webpack.play.config.js
 
 # ============================================================
 # Level 1: src/*
@@ -37,6 +40,8 @@ src/*
 !src/css/
 !src/lib/
 !src/locales/
+!src/play/
+!src/play/**
 !src/reducers/
 
 # ============================================================
@@ -105,6 +110,8 @@ src/components/*
 !src/components/confirm-notice/**
 !src/components/external-link-icon/
 !src/components/external-link-icon/**
+!src/components/high-school-joho-notice/
+!src/components/high-school-joho-notice/**
 !src/components/image-viewer/
 !src/components/image-viewer/**
 !src/components/dncl-mode-notice/
@@ -221,6 +228,8 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
+!src/components/play-share-modal/
+!src/components/play-share-modal/**
 !src/components/toggle-switch/
 !src/components/toggle-switch/**
 !src/components/truncated-text/
@@ -312,6 +321,7 @@ src/containers/*
 !src/containers/classroom-teacher-kick-alerts.jsx
 !src/containers/classroom-teacher-panel.jsx
 !src/containers/classroom-peer-panel.jsx
+!src/containers/play-share-modal.jsx
 !src/containers/use-teacher-kick-request-polling.js
 !src/containers/use-teacher-panel-polling.js
 !src/containers/use-classroom-mesh-status.js
@@ -423,6 +433,8 @@ src/lib/*
 !src/lib/release-button-focus.js
 !src/lib/text-separator.js
 !src/lib/use-full-screen-inert.js
+!src/lib/play-share.js
+!src/lib/play-share-analytics.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -456,6 +468,7 @@ src/lib/*
 !src/lib/classroom-standard-note-storage.js
 !src/lib/classroom-tab-lock.js
 !src/lib/classroom-reflection.js
+!src/lib/high-school-joho.js
 !src/lib/classroom-open-work.js
 !src/lib/classroom-work-name.js
 !src/lib/classroom-work-images.js
@@ -514,6 +527,7 @@ src/lib/*
 !src/lib/furigana-label-map.js
 !src/lib/furigana-node-handlers.js
 !src/lib/image-viewer-math.js
+!src/lib/error-notices.js
 !src/lib/generator.js
 !src/lib/google-auth-error.js
 !src/lib/google-drive-alerts.js
@@ -700,10 +714,12 @@ test/helpers/*
 !test/helpers/cut-text.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
+!test/helpers/answer-problem-checks.js
 !test/helpers/smalruby-mock-state.js
 !test/helpers/teacher-escape-scope.jsx
 !test/helpers/dynamic-category-opcodes.js
 !test/helpers/lesson-goal-run.js
+!test/helpers/lesson-task-parts-world.js
 !test/helpers/performance-marks.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
@@ -784,6 +800,8 @@ test/unit/*
 !test/unit/helpers/
 !test/unit/helpers/**
 !test/unit/lib/
+!test/unit/play/
+!test/unit/play/**
 !test/unit/playground/
 !test/unit/playground/**
 !test/unit/reducers/
@@ -837,6 +855,7 @@ test/unit/components/*
 !test/unit/components/image-viewer.test.jsx
 !test/unit/components/bug-report-consent.test.jsx
 !test/unit/components/external-link-icon.test.jsx
+!test/unit/components/high-school-joho-notice.test.jsx
 !test/unit/components/smalrubot-firmware-modal.test.jsx
 !test/unit/components/genai-copy-step.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx
@@ -849,9 +868,11 @@ test/unit/components/*
 !test/unit/components/dncl-mode-notice.test.jsx
 !test/unit/components/dncl-code-tab-problem.test.jsx
 !test/unit/components/lesson-answer.test.jsx
+!test/unit/components/lesson-answer-bands.test.jsx
 !test/unit/components/lesson-answer-write.test.jsx
 !test/unit/components/lesson-answer-edit-words.test.js
 !test/unit/components/lesson-answer-stop-words.test.js
+!test/unit/components/lesson-answer-value.test.jsx
 !test/unit/components/lesson-tab-locked-message.test.jsx
 !test/unit/components/lesson-editor.test.jsx
 !test/unit/components/lesson-task-bar.test.jsx
@@ -987,6 +1008,7 @@ test/unit/components/*
 
 # Level 3: test/unit/containers/*
 test/unit/containers/*
+!test/unit/containers/play-share-modal.test.jsx
 !test/unit/containers/studuino-japanese-guard.test.jsx
 !test/unit/containers/dncl-project-mode-sync.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
@@ -1174,6 +1196,8 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/release-button-focus.test.jsx
 !test/unit/lib/use-full-screen-inert.test.jsx
+!test/unit/lib/play-share.test.js
+!test/unit/lib/play-share-analytics.test.js
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-create.test.js
@@ -1258,6 +1282,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/calculate-popup-position-regression.test.js
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
+!test/unit/lib/error-notices.test.js
 !test/unit/lib/google-auth-error.test.js
 !test/unit/lib/google-drive-alerts.test.jsx
 !test/unit/lib/google-admin-request.test.js
@@ -1300,6 +1325,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/display-mode-persistence.test.js
 !test/unit/lib/responsive-gui-teacher-modal.test.jsx
 !test/unit/lib/responsive-gui.test.jsx
+!test/unit/lib/high-school-joho.test.js
 !test/unit/lib/use-is-mobile-gui.test.js
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-mobile-gui.test.js
@@ -1370,6 +1396,7 @@ test/unit/lib/lessons/published-courses.json
 
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
+!test/unit/reducers/classroom-play-share.test.js
 !test/unit/reducers/bug-report-reducer.test.js
 !test/unit/reducers/textbook-layout-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js

@@ -10,6 +10,7 @@ paths:
   - "tools/autopilot/src/pw-check.js"
   - "tools/autopilot/src/current-status*.js"
   - "tools/autopilot/src/release-answer-job.js"
+  - "tools/autopilot/src/talk-*.js"
   - "bin/autopilot-*"
   - "docs/autopilot/autonomous-contract.md"
   - "docs/autopilot/prompts.md"
@@ -120,6 +121,19 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 - `autopilot-release-answer` も Issue に属さない割り込み型の job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。答えをファイルに写すだけにし、
   検証・コメント・ラベルは daemon が行う（`release-answer-job.js`）。
 - 作業フォルダは repo の `tmp/` の中にする。OS の一時フォルダでは、Claude が信用の確認を出して終わる。
+
+## 話したことを見分ける job（talk-sort）
+
+- `autopilot-talk-propose`（作る前の案）も同じ形の job。道具は同じで、`submit` の形だけが違う（`AUTOPILOT_TALK_JOB=propose`）。
+- `autopilot-talk-sort` も Issue に属さない job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。Bash も書きこみも使えないので、結果のファイルは
+  道具の `submit` が書く。手順書に、コマンドやファイルの書きこみが要る手順を足さない。
+- 見分けの決まりと手本は `prompts/parts/talk-sorting.md` だけに置く。直したら、本物の worker で手本を見分けさせて確かめる。全体は `docs/autopilot/talk.md`。
+
+## モニターから頼む設計の job（design）
+
+- `autopilot-design` も Issue に属さない job（`AUTOPILOT_ISSUE=0`）。`PHASE_BY_COMMAND`・`phaseForItem` に足さない（AI Status の選択肢が要らない形を保つ）。
+- 設計の決まりを手順書に写さず、`.claude/skills/epic-design/` を指す。段を足すときは、契約 §2.7・`design.js` の `DRAFT_KEYS`・手順書を対で直す。
+- 検証の場面を書く `autopilot-design-scenes` に、EPIC の番号・答え・試作・流した結果を渡さない（環境変数・材料・worktree・手順書のどれにも。`design-verify-io.test.js` が見張る）。
 
 ## 現在地を作る job（current-status）
 

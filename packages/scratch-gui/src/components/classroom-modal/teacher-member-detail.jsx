@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
+import { writtenProjectName } from '../../lib/classroom-work-name.js';
 import TruncatedText from '../truncated-text/truncated-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -114,7 +115,11 @@ const TeacherMemberDetail = ({
         // 開いたあと、エディタの上の帯から課題へ戻れるよう、席の番号だけを渡す（#1990）。
         const seat = /^seat-(\d+)$/.exec(selectedMember || '');
         if (projectUrl) {
-            onOpenSubmission(projectUrl, { from: 'assignment', seatNumber: seat ? parseInt(seat[1], 10) : null });
+            onOpenSubmission(projectUrl, {
+                from: 'assignment',
+                seatNumber: seat ? parseInt(seat[1], 10) : null,
+                projectName: writtenProjectName(memberMap[selectedMember]),
+            });
         }
     }, [selectedMember, memberMap, onOpenSubmission]);
 

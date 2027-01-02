@@ -65,6 +65,7 @@ import { isSameLessonScoring } from '../lib/classroom-lesson-settings.js';
 import { lessonScoresBySeat } from '../lib/classroom-lesson-summary.js';
 import { standardTimeNumbers } from '../lib/classroom-standard-assignments.js';
 import { isSubmissionReplaced } from '../lib/classroom-teacher-work.js';
+import { writtenProjectName } from '../lib/classroom-work-name.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useGradingRubric from './use-grading-rubric.js';
@@ -637,6 +638,7 @@ const useTeacherEvaluation = ({
                         submitted: true,
                         // Opened from the right column (#1980). Not part of the grades.
                         projectUrl: submission.projectUrl || null,
+                        projectName: writtenProjectName(submission),
                         returned: submission.status === 'returned',
                         // The comment the student got: a draft equal to it is not lost (#1923 C4).
                         returnedComment:
@@ -1014,12 +1016,27 @@ const useTeacherEvaluation = ({
                     from: 'evaluation',
                     seatNumber,
                     assignmentName: (lesson && lesson.assignmentName) || null,
+                    playSource: {
+                        classroomId,
+                        groupId: (evalGroup && evalGroup.groupId) || null,
+                        projectName: cell.projectName || null,
+                    },
                 });
             } finally {
                 markOpeningWork(false);
             }
         },
-        [matrix, evalLessons, openSubmission, clearError, showError, intl, handleTeacher401, markOpeningWork],
+        [
+            matrix,
+            evalGroup,
+            evalLessons,
+            openSubmission,
+            clearError,
+            showError,
+            intl,
+            handleTeacher401,
+            markOpeningWork,
+        ],
     );
 
     /**

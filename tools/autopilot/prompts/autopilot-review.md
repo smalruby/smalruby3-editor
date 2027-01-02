@@ -176,6 +176,10 @@ console.log(learnedRuleFilesFor(files).join("\n"));
   消したテスト・`skip` にしたテスト）を変えているのに、PR 本文の「## 期待値を変えたテスト」に理由が無ければ **[Must]**。
   理由があっても、実装の誤りをテストのほうで隠していると読めるなら **[Must]**。新しいテストを足した PR で、
   PR 本文に「## RED の確認」（実装の前に落ちたテストの名前）が無ければ **[Question]**。
+- **前からあるテストに例外を足していないか**: diff が、前からあるテストに、対象から外す一覧（`NOT_SHOWN_YET` など）・`skip`・
+  ゆるめた条件・せばめた範囲を足していたら **[Must]**。**理由が書いてあっても [Must]**（`docs/autopilot/decision-promises.md` の
+  「落ちたテストを、例外で黙らせない」）。人間がその例外を了解したコメント（書きこみの権限がある人間のもの）が Issue か PR にあるときだけ外れる。
+  直しは、例外を消して、テストが守っている決めに実装を合わせること。**後続（`follow-up`）へは出せない**。直せなければ人間に聞く。
 - 「動くが脆い/将来壊れる」設計の指摘
 - **upstream の方針変更の ADR**: diff が upstream のしくみ・ファイル・依存・設定を替える・外す・使わなくするのに、
   同じ PR に `- Upstream:` の行の付いた ADR（`docs/adr/`）が無ければ **[Must]**
@@ -349,6 +353,11 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
   人間のコメントが無いなら、新しい round を作らず **その round を `REVIEW_ROUND=<N>` で指定して編集**する
   （二重投稿しない）。
 
+### 6.5 画面をだれが確かめるかで分ける（develop 宛ての PR だけ）
+
+`AUTOPILOT_EPIC_FLOW` が `1` でなければ、この手順書と同じフォルダの `parts/screen-sort.md` を Read し、結果の `screenSort` を決める
+（人間が先に見る / AI が確かめる / 画面の確認なし。書かないと「人間が先に見る」になる）。EPIC の子では書かない。
+
 ### 7. 結果を返す（人間レビューへ）
 
 **先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
@@ -359,7 +368,7 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"review","signal":"done","summary":"敵対的レビュー完了(Must <a>件修正/Question <b>件/FYI <c>件)。人間レビューへ。",
 "nextStatus":"Review","nextAiStatus":null,"hitl":true,"size":null,"kind":null,"createdSubIssues":[],"prUrl":"<PR URL>",
-"followUps":[]}
+"followUps":[],"screenSort":{<6.5 で決めたもの>}}
 EOF
 echo AUTOPILOT_DONE
 ```

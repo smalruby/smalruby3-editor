@@ -2,6 +2,7 @@
 // レッスンモードのあいだ VM を見張り、チャレンジの goal を満たしたら知らせる。
 // 判定そのものは goal.js（純粋関数）。ここは VM との接続だけ:
 //   - ブロックの実行: vm-execution-hook.js（opcode・引数・スレッド → run）
+//   - スクリプトの始まり: vm-execution-hook.js の hookThreadStart（ハットだけで止まったものも・#5856）
 //   - 言った文字:     runtime の 'SAY' イベント（looks_say / looks_sayforsecs / think）
 //   - 答え:           runtime の 'ANSWER' イベント（「聞いて待つ」に入力したとき）
 //   - 基板の命令・センサーの読み: Studuino の拡張機能の 'STUDUINO_COMMAND_LOG' イベント（実機でも練習用の基板でも
@@ -12,19 +13,27 @@
 //                     始まったゲームの状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
 //   - いまの状態:     takeSnapshot（変数・リスト・スプライト数・コスチューム・位置・拡張機能）と、エディタの画面の状態
 //                     （いまのタブ・クイズの答え。attachGoalMonitor の getUi・#2134）
+// チャレンジに課題の文の言葉と条件の組（taskParts）があれば、言葉ごとの「できた・まだ」（task-parts.js）と、
+// 動かしたのに「できた！」が出ないこと（try-watch.js）も知らせる。
 // 判定は、何か記録があったあとの次の step（runtime の 'BEFORE_STEP'）で 1 回だけ行う。
 import {
     clearBoardSensors,
     createFacts,
     evaluateGoal,
+    forgetSenders,
     recordAnswer,
     recordBoardEntry,
+    recordCheck,
     recordExecution,
     recordRubyEdit,
     recordSay,
+    recordStart,
     startRun,
+    whenTrue,
 } from './goal';
-import { hookOpcodeExecution, resetExecuteCaches } from './vm-execution-hook';
+import { createTaskPartsTracker } from './task-parts';
+import { createTryWatch, isAsking } from './try-watch';
+import { hookOpcodeExecution, hookSpriteClick, hookThreadStart, resetExecuteCaches } from './vm-execution-hook';
 
 // scratch-vm の scratch3_smalrubot_s1/command-log.js のイベント名（#2193）
 export const STUDUINO_COMMAND_LOG_EVENT = 'STUDUINO_COMMAND_LOG';
@@ -103,6 +112,20 @@ export const takePositions = (runtime) => {
     return positions;
 };
 
+// ターゲット id → 名前。ステージは 1 つだけなので、名前を見ない（null）
+const takeNames = (runtime) => {
+    const names = {};
+    originalTargets(runtime).forEach((target) => {
+        names[target.id] = target.isStage || typeof target.getName !== 'function' ? null : target.getName();
+    });
+    return names;
+};
+
+// 作品を読みこむとターゲットの id が変わるので、始めの id を、同じ名前のターゲットの新しい id に付けかえる。
+// 同じ名前が無いものは、そのまま残す（あとでまた読みこんだ作品にあるかもしれない）
+const renameKeys = (byId, newIds) =>
+    Object.fromEntries(Object.entries(byId).map(([id, value]) => [newIds[id] || id, value]));
+
 const variablesOf = (target) => Object.values(target.variables || {});
 
 /**
@@ -138,6 +161,13 @@ export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = 
         ui,
         koshien: readKoshienPlayer(koshienState),
         variables,
+        // 全部のブロックを見るので、条件（notEchoed）が読むときだけ調べる（判定はほぼ毎 step 走る）
+        get receivedMessages() {
+            return receivedMessageNames(runtime);
+        },
+        get sentMessages() {
+            return sentMessageNames(runtime);
+        },
         isExtensionLoaded: (id) =>
             Boolean(extensionManager && typeof extensionManager.isExtensionLoaded === 'function') &&
             extensionManager.isExtensionLoaded(id),
@@ -209,6 +239,15 @@ const MUSIC_TIMED_OPCODES = new Set(['music_playDrumForBeats', 'music_restForBea
 const isWaitingRecall = (opcode, util) =>
     MUSIC_TIMED_OPCODES.has(opcode) && Boolean(util.stackFrame && util.stackFrame.timer);
 
+// 答えも記録するブロック。「はい」は動いた記録にも入れる（「〜したら言う」が、したあとに言ったかを見る。goal.js の whenTrue）
+const CHECK_OPCODES = new Set(['sensing_touchingobject']);
+
+// 最後に動いたブロックが「すべてを止める」か
+const stopsAll = (run) => {
+    const last = run.ops.control_stop && run.ops.control_stop.ran.slice(-1)[0];
+    return Boolean(last) && last.seq === run.seq - 1 && last.args.STOP_OPTION === 'all';
+};
+
 // ブロックの「送る」メッセージの名前（▼ の影ブロックの BROADCAST_OPTION）。レポーターを入れているなど
 // 分からないときは null
 const blockMessageName = (container, block) => {
@@ -219,6 +258,28 @@ const blockMessageName = (container, block) => {
     const field = shadow && shadow.fields && shadow.fields.BROADCAST_OPTION;
     return field ? field.value : null;
 };
+
+// いまのプログラム（ハットから始まるスクリプト）が送るメッセージの名前。置きっぱなしのブロックは動かないので入れない
+const sentMessageNames = (runtime) =>
+    originalTargets(runtime).flatMap(({ blocks }) =>
+        Object.values((blocks && blocks._blocks) || {})
+            .filter((block) => BROADCAST_OPCODES.has(block.opcode))
+            .filter((block) => {
+                const top = blocks.getBlock(blocks.getTopLevelScript(block.id));
+                return Boolean(top) && runtime.getIsHat(top.opcode);
+            })
+            .map((block) => blockMessageName(blocks, block))
+            .filter((name) => name !== null),
+    );
+
+// いまのプログラムが受け取るメッセージの名前（「〜を受け取ったとき」のハット）
+const receivedMessageNames = (runtime) =>
+    originalTargets(runtime).flatMap(({ blocks }) =>
+        Object.values((blocks && blocks._blocks) || {})
+            .filter((block) => block.opcode === 'event_whenbroadcastreceived')
+            .map((block) => blockMessageName(blocks, block))
+            .filter((name) => name !== null),
+    );
 
 // メッシュの拡張は、ほかのノードから届いた合図を「送る」の関数（つないだときに取った関数 = 見張りの包み）を直接
 // 呼んで流す（broadcast-receiver.js）。そのときの util は最後に使われたもので、スレッドは「送る」を動かしていない。
@@ -262,14 +323,33 @@ const copyArgs = (args) => {
  * @param {object} [options] - 任意。
  * @param {function(): object} [options.getUi] - エディタの画面の状態（`{activeTab, partQuizSolved, readinessAnswered}`）を返す。
  *   `tab` / `partQuiz` の条件が見る。画面の状態が変わったら、返す関数の `refresh()` で判定を予約する。
+ * @param {?Array<object>} [options.parts] - チャレンジの taskParts。あれば、全部の言葉ができたら満たしたことにする
+ *   （goal は同じ条件から作ってある。一度できた言葉を覚える分だけ、実行の記録が消えても戻らない）。
+ * @param {function(Array<boolean>): void} [options.onPartsChange] - 言葉ごとの「できた」（parts の順）。始めの判定のときと、
+ *   変わったときに呼ぶ（onSatisfied より前）。
+ * @param {function(): void} [options.onNotYet] - 動かしたのに「できた！」が出ないときに、1 回だけ呼ぶ（parts があるときだけ）。
+ * @param {?number} [options.notYetSeconds] - 動き続けるプログラムで、onNotYet を呼ぶまでの秒（無ければ TRY_SECONDS）。
  * @returns {function(): void} 見張りをやめる関数（`refresh()` で次の step に判定し直す）。
  */
-export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) => {
+export const attachGoalMonitor = (
+    vm,
+    goal,
+    onSatisfied,
+    { getUi = null, parts = null, onPartsChange = null, onNotYet = null, notYetSeconds = null } = {},
+) => {
     const runtime = vm.runtime;
     const facts = createFacts();
     const runs = new WeakMap();
-    const baselineCostumes = takeCostumeCounts(runtime);
-    const baselinePositions = takePositions(runtime);
+    // まだ動いているスクリプト（終わりまで動いたかを見る）
+    const unfinished = new Map();
+    const tracker = parts ? createTaskPartsTracker(parts) : null;
+    const tryWatch = parts && onNotYet ? createTryWatch(goal, { seconds: notYetSeconds }) : null;
+    let partsDone = null;
+    let baselineCostumes = takeCostumeCounts(runtime);
+    let baselinePositions = takePositions(runtime);
+    let baselineNames = takeNames(runtime);
+    // 作品の読みこみで、前のターゲットが消えたか（新しいターゲットが入ったら、始めの数と位置を引きつぐ）
+    let disposed = false;
     let dirty = true;
     let detached = false;
     // 最後にブロックを動かした run。「言う」「聞いて待つ」は、見張りが呼ばれたすぐあとに同じブロックの中で
@@ -282,11 +362,22 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     // 命令を出すと、ゴールした状態が届く）なので見ない。見張りを始めたときにゲームが無ければ、次に届くゲームは新しい
     let koshienFresh = !(runtime.koshienMockState && runtime.koshienMockState.game);
 
+    // スレッドの始まりと、見張りを始めたあとに足したスプライトのものか（クローンは、もとのスプライトで見る）
+    const describe = (thread) => {
+        const { target } = thread;
+        const original = target && target.sprite && target.sprite.clones ? target.sprite.clones[0] : target;
+        return {
+            ...describeThread(thread, runtime),
+            isAdded: Boolean(original) && !(original.id in baselineCostumes),
+        };
+    };
+
     const runFor = (thread) => {
         let run = runs.get(thread);
         if (!run) {
-            run = startRun(facts, describeThread(thread, runtime));
+            run = startRun(facts, describe(thread));
             runs.set(thread, run);
+            unfinished.set(thread, run);
         }
         return run;
     };
@@ -300,7 +391,16 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         const run = runFor(thread);
         recordExecution(facts, run, opcode, copyArgs(args));
         lastRun = run;
+        if (tryWatch && BROADCAST_OPCODES.has(opcode)) tryWatch.sent();
         dirty = true;
+    };
+
+    const onResult = (opcode, args, util, result) => {
+        const thread = util && util.thread;
+        if (!CHECK_OPCODES.has(opcode) || !thread || thread.updateMonitor) return;
+        const run = runFor(thread);
+        recordCheck(run, opcode, result === true);
+        if (result === true) recordExecution(facts, run, whenTrue(opcode), copyArgs(args));
     };
 
     const onSay = (target, type, text) => {
@@ -320,11 +420,59 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
 
     const onAnswer = (answer) => {
         recordAnswer(facts, answer);
+        if (tryWatch) tryWatch.answer();
         dirty = true;
     };
 
     const markDirty = () => {
         dirty = true;
+    };
+
+    const onProjectChange = () => {
+        if (Object.keys(facts.lastBroadcast).length > 0) forgetSenders(facts, sentMessageNames(runtime));
+        dirty = true;
+    };
+
+    const onStart = (thread) => {
+        if (!thread || thread.updateMonitor) return;
+        const start = describe(thread);
+        if (typeof runtime.getOpcodeFunction(start.trigger.hat) === 'function') {
+            // 関数を持つハット（「音量 > 10 のとき」など）は、毎回スレッドを作ってから、動くかを自分で決める。まだ始まりではない。
+            // ハットの無いブロックも関数を持つ。どちらも、直に押したときは、動かしたことだけを知らせる
+            // （facts.starts は、ハットの始まりの記録なので入れない）
+            if (tryWatch && start.trigger.stackClick) tryWatch.start(start.trigger);
+            return;
+        }
+        const { broadcaster } = recordStart(facts, start);
+        if (tryWatch) tryWatch.start({ ...start.trigger, fromPartner: broadcaster === null });
+        dirty = true;
+    };
+
+    const onDispose = () => {
+        disposed = true;
+        dirty = true;
+    };
+
+    // 始めにいたターゲットの、いまの名前を覚える（生徒が名前を変えてから保存しても、読みこんだあとに見つかるように）。
+    // 読みこんだあとは、同じ名前のターゲットに付けかえる。スプライトを消して同じ名前のものを足しただけでは引きつがない
+    const followTargets = () => {
+        const names = takeNames(runtime);
+        const ids = Object.keys(names);
+        if (ids.length === 0) return;
+        if (disposed) {
+            disposed = false;
+            const newIds = {};
+            Object.entries(baselineNames).forEach(([id, name]) => {
+                const same = ids.find((one) => names[one] === name);
+                if (same) newIds[id] = same;
+            });
+            baselineCostumes = renameKeys(baselineCostumes, newIds);
+            baselinePositions = renameKeys(baselinePositions, newIds);
+            baselineNames = renameKeys(baselineNames, newIds);
+        }
+        Object.keys(baselineNames).forEach((id) => {
+            if (id in names) baselineNames[id] = names[id];
+        });
     };
 
     const onBoardEntry = (entry) => {
@@ -353,7 +501,9 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         dirty = true;
     };
 
-    const unhook = hookOpcodeExecution(runtime, onExecute);
+    const unhook = hookOpcodeExecution(runtime, onExecute, onResult);
+    const unhookStart = hookThreadStart(runtime, onStart);
+    const unhookClick = tryWatch ? hookSpriteClick(runtime, tryWatch.sprite) : null;
     resetExecuteCaches(runtime);
 
     // 実行とは関係なく変わるもの（スプライト・コスチューム・拡張機能）も判定を予約する
@@ -364,33 +514,68 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         [STUDUINO_COMMAND_LOG_CLEAR_EVENT, onBoardClear],
         [RUBY_EDIT_APPLIED_EVENT, onRubyEdit],
         [KOSHIEN_MOCK_STATE_EVENT, onKoshienState],
-        ['PROJECT_CHANGED', markDirty],
+        ['RUNTIME_DISPOSED', onDispose],
+        ['PROJECT_CHANGED', onProjectChange],
         ['EXTENSION_ADDED', markDirty],
         ['targetWasCreated', markDirty],
         // コスチュームの切りかえ・スプライトの移動（コスチュームタブで選んだときは PROJECT_CHANGED が出ない）
         ['TARGETS_UPDATE', markDirty],
     ];
+    if (tryWatch) listeners.push(['PROJECT_START', tryWatch.flag], ['KEY_PRESSED', tryWatch.key]);
 
     const detach = () => {
         if (detached) return;
         detached = true;
         unhook();
+        unhookStart();
+        if (unhookClick) unhookClick();
         listeners.forEach(([event, listener]) => runtime.removeListener(event, listener));
     };
 
+    // スクリプトが終わりまで動いたか。旗の押し直しや止めるボタンで止められたものは、終わりまで動いていない。
+    // 自分の「すべてを止める」で止まったものは、終わりまで動いた
+    const followEnds = () => {
+        facts.step += 1;
+        unfinished.forEach((run, thread) => {
+            // 4 = Thread.STATUS_DONE
+            const done = thread.status === 4;
+            if (!done && (runtime.threads || []).includes(thread)) return;
+            unfinished.delete(thread);
+            if (!stopsAll(run) && (!done || thread.isKilled)) return;
+            run.ended = true;
+            dirty = true;
+        });
+    };
+
     const check = () => {
-        if (detached || !dirty) return;
+        // 読みこみの途中は、新しいターゲットが入るまで毎 step 見る
+        if (detached || !(dirty || disposed)) return;
         dirty = false;
+        followTargets();
         const ui = getUi ? getUi() || {} : {};
-        if (
-            !evaluateGoal(goal, facts, takeSnapshot(vm, baselineCostumes, baselinePositions, ui, koshienState))
-                .satisfied
-        )
+        const snapshot = takeSnapshot(vm, baselineCostumes, baselinePositions, ui, koshienState);
+        if (tracker) {
+            const done = tracker.update(facts, snapshot);
+            if (!partsDone || done.some((one, i) => one !== partsDone[i])) {
+                partsDone = done;
+                if (onPartsChange) onPartsChange(done);
+            }
+            if (!done.every(Boolean)) return;
+        } else if (!evaluateGoal(goal, facts, snapshot).satisfied) {
             return;
+        }
         detach();
         onSatisfied();
     };
-    listeners.push(['BEFORE_STEP', check]);
+    // 「できた！」の判定のあとに見る（できていれば、見張りはもう外れている）
+    const checkNotYet = () => {
+        if (detached || !tryWatch) return;
+        const threads = (runtime.threads || []).filter((thread) => !thread.updateMonitor && !thread.isKilled);
+        const { mouse } = runtime.ioDevices || {};
+        const pressing = Boolean(mouse && mouse.getIsDown());
+        if (tryWatch.step({ running: threads.length > 0, asking: isAsking(threads), pressing })) onNotYet();
+    };
+    listeners.push(['BEFORE_STEP', followEnds], ['BEFORE_STEP', check], ['BEFORE_STEP', checkNotYet]);
 
     listeners.forEach(([event, listener]) => runtime.on(event, listener));
 

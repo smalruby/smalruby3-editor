@@ -48,6 +48,7 @@ const MENU_ITEMS = Object.freeze({
     file_load_from_google_drive: 'file',
     file_save_directly_to_google_drive: 'file',
     file_save_copy_to_google_drive: 'file',
+    file_show_on_phone: 'file',
     // 編集
     edit_restore: 'edit',
     edit_turbo_mode: 'edit',

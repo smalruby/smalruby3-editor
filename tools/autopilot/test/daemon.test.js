@@ -80,6 +80,20 @@ test('applyMergeProgression: closes leaf with merged PR; skips not-merged/EPIC/t
     assert.equal(m['AI Status'], null);
 });
 
+test('マージされた・閉じた Issue は、残った言葉を Issue にしてから閉じる。できなければ、閉じずに次の回で（#6119）', async () => {
+    for (const [name, apply] of [['merge', applyMergeProgression], ['closed', applyClosedReconcile]]) {
+        const done = [];
+        const deps = {
+            token: 't', cleanupWorktree: async () => {}, syncFaces: () => {}, findItemId: () => 'x', closeIssue: async () => {},
+            hasMergedPullRequest: () => true, listClosedIssueNumbers: () => new Set([1, 2]),
+            applyIntents: (ctx, itemId) => { done.push(itemId); return []; },
+            keepWords: async (item) => { done.push(`keep${item.issue}`); return item.issue === 1 ? 'まだ書けない' : null; },
+        };
+        await apply([{ issue: 1, itemId: 'i1', status: 'DoD', kind: 'Issue' }, { issue: 2, itemId: 'i2', status: 'DoD', kind: 'Issue' }], makeCfg(), { running: new Map() }, () => {}, deps);
+        assert.deepEqual(done, ['keep1', 'keep2', 'i2'], name);
+    }
+});
+
 // #1934 の形: 前の PR #1997 は同じ head ブランチからマージ済み、今の PR #2490 は open でレビュー待ち。
 // 本物の hasMergedPullRequest を gh の差し替えで動かし、Close に進まないことと、open が無ければ
 // これまでどおり Close に進むことを確かめる（#2498）。
@@ -1021,6 +1035,20 @@ test('applyDodHandoffs: idempotent — existing handoff comment is not reposted'
     const state = { running: new Map() };
     await applyDodHandoffs(items, makeCfg(), state, () => {}, deps);
     assert.equal(deps.calls.posted.length, 0);
+});
+
+test('applyDodHandoffs: 画面を撮る前と、画面を撮って渡した PR には書かない（#6118）', async () => {
+    const { renderSortComment } = require('../src/screen-sort');
+    const user = { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 };
+    const sort = { kind: 'human', reason: 'r', points: [], once: true, when: 'next', head: 'aaaaaaa' };
+    const items = [{ issue: 1, status: 'DoD', aiStatus: 'Running DoD', kind: 'Issue', hitlLabel: false },
+        { issue: 2, status: 'DoD', kind: 'Issue', hitlLabel: true }, { issue: 3, status: 'DoD', kind: 'Issue', hitlLabel: true }];
+    const deps = makeDodDeps({
+        prByIssue: { 1: { number: 11, branch: 'b' }, 2: { number: 12, branch: 'b' }, 3: { number: 13, branch: 'b' } },
+        commentsByPr: { 12: [{ id: 1, user, body: renderSortComment({ ...sort, shot: 'aaaaaaa' }) }], 13: [{ id: 1, user, body: renderSortComment(sort) }] },
+    });
+    await applyDodHandoffs(items, makeCfg(), { running: new Map() }, () => {}, deps);
+    assert.deepEqual(deps.calls.posted.map((c) => c.prNumber), [13], '手で DoD にしたものには、いままでどおり書く');
 });
 
 test('applyDodHandoffs: skips non-DoD, EPIC, Task, no-PR, and running items', async () => {
@@ -3801,4 +3829,75 @@ test('startHttp POST /resolve-conflict: まとめの PR が板に載っていな
         await new Promise((r) => server.close(r));
         Object.assign(project, saved);
     }
+});
+
+// === 作業机の「次の 1 件」の材料（#6028） ===
+
+test('splitAfterLoop: おたがいを待つ輪の中の相手だけを待ちから外す（D15）', () => {
+    const { splitAfterLoop } = require('../src/phases');
+    const graph = new Map([[1, [2, 9]], [2, [3]], [3, [1]], [4, [1]], [5, [5]]]);
+    assert.deepStrictEqual(splitAfterLoop(1, graph), { waits: [9], loop: [2] });
+    assert.deepStrictEqual(splitAfterLoop(3, graph), { waits: [], loop: [1] });
+    // 輪を待っているだけのものは、輪の外なので待つ
+    assert.deepStrictEqual(splitAfterLoop(4, graph), { waits: [1], loop: [] });
+    assert.deepStrictEqual(splitAfterLoop(5, graph), { waits: [], loop: [5] });
+    assert.deepStrictEqual(splitAfterLoop(7, graph), { waits: [], loop: [] });
+});
+
+test('collectHitlAfterWaits: おたがいを待つ輪は、次の tick で両方とも待ちから外れる（D15）', async () => {
+    const items = [1, 2].map((issue) => ({ issue, status: 'Sprint Backlog', hitlLabel: true, labels: [] }));
+    const graph = new Map();
+    const run = async () => {
+        const waiting = new Map();
+        const ctx = { closedSet: new Set(), statusByIssue: { 1: 'Sprint Backlog', 2: 'Sprint Backlog' }, closedOnly: new Set(), mergeStates: () => {}, graph };
+        await collectHitlAfterWaits(items, ctx, waiting, new Map(), makeCfg(), {}, () => {}, { getDirectives: (n) => ({ after: [n === 1 ? 2 : 1] }) });
+        return [...waiting];
+    };
+    await run();
+    assert.deepStrictEqual(await run(), [[1, false], [2, false]]);
+});
+
+test('refreshBoard: 失敗したら前の中身を残して boardError を載せ、読めたら消す（D26）', async () => {
+    const { refreshBoard, boardResponse } = require('../src/daemon');
+    const cfg = { ...makeCfg(), now: () => 5, statusOrder: [] };
+    const state = { running: new Map(), waitingOn: new Map(), afterGraph: new Map([[1, [2]], [2, [1]]]) };
+    const deps = { token: 't', forceFetch: true, listHeadPrs: () => [], getHitlActivity: () => ({}),
+        listItems: () => [{ issue: 1, status: 'Sprint Backlog', kind: 'Issue', title: 'a', labels: [], lookDate: '2027-01-04' }],
+        getBoardEnrichment: () => ({ 1: { subIssues: { total: 2, completed: 1, percent: 50 }, prs: [{ number: 7, state: 'OPEN' }], parent: { number: 3 } } }) };
+    await refreshBoard(cfg, state, () => {}, deps);
+    assert.strictEqual(boardResponse(cfg, state).boardError, null);
+    assert.strictEqual(state.board.items[0].lookDate, '2027-01-04');
+    assert.deepStrictEqual(state.board.items[0].waitingLoop, [2]);
+    await refreshBoard(cfg, state, () => {}, { ...deps, listItems: () => { throw new Error('boom token=ghp_abcdefghijklmnopqrstuvwxyz0123456789'); } });
+    assert.strictEqual(state.board.items.length, 1);
+    const err = boardResponse(cfg, state).boardError;
+    assert.strictEqual(err.at, 5);
+    assert.ok(!JSON.stringify(err).includes('ghp_abcdef'));
+    // PR・子の件数だけが読めなかったときは、前に読めた値を使う（PR の行が消えないように）
+    await refreshBoard(cfg, state, () => {}, { ...deps, getBoardEnrichment: () => { throw new Error('x'); } });
+    assert.deepStrictEqual(state.board.items[0].prs.map((p) => p.number), [7]);
+    assert.deepStrictEqual(state.board.items[0].parent, { number: 3, title: '' });
+    assert.ok(boardResponse(cfg, state).boardError);
+    await refreshBoard(cfg, state, () => {}, deps);
+    assert.strictEqual(boardResponse(cfg, state).boardError, null);
+    // 残りが少なくて読まなかったときも、読めていないと伝える
+    state.ratePlan = { skipLowPriority: true };
+    await refreshBoard(cfg, state, () => {}, deps);
+    assert.ok(boardResponse(cfg, state).boardError);
+});
+
+test('checkClosedStates: 輪の覚えは本文を読み直し、輪でなくなっていたら待ちに戻す（D15）', async () => {
+    const { checkClosedStates, unresolvedAfterFor } = require('../src/daemon');
+    const items = [[1, 'In Progress'], [2, 'Sprint Backlog'], [3, 'Backlog'], [4, 'Backlog']].map(([issue, status]) => ({ issue, status, labels: [] }));
+    const state = { running: new Map(), afterGraph: new Map([[1, [2]], [2, [1]], [3, [1]]]) };
+    const read = [];
+    // #1 は作業中で、着手の候補として判定されない。人間が #1 の本文の after を消した
+    const deps = { token: 't', getIssueStates: async () => ({}), getDirectives: async (n) => { read.push(n); return { after: n === 2 ? [1] : [] }; } };
+    const ctx = await checkClosedStates(items, makeCfg(), state, () => {}, deps);
+    assert.deepStrictEqual(read, [1, 2]); // 輪に入っていないものの本文は読まない
+    assert.deepStrictEqual(await unresolvedAfterFor(2, [1], ctx, makeCfg(), () => {}, deps), [1]);
+    // 本文を読めないときは、覚えをそのままにする
+    state.afterGraph = new Map([[1, [2]], [2, [1]]]);
+    await checkClosedStates(items, makeCfg(), state, () => {}, { ...deps, getDirectives: async () => ({ after: [], unavailable: true }) });
+    assert.deepStrictEqual(state.afterGraph.get(1), [2]);
 });

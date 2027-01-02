@@ -6,11 +6,14 @@ import {
     judgeFields,
     tableFields,
 } from '../../../../../src/lib/lessons/answer-problems/judge-answers';
+import { NESTED_LOOPS } from '../../../../../src/lib/lessons/answer-problems/nested-loops';
 import { countAnswers, tableOf } from '../../../../../src/lib/lessons/answer-problems/problem-program';
+import { TIME_MODEL } from '../../../../../src/lib/lessons/answer-problems/time-model';
 import { TRACE_TABLE } from '../../../../../src/lib/lessons/answer-problems/trace-table';
 import '../../../../helpers/performance-marks';
 
-const TABLES = [TRACE_TABLE, ARRAY_INDEX].flatMap((course) =>
+const COURSES = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL];
+const TABLES = COURSES.flatMap((course) =>
     course.lessons.flatMap((l) => l.steps.filter((s) => s.kind === 'table').map((step) => [step.id, course, step])),
 );
 const rightValues = (fields) => Object.fromEntries(fields.map((f) => [f.key, String(f.expected)]));
@@ -79,7 +82,7 @@ test('countFields has one field per question', async () => {
 });
 
 test.each(
-    [TRACE_TABLE, ARRAY_INDEX].flatMap((course) =>
+    COURSES.flatMap((course) =>
         course.lessons.flatMap((l) =>
             l.steps.filter((s) => s.kind === 'count').map((step) => [step.id, course, step]),
         ),

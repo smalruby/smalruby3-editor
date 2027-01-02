@@ -45,6 +45,8 @@ const PROJECT_ITEM_FIELD_KEYS = {
     Kind: 'kind',
     Size: 'size',
     Priority: 'priority',
+    次に見る日: '次に見る日',
+    'EPIC なに待ち': 'EPIC なに待ち',
 };
 
 /**
@@ -138,13 +140,19 @@ function restItemToGhItem(raw) {
     const out = {
         id: raw.node_id,
         // state / closed_at は、閉じてから日がたった項目の自動のアーカイブに使う（#2706・新しい読み取りを増やさない）
-        content: { number: c.number, title: c.title, state: c.state || null, closedAt: c.closed_at || null },
+        content: { number: c.number, title: c.title, state: c.state || null, closedAt: c.closed_at || null,
+            // 作った人と repo は、外の人が作った Issue の題名を隠すために使う（#6032・追加の読み取りなし）
+            author: c.user === undefined ? null : { login: c.user?.login || null, type: c.user?.type || null, id: c.user?.id || null },
+            repo: /\/repos\/([^/]+\/[^/]+)$/.exec(c.repository_url || '')?.[1] || null },
         labels: (Array.isArray(c.labels) ? c.labels : []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean),
         assignees: (Array.isArray(c.assignees) ? c.assignees : []).map((a) => (typeof a === 'string' ? a : a && a.login)).filter(Boolean),
     };
     for (const f of Array.isArray(raw.fields) ? raw.fields : []) {
         if (!f || !Object.prototype.hasOwnProperty.call(PROJECT_ITEM_FIELD_KEYS, f.name)) continue;
-        const v = singleSelectName(f.value);
+        // 日付の欄（次に見る日・#6028）の値は文字列 '2027-01-05T00:00:00+00:00'。日だけを使う
+        const v = f.data_type === 'date' ? (typeof f.value === 'string' ? f.value.slice(0, 10) : null)
+            // 文字の欄（EPIC なに待ち・#6126）の値は { html, raw }
+            : f.data_type === 'text' ? (typeof f.value === 'string' ? f.value : (f.value && f.value.raw) || null) : singleSelectName(f.value);
         if (v != null) out[PROJECT_ITEM_FIELD_KEYS[f.name]] = v;
     }
     return out;

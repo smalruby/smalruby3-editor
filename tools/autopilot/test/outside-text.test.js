@@ -171,6 +171,23 @@ test('関所: GraphQL は、書き手の分からない問い合わせを断り�
     assert.equal(run('state', { state: 'OPEN' }, outsider).code, 0);
 });
 
+test('関所: GraphQL の一覧に外の人のものが混ざったら、見せずに断り、作業は止めない', () => {
+    const list = (nodes) => gate(['api', 'graphql', '-f', 'query=query{repository(owner:"smalruby",name:"smalruby3-editor"){pullRequests(first:50){nodes{number title}}}}'],
+        (a) => (a[3].includes('issueOrPullRequest') ? node(issue({ author: a[3].includes('number:2') ? outsider : human }))
+            : JSON.stringify({ data: { repository: { pullRequests: { nodes } } } })));
+    const withAuthor = list([{ number: 1, title: 'ours', author: bot }, { number: 2, title: SECRET, author: { __typename: 'User', login: 'someone' } }]);
+    const withoutAuthor = list([{ number: 1, title: 'ours' }, { number: 2, title: SECRET }]);
+    for (const r of [withAuthor, withoutAuthor]) {
+        assert.deepEqual([r.code, r.out, r.found], [G.GATE_EXIT.REFUSED, '', []]);
+        assert.match(r.err, /#2.*gh pr list/);
+        assert.doesNotMatch(r.err, new RegExp(SECRET));
+    }
+    assert.equal(list([{ number: 1, title: 'ours' }]).code, 0);
+    // 一覧の中でも、外の人のコメントを取ろうとしたとき・1 件を名指しで読んだときは、これまでどおり止める
+    const comment = list([{ number: 1, title: 'ours', author: bot, comments: { nodes: [{ body: SECRET, author: { __typename: 'User', login: 'someone' } }] } }]);
+    assert.deepEqual([comment.code, comment.out, comment.found.length], [G.GATE_EXIT.OUTSIDE, '', 1]);
+});
+
 test('関所: 権限や書き手を確かめられなければ、見せず・記録もしない（人間を外の人と取りちがえない）', () => {
     const noThread = gate(['issue', 'view', '5'], (a) => (isThreadQuery(a) ? { stderr: 'HTTP 502' } : SECRET));
     assert.deepEqual([noThread.code, noThread.out, noThread.found], [G.GATE_EXIT.UNAVAILABLE, '', []]);

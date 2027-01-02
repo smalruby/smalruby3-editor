@@ -60,6 +60,7 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - **新しい読み取りはしない**: 閉じた時刻（`closedAt`）と状態（`contentState`）は、一覧の REST の項目（`content.closed_at` /
   `content.state`）から取る。`AUTOPILOT_ITEMS_READS=graphql`（`gh project item-list`）で読んでいるあいだは、閉じた時刻が無いので
   アーカイブしない。
+- **設計の途中で閉じた EPIC は外す**: モニターの設計の作りかけを残しているあいだ（閉じてから 30 日）はアーカイブしない。開き直したときに続きを頼めるようにするため。
 - **人間が戻したとき**: Project の画面の「アーカイブした項目」から戻すと、一覧にまた出る。daemon はそれを見て、その項目を
   **30 日**はアーカイブしない（覚えは daemon のメモリだけ。再起動すると忘れる）。
 - **状態は変えない**: Status・AI Status・ラベルはそのまま。先行 Issue（`autopilot-after`）の判定は GitHub で閉じているかで決まるので、
@@ -68,6 +69,11 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
   `tmp/autopilot_up.sh` の起動コマンドの頭に付けて残す（下の「tick が遅いとき」）。
 - 判断は `phases.js` の `selectArchivableItems` / `archiveBookkeeping`、アーカイブは `project.js` の `archiveItem`、
   呼び出しは daemon の `applyAutoArchive`。レートの残りが少ない tick では、ほかの低い優先の処理と一緒に飛ばす。
+
+### マージから本番までの読み取り
+
+マージしたものが本番に出たかは、板を読み直したあとに REST で読む（`finished-io.js`）。1 回に調べるのは、新しく閉じた Issue 20 件と
+デプロイの run 20 件まで。残りは次の回に回す。結果は `finished.json` に残し、本番に出たもの・同じ run は読み直さない。本番を待つものが無ければ run を読まない。
 
 ### API の呼び出しの記録（#2697）
 

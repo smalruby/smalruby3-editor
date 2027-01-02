@@ -1,0 +1,21 @@
+/* クラスの設定の「作品をスマホで見せる」（EPIC #5707）。「このクラスで使う AI」の枠と同じ形 */
+@import '../../css/smalruby-tokens.css';
+
+.section {
+    padding: 0.4rem 0.75rem;
+    border: 1px solid $color-ai-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.note {
+    margin: 0;
+    color: $color-text;
+    font-size: $font-size-small;
+}

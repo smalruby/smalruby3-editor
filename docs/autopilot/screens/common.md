@@ -9,8 +9,8 @@
 
 daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意した並べ方 **D「作業机＋表」** の画面を出す。
 見た目の決まりは [`design-system.md`](../design-system.md)。左に**人間がすること**（作業机）、右に
-**全体の状況**（Issues）を並べ、幅の広い画面では**ページ自体はスクロールせず、各列の中だけが動く**。
-幅 900px 未満では「作業机 / Issues / 実行履歴 / 学び・タスク」のタブ（件数つき・作業机と Issues はアイコンつき）に切りかわる。
+**全体の状況**（EPIC の流れ。Issues の表に切りかえられる）を並べ、幅の広い画面では**ページ自体はスクロールせず、各列の中だけが動く**。
+幅 900px 未満では、作業机と EPIC の流れを縦に並べる。上のタブ「作業机 / 流れ・表 / 実行履歴 / 学び・タスク」（件数つき）は、その欄へ飛ぶ目次。
 
 ![モニター D（ライト）](../screenshots/monitor-d-wide-light.png)
 
@@ -18,8 +18,9 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 |---|---|
 | 上の 1 行 | 幅 1280〜1470 で 1 行（`monitor-topline.js`・`docs/autopilot/design-system.md` の 6 節）。動いている / 一時停止中（AUTH ⚠・USAGE ⏸・起動中・認証待ちも。担当の名前と更新の時刻はツールチップ）・札「worker 実行中/上限 · 重 · 空きメモリ ▾」（押すと並列の上限の窓）・札「**Claude** セッションの %」（週間と更新の経過はツールチップ、印を押すと詳細）・札「**API** 残り」・[**探す欄**](topbar.md#探す欄)・数の付いた小さなボタン「実行履歴」「タスク」（押すと右から開く）・一時停止 / 再開・**⋯**（担当の名前・更新 `POST /refresh`・tick `POST /tick`・現在地を作る `POST /current-status` と現在地を開く） |
 | アラートの帯 | 認証（Bot のトークンが取れない）・Claude 使用量の自動 pause（2 段階の強制再開）・強制実行中・API レートの僅少・起動中・レート制限の起動待ち。地は塗らず文字と細い線だけ |
-| 左「作業机」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。[することごとの欄](desk.md#することごとの欄)） |
-| 右「Issues」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。並列の計画は上の帯の worker の札へ移した |
+| 左「作業机」 | **止まっている worker**（`blocked-panel.js`）→ **次の 1 件**（1 つだけ大きく）→ **そのあと**（優先度の順の 1 列）→ **小さなタスクのいま** → たたんだ欄（まだ出さない作業 など）。くわしくは [`desk.md`](desk.md) |
+| 右「EPIC の流れ」 | 設計・作る・受け入れ確認・リリースの 4 つの列。くわしくは [`epic-flow.md`](epic-flow.md) |
+| 右「Issues」（［表］を押したとき） | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。並列の計画は上の帯の worker の札へ移した |
 | 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR、タスクの Issue の一覧（`monitor-task-issues.js`）・下書き） |
 | 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル）・**daemon の動作ログ**の最新の行（[下の帯の動作ログ](footer.md#下の帯の動作ログ2668)） |
 
@@ -73,6 +74,8 @@ data-testid は `title-tip`。
 
 ## 数字キー
 
+数字のほかに、`n` で「新しいアイデアを話す」の窓が開く（[talk.md](talk.md)）。
+
 `1` 作業机・`2` Issues・`3` 実行履歴・`4` 学び・タスク。入力欄の中と ⌘ / Ctrl / Alt との
 組み合わせでは効かない（ブラウザのタブの切りかえと重なるため）。`[` は「作業机」の開け閉め（同じ条件）。
 `Esc` でメニュー・欄・モーダルを閉じる。
@@ -85,9 +88,9 @@ data-testid は `title-tip`。
 
 ## 判断の置き場
 
-意味の色・作業机の組み立て・Issues の行の絞り込み・答えの組み立て・数字キーは
-`src/monitor-inbox.js` の純粋関数（`itemSem` / `epicSem` / `inboxModel` / `boardRows` / `recommendedAnswers` /
-`chosenAnswers` / `digitTarget` / `isInboxToggleKey`）、仕切りの幅と「時点」の文は `src/monitor-split.js`（`clampDeskFrac` /
+作業机の組み立て・Issues の行の絞り込み・答えの組み立て・数字キーは
+`src/monitor-inbox.js` の純粋関数（`inboxModel` / `boardRows` / `recommendedAnswers` /
+`chosenAnswers` / `digitTarget` / `isInboxToggleKey`）、表の行がだれの番かは `src/monitor-board.js`（`boardTurns`。作業机と流れの結果から写す）、仕切りの幅と「時点」の文は `src/monitor-split.js`（`clampDeskFrac` /
 `parseDeskFrac` / `deskDragPlan` / `deskKeyPlan` / `freshnessMark` / `freshSpinPlan`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
 （二重定義しない）。
 

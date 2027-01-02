@@ -29,6 +29,7 @@ PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR �
 | `monitor-answer` | モニターの質問で、おすすめ（`recommended`）と違う選択肢・メモだけの答えを選んだとき | daemon の `POST /answer`（答えを書けたあと・`answerHttpContext` の `onAnswered`） | `intent` |
 | `judgment-check` | もうためない（AI の迷った判断を人間に確かめるやりとりは 2026-12-29 にやめた・#4576）。前にためた学びの出どころとして残る | — | `review` |
 | `address-review` | address-review が人間の Request changes・行コメントを扱ったとき | worker の結果の `learningDrafts`（daemon が結果を反映したあと・`recordResultDrafts`） | `review` |
+| `screen-switch` | 人間が「PR を見る」の行を画面の確認に替えたとき（もとの分け方と理由を添える。1 つの PR で 1 回） | daemon の `POST /screen-check/switch`（`recordScreenSwitchDraft`） | `review` |
 | `manual` | 人の手でためたもの（出どころの無い古い学びも） | `autopilot-learn`・`POST /learnings` | 指定どおり |
 
 - **同じ答えを 2 度ためない**: 出どころと ref（例 `#<EPIC>/r<round>/R2`・`#<Issue>/r<round>/<質問 ID>`・`#<Issue>/review:<id>`）の鍵を
@@ -111,6 +112,7 @@ autopilot のコンテナは乗っ取られうる。乗っ取られると、Bot 
 #### 作り方
 
 モニターの「🗓 タスク」の「＋ タスクの下書きを作る」は、題と本文を整えて、GitHub の「新しい Issue」の画面を開くリンクを出す（Issue は作らない）。
+「新しいアイデアを話す」からも、ふつうの言葉で話して同じ画面を開ける（作る前に AI の案も見られる・[`talk.md`](talk.md) の「定期タスク」）。
 人間が GitHub で作り、下の 2 を行う。下書きを使わないときは:
 
 1. Issue を作り、本文の**行頭**に予定を書く。残りの本文が「させること」になる。
@@ -119,6 +121,8 @@ autopilot のコンテナは乗っ取られうる。乗っ取られると、Bot 
 ```text
 autopilot-task-at: 2026-12-27 09:00        # 一度きり（JST）
 autopilot-task-cron: 0 9 * * 1             # 定期（JST）。at とどちらか 1 つ
+autopilot-task-from: 2026-12-27 09:00      # 任意。cron のはじめ（JST）。これより前には動かさない
+autopilot-task-last: human 文案を見て、投稿する # 任意。用意のあと、人間（human）かホスト（host）が最後にすること
 autopilot-task-where: host                 # 任意。ホストでしかできない作業
 autopilot-task-weight: heavy               # 任意。並列の計画の重さ（heavy / light）
 autopilot-task-builtin: seo-monthly        # 組みこみのタスクだけ。下の「組みこみのタスク」
@@ -140,12 +144,17 @@ autopilot-task-builtin: seo-monthly        # 組みこみのタスクだけ。�
 - **質問・頼みが返ったら**、中身を結果のコメントに書き、🙋 を付けて開いたまま残す。人間が GitHub でコメントして答え、🙋 を外すと、同じ回の続きを行う。
 - **ホストでしかできない作業**（`autopilot-task-where: host`、または worker が `assist` の `kind:"host"` を返したとき）は、worker が指示書を書き、
   daemon が結果のコメントに指示書のパス・sha256・ホストの Claude に貼る文を載せて 🙋 で待つ。人間がホストの Claude に貼り、`RESULT.md` ができたら
-  GitHub で 🙋 を外す。worker が `RESULT.md` を確かめ、daemon がその回を済みにする（一度きりは閉じ、定期は次の予定へ）。
+  GitHub で 🙋 を外す（モニターの操作は Bot の名義になるので受け付けない）。worker が `RESULT.md` を確かめ、daemon がその回を済みにする（一度きりは閉じ、定期は次の予定へ）。
   それまで、同じ回をもう一度頼まず、次の回も重ねない。
   - **`RESULT.md` が無いまま** 🙋 が外れたら、worker を起こさずに 🙋 を付け直し、「結果がありません」と 1 度だけコメントする（できたら、また外す）。
   - `RESULT.md` なしで進めたい・頼みを取り下げたいときは、そのコメントのあとに、どうするかを書いてから 🙋 を外す。
   - worker が `RESULT.md` を確かめたうえで質問を返したら、指示書のディレクトリは残す。答えの続きの worker には、頼みが済んでいることを伝える。
   - `RESULT.md`・コメントに、秘密の値・本番のデータ・個人情報を書かない（手順の正は `.claude/rules/host-handoff.md`）。
+- **最後に人間かホストがすること**（`autopilot-task-last:`）があれば、worker は用意までを行って `done` で返し、daemon が結果のコメントの 2 行目に目印 `<!-- autopilot-task-last who=… what=… -->` を書く。
+  それが作業机の人間の番になり、済ませる（`POST /tasks/last-done`）と `<!-- autopilot-task-last-done run=… -->` のコメントが付いて消える。
+  - **🙋 は使わない。** 🙋 が無いことはゴーサインなので、ここで付けると次の予定が止まり、外すとゴーサインと見分けが付かない。
+  - 済ませなくても、次の予定は止まらない。番は 1 つのまま、新しい用意が先、前の用意が下に出る。
+  - 一度きりは、用意ができたときでなく、済ませたときに閉じる。組みこみのタスクとは一緒に書けない。
 - **失敗したら**、一度きりも定期も 🙋 で止める（一度きりをもう一度行うときは `autopilot-task-at:` を先の日時に書きかえる。定期は 🙋 を外すと、止めたときと同じ決まりで続く）。
   聞かずに動くので、止めないと失敗をくり返しても人間が気づかない。
   実行の途中で daemon が落ちたときも失敗にし、同じ回をもう一度は動かさない（どこまで済んだか分からないため）。
@@ -174,6 +183,8 @@ autopilot-task-builtin: seo-monthly        # 組みこみのタスクだけ。�
 | `run` / `nextRunAt` | 次に実行する回（待っている・実行中はその回）/ その予定（ms epoch。無ければ null） |
 | `ask` | ゴーサイン待ちのときだけ `{run, text, cut}`。`text` はこれから行うこと、`cut` は長くて切ったか |
 | `last` | 前回の結果 `{run, at, outcome: "done"\|"asked"\|"failed", summary}`。無ければ null |
+| `lastTurn` | 本文の「最後にすること」`{who: "human"\|"host", what}`。無ければ項目も無い |
+| `lasts` | まだ済ませていない用意（新しい順）。無ければ項目も無い |
 
 応答の `issuesReady` は、起動してから 1 回でも読めたか（false なら「まだ読んでいない」、true で空なら「タスクが無い」）。
 
@@ -297,6 +308,7 @@ tools/autopilot/bin/autopilot-tasks-to-issues    # 作る題と本文の下書�
 | `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの Issue（`issues`。形は上の「タスクの Issue」）と、確かめ直しを待つ Issue（`rechecks`） |
 | `POST /tasks/draft` | タスクの Issue の下書きを返す（GitHub には書かない。body: `{title, prompt, at?, cron?, where?, weight?}`。`at` と `cron` はどちらか 1 つ・日本時間。`weight` は `heavy` / `light` で、本文に `autopilot-task-weight:` を書く）。応答は `{title, body, url, hasBody}`。`url` は GitHub の「新しい Issue」の画面（🙋 と担当つき）。本文が長いと `url` に入らず `hasBody` が false になるので、`body` を貼る |
+| `POST /tasks/last-done` | 最後にすることを、見えていた回まで済みにする（body: `{issue, run}`）。Issue に Bot の記録を書くだけで、🙋・予定は変えない |
 | `GET /tasks/log?id=<id>` | 実行中のタスクの pane（`id` は `issue:<番号>`。組みこみは画面が無いことを返す） |
 
 `GET` は手元のファイルとメモリを読むだけで GitHub に触らない。GitHub に触るのはボタンの操作だけ。
@@ -316,6 +328,7 @@ tools/autopilot/bin/autopilot-tasks-to-issues    # 作る題と本文の下書�
 | `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
 | `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄（HTML・見た目・操作） |
 | `tools/autopilot/src/monitor-task-issues.js` | 「🗓 タスク」の一覧の判断と HTML・フォームの値の直し方（純粋関数） |
+| `tools/autopilot/src/monitor-task-last.js`・`monitor-task-last-view.js` | 最後に人間かホストがすることの中身と貼る文（純粋関数） / 作業机から開く窓 |
 | `tools/autopilot/bin/autopilot-learn` | 学びを 1 件ためる CLI |
 | `tools/autopilot/prompts/autopilot-learnings.md` / `autopilot-learnings-review.md` / `autopilot-task.md` | worker のプロンプト |
 | `tools/autopilot/templates/learnings-review/template.html` / `bin/learnings-review-page.js` | 学びの見直しのページの形と、データの確かめ・HTML・答えから次の段を決める道具 |
