@@ -30,14 +30,16 @@ const Comparison = ({ gained, isFirst, rounds }) => {
                     <span aria-hidden="true" className={styles.practiceBarBack}>
                         <span style={{ width: `${(total / max) * 100}%` }} />
                     </span>
-                    <span>{t('points', { points: total })}</span>
+                    <span className={styles.practicePoints}>{t('points', { points: total })}</span>
                     <small>
                         {intl.formatDate(finishedAt, { year: 'numeric', month: 'numeric', day: 'numeric' })}
                     </small>
                 </div>
             ))}
-            {gained > 0 && <p className={styles.text}>{t('gained', { points: gained })}</p>}
-            {!isFirst && <p className={styles.practiceSimilar}>{t('compareFirst')}</p>}
+            <p className={styles.practiceNote}>
+                {gained > 0 && <span>{t('gained', { points: gained })}</span>}
+                {!isFirst && <small>{t('compareFirst')}</small>}
+            </p>
         </div>
     );
 };

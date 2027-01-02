@@ -345,7 +345,7 @@ export const ja = {
     'gui.lessons.answer.practice.compareFirst': 'くらべるのは、初めて解いたときの点です。',
     'gui.lessons.answer.practice.notKept': 'このブラウザには、点を残せませんでした。',
     'gui.lessons.answer.practice.cannotKeep': 'このブラウザでは、ページを開き直すと、途中の答えと点が消えます。',
-    'gui.lessons.answer.practice.leaveTitle': '時間を計って解くのを、やめますか',
+    'gui.lessons.answer.practice.leaveTitle': '時間を計って解くのをやめますか',
     'gui.lessons.answer.practice.leaveBody':
         'ここでやめると、点は残りません。書いた答えも消えて、次は、解き方を選ぶ所から始まります。',
     'gui.lessons.answer.practice.leaveConfirm': '点を残さずにやめる',
@@ -553,7 +553,7 @@ export const jaHira = {
     'gui.lessons.answer.practice.notKept': 'このブラウザには、てんをのこせませんでした。',
     'gui.lessons.answer.practice.cannotKeep':
         'このブラウザでは、ページをひらきなおすと、とちゅうのこたえとてんがきえます。',
-    'gui.lessons.answer.practice.leaveTitle': 'じかんをはかってとくのを、やめますか',
+    'gui.lessons.answer.practice.leaveTitle': 'じかんをはかってとくのをやめますか',
     'gui.lessons.answer.practice.leaveBody':
         'ここでやめると、てんはのこりません。かいたこたえもきえて、つぎは、ときかたをえらぶところからはじまります。',
     'gui.lessons.answer.practice.leaveConfirm': 'てんをのこさずにやめる',

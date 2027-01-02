@@ -653,9 +653,29 @@
     line-height: 1.4;
 }
 
+/* 点と日付の桁がちがっても、棒の長さをそろえる */
+.practice-points,
 .practice-round small {
     flex-shrink: 0;
+    min-width: 2.5rem;
+    text-align: right;
+}
+
+.practice-round small {
+    min-width: 4.25rem;
     font-size: $font-size-small;
+}
+
+.practice-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: $space-medium;
+    margin: 0;
+}
+
+.practice-note small {
+    font-size: 0.8125rem;
 }
 
 .practice-bar-back {
@@ -712,5 +732,20 @@
     .secondary-button {
         padding-top: $space-small;
         padding-bottom: $space-small;
+    }
+
+    /* 結果: 比べと、まちがえた問が 2 つあっても、送らずに全部見える */
+    .practice-part {
+        margin-top: 0.125rem;
+    }
+
+    .practice-part .secondary-button {
+        margin-top: 0.125rem;
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+
+    .practice-part + .foot {
+        margin-top: $space-small;
     }
 }
