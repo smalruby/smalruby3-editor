@@ -292,6 +292,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ## 結果ファイルの書き方
 
+下の見本を写して書く（自分で一から書かない。`issue` と `phase` を落としやすい）。
+
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
