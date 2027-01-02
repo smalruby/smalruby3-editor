@@ -125,7 +125,7 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 2. runner は印を見て、「結果なしでプロセスが死んだ」とみなした restart（`launch (attempt 2)`）をせずに終える。
    起動の前（restart を含む）にも印を確かめる。
 3. dispatch が `Blocked` + 🙋 にし、「人間が止めた」と Issue にコメントする（AI Status はそのまま）。
-4. 再開は 🙋 を外す（Blocked の出口: PR があれば address-review・無ければ triage）か、Status を動かす。
+4. 再開は 🙋 を外す（Blocked の出口: PR があれば address-review・無ければ triage・分解の途中の EPIC は decompose）か、Status を動かす。
    モニターの「投入」（`/inject`）でも始められる。着手した時点で印は消える。
 
 押したときに worker が結果ファイルを書き終えていたら、止めは効かずに結果を反映し、印は捨てる（残すと、

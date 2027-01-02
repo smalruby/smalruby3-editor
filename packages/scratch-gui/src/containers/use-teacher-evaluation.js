@@ -393,8 +393,36 @@ const useTeacherEvaluation = ({
         [stopRuns, flushAllSaves],
     );
 
+    // The description (given to the AI) and the lesson setting of an assignment, read when its grading opens.
+    const readLessonDetail = useCallback((classroomId) => {
+        const groupId = shownGroupRef.current;
+        Promise.resolve()
+            .then(() => classroomAPI.getAssignment(idTokenRef.current, classroomId))
+            .then((data) => {
+                if (shownGroupRef.current !== groupId) return;
+                setEvalLessons((prev) =>
+                    prev.map((x) =>
+                        x.classroomId === classroomId
+                            ? {
+                                  ...x,
+                                  detailRead: true,
+                                  assignmentText: assignmentTextOf(data),
+                                  lessonSetting: (data && data.lesson) || null,
+                              }
+                            : x,
+                    ),
+                );
+            })
+            .catch(() => {});
+    }, []);
+
+    /**
+     * Open the grading of a class: its gradebook, or the grading of one assignment.
+     * @param {object} group - the class
+     * @param {?string} [classroomId] - the assignment to open (［採点］ on［授業］, #6002)
+     */
     const handleShowEvaluation = useCallback(
-        (group) => {
+        (group, classroomId = null) => {
             clearError();
             const lessons = (classrooms || [])
                 .filter((c) => c.groupId === group.groupId)
@@ -415,8 +443,10 @@ const useTeacherEvaluation = ({
             stopRuns();
             setEvalGroup(group);
             setEvalLessons(lessons);
-            setView('book');
-            setCurrentId(null);
+            const opened = lessons.some((l) => l.classroomId === classroomId) ? classroomId : null;
+            setView(opened ? 'assignment' : 'book');
+            setCurrentId(opened);
+            if (opened) readLessonDetail(opened);
             setGradings({});
             setSeatsById({});
             setMatrix({});
@@ -465,7 +495,7 @@ const useTeacherEvaluation = ({
                 if (unauthorized) handleTeacher401();
             });
         },
-        [classrooms, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401],
+        [classrooms, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401, readLessonDetail],
     );
 
     const handleBackFromEvaluation = useCallback(() => {
@@ -498,28 +528,9 @@ const useTeacherEvaluation = ({
             } else {
                 setInnerTab('rubric');
             }
-            if (lesson.detailRead) return;
-            const groupId = shownGroupRef.current;
-            Promise.resolve()
-                .then(() => classroomAPI.getAssignment(idTokenRef.current, classroomId))
-                .then((data) => {
-                    if (shownGroupRef.current !== groupId) return;
-                    setEvalLessons((prev) =>
-                        prev.map((x) =>
-                            x.classroomId === classroomId
-                                ? {
-                                      ...x,
-                                      detailRead: true,
-                                      assignmentText: assignmentTextOf(data),
-                                      lessonSetting: (data && data.lesson) || null,
-                                  }
-                                : x,
-                        ),
-                    );
-                })
-                .catch(() => {});
+            if (!lesson.detailRead) readLessonDetail(classroomId);
         },
-        [evalLessons, currentId, clearError],
+        [evalLessons, currentId, clearError, readLessonDetail],
     );
 
     /** Back to the gradebook (nothing is lost: the assignment's state stays). */

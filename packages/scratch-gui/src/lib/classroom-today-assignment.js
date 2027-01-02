@@ -143,6 +143,24 @@ const suggestFirstAssignment = (group, classrooms, now, { numberOf = {} } = {}) 
     inUnitOrder(group, classrooms, now, numberOf)[0] || null;
 
 /**
+ * ［授業］の右に出す課題（EPIC #5786 の B2）: 先生が選んだ課題（まだ一覧にあれば）→ 今日の課題 →
+ * 単元のいちばん前の時間 → 一覧のいちばん上。
+ * @param {?object} group - クラス
+ * @param {Array<object>} rows - そのクラスの課題（［授業］の並び）
+ * @param {number} now - いまの時刻（ms epoch）
+ * @param {object} [options] - options
+ * @param {?string} [options.chosenId] - 先生が選んだ課題
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @returns {?object} 課題。1 つも無ければ null
+ */
+const shownBoardAssignment = (group, rows, now, { chosenId = null, numberOf = {} } = {}) => {
+    const chosen = chosenId && rows.find((c) => c.classroomId === chosenId);
+    if (chosen) return chosen;
+    const today = streamTodayAssignment(group, rows, now, { numberOf });
+    return (today && today.classroom) || suggestFirstAssignment(group, rows, now, { numberOf }) || rows[0] || null;
+};
+
+/**
  * 今日の課題が前回の授業のものなら、その授業日（「前回 11/14 の課題」の印・EPIC #5480）。
  * 授業日の翌日から出す。授業日が無い・今日・これからなら null。先生の画面だけで使う。
  * @param {?{date: string}} today - 今日の課題（`streamTodayAssignment`）
@@ -290,6 +308,7 @@ export {
     presenceGrid,
     presenceLegend,
     previousLessonDate,
+    shownBoardAssignment,
     streamTodayAssignment,
     suggestFirstAssignment,
 };

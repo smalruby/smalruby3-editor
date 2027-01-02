@@ -118,6 +118,20 @@ const moveItem = (items, from, to) => {
 };
 
 /**
+ * The row of the list for an assignment the teacher just made. The answer of the server does not have the
+ * not-returned count, though the server starts it at 0: without it, the screen would say that the count is
+ * unknown until the list is read again. A lesson has no count, as in the list of the server.
+ * @param {object} created - answer of the server to making, or reusing, an assignment
+ * @returns {object} the row
+ */
+const createdAssignmentRow = (created) => ({
+    ...(created && created.hasLesson ? {} : { unreturnedCount: 0 }),
+    ...created,
+    role: 'owner',
+    coTeacherEmails: [],
+});
+
+/**
  * What an opened row of the assignment board shows (#1301): the counts and the
  * first line of the description. Built from the existing teacher APIs
  * (listMembers + listSubmissions joined by enrichMembers, and getAssignment).
@@ -126,8 +140,9 @@ const moveItem = (items, from, to) => {
  * @param {number} [params.studentCount] - seats of the assignment
  * @param {?object} [params.assignment] - `assignment` of getAssignment (pages)
  * @param {number} [params.now] - current time (ms epoch)
- * @returns {{submitted: number, joined: number, joinedToday: number, capacity: number, descriptionLine: string}}
- *   summary. `joined` and `submitted` are of the whole unit; `joinedToday` is who entered today (`isEnteredToday`)
+ * @returns {{submitted: number, unreturned: number, joined: number, joinedToday: number, capacity: number,
+ *   descriptionLine: string}} summary. `joined` and `submitted` are of the whole unit; `joinedToday` is who entered
+ *   today (`isEnteredToday`); `unreturned` is counted as the server counts `unreturnedCount`
  */
 const summarizeAssignmentRow = ({ members, studentCount, assignment, now = Date.now() } = {}) => {
     const joined = (members || []).filter((m) => !m.left);
@@ -138,6 +153,7 @@ const summarizeAssignmentRow = ({ members, studentCount, assignment, now = Date.
         .filter(Boolean);
     return {
         submitted: joined.filter((m) => m.hasSubmission).length,
+        unreturned: joined.filter((m) => m.hasSubmission && m.submissionStatus !== 'returned').length,
         joined: joined.length,
         joinedToday: joined.filter((m) => isEnteredToday(m, now)).length,
         capacity: studentCount || 0,
@@ -231,6 +247,7 @@ export {
     MESH_GROUP_LIMIT_VALUES,
     PEER_VIEW_VALUES,
     buildAssignmentPayload,
+    createdAssignmentRow,
     canDescribeFromStarter,
     pageOneHasText,
     pagesWithDraftDescription,

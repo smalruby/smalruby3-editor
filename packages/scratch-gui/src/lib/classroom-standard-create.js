@@ -3,7 +3,7 @@
  * 課題は「作る → 中身を入れる → スターターを送る」の順にできる。中身は、途中で切れた課題へ、あとから入れることもできる。
  */
 import classroomAPI from './classroom-api.js';
-import { DEFAULT_MESH_GROUP_LIMIT } from './classroom-assignment-utils.js';
+import { createdAssignmentRow, DEFAULT_MESH_GROUP_LIMIT } from './classroom-assignment-utils.js';
 
 /**
  * @param {string} idToken - 先生の ID トークン
@@ -34,14 +34,24 @@ const createStandardClassroom = (idToken, group, creation) =>
  * @param {object} creation - buildStandardCreations の 1 つ
  * @returns {object} 課題の一覧に入れる行（中身を入れる前）
  */
-const createdStandardRow = (created, creation) => ({
-    ...created,
-    hasAssignment: false,
-    hasLesson: false,
-    standardSource: creation.standardSource,
-    role: 'owner',
-    coTeacherEmails: [],
-});
+const createdStandardRow = (created, creation) =>
+    createdAssignmentRow({
+        ...created,
+        hasAssignment: false,
+        hasLesson: false,
+        standardSource: creation.standardSource,
+    });
+
+/**
+ * @param {object} row - 課題の一覧の行
+ * @param {object} creation - buildStandardCreations の 1 つ
+ * @returns {object} 中身を入れたあとの行。レッスンには返却が無く、サーバーの一覧も数を返さないので、数を外す
+ */
+const filledStandardRow = (row, creation) => {
+    const filled = { ...row, hasAssignment: true, hasLesson: !!creation.lesson };
+    if (filled.hasLesson) delete filled.unreturnedCount;
+    return filled;
+};
 
 const uploadStarter = async (starterUrl, uploadUrl) => {
     const response = await fetch(starterUrl);
@@ -89,4 +99,10 @@ const resendStandardStarter = async (idToken, classroomId, creation) => {
     await uploadStarter(creation.starterUrl, starterUploadUrl);
 };
 
-export { createdStandardRow, createStandardClassroom, fillStandardClassroom, resendStandardStarter };
+export {
+    createdStandardRow,
+    createStandardClassroom,
+    filledStandardRow,
+    fillStandardClassroom,
+    resendStandardStarter,
+};
