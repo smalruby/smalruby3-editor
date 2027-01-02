@@ -4,6 +4,7 @@
 // ［まだ出さない］に人間が書いた理由へ、代わりの案を返す（#6080）。release-check の worker が段 plan で使う。
 //   release-plan add <EPIC> --round N --n 1 --text "…" [--issue 123,124] [--seen review-1,comment-2]
 // --round と --n は releaseCheckMode の出力のもの。長い文は --text-file <ファイル>。--issue は、理由に沿って作った直しの Issue。
+//   release-plan add <PR> --pr <PR> --round N --n 1 --text "…"   … 小さな PR（会話が PR にある・#6120）。address-review の worker が、直して push したあとに使う
 // --seen は、この案で答えた PR のレビュー・コメント（直しを作らないもの）の ref。次の確かめで「まだ受けていない」と止めない。
 // 同じ n にもう一度書くと置きかわる。考えているあいだに PR の版が変わっていたら書かず、{"stale":true} と終了コード 3 を返す（D32）。
 // 案は Issue の Bot のコメントになり、公開される。個人の名前・秘密・手元のパスを書かない。gh はいつも bin/bot-gh で呼ぶ。
@@ -18,7 +19,7 @@ const { sanitizeForSurface } = require('../src/phases');
 const USAGE = '使い方は、このファイルの頭（add）';
 const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
 const callGh = (args, input) => execFileSync(botGh, args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
-const KEYS = ['round', 'n', 'text', 'text-file', 'issue', 'seen'];
+const KEYS = ['round', 'n', 'text', 'text-file', 'issue', 'seen', 'pr'];
 const isNumber = (s) => /^[1-9]\d{0,8}$/.test(s || '');
 
 /**
@@ -48,12 +49,14 @@ async function run([command, epic, ...rest], { gh, repo }) {
         .split('\n').filter(Boolean).map((l) => JSON.parse(l));
     const ask = approveTalk(comments, round).find((x) => x.n === n);
     if (!ask) throw new Error(`round ${round} に、${n} 回目の理由がありません`);
+    if (o.pr && !isNumber(o.pr)) throw new Error('--pr は PR の番号です');
     const { resultComment } = releaseCheckRounds(comments);
-    const { pr } = (resultComment && parseReleaseResultMarker(resultComment.body)) || {};
+    const { pr } = o.pr ? { pr: Number(o.pr) } : (resultComment && parseReleaseResultMarker(resultComment.body)) || {};
     if (!pr) throw new Error('全部 OK の結果に PR の番号がありません');
     const head = gh(['api', `repos/${repo}/pulls/${pr}`, '--jq', '.head.sha']).trim();
-    if (!sameVersion(head, ask.head)) return { stale: true, from: ask.head, to: shortVersion(head), exitCode: 3 };
-    const input = JSON.stringify({ body: planComment({ round, head: ask.head, n, text: sanitizeForSurface(text, REASON_MAX), issues: issues.map(Number), seen }) });
+    // 小さな PR では、理由を読んで直した版への返事なので、いまの版で書く
+    if (!o.pr && !sameVersion(head, ask.head)) return { stale: true, from: ask.head, to: shortVersion(head), exitCode: 3 };
+    const input = JSON.stringify({ body: planComment({ round, head: o.pr ? head : ask.head, n, text: sanitizeForSurface(text, REASON_MAX), issues: issues.map(Number), seen }) });
     const old = comments.filter((c) => isPlan(c, round, n)).pop();
     if (old) gh(['api', '-X', 'PATCH', `${base}/comments/${old.id}`, '--input', '-'], input);
     else gh(['api', '-X', 'POST', `${base}/${epic}/comments`, '--input', '-'], input);

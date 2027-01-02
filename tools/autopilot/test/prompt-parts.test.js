@@ -30,6 +30,16 @@ test('質問・頼みを返すことがある手順書は、parts/ask-human.md �
     }
 });
 
+test('結果の見本は、短いものも issue・phase から始める。issue は、round とまぎれる N で書かない（#6240）', () => {
+    const bad = [];
+    for (const f of [...mains, ...parts.map((p) => `parts/${p}`)]) {
+        fs.readFileSync(path.join(PROMPTS, f), 'utf8').split('\n').forEach((l, i) => {
+            if (/\{\s*"signal"|\{\s*"issue":\s*N\b/.test(l)) bad.push(`${f}:${i + 1}`);
+        });
+    }
+    assert.deepStrictEqual(bad, []);
+});
+
 test('手順書が見出しの名前で指す docs/autopilot の節は、そのファイルにある', () => {
     const root = path.join(PROMPTS, '..', '..', '..');
     const bad = [];

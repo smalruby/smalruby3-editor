@@ -787,13 +787,15 @@ async function deliverCiFailures(repo, prNumber, cwd, issue, token) {
 
 /**
  * PR の現在の面状態（Draft かどうか + ラベル名配列）を返す。投影の差分計算に使う。
- * @returns {{isDraft:boolean, labels:string[]}}
+ * @returns {{isDraft:boolean, labels:string[], headSha:(string|null), merged:boolean, closed:boolean, mergedAt:(string|null)}}
  */
 async function getPrInfo(repo, prNumber, token) {
     // REST（1 呼び出し = 1 リクエスト）。gh pr view は GraphQL 予算を使うため使わない。
     const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrInfo' });
     const j = JSON.parse(out);
-    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name), headSha: (j.head && j.head.sha) || null, merged: Boolean(j.merged) };
+    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name), headSha: (j.head && j.head.sha) || null, merged: Boolean(j.merged),
+        // マージせずに閉じた PR と、マージした時刻（小さな PR の画面の確認・#6119）
+        closed: j.state === 'closed', mergedAt: j.merged_at || null };
 }
 
 /**
@@ -1809,7 +1811,7 @@ async function paginateJson(ghFn, path, token, caller = 'paginateJson') {
  * REST も 3000 件までなので、`changedFiles` と比べて足りなければ planReleaseMerge が断る。
  * @param {object} [opts] `{files: false}` でファイルの一覧を読まない（マージ済みかを見るだけのとき）
  * @returns {Promise<object>} `{number, state, isDraft, baseRefName, headRefName, headRefOid, mergeable, statusCheckRollup,
- *   changedFiles, labels:[{name}], files:[{path}]}`（labels はリリースの分類を頼みに添えるため・#4297）
+ *   changedFiles, labels:[{name}], files:[{path, previous?}]}`（labels はリリースの分類を頼みに添えるため・#4297。previous は名前を変える前の場所・#6117）
  */
 async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const ghFn = deps.gh || gh;
@@ -1818,7 +1820,7 @@ async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const facts = JSON.parse(out);
     if (opts.files === false) return facts;
     const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token, 'getEpicMergeFacts');
-    return { ...facts, files: files.map((f) => ({ path: String((f && f.filename) || '') })).filter((f) => f.path) };
+    return { ...facts, files: files.map((f) => ({ path: String((f && f.filename) || ''), ...(f && f.previous_filename ? { previous: String(f.previous_filename) } : {}) })).filter((f) => f.path) };
 }
 
 /**

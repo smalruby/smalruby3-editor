@@ -60,6 +60,8 @@ function hitlNeeds(it, ctx) {
     if (it.aiStatus === 'Awaiting Continuation') return ['continue'];
     if (a.epicPhase === 'final-check') return [`topic#${pr}`];
     if (it.status === 'Review') return [`review#${pr}`];
+    // 「AI が確かめる」PR は、撮る前も撮ったあとも同じ「PR を見る」（#6121）
+    if (it.status === 'DoD' && it.screenSort && it.screenSort.kind === 'ai') return [`review#${pr}`];
     if (it.status === 'DoD') return [`dod#${pr}`];
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }
@@ -85,6 +87,8 @@ function itemNeeds(it, ctx) {
     if (closing) return [...out, `close#${closing}`];
     const halted = epicHalted(it);
     if (it.releaseHandover && it.status === 'In Progress' && !it.hitl && !halted) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
+    // 画面を撮る段が止まっているかもしれない（#6118）
+    if (!it.hitl && it.shotStale) return [...out, `shoot#${(it.prs.find((p) => p.state === 'OPEN') || {}).number || ''}`];
     // 送った言葉に返事が無いまま止まっている（#6079）。残りが変われば、別の用
     if (!it.hitl && !halted && it.status !== 'Backlog' && it.releaseReply && it.releaseReply.stale) return [...out, `reply#${it.releaseReply.round}:${it.releaseReply.left.join(',')}`];
     return it.hitl || halted ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;

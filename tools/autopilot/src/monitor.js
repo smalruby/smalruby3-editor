@@ -1998,9 +1998,10 @@ function nowHtml(sem, n) {
 }
 // 人間の番の一言。作業机の「すること」の札があればその言葉（「分解案の確認」など）、無ければ流れのカードと同じ言葉。
 // 人間の番ではない札（「着手待ち」「見守り」）は、番と食い違うので使わない。
-// 定期のタスクの札はいつも「人間の作業」なので、作業机から写した言葉を使う（#6073）
+// 定期のタスクの札はいつも「人間の作業」なので、作業机から写した言葉を使う（#6073）。
+// 画面を見る前に止まった小さな PR も同じ。札の「レビュー」では、画面の確認がまだだと分からない（#6238）
 function humanTodo(issue, sem) {
-  if (sem.task) return sem.now;
+  if (sem.task || sem.beforeLook) return sem.now;
   const w = ((lastInbox && lastInbox.waits) || []).find((x) => x.issue === issue);
   return (w && w.tag && w.tag.key !== 'idle' && w.tag.label) || sem.now || '人間の番';
 }
@@ -2364,7 +2365,7 @@ function openRowMenu(anchor, issue) {
   const entries = [{ label: 'GitHub で開く', href: it.url || (repoUrl + '/issues/' + issue) }];
   if (it.title) entries.push({ label: '📋 Issue と PR をコピー', act: () => copyIssue(issue) });
   for (const p of (splitPrsForTitle(it.prs).menu.length ? splitPrsForTitle(it.prs).menu : splitPrsForTitle(it.prs).inline.map((x) => Object.assign({ kind: x.isDraft ? 'draft' : 'open' }, x)))) {
-    entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: p.kind, href: repoUrl + '/pull/' + p.number });
+    entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: screenUnseen(it, p.number) ? 'まだ画面を見ていません' : p.kind, href: repoUrl + '/pull/' + p.number });
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
   const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
@@ -2407,6 +2408,13 @@ function openRowMenu(anchor, issue) {
     entries.push(busyOps.has(opKey('resolve-conflict', issue)) ? { label: '⏳ 依頼中', disabled: true }
       : { label: '🔀 コンフリクトを解消', note: 'Status と 🙋 は変えない', act: () => resolveConflict(issue) });
   }
+  // 画面の確認に替える（#6121）。文書だけ・サーバーだけの PR には見る画面が無いので、押せない形で理由を伝える
+  const swap = it.hitl && it.screenSort ? it.screenSort.swap : null;
+  if (swap) {
+    entries.push(swap === 'no' ? { label: '🖼 画面の確認に替える', note: '見る画面が無い変更', disabled: true }
+      : busyOps.has(opKey('screen-check/switch', issue)) ? { label: '⏳ 依頼中', disabled: true }
+        : { label: '🖼 画面の確認に替える', note: '取り消せない', act: () => askSwitch(issue) });
+  }
   if (it.title && canToggleLater(it)) {
     const p = laterPending[issue];
     if (p && p.inFlight) entries.push({ label: '⏳ 処理中', disabled: true });
@@ -2434,6 +2442,8 @@ async function doForYou(issue, btn, row) {
   const wurl = w.url ? safeHref(w.url) : '#'; // 作業机の行き先も https だけ（#2903）
   if (w.act === 'open' && wurl !== '#') window.open(wurl, '_blank', 'noopener');
   else if (w.act === 'review') openReleaseView(issue);
+  else if (w.act === 'screen') { await openScreenView(issue, btn); return; }
+  else if (w.act === 'screen-pr') { await openScreenPr(issue, btn, wurl); return; }
   else if (w.act === 'release') { if (wurl !== '#') window.open(wurl, '_blank', 'noopener'); openRelease(issue); }
   else if (w.act === 'answer') { openQuestion = (w.targets && w.targets[0]) || issue; lastQuestionsHtml = ''; }
   else if (w.act === 'resolve') {
@@ -2452,6 +2462,54 @@ async function doForYou(issue, btn, row) {
   else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
+// ［画面を見る］（#6118）: 行の版と GitHub の版が違えば、開かずに知らせて行を新しくする（daemon が決める）。つながらなくても、画面は開いてみる
+async function askScreenOpen(issue, btn) {
+  let r = null;
+  await runOp({ op: 'screen-check/open', issue, btn, query: { issue }, body: {}, ok: (j) => (j.open === false ? j.message : null), err: (m, e) => (e && e.status === 404 ? m : null),
+    onOk: (j) => { r = j; }, onErr: (e) => { r = { open: !(e && e.status === 404) }; } });
+  return r;
+}
+async function openScreenView(issue, btn) {
+  const r = await askScreenOpen(issue, btn);
+  if (r && r.open) { noteScreenSeen(issue); openReleaseView(issue); } else if (r) refresh();
+  rerender();
+}
+// AI が確かめた PR を開く（#6121）。途中の版でマージしないよう、同じ確かめをしてから開く。待つとブラウザがタブを止めるので、先に空のタブを開いておく
+async function openScreenPr(issue, btn, href) {
+  const tab = window.open('', '_blank');
+  if (tab) { try { tab.opener = null; tab.document.title = '確かめています'; tab.document.body.textContent = '版を確かめています。通ると、ここに GitHub の PR が開きます。'; } catch (e) { /* 文は無くてもよい */ } }
+  const r = await askScreenOpen(issue, btn);
+  const go = Boolean(r && r.open && href !== '#');
+  if (tab) { if (go) tab.location.href = href; else tab.close(); }
+  else if (go) toast('ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください', true, { list: false });
+  if (r && !r.open) refresh();
+  rerender();
+}
+// ⋯ の「画面の確認に替える」（#6121）: 取り消せないので、作業机のその行で必ず確かめる。行が無ければ送らない
+function askSwitch(issue) {
+  if (!deskRows(lastDesk).some((x) => x.issue === issue && x.sort && x.sort.swap === 'yes')) { noDeskRow(issue); return; }
+  fySwitch = issue;
+  showDeskRow(issue);
+}
+// 確かめたあとに送る（#6121）
+async function switchScreen(issue, btn) {
+  fySwitch = null;
+  await runOp({ op: 'screen-check/switch', issue, btn, query: { issue }, body: {},
+    ok: (j) => '#' + issue + ' を画面の確認に替えました。' + (j.shooting ? 'AI が画面を撮り終えると、作業机に戻ります' : '［画面を見る］で答えられます'),
+    err: (m) => '#' + issue + ': ' + m });
+  await refresh();
+}
+const SCREEN_SEEN_KEY = 'autopilot:screenSeen';
+function screenSeen() { try { return JSON.parse(localStorage.getItem(SCREEN_SEEN_KEY)) || {}; } catch (e) { return {}; } }
+// 見た版は、いま板にある Issue の分だけを残す
+function noteScreenSeen(issue) {
+  const it = findItem(issue); const seen = screenSeen(); const next = {};
+  for (const n of Object.keys(seen)) if (findItem(Number(n))) next[n] = seen[n];
+  if (it && it.screenSort) next[issue] = it.screenSort.shot;
+  try { localStorage.setItem(SCREEN_SEEN_KEY, JSON.stringify(next)); } catch (e) { /* storage 不可でも動く */ }
+}
+// まだ見ていない画面がある PR か（⋯ から PR を開く人に添える・D18。開くのは止めない）
+function screenUnseen(it, pr) { const s = it.screenSort; return Boolean(it.status === 'DoD' && it.hitl && s && s.kind === 'human' && s.shot && s.pr === pr && screenSeen()[it.issue] !== s.shot); }
 // 「GitHub で Approve してマージする」（#2544・#3259・#6080）: develop は人間の Approve が必須なので、autopilot はマージしない。
 // 押すと daemon がトラッカー・PR を読み直して確かめ、通れば GitHub の PR を新しいタブで開く。確認の画面の［GitHub を開く］と
 // 同じ道（monitor-release-view.js の openMergePr）を通る。通らなければ、理由を行に出す（押し直すと、もう一度確かめる）。
@@ -2463,7 +2521,8 @@ function mergeCheckOf(w) {
 }
 function noteMergeCheck(issue, r) {
   const it = findItem(issue) || {};
-  mergeChecks[issue] = { head: (it.releaseMerge && it.releaseMerge.head) || null, ok: Boolean(r.ok), pr: r.pr, sha: r.head || '', notes: r.notes || [], reason: r.message || '' };
+  const pr = it.screenSort ? (it.prs || []).find((p) => p.number === it.screenSort.pr) : null; // 小さな PR（#6120）
+  mergeChecks[issue] = { head: (it.releaseMerge || pr || {}).head || null, ok: Boolean(r.ok), pr: r.pr, sha: r.head || '', notes: r.notes || [], reason: r.message || '' };
 }
 async function checkMergeEpic(w, btn, quiet) {
   delete mergeChecks[w.issue];
@@ -2471,7 +2530,7 @@ async function checkMergeEpic(w, btn, quiet) {
   const { result, blocked } = await openMergePr(w.issue, btn);
   noteMergeCheck(w.issue, result);
   if (blocked) toast('ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください', true, { list: false });
-  else if (quiet && !result.ok) toast('EPIC #' + w.issue + ' は、まだ GitHub を開けません: ' + result.message, true, { list: false });
+  else if (quiet && !result.ok) toast((w.small ? '#' : 'EPIC #') + w.issue + ' は、まだ GitHub を開けません: ' + result.message, true, { list: false });
   rerender();
 }
 // 「AI の回からやり直す」（#3944）: daemon がトラッカーに目印を書いて 🙋 を外す（POST /release-check/ai-redo）
@@ -2560,15 +2619,18 @@ function canStartBacklog(it, running) {
 // 「AI に渡す」を押したときだけ confirmHumanWork を付けて送る
 async function startBacklog(issue, humanWork) {
   if (!humanWork) { await delegateIssue(issue); return; }
-  const w = findForYou(issue);
-  if (!w) {
-    // 探す欄で絞り込んでいると、作業机の行が隠れて確かめの行を出せない
-    toast('#' + issue + ' は作業机に出ていません。' + (String(findQuery() || '').trim()
-      ? '探す欄を空にしてから、もう一度押してください' : 'モニターを更新してから、もう一度押してください'), true);
-    return;
-  }
+  if (!findForYou(issue)) { noDeskRow(issue); return; }
   fyConfirm = null;
   fyHandOver = issue;
+  showDeskRow(issue);
+}
+// 探す欄で絞り込んでいると、作業机の行が隠れて確かめの行を出せない
+function noDeskRow(issue) {
+  toast('#' + issue + ' は作業机に出ていません。' + (String(findQuery() || '').trim()
+    ? '探す欄を空にしてから、もう一度押してください' : 'モニターを更新してから、もう一度押してください'), true);
+}
+// 確かめを出した行を見せる（たたんだ欄の中なら開く）
+function showDeskRow(issue) {
   for (const k of ['notYet', 'idle', 'aside']) if (lastDesk[k].some((x) => x.issue === issue)) deskFolds[k] = true;
   goTo('inbox');
   rerender();
@@ -3077,6 +3139,10 @@ document.addEventListener('click', (ev) => {
   if (act === 'delegate') { delegateIssue(issue, t); return; }
   if (act === 'turn-answered') { turnAnswered(issue, t); return; }
   if (act === 'undo-handover') { undoHandover(issue, t); return; }
+  if (act === 'sort-view') { openScreenView(issue, t); return; }
+  if (act === 'sort-switch') { fySwitch = issue; rerender(); return; }
+  if (act === 'sort-switch-do') { switchScreen(issue, t); return; }
+  if (act === 'sort-switch-cancel') { fySwitch = null; rerender(); return; }
   if (act === 'open-review') { openReleaseView(issue); return; }
   if (act === 'merge-check') { const w = findForYou(issue); if (w) checkMergeEpic(w, t); return; }
   if (act === 'fy-ask') {

@@ -3,7 +3,7 @@
 > **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された機能
 
 レッスンの課題バーで、動かしたのに「できた！」が出ないときに、課題の文のどこがまだかを見せる形。部品は
-`packages/scratch-gui/src/components/lesson-task-bar/`。いつ出すか・閉じ方は [`docs/lessons/README.md`](../../lessons/README.md) の「レッスンモード」。
+`packages/scratch-gui/src/components/lesson-task-bar/`。いつ出すか・閉じ方は [`docs/lessons/lesson-mode.md`](../../lessons/lesson-mode.md) の「レッスンモード」。
 
 ## 決まり
 

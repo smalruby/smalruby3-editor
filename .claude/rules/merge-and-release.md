@@ -57,7 +57,6 @@ PR の「Release Gate」のチェック（`.github/workflows/release-gate.yml`�
 
 - メッシュ（scratch-vm の `scratch3_mesh_v2`・GUI のメッシュの画面）に関わるものは、優先度を高くする。
 - 直しは慎重に行い、デグレが 0 であることと実際に動くことを確かめる（`.claude/rules/scratch-gui/mesh.md` のデグレ確認手順）。
-- マージの時間の決まりは無い。ほかの変更と同じく、デプロイの側の Gate が授業の時間には出さない。
 - なぜ: メッシュは授業で使う最も大事な機能。
 
 ## EPIC は人間のレビューのあとで
@@ -66,7 +65,7 @@ PR の「Release Gate」のチェック（`.github/workflows/release-gate.yml`�
   AI のレビューだけではマージしない。
 - CI と AI のレビューまで済んだら「人間のレビュー待ち」として止め、プレビューの URL と見てほしい点を渡す。
 - 例外: 変換器（`ruby-to-blocks-converter` / `ruby-generator` まわり）は授業で使っていないので、AI のレビューでマージしてよい。
-- 単発の小さな不具合の直しは、これまでどおり。
+- EPIC を作らない小さな PR は、画面の確認で分けてから頼む（`docs/autopilot/small-pr-check.md`）。
 
 ## autopilot の改良は AI が評価し、人間が GitHub で Approve してマージする
 

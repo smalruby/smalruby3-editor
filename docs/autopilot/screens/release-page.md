@@ -27,6 +27,12 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 窓・作業机に戻る・claude.ai の確認ページを開く | 戻る（Esc でも）と、開いた行のボタンへ戻る | `release-view`・`release-view-close`・`release-view-page` |
 | だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版。その PR は EPIC を閉じないので Issue からはたどれず、daemon が覚えた番号（`epic-topic-prs.json`。全部 OK のあとは確かめた PR）で、板を読む 1 回の問い合わせに足して読む（板の行の `topicPr`）。番号が分からない EPIC では「いま読めません」と出し、版を確かめずに答えを受ける | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す。閉じると、開いた絵のボタンにフォーカスが戻る（画面は動かない） | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
+| 前の画面といまの画面 | 小さな PR（[`../small-pr-check.md`](../small-pr-check.md)）のとき。「合意した絵」の代わりに、撮った版を付けた前の画面が並ぶ。無いときは「もともとありません」「撮れませんでした」の訳と、プレビューを開く入口。直したあとは、前の画面・直す前・直したあとの 3 つ。題は「画面の確認: 」 | `release-page-pair` |
+| 変わる理由 | 小さな PR のとき。理由・いつ本番に出るか。前の画面をどこで撮ったかは、前の画面の絵が 1 枚でもあるときだけ | `release-page-small-why` |
+| AI が確かめた画面 | 「AI が確かめる」小さな PR のとき。前の画面といまの画面だけが並び、答える所は無い。答えたいときは、作業机で画面の確認に替える | `release-page-pair` |
+| 認める（小さな PR） | 全部［よい］のあと。EPIC と同じ 3 つの文・［GitHub を開く］・［まだ出さない］。違うのは、PR に直接書いて直させたときの AI の一言が出ることと、理由が PR に残ること（[決まり](../small-pr-check.md#認める)） | `release-page-approve`・`release-page-approve-reply` |
+| ［まだ出さない］の理由と、AI の返事 | 小さな PR で、前の回に［まだ出さない］を書いたとき。見る点の上と、次の「認める」の下。最後に書いた 1 組だけ。「まだ返事がありません」は人間の番のときだけで、返事が無いまま画面に答え直したら、取り下げとみなして出さない | `release-page-last-ask` |
+| 新しい Issue にする | 小さな PR が終わったあとに、送っていない書きかけが残っているとき。押すと、その言葉で Issue を作る。できると番号とリンクが出る | `release-page-new-issue`・`release-page-made` |
 | 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
 | 版が変わった知らせ | 確認のあいだ・前の回の答えのあとで版が変わったとき。どの版からどの版へ・見直す観点 | `release-page-changed` |
 | もう一度見る観点の札 | 前に答えた観点が戻ってきたとき。「直した所」「まだ直っていない所がある」「もう一度見る」 | `release-page-back-chip` |
@@ -48,8 +54,8 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | GitHub を開く | 確かめが通ったときだけ押せる。押すと版を読み直し、通れば PR が新しいタブで開く | `release-page-github` |
 | 押せない理由・確かめています | 確かめている・CI の失敗や待ち・コンフリクト・版の変更・読めないとき | `release-page-approve-why` |
 | まだ出さない・AI に伝える | 押すと理由の欄が開く。理由があるときだけ送れる。CI が落ちていても送れる | `release-page-not-yet`・`release-page-not-yet-send` |
-| 代わりの案 | 理由と AI の案。読むだけで、案を選ぶボタンは無い | `release-page-plan` |
-| 前の案を消した知らせ | 版が変わったとき | `release-page-plan-dropped` |
+| 代わりの案 | 理由と AI の案。読むだけで、案を選ぶボタンは無い。案がまだ無ければ「まだ案がありません」（小さな PR では「まだ返事がありません」） | `release-page-plan` |
+| 前の案を消した知らせ | 版が変わったとき。小さな PR では、最後の理由にまだ返事が無ければ、消さずに残すので出さない | `release-page-plan-dropped` |
 | 書きかけがあります | 送っていない言葉が残ったまま「認める」・マージ済み・閉じた Issue になったとき。マージ済み・閉じた Issue では、［まだ出さない］の理由も入る。全部を選んで写せる | `release-page-leftover`・`release-page-leftover-select` |
 
 「確認の結果を書く」のダイアログ（確認ページが開けないときの予備）:
@@ -83,6 +89,38 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 ![「確認の結果を書く」のダイアログ](../screenshots/monitor-release-check-dialog-light.png)
 
 ## モニターの中の確認の画面
+
+小さな PR の前の画面といまの画面（見本のデータ）:
+
+![小さな PR（ライト）](../screenshots/monitor-screen-check-light.png)
+![小さな PR（ダーク）](../screenshots/monitor-screen-check-dark.png)
+![小さな PR（スマホの幅）](../screenshots/monitor-screen-check-phone.png)
+
+AI が確かめた画面（答える所なし・見本のデータ）:
+
+![AI が確かめた画面](../screenshots/monitor-screen-checked-light.png)
+
+小さな PR の「認める」と、CI が落ちて押せないとき（見本のデータ）:
+
+![小さな PR の認める（ライト）](../screenshots/monitor-screen-approve-light.png)
+![小さな PR の認める（ダーク）](../screenshots/monitor-screen-approve-dark.png)
+![小さな PR の認める（スマホの幅）](../screenshots/monitor-screen-approve-phone.png)
+![押せないとき（ライト）](../screenshots/monitor-screen-approve-blocked-light.png)
+![押せないとき（ダーク）](../screenshots/monitor-screen-approve-blocked-dark.png)
+![押せないとき（スマホの幅）](../screenshots/monitor-screen-approve-blocked-phone.png)
+
+［まだ出さない］の理由で AI が直し、もう一度見るとき。上に理由と返事が出る（見本のデータ）:
+
+![もう一度見る（ライト）](../screenshots/monitor-screen-last-ask-light.png)
+![もう一度見る（ダーク）](../screenshots/monitor-screen-last-ask-dark.png)
+![もう一度見る（スマホの幅）](../screenshots/monitor-screen-last-ask-phone.png)
+
+直したあと。前の画面・直す前・直したあとが並び、答えなくてよい点はたたむ（見本のデータ）:
+
+![直したあと（ライト）](../screenshots/monitor-screen-check-back-light.png)
+![直したあと（ダーク）](../screenshots/monitor-screen-check-back-dark.png)
+![直したあと（スマホの幅）](../screenshots/monitor-screen-check-back-phone.png)
+![見る点が 3 つ。前がある・もともと無い・撮れなかった](../screenshots/monitor-screen-check-three.png)
 
 ![確認の画面](../screenshots/release-view-light.png)
 
@@ -307,6 +345,14 @@ GitHub の読み取りは増えない: 版は板の読み取りに入ってい�
 | AI に渡した記録 | daemon が `release-handovers.json` | 作業机・確認の画面 | 続きの作業が終わったとき・取り消したとき |
 | 人間の作業の時刻 | daemon が `release-timing.json` | 確認ページの「めやす」 | 手元だけに残す。公開の Issue・PR には書かない |
 | 学びの下書き | daemon（人間の回の答え） | 学びのまとめ | 学びのしくみが片づける（[`../README.md`](../README.md)） |
+
+小さな PR（[`../small-pr-check.md`](../small-pr-check.md)）も同じ置き場と消える時を使う。違う所だけ:
+
+| 何を | EPIC と違う所 |
+|---|---|
+| モニターの書きかけ | PR の番号（`pr`）も持つ。［新しい Issue にする］で Issue にしたときも消える |
+| 結果のコメント・AI の返事 | Issue でなく **PR の会話**に置く。見た点も、結果のコメントの後ろに付ける（別のコメントにしない）。読むのは `address-review` の worker |
+| AI に渡した記録・人間の作業の時刻・claude.ai のページの答え | 使わない（🙋 を外すと、そのまま直しが始まる） |
 
 長い言葉（欄ごと。観点・決定待ち・気づき・［まだ出さない］の理由で同じ）:
 

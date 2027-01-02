@@ -34,6 +34,11 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 人間待ち（🙋）の item の「何待ちか」（`humanWaitReason`）も同じく表示だけに使う:
 🔬 Spike（上の `🔬 spike` と同条件）→ 👀 Review → ✅ DoD → 🧱 Blocked → ⏳ 依存待ち → 🙋 そのほか。
 
+小さな PR の画面の確認の分け（`autopilot-screen-sort` のコメント）も**表示だけ**に使う。`phaseForItem` は読まない。
+「人間が先に見る」PR では、daemon が人間の番のあいだに DoD + 🙋 → DoD + Running DoD（🙋 なし。画面の撮り直し）へ戻すことがある（見る点に関わる版が来たとき・`watchScreens`）。「AI が確かめる」PR は、どの版でも戻す。「PR を見る」の行を人間が画面の確認に替えたときも、Review + 🙋 か DoD + 🙋 から同じ所へ移す（`switchOnce`。いまの版の画面があれば動かさない）。
+確認の画面の［気になる］は 🙋 を外すので、いままでの DoD の解除（address-review）と同じ道を通る。全部［よい］では 🙋 を外さない
+（決まりと、読み書きする所の表は [`small-pr-check.md`](small-pr-check.md)）。
+
 ## トリガーの種類
 
 | 種類 | 実体 |
@@ -226,11 +231,12 @@ develop 宛ての `🧱 infra` の子は EPIC の流れに入らず、Backlog・
 | 6b | In Progress / **Decomposing** / **あり** | decompose の分解案提示・承認待ち（Status は動かさない） | H: 解除 → **A: decompose 再実行**（分解案コメントの有無で phase A/B を自動判定） | sub-issue 作成 → #16 / #6 |
 | 7 | Sprint Backlog / — / なし（leaf） | 実装キュー | **A: implement**（`autopilot-after:` 未完了依存があれば待ち） | In Progress + Self-Reviewing → #9 |
 | 8 | Sprint Backlog / — / **あり** | 人間が明示的に一時停止 | H: ラベル解除 | #7 |
-| 9 | In Progress / Self-Reviewing / なし | implement 完了直後 | **A: review**（自動） | Review + HITL（#12） |
+| 9 | In Progress / Self-Reviewing / なし | implement 完了直後 | **A: review**（自動） | Review + HITL（#12）/ 画面が変わる小さな PR なら #12a |
 | 10 | In Progress / Implementing 等 / 任意（run あり） | worker 実行中 | run 完了（結果ファイル）/ H: `POST /stop`（人間が止める・#3500） | 結果の nextStatus へ（実作業系フェーズが nextStatus / nextAiStatus なしの hitl で終えたら **Blocked + HITL**（#14）。In Progress のままだと #11 の stalled 復帰が人間の返事を待たず起動し直すため・#1310）。`POST /stop` は restart せずに **Blocked + HITL**（#14・#3500） |
 | 11 | In Progress / 実作業系 AI Status / **任意**（run なし） | worker 消失（異常終了・daemon 再起動・Blocked マーキング失敗の残渣 #972） | **D: stalled 復帰**（毎 tick・worker 不在なら対応フェーズへ再 dispatch。🙋 HITL 残渣も含む・#995。`autopilot-after` が解けていなければ ⏳ で待ち、人間が `POST /stop` で止めた Issue は除く・#3500）。非 HITL でなお動かない深いケースは **D: stuck 検知**（run の上限 + 5 分。既定 65 分）| 対応フェーズへ再開（Implementing/Creating PR→implement, Self-Reviewing→review, Addressing Comments→address-review, Running DoD→verify, Understanding→understand）/ deeper fallback は Blocked + HITL（#14） |
-| 12 | Review・DoD / 任意 / **あり** | 人間レビュー / headful 検証待ち | H: merge → **D: merge-progression** / H: 解除 → **A: address-review**（コメント・レビュー送信だけでは動かない） | Close / #13 |
-| 13 | Review・DoD / 任意 / なし(解除済み) | 差し戻し済み | **A: address-review** | 未対応の Request changes で指定された分に対応後 Review + HITL（#12）/ 未対応の Request changes が無ければ何もせず #12 |
+| 12a | DoD / **Running DoD** / なし | 「人間が先に見る」「AI が確かめる」小さな PR（`screen-sort.js`・#6118）の、画面を撮る前。review / address-review の done を daemon が置きかえて入れる（`planShot`）。#12 から、見る点に関わる版が来たときにも入る。全部［よい］のあとと「AI が確かめる」は、関わらない版でも入る（`watchScreens`・#6119〜#6121）。人間が画面の確認に替えたときにも入る（`switchOnce`・#6121） | **A: verify**（前と、あとの画面を撮る） | DoD + HITL・AI Status 空（#12）。いまの版をもう撮ってあれば、ここを通らず #12。撮れなかったものも訳を付けて #12 へ |
+| 12 | Review・DoD / 任意 / **あり** | 人間レビュー / headful 検証待ち | H: merge → **D: merge-progression** / H: 解除（小さな PR の［気になる］・［まだ出さない］は daemon が代わりに外す）→ **A: address-review**（コメント・レビュー送信だけでは動かない）/ 画面を撮った小さな PR の CI の失敗・コンフリクトは、この状態のまま **D: resolve-conflict**（`startFix`・#6120） | Close / #13 / 直して版が変われば #12a |
+| 13 | Review・DoD / 任意（DoD では Running DoD 以外） / なし(解除済み) | 差し戻し済み | **A: address-review** | 未対応の Request changes で指定された分に対応後 Review + HITL（#12）/ 未対応の Request changes が無ければ何もせず #12 |
 | 14 | Blocked / 任意 / **あり** | run 失敗・stall・実作業系フェーズの判断待ち（hitl）の人間対処待ち | H: 解除 → **A: address-review（PR あり）/ triage（PR なし）** / H: モニターの「答えて先へ進める」「AI に任せる」で解除（`monitorReleased`）し、AI Status が実作業系（Implementing など）→ **A: 元のフェーズ**（#11 の表と同じ写像・`blockedResumePhase`・#3596）/ H: Status 移動 / H: merge → **D: merge-progression**（#17） | 再開・再ルート / Close。実作業系 AI Status（Understanding を除く）の Blocked から戻った triage は、Status を Backlog へ下げず Sprint Backlog に留める（人間が置いた Sprint Backlog を AI が下げない・`keepSprintBacklogIntents`・#3596） |
 | 14b | Blocked / 任意 / 任意（🧭 トラッカー） | 分解済みの EPIC が止まった（リリース確認の失敗・区切りの上限 など） | 🙋 を外すだけでは動かない。H: Status を In Progress に戻して 🙋 を外す（AI Status が Release Check・EPIC Decomposed と、子が全部済んだ Awaiting Continuation のどれでもなければ、EPIC Decomposed にする。子が 0 件なら Sprint Backlog にして 🧭 と 🙋 を外す）。この手順は、モニターの行と、止まったときのコメントの両方に出る（`restartSteps`）。🙋 だけを外しても、モニターは人間の番のまま出す（`epicHalted`） | #16 / #16b / #22b |
 | 15 | Blocked / 任意 / なし | ラベルだけ外された Blocked | **A: address-review / triage**（#14 と同じ。モニターでの解除なら元のフェーズ） | 再開・再ルート |

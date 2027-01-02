@@ -351,7 +351,7 @@ const renderTime = (time, first, target, name) => {
 
 /**
  * 単元のレッスンを開くリンクを作る（`site.json` の `lessons`）。行き先は変わらない URL の `?lesson=<コース id>`
- * （docs/lessons/README.md の「レッスンを URL で開く」）。スマホの幅ではレッスンが開かないので、添え書きを付ける。
+ * （docs/lessons/README.md の「レッスンを URL で開く」）。パソコンかタブレットで開いてもらうように、添え書きを付ける。
  * @param {object} unit - 目録の単元。
  * @param {object} site - `assignments/src/pages/site.json`。
  * @returns {string} HTML（レッスンの無い単元では空）。

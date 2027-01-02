@@ -332,7 +332,7 @@ const schoolCourses = (site, school) =>
     (site.courses || []).filter((c) => overlaps(c.grades, school.grades));
 
 // The course cards of a school type page. Each opens the editor with ?lesson=<course id> (the first challenge
-// stands out). The note tells that the lesson does not open on a phone.
+// stands out). The note asks to open it on a computer or a tablet.
 const renderCourses = (site, school, courses) =>
     `<section class="try" id="lessons"><h2>レッスンですぐ試す</h2>
 <p class="lbl">${esc(site.lessonNote)}</p>
@@ -351,6 +351,14 @@ ${courses
     .join("\n")}
 </div>
 </section>`;
+
+// The page that leads the students of the school type to the courses (site.json schools studentGuide).
+const renderStudentGuide = ({ studentGuide }) =>
+    studentGuide
+        ? `<div class="info" data-student-guide><b>生徒向けの案内</b><span>${esc(studentGuide.text)}</span><a href="${esc(
+              studentGuide.href,
+          )}">${esc(studentGuide.link)}</a></div>\n`
+        : "";
 
 // The editor links of a school type page without a course.
 const renderEditor = (site) =>
@@ -635,7 +643,7 @@ ${renderCourseOfStudyInfo(courseOfStudy, school)}
 ${own.length ? renderUnits(catalog, school, own, "../") : "<p>資料のある単元は、まだありません。</p>"}
 ${soon}
 ${courses.length ? renderCourses(site, school, courses) : renderEditor(site)}
-${renderComparison(others, school.type)}`;
+${renderStudentGuide(school)}${renderComparison(others, school.type)}`;
     return page({
         depth: 1,
         ...schoolText(school, own, upcoming),

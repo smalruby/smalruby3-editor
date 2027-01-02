@@ -27,7 +27,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   回数をまとめてコンソールへ知らせ（`SMALRUBY_CONSOLE_WARNING`）、コンソールが鍵ごとに 1 行にして回数を足す。
   コンソールの行は実行の始めに消える。
 - **止めるとき**: 答えを書く問題のレッスンのプログラムだけは、`startRun` に `stopOn`（チェックの id）を渡し、その違反で止める
-  （[`docs/lessons/README.md`](../lessons/README.md) の表）。文の終わりは「…続けます。」の代わりに「ここで止まりました。」になる
+  （[`docs/lessons/answer-problems.md`](../lessons/answer-problems.md) の表）。文の終わりは「…続けます。」の代わりに「ここで止まりました。」になる
   （C1 と C3 だけ。ほかのチェックを止めるようにするときは、その文も足す）。レッスンをおえたら `goOn` で
   止める指定を消す（コードタブで押したブロックは、`startRun` を通らずに動くため）。
 - **波線（D5）**: Monaco の marker（owner `smalruby-dncl-runtime-warning`、Warning）を、その行のコードの範囲に付ける。

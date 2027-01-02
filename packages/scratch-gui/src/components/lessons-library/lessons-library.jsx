@@ -3,7 +3,8 @@
 //   - 紫のヘッダー（← 戻る ／ レッスンを選ぶ）
 //   - 薄い紫の帯に検索ボックス ＋ 区切り ＋ 言語のボタン（コースがある言語だけ。選んだものはオレンジ）。
 //     ジャンルが 2 つ以上なら 2 段目にジャンル（カテゴリ）へのリンク（色の点＋名前。押すとそのジャンルまで
-//     スクロール。いま見ているジャンルは白い地＋ジャンルの色の輪・#3286）
+//     スクロール。いま見ているジャンルは白い地＋ジャンルの色の輪・#3286）。中学校の「チャット」「センサー」のコースを
+//     始めていれば、その段の右に高校の「情報」の知らせ（high-school-joho-notice。ブロックの一覧だけ・EPIC #5970）
 //   - カテゴリ = コースの上の小さな見出し（きほん／音と図形／アプリ・ゲーム／ハードウェア・#2792）。ジャンルごとに
 //     ブロックのなかまの色を薄く敷いた地で囲む（#3286）。ジャンルの中のコースは学年の低い順
 //   - コース = 大きい見出し（全部できたら名前の前に ✓、右に教科・学年の小さな印とプログレスバーと「5 / 11」）、
@@ -22,6 +23,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import TagButton from '../../containers/tag-button.jsx';
+import { hasStartedHighSchoolJohoCourse } from '../../lib/high-school-joho.js';
 import { ANNOUNCEMENTS } from '../../lib/lessons/announcements';
 import { restrictCourseStatus } from '../../lib/lessons/assignment-progress';
 import { COURSE_CATEGORIES, courseAudienceLabel, courseCategoryMessage, LANGUAGES } from '../../lib/lessons/courses';
@@ -47,6 +49,7 @@ import {
 import { DARK_MODE, DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
 import Divider from '../divider/divider.jsx';
 import Filter from '../filter/filter.jsx';
+import HighSchoolJohoNotice from '../high-school-joho-notice/high-school-joho-notice.jsx';
 import LessonMaterials from '../lesson-materials/lesson-materials.jsx';
 import LessonsLibraryAnnouncements from './lessons-library-announcements.jsx';
 import styles from './lessons-library.css';
@@ -1147,12 +1150,17 @@ const LessonsLibrary = ({
                     ))}
                 </div>
                 {showCategoryNav(navCategories) ? (
-                    <CategoryNav
-                        categories={navCategories}
-                        current={currentGenre}
-                        colorMode={colorMode}
-                        onSelect={handleCategoryNav}
-                    />
+                    <div className={styles.categoryRow}>
+                        <CategoryNav
+                            categories={navCategories}
+                            current={currentGenre}
+                            colorMode={colorMode}
+                            onSelect={handleCategoryNav}
+                        />
+                        {language === LANGUAGES.BLOCKS && hasStartedHighSchoolJohoCourse(progress) ? (
+                            <HighSchoolJohoNotice onTint from="lessons" />
+                        ) : null}
+                    </div>
                 ) : null}
                 {assignmentBand}
                 <div
