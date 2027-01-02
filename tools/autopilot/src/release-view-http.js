@@ -20,7 +20,7 @@ const { parseAgreedPictures, releaseViewData } = require('./release-view');
 const { takeFreshTurn } = require('./epic-turn-http');
 const { releaseCheckView, isHumanReleaseRound, releaseCheckRounds, parseReleaseResultMarker } = require('./release-check');
 const { answerTurn, talkTurn, githubTurn } = require('./release-turn');
-const { visibleAnswers, leftoverText, MAX_DRAFT_TEXT } = require('./release-draft');
+const { visibleAnswers, leftoverText, MAX_DRAFT_TEXT, SEND_MAX } = require('./release-draft');
 const { approveOf } = require('./release-approve');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
 const { talkOf } = require('./release-reply');
@@ -114,7 +114,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
         approve, leftover: over || approve ? leftoverText(draft, { reason: over }) : '',
         data, issue, pictures: meta ? parseAgreedPictures(meta.body) : null, records: listShots(shotsRoot(cfg.repoRoot, ctx.env), issue),
         hasPicture: (file) => Boolean(readAgreed(cfg.repoRoot, { issue, file })), head: head && head.headSha,
-        note, turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES, textMax: MAX_DRAFT_TEXT,
+        note, turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES, textMax: MAX_DRAFT_TEXT, sendMax: SEND_MAX,
         talk: talkOf(comments, data.round),
     }));
 }

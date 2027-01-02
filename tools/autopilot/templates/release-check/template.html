@@ -352,6 +352,13 @@ function needOf(x) {
   if (a.choice === 'comment' && !(a.note || '').trim()) return 'comment';
   return null;
 }
+// 見えている欄に、送れない長さの言葉があるか（release-draft.js の tooLongText と同じ数え方。送れる長さは daemon が渡す・#6104）。答える所の無い番では、直す欄も無い
+function tooLong(x) {
+  const a = ans.decisions[x.id]; const max = HOSTED && turn.open && HOSTED.sendMax;
+  if (!max || !a || !a.choice || a.choice === 'recommended') return false;
+  const over = (v, n) => (v || '').trim().length > n || (v || '').length > TEXT_MAX;
+  return over(a.note, max.note) || (a.choice === 'alternative' && over(a.alternative, max.alternative));
+}
 const NEED_LABEL = { alternative: '別の案が必要', comment: 'コメントが必要' };
 // まだ答えていない観点と「先に答えてほしい」の id（上から順）。「先に」以外は答えなくても送れるので、送れない理由には入れない
 function mustIds() {
@@ -492,7 +499,7 @@ function updateSend() {
     const node = document.querySelector('[data-id="' + x.id + '"]'); if (!node) continue;
     const need = needOf(x);
     if (need) node.classList.add('need'); else node.classList.remove('need');
-    for (const n of node.childNodes || []) markNeedChip(n, need);
+    for (const n of node.childNodes || []) { markNeedChip(n, need); if (n.dataset && n.dataset.testid === 'release-page-fold') n.hidden = tooLong(x); }
   }
 }
 function markNeedChip(n, need) {
@@ -1197,8 +1204,9 @@ function renderDecisionCard(x) {
   const need = needOf(x); h.append(needChip(need)); if (need) c.classList.add('need');
   c.append(h);
   const r0 = refs(x); if (r0.childNodes.length) c.append(r0);
-  // 足りないものがあるカードは、開き直したあとでも畳まない（メモ欄が見えないまま止まらない・#3909）
-  if (a.choice && !open.has(x.id) && !need) { c.append(button('開く', 'linkish', null, () => toggle(x.id))); return c; }
+  // 足りないもの・長すぎるものがあるカードは、開き直したあとでも畳まない（直す欄が見えないまま止まらない・#3909・#6104）
+  const long = tooLong(x);
+  if (a.choice && !open.has(x.id) && !need && !long) { c.append(button('開く', 'linkish', null, () => toggle(x.id))); return c; }
   if (x.recommendation) { const r = el('div', 'rec'); r.append(el('div', 'small muted', 'AI の推奨'), linked('p', null, x.recommendation)); c.append(r); }
   if (x.adopted && x.adopted !== x.recommendation) c.append(linked('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(linked('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
@@ -1211,7 +1219,8 @@ function renderDecisionCard(x) {
   c.append(seg);
   if (a.choice === 'alternative') c.append(alternativeInput(x, a));
   if (a.choice && a.choice !== 'recommended') c.append(decisionNote(x, a));
-  if (a.choice) c.append(button('たたむ', 'linkish', null, () => toggle(x.id)));
+  // 長すぎるあいだは押しても畳めないので、縮めるまで出さない。モニターの中では、欄があるために開いていたカードも 1 回で畳む
+  if (a.choice) { const f = button('たたむ', 'linkish', null, () => { if (HOSTED) { open.delete(x.id); render(); } else toggle(x.id); }); f.dataset.testid = 'release-page-fold'; f.hidden = long; c.append(f); }
   return c;
 }
 // できれば・おまかせ: 1 行で並べ、👍 だけで答えられる
@@ -1267,7 +1276,7 @@ function renderTier(k) {
   const body = el('div', 'rows'); for (const x of items) body.append(renderDecisionRow(x));
   if (k === 'any') {
     const d = el('details', 'fold'); d.append(el('summary', null, items.length + ' 件を開く'), body);
-    d.open = open.has('any'); d.ontoggle = () => { if (d.open) open.add('any'); else open.delete('any'); };
+    d.open = open.has('any') || items.some(tooLong); d.ontoggle = () => { if (d.open) open.add('any'); else open.delete('any'); };
     sec.append(d);
   } else sec.append(body);
   return sec;
