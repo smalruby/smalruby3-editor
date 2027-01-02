@@ -11,6 +11,7 @@
 
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { deskPriority, deskWaiters, deskBehind } = require('./monitor-desk');
+const { epicUnsplit } = require('./human-action');
 const { finishedRows } = require('./monitor-finished');
 const { designQueue } = require('./monitor-design-queue');
 
@@ -23,10 +24,12 @@ function flowStage(it) {
     // 設計に戻した EPIC（#6276）。GitHub に書けるまでは、合意の行がまだ残っている
     if (it.returned && it.returned === it.issue) return 0;
     const sub = it.subIssues || {};
-    const split = it.aiStatus === 'EPIC Decomposed' || sub.total > 0;
+    // 分解の前に付いた子は、分けた跡でも、作り終わった印でもない（#5553）
+    const kids = sub.total > 0 && !epicUnsplit(it);
+    const split = it.aiStatus === 'EPIC Decomposed' || kids;
     if (!(it.agreed == null ? split : it.agreed)) return 0;
     if (it.releaseMerge || it.epicCloseOffer) return 3;
-    return it.aiStatus === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total) ? 2 : 1;
+    return it.aiStatus === 'Release Check' || (kids && sub.completed >= sub.total) ? 2 : 1;
 }
 
 /**

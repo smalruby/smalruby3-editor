@@ -304,6 +304,12 @@ test('labelActions: 🧭 tracking は分解済み EPIC にだけ担保する（�
     // 未分解（sub-issue 0/未設定）の EPIC には付与しない（decompose 対象を締め出さない・#680/#681）
     assert.ok(!labelActions({ kind: 'EPIC', hitlLabel: false, status: 'Sprint Backlog', subIssues: { total: 0 } }, [AUTOPILOT_LABEL]).add.includes(TRACKING_LABEL));
     assert.ok(!labelActions({ kind: 'EPIC', hitlLabel: false, status: 'Sprint Backlog' }, [AUTOPILOT_LABEL]).add.includes(TRACKING_LABEL));
+    // 子が先に付いただけの、分解の前の EPIC にも付与しない（#5553）
+    for (const status of [undefined, 'New Item', 'Backlog', 'Sprint Backlog', 'Icebox']) {
+        assert.ok(!labelActions({ kind: 'EPIC', hitlLabel: false, status, subIssues: { total: 1 } }, [AUTOPILOT_LABEL]).add.includes(TRACKING_LABEL), String(status));
+    }
+    // 人間が分解の前の EPIC に手で付けた tracking は剥がさない
+    assert.ok(!labelActions({ kind: 'EPIC', status: 'Sprint Backlog', subIssues: { total: 1 } }, [AUTOPILOT_LABEL, TRACKING_LABEL]).remove.includes(TRACKING_LABEL));
     // leaf に人間が手動で付けた tracking は剥がさない
     const leaf = { kind: 'Issue', hitlLabel: false, status: 'In Progress' };
     assert.ok(!labelActions(leaf, [AUTOPILOT_LABEL, TRACKING_LABEL]).remove.includes(TRACKING_LABEL));
@@ -417,6 +423,10 @@ test('needsTrackerSticky: トラッカー && 非終端 && total>0 の真偽表',
     );
     assert.equal(needsTrackerSticky({ tracker: true, status: 'In Progress' }), false); // subIssues 無し
     assert.equal(needsTrackerSticky(null), false);
+    // 子が先に付いただけの、分解の前の EPIC には「分解済み」「全部済んだ」と書かない（#5553）
+    const early = { tracker: true, kind: 'EPIC', labels: [], status: 'Sprint Backlog', aiStatus: null, subIssues: { total: 1, completed: 1 } };
+    assert.equal(needsTrackerSticky(early), false);
+    assert.equal(needsTrackerSticky({ ...early, status: 'In Progress', aiStatus: 'EPIC Decomposed' }), true);
 });
 
 test('renderTrackerSticky: 未完了時は進捗 + 「すべて閉じたら Close」を明示', () => {

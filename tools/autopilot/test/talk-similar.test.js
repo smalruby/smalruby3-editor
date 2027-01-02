@@ -22,7 +22,7 @@ test('D3・D67・D76: EPIC の様子ごとに、足せるのは設計待ち（�
         ['設計の相談が始まっている', epic({ status: 'In Progress', turn: { state: 'designing' } }), '設計待ち', true],
         ['合意ずみで始まるのを待っている', epic({ agreed: true }), '作っている途中', false],
         ['作っている途中', epic({ agreed: true, status: 'In Progress', subIssues: { total: 3, completed: 1 } }), '作っている途中', false],
-        ['確かめる番', epic({ agreed: true, subIssues: { total: 3, completed: 3 } }), '確かめる番', false],
+        ['確かめる番', epic({ agreed: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', subIssues: { total: 3, completed: 3 } }), '確かめる番', false],
         ['マージ待ち', epic({ agreed: true, releaseMerge: {} }), '確かめる番', false],
         ['済み', epic({ agreed: true, status: 'Done' }), '済み', false],
         ['閉じた（合意の行は無い）', epic({ status: 'Close' }), '済み', false],

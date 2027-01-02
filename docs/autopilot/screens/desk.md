@@ -325,14 +325,14 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く。Release Check のまま In Progress でないものは、Backlog でもここに入る。答えても AI が動かないので［確かめる］は出さず、🙋 を残したまま Status だけを In Progress に戻してもらう）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
 | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
 | Sprint Backlog + 🙋（Issue） | 返事 | 始めてもらう | 🙋 を外す（`POST /delegate`）。AI が実装して PR を作る |
-| Sprint Backlog + 🙋（EPIC・未分解・合意ずみ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
+| Sprint Backlog + 🙋（EPIC・未分解・合意ずみ。子が先に付いていても同じ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
 | 🧭 EPIC で、子に Sprint Backlog + 🙋 がある（任せる前） | 返事（EPIC にまとめる） | この EPIC を AI に任せる | 子 N 件の 🙋 を外す（子ごとに `POST /delegate`）。AI が順に実装して topic にマージし、最後の確認だけ返す。子の行は重ねない |
 | 🧭 EPIC で、子が答え・確認を待つ（途中の相談） | 答える / 確かめる | 子のボタン（答える・Issue を見る など） | 子の質問の欄・Issue を開く。作業机には EPIC の行ではなく、子の行を「EPIC #N の子」の印で出す |
 | 🧭 EPIC で、子を AI が進めている（自律で進行中） | 人間の番ではない | なし | — 進み具合と「決定待ち n 件（最後にまとめて確認）」を一文に出す |
 | Awaiting Continuation | 返事 | 続きを始めてもらう | 🙋 を外す |
 | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | 返事 | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
 | 設計がまだの EPIC と、まだ始めていないその子 | 人間の番ではない | なし | 始めるボタンを出さない（[設計がまだの EPIC は始めない](desk-delegate.md#設計がまだの-epic-は始めない)） |
-| Backlog + 🙋（EPIC・未分解・合意ずみ） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
+| Backlog + 🙋（EPIC・未分解・合意ずみ。子が先に付いていても同じ） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
 | Kind=Task + 🙋（どの Status でも） | 返事（始めてよいか）/ 答える（案・質問）/ 確かめる（始められない） | Issue を開く | Issue を開く。Bot のコメントを読み、質問があればコメントで答え、よければ GitHub で 🙋 を外す（やめるなら閉じる）。行に AI に渡すボタンは出さない |
 | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
 | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |

@@ -85,6 +85,11 @@ bin/bot-gh api "repos/${AUTOPILOT_REPO:-smalruby/smalruby3-editor}/issues/$AUTOP
   共有の node_modules が lock とずれているかは `bin/autopilot-worktree check-deps .` で分かる（worktree を作るときも warn が出る）。
 - **既にあるテストの期待値を変えたら、PR 本文の「## 期待値を変えたテスト」に、どのテストを・なぜ変えたかを書く**（#4084）。
   実装に合わせてテストを曲げて GREEN にしない。期待値が誤っていた・仕様が変わった・作りを動かしただけ、のどれかを理由に書く。
+- **前からあるテストが落ちたら、例外を足して通さない**（`docs/autopilot/decision-promises.md` の「落ちたテストを、例外で黙らせない」）。
+  対象から外す一覧・`skip`・条件をゆるめる・見張る範囲をせばめる、のどれも、理由を書いてもしない。テストが守っている決めに、実装を合わせる。
+  Issue の範囲の外に見えても、テストを通すのに要る直しは、この PR でする。
+  それでも例外が要ると思ったら、**足さずに止めて人間に聞く**（`signal=hitl`・`hitlKind:"behavior"`・`questions`。落ちたテスト・守っている決め・例外にすると本番で何が起きるか・おすすめを書く）。
+  例外と組にした後回し（`decisions` の `follow-up`・`followUps`）は出さない。
 - ローカルで流すのは**関連する直接のテストファイルだけ** + lint（**`bin/lint-changed`** で変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）。ディレクトリ全体や `npm test` は流さない（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く）。
 - 重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、画面は CI のプレビューで確かめ、手元の dev server は例外（`dev-server start`）、終わったらブラウザの残りを確かめる）。
 - **翻訳キーを足したら `en.js` / `ja.js` / `ja-Hira.js` の 3 ファイルすべてに入れる**

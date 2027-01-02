@@ -137,3 +137,8 @@ test('設計に戻した EPIC は設計の段で順番を待ち、子の人間�
         assert.match(card.now, /作業を止めて、設計に戻しました.*続きから動かせます.*設計の順番 1 番め/);
     }
 });
+
+test('分解の前に付いた子が済んでいても、受け入れ確認の段に出さない（#5553）', () => {
+    const early = E(2, { status: 'Sprint Backlog', aiStatus: null, hitl: false, labels: [], subIssues: { total: 1, completed: 1 } });
+    assert.strictEqual(at(flow([early]), 2).stage, 1);
+});
