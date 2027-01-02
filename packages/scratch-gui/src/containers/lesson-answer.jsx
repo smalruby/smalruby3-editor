@@ -127,7 +127,8 @@ const LessonAnswer = ({
             answer={answer}
             completed={isChallengeCompleted(progress, id)}
             course={challenge.answerProblem.course}
-            isFirst={challenge.number === 1}
+            // 初めての人への長い励まし。点の付く問題は、ほかのコースを終えた人のまとめなので出さない
+            isFirst={challenge.number === 1 && !step.points}
             nextLabel={intl.formatMessage(answerMessage(nextLabel))}
             step={step}
             tableValues={tableValues}

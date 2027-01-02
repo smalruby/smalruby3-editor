@@ -438,6 +438,15 @@ describe('the course which goes on from one problem to the next (通し練習)',
         expect(state().answerProblem[BLANK].values).toEqual({ ク: WRONG, ケ: KEY.ケ });
     });
 
+    // 長い励ましは、初めて答えを書く人向け。最低の大きさの画面で、ボタンが隠れないようにもする
+    test('the first problem does not have the long words for beginners, as the other courses have', async () => {
+        const { unmount } = await setup(TABLE);
+        expect(id('panel')).not.toHaveTextContent(ja['gui.lessons.answer.leadFirst']);
+        unmount();
+        await setup('trace-table-l1-table');
+        expect(id('panel')).toHaveTextContent(ja['gui.lessons.answer.leadFirst']);
+    });
+
     test('the first answer is not counted', async () => {
         await setup(TABLE);
         document
