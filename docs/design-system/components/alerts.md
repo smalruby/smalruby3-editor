@@ -46,7 +46,7 @@
 - ［あとで］は、その対象では帯をもう出さない（ブラウザに覚える・`smalruby:` の接頭辞のキー）。帯と同じ操作は ⋮ にも残す。
 - テストでは `data-kind="suggestion"` で見分ける。ボタンの `data-testid` は帯の id に `-action` / `-later` を付けたもの。
 - 使っているところ: みんなの課題の詳細の、推薦を受けた自分の限定公開（[`../../assignment-sharing/README.md`](../../assignment-sharing/README.md)）。
-  日本語タブの、読めなかった貼り付けを報告してよいかの確かめ（エディタの上。アイコンは「?」・［いいえ］を副ボタンに使う・[`../../dncl/README.md`](../../dncl/README.md) の「読めなかった貼り付けの報告」）。
+  日本語タブの、読めなかった貼り付けを報告してよいかの確かめ（エディタの上。アイコンは「?」・［いいえ］を副ボタンに使う・[`../../dncl/paste.md`](../../dncl/paste.md) の「読めなかった貼り付けの報告」）。
   クラス一覧の「標準課題をまだ割り当てていないクラスが N あります。」（副ボタン・[`../../classroom/screens/teacher-class-list.md`](../../classroom/screens/teacher-class-list.md)）。
 
 ## 知らせの使い分け（クラス管理）

@@ -201,7 +201,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 
 `ruby-toolbar-prev-sprite` / `ruby-toolbar-next-sprite` / `ruby-toolbar-sprite-search` は、ツールバーが欄に入りきらないとき（768×1024 の iPad の縦持ちで、日本語の表示のときなど）は DOM から外れる（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。
 
-768×1024 の日本語タブでは、問題の約束を外してもまだ入りきらないので、`ruby-toolbar-rules` も DOM から外れ、`⋯` メニューの `ruby-toolbar-menu-rules`（`role="switch"`・`aria-checked`）で切りかえる（`docs/dncl/README.md` の「日本語タブのツールバーとメニュー」）。
+768×1024 の日本語タブでは、問題の約束を外してもまだ入りきらないので、`ruby-toolbar-rules` も DOM から外れ、`⋯` メニューの `ruby-toolbar-menu-rules`（`role="switch"`・`aria-checked`）で切りかえる（`docs/dncl/tab.md` の「日本語タブのツールバーとメニュー」）。
 
 ### 3.10 PaletteToggle (`palette-toggle.jsx`)
 
