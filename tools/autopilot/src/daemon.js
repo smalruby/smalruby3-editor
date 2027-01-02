@@ -4127,6 +4127,7 @@ function maybeRefreshBoardPeriodic(cfg, state, log, deps = {}) {
  */
 async function runTickOnce(cfg, state, log, deps = {}) {
     const tickFn = deps.tick || tick;
+    const startDesign = deps.startNextDesign || (() => designIo.startNextDesign(designContext(cfg, state, log)));
     if (state.booting) return { ran: false, booting: true, running: [] };
     if (state.ticking) return { ran: false, busy: true };
     state.ticking = true;
@@ -4134,7 +4135,7 @@ async function runTickOnce(cfg, state, log, deps = {}) {
         startAnswerReads(cfg, state, log);
         const summary = await tickFn(cfg, state, log);
         // 頼まれた設計を始める・続ける（#6126）。閉じた EPIC の記録を片づけたあと
-        designIo.startNextDesign(designContext(cfg, state, log));
+        startDesign();
         return { ran: true, ...summary, running: [...state.running.keys()] };
     } catch (e) {
         // tick 途中で bot-token 由来の認証エラー等が飛んでも **プロセスを落とさない**（#949）。
@@ -4145,6 +4146,8 @@ async function runTickOnce(cfg, state, log, deps = {}) {
             return { ran: false, authPaused: true, running: [...state.running.keys()] };
         }
         log(`tick error（プロセス継続）: ${sanitizeForSurface(`${(e && e.message) || e}`, 300)}`);
+        // GitHub が落ちて巡回が失敗しても、頼まれた設計は試す。読めなければ、何を待っているかが画面に残る（#6216）
+        startDesign();
         return { ran: false, error: true, running: [...state.running.keys()] };
     } finally {
         state.ticking = false;

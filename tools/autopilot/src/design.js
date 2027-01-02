@@ -11,7 +11,7 @@ const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlie
 const { newVerify, isVerify, agreedOf, verifyWork, verifyRan, verifyAnswer, verifyNote } = require('./design-verify');
 const { newHandoff, isHandoff, handoffHold, writeDue, handoffWork, handoffAnswer, handoffWrote, handoffNote, dayOf } = require('./design-handoff');
 const { isBack, isHosts, openHosts, hostProblems, addHosts, hostPage, SUMMARY, issuedStep, hostBackStep, withdrawStep, seeHosts, hostsMoved, hostsView } = require('./design-host');
-const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, continueAsk } = require('./design-back');
+const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, isUnread, unreadStep, dropUnread, isStuck, unreadNote, stallStep, historyView, continueAsk } = require('./design-back');
 const { giveBasis, tookBasis, outdated, recheckDue, toRecheck, askPlan, waitText } = require('./design-ahead');
 
 /** 設計の段。並びは進む順（docs/autopilot/state-machine.md の「設計の段と番」） */
@@ -149,9 +149,9 @@ const STEPS = {
         if (rec) {
             const { ahead, ...r } = rec;
             void ahead;
-            // 数える前に頼み直されたものも、止まった 1 回に数える
+            // 数える前に頼み直されたものも、止まった 1 回に数える。GitHub を読めなかっただけなら数えない（#6216）
             const next = plan.open ? { ...r, askedAt: ev.at } : r.rest ? resumeStep(r, ev).rec
-                : askAgain({ ...r, stalls: (r.stalls || 0) + (!r.stopped && !r.stalledAt ? 1 : 0) }, ev.at);
+                : askAgain({ ...r, stalls: (r.stalls || 0) + (!r.stopped && !r.stalledAt && !r.unread ? 1 : 0) }, ev.at);
             // 人間がまだ見ていない案が古くなっていれば、直してから出す（D17）
             if (rec.ahead && !plan.ahead && next.turn === 'human' && next.draft && outdated(next, ev.recs)) return { rec: toRecheck(next, next.draft, ev.at) };
             return { rec: { ...next, ...mark } };
@@ -282,6 +282,8 @@ const STEPS = {
     quit: quitStep,
     // 長く動いていないことを、1 回だけ数える（daemon の巡回・D19）
     stall: stallStep,
+    // 始める前に、GitHub から EPIC を読めなかった（daemon・#6216）
+    unread: unreadStep,
     // ホストへの頼み（design-host.js）: 指示書ができた・結果か断りが戻った・取り下げた
     hostIssued: issuedStep,
     hostBack: hostBackStep,
@@ -313,7 +315,7 @@ function designStep(rec, ev) {
     const step = Object.prototype.hasOwnProperty.call(STEPS, ev.type) ? STEPS[ev.type] : null;
     if (!step || (!rec && ev.type !== 'ask')) return { ok: false, rec, why: step ? 'この EPIC の設計の記録が無い' : 'まだ受け取れない操作' };
     const r = step(rec, ev);
-    return r.why ? { ok: false, rec, why: r.why, ...(r.code ? { code: r.code } : {}) } : { ok: true, rec: holdForHosts(r.rec, ev.at), ...(r.late ? { late: true } : {}) };
+    return r.why ? { ok: false, rec, why: r.why, ...(r.code ? { code: r.code } : {}) } : { ok: true, rec: dropUnread(holdForHosts(r.rec, ev.at)), ...(r.late ? { late: true } : {}) };
 }
 
 /** 進めている設計か（渡したもの・やめたもの・閉じられたものは入れない） */
@@ -379,18 +381,21 @@ function designOwner(it) {
  */
 function designView(rec, o) {
     const stale = isStale(rec, o.now, o.staleMs);
-    const again = !o.hostOnly && (stale || Boolean(rec.stopped));
+    const stuck = isStuck(rec, o);
+    const again = !o.hostOnly && (stuck || Boolean(rec.stopped));
     const stalls = (rec.stalls || 0) + (stale && !rec.stalledAt ? 1 : 0);
     const locked = lockedWhy(rec);
-    const turn = stale ? 'human' : rec.turn;
+    const turn = stuck ? 'human' : rec.turn;
     const at = STAGE_KEYS.indexOf(rec.stage);
     const label = DESIGN_STAGES[at].label;
     const last = rec.answers[rec.answers.length - 1] || null;
     const page = rec.turn === 'human' && Boolean(rec.draft);
     const wait = waitText(rec.epic, o);
+    const unread = unreadNote(rec, o, wait);
     const got = last ? '答えを受け取りました。' : '頼んであります。';
     const note = page && rec.draft.kind === 'host' ? 'ホストに頼みたいことがあります。'
         : stale ? 'AI が長く動いていません。止まっているかもしれません。［もう一度頼む］を押すと、答えを残したまま続きから始まります。'
+        : unread ? unread
         : rec.stage === 'verify' ? verifyNote(rec, { ...o, wait })
         : rec.stage === 'handoff' ? handoffNote(rec, { ...o, wait })
         : rec.stopped ? `AI が ${label} の案を作れませんでした。${rec.stopped.reason}`
@@ -419,7 +424,7 @@ function designKeptView(rec) {
 function normalizeDesignRecord(v) {
     const ok = isObject(v) && Number.isInteger(v.epic) && v.epic > 0 && STAGE_KEYS.includes(v.stage) && TURNS.includes(v.turn)
         && Number.isInteger(v.run) && v.run > 0 && Number.isInteger(v.tries) && Array.isArray(v.answers) && Array.isArray(v.problems)
-        && (v.verify === undefined || isVerify(v.verify)) && (v.handoff === undefined || isHandoff(v.handoff)) && (v.hosts === undefined || isHosts(v.hosts));
+        && (v.verify === undefined || isVerify(v.verify)) && (v.handoff === undefined || isHandoff(v.handoff)) && (v.hosts === undefined || isHosts(v.hosts)) && (v.unread === undefined || isUnread(v.unread));
     return ok ? v : null;
 }
 

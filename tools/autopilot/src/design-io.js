@@ -179,17 +179,17 @@ async function runOne(ctx, rec) {
     // いまもこの回か。閉じた・もう一度頼んだあとは、worker を止め、届いた結果も失敗も使わない（頼んだ時刻も見る）
     const mine = () => { const r = (state.designs || {})[epic]; return Boolean(r) && r.run === run && r.askedAt === rec.askedAt; };
     const fail = (reason, final) => apply(ctx, epic, { type: 'fail', run, reason: sanitizeForSurface(String(reason || '理由は分かりません'), 300), final });
+    // 読めなかった回は、失敗に数えない（GitHub が落ちているあいだに、3 回を使い切らない）。何を待っているかだけを残し、次の巡回でもう一度（#6216）
+    const unread = () => { if (mine() && !state.designs[epic].unread) apply(ctx, epic, { type: 'unread', run }); return false; };
     try {
         const trust = deps.checkTrust && readsIssue(rec) ? await deps.checkTrust({ ...(itemOf(state, epic) || {}), issue: epic, phase: DESIGN_PHASE }) : 'ok';
         if (isWrite(rec)) { if (mine()) await runWrite(ctx, rec, mine, trust); return true; }
-        // 確かめられなかった回は数えない。次の巡回でもう一度
-        if (trust === 'unavailable') return false;
+        if (trust === 'unavailable') return unread();
         if (!mine()) return true; // 確かめているあいだに閉じた・頼み直した
         if (trust !== 'ok') { fail(OUTSIDE, true); return true; }
         let check = null;
         if (stage === 'handoff') {
-            // 読めなかった回は数えない（GitHub が落ちているあいだに、3 回を使い切らない）
-            try { check = await readForCheck(ctx, rec); } catch (e) { log(`design: #${epic} を読めない: ${sanitizeForSurface(e.message)}`); return false; }
+            try { check = await readForCheck(ctx, rec); } catch (e) { log(`design: #${epic} を読めない: ${sanitizeForSurface(e.message)}`); return unread(); }
             if (!mine()) return true;
             if (check.over) { overDesign(ctx, epic, check); return true; }
         }
@@ -235,16 +235,17 @@ function collectHosts(ctx) { collectHostResults(ctx, (epic, ev) => apply(ctx, ep
 /**
  * 次の設計を 1 つ始める（頼まれたとき・巡回ごと・1 つ終わったとき）。待たずに返す。一時停止中・枠が無いときは、次の巡回で始まる。
  * @param {object} ctx { cfg, state, log, deps:{ checkTrust(item), pickSlot(cand), workerCommand, … } }
+ * @param {number[]} [tried] この見回りで、GitHub から読めなかった EPIC。先頭の 1 つが読めないだけで、読めるほかの設計を待たせない（#6216）
  * @returns {boolean} 始めたか
  */
-function startNextDesign(ctx) {
+function startNextDesign(ctx, tried = []) {
     const { cfg, state, log, deps = {} } = ctx;
     countStalls(ctx);
     collectHosts(ctx);
     // 先の相談が終わっていたら、できている案を直す回にする。一時停止中でも、古い案を人間に出さない（D17）
     for (const r of liveRecords(state)) if (recheckDue(r, liveRecords(state))) apply(ctx, r.epic, { type: 'recheck' });
     if (state.paused || state.designBusy || !records(state).length) return false;
-    const rec = designNext(liveRecords(state), cfg.now());
+    const rec = designNext(liveRecords(state).filter((r) => !tried.includes(r.epic)), cfg.now());
     if (!rec) return false;
     if (!isWrite(rec) && deps.pickSlot && !deps.pickSlot({ issue: `design-${rec.epic}`, weight: 'light' })) return false;
     state.designBusy = rec.epic;
@@ -252,7 +253,7 @@ function startNextDesign(ctx) {
     const job = runOne(ctx, rec).catch((e) => { log(`design: ${e.message}`); return false; }).then((went) => {
         state.designBusy = null;
         state.designJobs.delete(job);
-        if (went) startNextDesign(ctx);
+        startNextDesign(ctx, went ? [] : [...tried, rec.epic]);
     });
     state.designJobs.add(job);
     return true;
@@ -284,7 +285,7 @@ async function askDesign(ctx, body) {
     // 渡す途中で書けなくなったものは、自分の書いた合意の行が本文にあることがある
     if (hasAgreementLine(meta.body) && !(open && rec.handoff && rec.handoff.sent)) return no('この EPIC は、もう合意ずみです（本文に「合意:」の行があります）');
     // 断るなら、前の記録を消す・GitHub の Status を戻す前に
-    const stale = open && viewOf(cfg, state, rec).stale;
+    const stale = open && viewOf(cfg, state, rec).again;
     const plan = askPlan(open ? rec : null, { epic: issue, recs: liveRecords(state), stale });
     if (plan.why) return no(plan.why, plan.code ? { code: plan.code } : undefined);
     // やめてあるあいだに、会話で設計が始まっていることがある
