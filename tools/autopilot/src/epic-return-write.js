@@ -11,7 +11,7 @@ const Small = require('./small-epic');
 const io = require('./epic-return-io');
 const { designBlocks } = require('./epic-design-gate');
 const { appendBlock } = require('./talk-similar');
-const { HITL_LABEL, EPIC_STAGE_FIELD, EPIC_STAGE_DESIGN } = require('./phases');
+const { HITL_LABEL, TRACKING_LABEL, EPIC_STAGE_FIELD, EPIC_STAGE_DESIGN } = require('./phases');
 
 /** 本文の目印。同じ目印があれば、もう足さない。書くのは daemon だけ */
 const mark = (rec, state) => `<!-- autopilot-epic-return id=${rec.talk} state=${state} -->`;
@@ -78,6 +78,16 @@ async function setHitl(ctx, tools, epic, on) {
     await tools.editLabels(ctx.cfg.repo, epic, 'issue', { [on ? 'add' : 'remove']: [HITL_LABEL] }, await tools.botToken());
     const old = (itemOf(ctx.state, epic).labels || []).filter((l) => l !== HITL_LABEL);
     patchBoard(ctx.state, epic, { hitl: on, hitlLabel: on, labels: on ? [...old, HITL_LABEL] : old });
+}
+
+/**
+ * 小さなタスクに戻したら、止めているあいだに巡回が付けた 🧭 を外す（フォローアップがあると、分けた EPIC として付く・`labelActions`）。
+ * 残すと `phaseForItem` がずっと null になり、二度と動かない。小さなタスクには、もともと付いていない（`isSmall`）。
+ */
+async function dropTracking(ctx, tools, epic) {
+    const { labels } = await tools.getIssueMeta(ctx.cfg.repo, epic, await tools.readToken());
+    if (labels.includes(TRACKING_LABEL)) await tools.editLabels(ctx.cfg.repo, epic, 'issue', { remove: [TRACKING_LABEL] }, await tools.botToken());
+    patchBoard(ctx.state, epic, { tracker: false, labels: (itemOf(ctx.state, epic).labels || []).filter((l) => l !== TRACKING_LABEL) });
 }
 
 /**
@@ -169,6 +179,8 @@ const undoReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
         for (const { field, key, value } of (small ? Small.smallUndo : R.undoIntents)(rec, item)) await setColumn(ctx, tools, item, field, key, value);
         // 小さなタスクの前の値を取り直す前に取り消したら、🙋 はまだ書いていない
         if (!rec.was.hitl && (!small || rec.wrote.was)) await setHitl(ctx, tools, epic, false);
+        // Kind を戻したあとに外す。先に外すと、巡回がまた付ける
+        if (small) await dropTracking(ctx, tools, epic);
     }
     patchBoard(state, epic, { agreed: rec.from === 'small' ? rec.was.agreed : true });
     undone(ctx, epic);
@@ -190,6 +202,6 @@ async function applyReturns(ctx) {
 }
 
 /** 記録が壊れたときの、人間の出口。合意の行が戻れば「続きから動かす」を押せる */
-const BROKEN_HOW = 'GitHub で EPIC の本文の「前の合意:」を「合意:」に直し（小さなタスクを EPIC にしていたものは、Project の Kind を Issue に戻し）、一覧が新しくなってから［続きから動かす］を押してください。';
+const BROKEN_HOW = 'GitHub で EPIC の本文の「前の合意:」を「合意:」に直し（小さなタスクを EPIC にしていたものは、Project の Kind を Issue に戻し、`🧭 tracking` が付いていれば外し）、一覧が新しくなってから［続きから動かす］を押してください。';
 
 module.exports = { BROKEN_HOW, applyReturns, returnBlock, undoBlock, writeReturn, undoReturn };

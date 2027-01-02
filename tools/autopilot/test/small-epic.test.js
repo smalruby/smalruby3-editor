@@ -15,7 +15,7 @@ const W = require('../src/talk-way');
 const { workHold, workState, workDeskRow } = require('../src/monitor-work');
 const { talkReady, talkFields } = require('../src/monitor-talk');
 const { talkPublic } = require('../src/talk-public');
-const { HITL_LABEL } = require('../src/phases');
+const { HITL_LABEL, TRACKING_LABEL, healingLabelActions, phaseForItem } = require('../src/phases');
 const { humanAction } = require('../src/human-action');
 
 const EPIC_WORDS = /設計に戻|あとの EPIC/;
@@ -41,7 +41,7 @@ function setup({ talk = {}, item = {}, more = [], running = true, body = '人間
         getIssueAuthorship: async () => ({ author: { login: 'a' }, edits: [] }), resolvePermissions: async () => ({ a: 'admin' }),
         updateIssueBody: async (r, n, b) => { step('body'); gh.body = b; gh.revs.unshift({ body: b }); }, getBodyRevisions: async () => gh.revs,
         setField: async (c, id, f, v) => { assert.equal(state.running.has(10), false, '作業が終わりきる前に列を書かない'); step(f); gh.cols[f] = v; },
-        editLabels: async (r, n, k, o) => { step('🙋'); gh.labels = o.add ? [HITL_LABEL] : []; }, moveItemAfter: async () => { step('last'); },
+        editLabels: async (r, n, k, o) => { step('🙋'); gh.labels = [...new Set([...gh.labels.filter((l) => !(o.remove || []).includes(l)), ...(o.add || [])])]; }, moveItemAfter: async () => { step('last'); },
         check: async () => [], findMade: async () => null, createIssue: async () => assert.fail('Issue を作らない'), addToFollowUpEpic: async () => assert.fail('あとの EPIC を使わない'),
         enroll: async () => assert.fail('並びに入れない'),
     };
@@ -327,4 +327,59 @@ test('画面の確認の途中で EPIC にすると、GitHub に書けないあ�
     w.facts = {};
     Object.assign(await w.board(), { returned: null, returnedSmall: false });
     assert.equal(turnFor(w.state, 7).key, 'screen');
+});
+
+test('フォローアップがあれば、どの Status から押しても、分け直さない EPIC になる', () => {
+    const { startReturn } = require('../src/epic-return');
+    const { smallExtra } = require('../src/small-epic');
+    for (const status of ['Backlog', 'Sprint Backlog', 'In Progress', 'Review', 'DoD', 'Blocked']) for (const total of [0, 1]) {
+        const item = { issue: 10, kind: 'Issue', status, aiStatus: null, labels: [], subIssues: { total } };
+        assert.equal(startReturn({ id: 't' }, item, 1, smallExtra(item)).ai, total ? 'EPIC Decomposed' : null, `${status} ${total}`);
+    }
+});
+
+test('フォローアップのある小さなタスクに、止めているあいだ巡回が付けた 🧭 は、取り消すと外れる（残ると、二度と動かない）', async () => {
+    const s = setup({ item: { status: 'Sprint Backlog', aiStatus: null, subIssues: { total: 1, completed: 0 } } });
+    await s.go(W.returnTalk);
+    const { add } = healingLabelActions({ ...s.row(), labels: s.gh.labels }, s.gh.labels);
+    assert.ok(add.includes(TRACKING_LABEL), '合意しなおしたあと、リリースの確認に入るのに要る');
+    s.gh.labels = [...s.gh.labels, TRACKING_LABEL];
+    Object.assign(s.row(), { labels: s.gh.labels, tracker: true }); // 板を読み直した
+    s.gh.fail = '🙋';
+    assert.equal((await s.goOn()).status, 502);
+    s.gh.fail = null;
+    await write.applyReturns(s.ctx);
+    assert.deepEqual([ret.isReturned(s.state, 10), s.gh.labels, s.row().tracker], [false, [], false]);
+    assert.equal(phaseForItem(s.row(), {}), 'implement');
+    assert.equal(W.smallOf(s.get(), s.state), true, 'また小さなタスクとして扱う');
+});
+
+test('小さな PR の CI・コンフリクトの直しを止めても、失敗にしない。取り消すと、同じ版をまた直しに行く（#6276 の M3 と同じ原因）', async () => {
+    const { runCiFix } = require('../src/screen-fix-io');
+    const { fixScreenPr } = require('../src/daemon');
+    const fix = async (byReturn) => {
+        const posted = [];
+        const state = { running: new Map(), returnStops: new Set() };
+        const done = await runCiFix({ issue: 7, pr: 9 }, { repo: 'o/r', now: () => 1 }, state, () => {}, {
+            ensureWorktree: async () => '/w', botGitBin: 'g', readToken: async () => 'r', botToken: async () => 'b', deliverCiFailures: async () => '/w/ci.md',
+            execFileP: async (bin, args) => ({ stdout: args[0] === 'status' ? '' : 'aaa' }),
+            runConflictResolver: async () => { if (byReturn) state.returnStops.add(7); return { ok: false, stopped: true, reason: '人間が止めました' }; },
+            postIssueComment: async (r, n, body) => { posted.push(body); },
+        });
+        return [done, posted.length, state.returnStops.size];
+    };
+    assert.deepEqual(await fix(true), [null, 0, 0]);
+    assert.deepEqual(await fix(false), [false, 1, 0], '人間が止めたものは、これまでどおり');
+
+    const state = { board: { items: [{ issue: 7, labels: [] }] }, history: [], running: new Map(), returns: {}, returnStops: new Set() };
+    const conflict = (returned) => fixScreenPr({ issue: 7, pr: 9, kind: 'conflict' }, { now: () => 5 }, state, () => {}, { dispatch: async () => {
+        state.returns = returned ? { 7: { epic: 7, from: 'small' } } : {};
+        state.history = [{ issue: 7, phase: 'resolve-conflict', startedAt: 5, outcome: 'stopped' }];
+    } });
+    assert.deepEqual([await conflict(true), await conflict(false)], [null, false]);
+    // 前に止めたときの印が残っていても、次の直しの失敗と取り違えない
+    state.returns = {};
+    state.returnStops.add(7);
+    await fixScreenPr({ issue: 7, pr: 9, kind: 'ci' }, { now: () => 5 }, state, () => {}, { checkOutsideText: async () => 'ok', runCiFix: async () => false });
+    assert.equal(state.returnStops.size, 0);
 });

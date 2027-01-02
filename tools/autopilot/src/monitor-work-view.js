@@ -137,6 +137,7 @@ function wkFixHtml(t) {
   if (f.said) return '<p class="tk-words" data-testid="work-fixed"><b>AI</b>' + (f.did === 'fixed' ? '直しました: ' : '') + lr(f.said) + '</p>' + (t.result && t.result.by ? '<p class="tk-sub">' + lr('直した所: #' + t.result.by) + '</p>' : '');
   if (t.phase === 'add') return '<div class="tk-form" data-testid="work-add"><h4>' + lr('#' + t.issue) + ' の本文に足す文（公開されます）</h4><p class="tk-sub">設計待ちなので、設計のときに読みます。もとの本文は変わりません。</p><div class="wk-text" data-testid="work-add-text">' + esc(t.addText || '') + '</div></div>' + tkMarksHtml(t) + tkPubImagesHtml(t);
   if (t.phase === 'changes') return '<div class="tk-note" role="status" data-testid="work-changes"><b>合意した内容を変えます。</b>まだ直していません。<p>変わること: ' + lr(t.reply.changes || '') + '</p><p class="tk-sub">' + (wkPlace.returned ? (t.small ? 'もう EPIC にしてあります。まとめを本文に足すか、別の小さなタスクにするかを選んでください。' : 'もう設計に戻してあります。まとめを本文に足すか、あとの EPIC に入れるかを選んでください。')
+    : t.small && !(t.ways && t.ways.design) ? lr('#' + t.issue) + ' はもう済んでいるので、別の小さなタスクにするかを決めてください。' // 道は 1 つだけ（D90）
     : (t.small ? 'EPIC にするか、別の小さなタスクにするかを選んでください。' : '設計に戻すか、あとの EPIC に入れるかを選んでください。') + '選ぶまで、確かめには進みません。') + '</p></div>';
   if (wkPlace.returned && !f.error && f.state !== 'given' && ['fixing', 'late'].indexOf(t.phase) >= 0) return '<p class="tk-note" role="status" data-testid="work-waiting-design">' + lr('#' + wkPlace.returned.epic) + (wkPlace.returned.small ? ' を EPIC にした' : ' を設計に戻した') + 'ので、もう一度合意するまで待ってから' + (ask ? '答えます' : '直します') + '。</p>';
   if (t.phase === 'late') return '<p class="tk-note" role="status" data-testid="work-late">' + (f.error ? (ask ? '答えられませんでした。' : '直せませんでした。') + 'わけ: ' + lr(f.error) : 'めやす（' + wkTime(f.etaAt) + '）を過ぎても、' + (ask ? '答えが付いていません。' : '直っていません。')) + (f.to ? lr('#' + f.to) + ' の AI には渡してあります。' : '') + '</p>';
@@ -170,7 +171,7 @@ function wkReturnedHtml(r) {
   if (!r) return '';
   return '<div class="tk-note" role="status" data-testid="work-returned"><b>' + lr('#' + r.epic) + (r.small ? ' は EPIC にした' : ' は設計に戻した') + 'ので、作業は止まっています。</b>できている所は残っています。'
     + (r.wrote ? '' : 'まだ GitHub に書けていません（あとで自動で書きます）。') + (r.undo ? '<div class="tk-acts"><button type="button" class="vbtn a-check" data-act="wk-go-on" data-issue="' + Number(r.epic) + '" data-fk="wk-go-on" data-op-key="' + esc(opKey('talks/go-on', r.epic)) + '" data-testid="work-go-on">続きから動かす</button></div><p class="tk-sub">' + (r.small ? 'EPIC にするのを取り消し、小さなタスクのまま、止めたところから続けます。' : '合意した内容は、戻す前のままになります。') + '足した文は、消さずに「取り消しました」と書き足します。</p>'
-      : r.broken ? '<p class="tk-sub">止めた記録が壊れています。GitHub で本文の「前の合意:」を「合意:」に直し（小さなタスクを EPIC にしていたものは、Project の Kind を Issue に戻し）、一覧が新しくなると［続きから動かす］が出ます。</p>' : '<p class="tk-sub">設計の相談が始まっています。相談で合意すると、続きが動きます。</p>') + '</div>';
+      : r.broken ? '<p class="tk-sub">止めた記録が壊れています。GitHub で本文の「前の合意:」を「合意:」に直し（小さなタスクを EPIC にしていたものは、Project の Kind を Issue に戻し、🧭 tracking が付いていれば外し）、一覧が新しくなると［続きから動かす］が出ます。</p>' : '<p class="tk-sub">設計の相談が始まっています。相談で合意すると、続きが動きます。</p>') + '</div>';
 }
 function wkTalkHtml(t) {
   const ended = ['stopped', 'closed'].indexOf(t.state) >= 0;

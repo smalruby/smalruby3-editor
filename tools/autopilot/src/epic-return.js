@@ -41,11 +41,11 @@ function canReturn(t, item, recs) {
 }
 
 /** 止めた記録。`extra` は、小さなタスクを EPIC にしたとき（small-epic.js の smallExtra）に足すもの。`was` は取り消すときに戻す値、`lines` は効かなくした合意の行の数。`ai` は止めているあいだの AI Status で、
- * 分けた EPIC は分解ずみの値にする（空にすると、合意しなおして子が全部済んでも、リリースの確認に入れない・releaseCheckReady） */
+ * 分けた EPIC（小さなタスクなら、フォローアップがあるもの。押したときの Status では変えない）は分解ずみの値にする（空にすると、合意しなおして子が全部済んでも、リリースの確認に入れない・releaseCheckReady） */
 const startReturn = (t, item, now, extra = {}) => ({
     epic: item.issue, talk: t.id, at: now, state: 'stopped',
     was: { status: item.status || null, aiStatus: item.aiStatus || null, hitl: Boolean(item.hitl || item.hitlLabel), stage: item.epicStage || null },
-    ...extra, ai: epicSplit(extra.from ? { ...item, kind: 'EPIC', aiStatus: null } : item) ? 'EPIC Decomposed' : null, lines: 0, wrote: { body: false, fields: false, last: false },
+    ...extra, ai: (extra.from ? extra.kids > 0 : epicSplit(item)) ? 'EPIC Decomposed' : null, lines: 0, wrote: { body: false, fields: false, last: false },
 });
 
 /** 合意の行を効かない形にする。見分け方は epic-design-gate.js の hasAgreementLine と同じ */

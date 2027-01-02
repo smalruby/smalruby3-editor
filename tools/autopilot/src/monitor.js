@@ -2433,7 +2433,7 @@ function openRowMenu(anchor, issue) {
       : { label: '🔀 コンフリクトを解消', note: 'Status と 🙋 は変えない', act: () => resolveConflict(issue) });
   }
   // 画面の確認に替える（#6121）。文書だけ・サーバーだけの PR には見る画面が無いので、押せない形で理由を伝える
-  const swap = it.hitl && it.screenSort ? it.screenSort.swap : null;
+  const swap = it.hitl && !it.returned && it.screenSort ? it.screenSort.swap : null;
   if (swap) {
     entries.push(swap === 'no' ? { label: '🖼 画面の確認に替える', note: '見る画面が無い変更', disabled: true }
       : busyOps.has(opKey('screen-check/switch', issue)) ? { label: '⏳ 依頼中', disabled: true }

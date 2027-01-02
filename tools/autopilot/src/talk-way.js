@@ -169,7 +169,7 @@ async function goOn(ctx, body, deps = {}) {
     const epic = body && body.issue;
     const rec = (state.returns || {})[epic];
     const item = itemOf(state, epic);
-    if (!rec) return no(409, 'not returned', 'この EPIC は、設計に戻していません。いまの様子を見てください。');
+    if (!rec) return no(409, 'not returned', 'いまは止めていません。いまの様子を見てください。');
     if (!R.canUndo(rec, { design: (state.designs || {})[epic], turn: item && item.turn })) return no(409, 'design started', 'もう設計の相談が始まっているので、取り消せません。相談で合意すると、続きが動きます。');
     if (!undoable(state, rec, item)) return no(409, 'broken record', `止めた記録が壊れているので、自動では戻せません。${write.BROKEN_HOW}`);
     const going = state.returnGoing || (state.returnGoing = new Set());

@@ -4504,7 +4504,7 @@ function delegateHttpContext(cfg, state, log) {
 /**
  * 人間の番の小さな PR の CI の失敗・コンフリクトを、行を残したまま直す（#6120）。始めるかは screen-fix-io.js の startFix が決める。
  * @param {{issue:number, itemId:string, pr:number, kind:('conflict'|'ci')}} t
- * @returns {Promise<boolean|null>} 直せたか。始められなかった（会話の書き手を確かめられない・ほかの worker が動いている）ときは null
+ * @returns {Promise<boolean|null>} 直せたか。始められなかった（会話の書き手を確かめられない・ほかの worker が動いている）か、EPIC にしたので止めた（#6277）ときは null
  */
 async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = {}) {
     const row = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
@@ -4513,12 +4513,15 @@ async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = 
         const from = cfg.now();
         await (deps.dispatch || dispatch)({ issue, phase: 'resolve-conflict', itemId, pr }, cfg, state, log);
         const run = (state.history || []).find((h) => h.issue === issue && h.phase === 'resolve-conflict' && h.startedAt >= from);
-        return run && run.outcome === 'skipped' ? null : Boolean(run && run.outcome === 'done');
+        // EPIC にして止めたものを「直せなかった」と覚えると、続きから動かしても、同じ版を直しに行かない
+        if (run && (run.outcome === 'skipped' || (run.outcome === 'stopped' && epicReturnIo.isReturned(state, issue)))) return null;
+        return Boolean(run && run.outcome === 'done');
     }
     // 書き手を確かめているあいだに、同じ worktree で address-review などが始まらないよう、先に作業中にする
     if (state.running.has(issue)) return null;
     const held = { phase: 'resolve-conflict', session: `autopilot-resolve-conflict-${issue}`, since: cfg.now() };
     state.running.set(issue, held);
+    epicReturnIo.forgetReturnStop(state, issue);
     try {
         const outside = await (deps.checkOutsideText || checkOutsideText)({ ...row, itemId }, pr, cfg, state, log);
         if (outside !== 'ok') return outside === 'block' ? false : null;

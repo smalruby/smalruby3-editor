@@ -357,3 +357,11 @@ test('「別の小さなタスクにする」を押すと、まとめの入っ�
     assert.match(html, /issues\/20"/);
     assert.match(html, /小さなタスク/);
 });
+
+test('済んだ小さなタスクで合意を変える頼みと分かったら、選べない「EPIC にする」を文に出さない（D90）', async () => {
+    const p = setup({ place: SMALL_PLACE, talks: [smallTalk({ ways: { ...SMALL_WAYS, design: false, designText: '' } })] });
+    await p.work.open(20);
+    assert.doesNotMatch(p.body(), /EPIC にする/);
+    assert.doesNotMatch(p.body(), /選ぶまで、確かめには進みません/);
+    assert.match(p.body(), /もう済んでいるので、別の小さなタスクにするか/);
+});
