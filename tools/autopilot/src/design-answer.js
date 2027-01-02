@@ -143,11 +143,13 @@ function formWords(form, page) { return form ? [...wordLines(form, page), form.f
 function carryForm(from, was, page, run, onto) {
     const out = onto ? { ...onto, rows: { ...onto.rows }, choices: { ...onto.choices } } : emptyForm(run);
     const sameStage = !was || was.stage === page.stage;
+    // 変わる所（C1…）は、ページごとに付け直す番号。指すものが違えば、別の項目とみなす
+    const sameRow = (id) => { const now = designRows(page).find((x) => x.id === id); const old = was && designRows(was).find((x) => x.id === id); return Boolean(now) && (!old || old.target === now.target); };
     const lost = { rows: {}, choices: {} };
     for (const [id, r] of Object.entries(from.rows)) {
         if (!r.bad && !r.words.trim()) continue;
         const here = out.rows[id];
-        if (sameStage && designRows(page).some((x) => x.id === id) && !(here && here.words.trim())) out.rows[id] = r;
+        if (sameStage && sameRow(id) && !(here && here.words.trim())) out.rows[id] = r;
         else if (!here || here.words !== r.words) lost.rows[id] = r;
     }
     for (const [id, c] of Object.entries(from.choices)) {

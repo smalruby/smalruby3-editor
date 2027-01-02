@@ -159,3 +159,23 @@ test('runDetachedWorker: 動いている印の口と、見せない所（deny）
     const cmd = buildClaudeCommand(DEFAULT_SETTINGS, 'design-scenes', { deny: ['WebFetch'] });
     assert.match(cmd, /"deny":\["Read\([^\]]*memory[^\]]*"WebFetch"\]/);
 });
+
+test('流しているあいだに EPIC が閉じたら、終わらない場面もすぐ止める。ほかの設計を待たせない（D13・D28）', async () => {
+    const s = setup((step) => (step === 'scenes' ? { files: { 'scenes.mjs': SCENES().replace('w.press();', 'for (;;) w.press();') } } : usual[step]));
+    const listeners = process.listenerCount('exit');
+    io.startNextDesign(s.ctx);
+    await until(() => s.state.designs[5].verify.step === 'run' && s.state.designs[5].startedAt);
+    assert.strictEqual(process.listenerCount('exit'), listeners + 1, 'daemon が止まるときも、流しているものを残さない');
+    io.closeDesigns(s.ctx, [5], '閉じた');
+    await idle(s);
+    assert.ok(!s.state.designs[5] && !fs.existsSync(s.dir));
+    assert.strictEqual(process.listenerCount('exit'), listeners);
+});
+
+test('道具の失敗の文に、EPIC の番号の入った置き場の場所を残さない（e4。場面を書く AI に渡るため）', async () => {
+    const s = setup((step) => (step === 'fix' ? { fail: '止める' } : usual[step]));
+    s.deps.execVerify = async (dir) => JSON.stringify({ ok: false, broken: 'proto', problems: [`${dir}/scenes.mjs を読めない`] });
+    io.startNextDesign(s.ctx);
+    await idle(s);
+    assert.doesNotMatch(s.state.designs[5].verify.last.problems.join(), /5-verify/);
+});

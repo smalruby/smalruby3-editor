@@ -51,7 +51,7 @@ bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_DESIGN_EPIC/comments" --
 ```
 
 3. SKILL.md のとおりに前の決めを探し、ストーリーの案を作る。ストーリーの形は `docs/autopilot/epic-story.md`。
-4. 結果を書く（形の正は契約 §2.7）。**項目と質問の全部**に `earlier`（前の決め）を書く。中身と日付・番号（「…とする（2026-12-10・#3141）」）か、
+4. 結果を書く（形の正は契約 §2.7）。ストーリーの番号は `T1`… にする。**項目と質問の全部**に `earlier`（前の決め）を書く。中身と日付・番号（「…とする（2026-12-10・#3141）」）か、
    探して無ければ「無かった（探した言葉: …）」。欠けた案は人間に見せられず、差し戻される。
 
 ```json
@@ -103,6 +103,7 @@ jq --slurpfile s tmp/design-samples.json '.design.draft.samples = $s[0]' tmp/des
 | `fix` | `verify.last` の合わない場面・見のがしたまちがい・決まらない場面を、1 つずつ分けて直す | 変えるものだけ |
 
 - `story.md` は `## ストーリー` の節だけ（形は `docs/autopilot/epic-story.md`）。合意したストーリー `T1` を `### S1 先生: …` にし、全部を入れる。増やさない。
+  文は、合意した文（`agreed.stories`）と食い違わせない。変更に合意したストーリーは、節のほうも書き直す。
   先生も生徒も使わない EPIC では、`だれのため: ` の行と、合意したストーリーの文をそのまま入れる。
 - `ops.md` には、答え・考え方・基準にない決まりを書かない。場面を書く AI がそのまま読む。
 
@@ -123,7 +124,7 @@ jq --slurpfile s tmp/design-samples.json '.design.draft.samples = $s[0]' tmp/des
 | `changes[]` | **合意した内容が変わるもの**。直す前に、人間に見せる。`{id:"C1", target, text, why, earlier}` と、`after`（直したあとの文）・基準の `gone`（消えるものが変わるとき）・見本の `html`・`drop:true`（やめる）のどれか。前の文は daemon が合意したページから写す |
 | `questions[]` | 人間にしか決められないこと（`story` と同じ形） |
 | `summary` | `changes`・`questions` のページのはじめの文 |
-| `more`・`memo` | 残り時間の信号が来て終わらないとき、`more:true` と、次の回への控え。書けた所までのファイルから続ける |
+| `more`・`memo` | 残り時間の信号が来て終わらないとき、`more:true` と、次の回への控え（1000 字まで）。書けた所までのファイルから続ける。ほかの欄は読まれないので、そこまでに決めたことも `memo` に書く |
 
 **合意した内容が変わるか**は AI が見分ける（決め方の正は SKILL.md の「聞くことは、段ごとに 1 つ」）。迷ったら `changes` に入れる。
 `changes` か `questions` を返すと、ページが人間に出て、合意のあとで仕様書から検証し直す。機械が見るのは、番号・前の決め・本当に変わっているかだけ。

@@ -171,6 +171,10 @@ test('G7: 検証の場面が指せない番号の基準・決めは、合意の�
     assert.match(designDraftProblems(criteria({ decided: [item('K1')] }), 'criteria').join(), /K1.*D1/);
 });
 
+test('ストーリーの番号は T だけ。見本の S1・基準の A1 と重なると、検証で変わる所が別のものを指す（#6131）', () => {
+    for (const id of ['S1', 'A1']) assert.match(designDraftProblems(story({ items: [item(id)] }), 'story').join(), new RegExp(`${id}: ストーリーの番号`), id);
+});
+
 test('検証に合格しなかったページでは、言葉があれば「合意」を選んでいても見本と基準に戻る（D38）', () => {
     const page = { stage: 'verify', kind: 'failed', items: [], questions: [] };
     assert.deepStrictEqual([a.answerNext(page, a.emptyForm(1)), a.answerNext(page, { ...a.emptyForm(1), free: 'x', next: 'agree' })], ['agree', 'again']);

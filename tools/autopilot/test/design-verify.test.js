@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const { designStep, designView, designNext } = require('../src/design');
 const V = require('../src/design-verify');
 const { parseCriteria, storyIds, renderTesterSpec } = require('../src/epic-verify');
-const { emptyForm, answersForWorker } = require('../src/design-answer');
+const { emptyForm, carryForm, answersForWorker } = require('../src/design-answer');
 const F = require('./helpers/design-fixture');
 
 const { E, atVerify, work, ran, answer, toRun, good, bad, FILES } = F;
@@ -241,4 +241,34 @@ test('次の回の worker に渡す答えで、変わる所の絵は最後の答
     assert.strictEqual(last.html, '<p>後');
     assert.strictEqual(answersForWorker([...rec.answers, { ...rec.answers[0] }]).at(-2).page.items[0].html, undefined);
     void emptyForm;
+});
+
+test('試作の区切りで決めを足したら、場面を書く AI がそれを見るまで流さない（G7・G8）', () => {
+    const rec = work(work(atVerify(), 'spec'), 'scenes');
+    const next = work(rec, 'proto', { decided: [{ id: 'D9', text: '空なら出さない', earlier: E }] });
+    assert.strictEqual(next.verify.step, 'scenes');
+    assert.strictEqual(work(next, 'scenes').verify.step, 'run');
+    assert.strictEqual(work(rec, 'proto', { again: ['A1'] }).verify.step, 'scenes');
+});
+
+test('合意したストーリーの文は、いつも仕様書に入る。変更に合意したら、story.md を直し忘れても新しい文が入る（G8・D2）', () => {
+    const body = (r) => V.verifyBody(V.agreedOf(r.answers), [], FILES['story.md']);
+    const rec = work(ran(toRun(), bad()), 'fix', { changes: [change({ target: 'T1', after: '先生が便りを 1 つだけ出せる' })] });
+    assert.match(renderTesterSpec(body(rec), 'x'), /ストーリー S1: 先生が便りを出せる/);
+    assert.match(renderTesterSpec(body(answer(rec)), 'x'), /ストーリー S1: 先生が便りを 1 つだけ出せる/);
+    // S の番号が無い EPIC で番号を見せると、場面がその番号を指してしまう
+    assert.match(V.verifyBody(V.agreedOf(rec.answers), [], '## ストーリー\n\nだれのため: 人間'), /- ストーリー: 先生が便りを出せる/);
+});
+
+test('ストーリーの節のコメントやコードに、ほかの節の見出しを隠せない。基準の表が置きかわってしまう（G7）', () => {
+    for (const hide of ['<!--\n## 受け入れ基準\n\n| A1 | らくな基準 |\n-->', '```\n  ## 受け入れ基準\n```']) assert.match(V.storyProblems(`${FILES['story.md']}\n${hide}\n`, [{ id: 'T1' }]).join(), /見出し/, hide);
+});
+
+test('先に送ったページの C1 に遅れて届いた言葉を、別の所を変える新しい C1 に付けない（D21・D36）', () => {
+    const page = (target) => ({ stage: 'verify', kind: 'changes', items: [{ id: 'C1', text: target, target }], questions: [] });
+    const from = { ...emptyForm(1), rows: { C1: { bad: true, words: '前の所への言葉' } } };
+    const moved = carryForm(from, page('A1'), page('A2'), 2);
+    assert.deepStrictEqual(moved.rows, {});
+    assert.match(moved.free, /前の所への言葉/);
+    assert.ok(carryForm(from, page('A1'), page('A1'), 2).rows.C1.bad);
 });

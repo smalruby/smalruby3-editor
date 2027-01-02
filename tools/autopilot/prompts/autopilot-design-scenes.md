@@ -34,7 +34,7 @@ jq -n --argjson run "$AUTOPILOT_DESIGN_RUN" '{issue:0, phase:"design-scenes", si
   design:{run:$run, step:"scenes", work:{}}}' > "$AUTOPILOT_RESULT_FILE"
 ```
 
-残り時間の信号が来て終わらないときは、書けた所までを `scenes.mjs` に残し、`work` を `{"more":true,"memo":"どこまで書いたか・次に書くもの"}` にして返す。
+残り時間の信号が来て終わらないときは、書けた所までを `scenes.mjs` に残し、`work` を `{"more":true,"memo":"どこまで書いたか・次に書くもの"}`（`memo` は 1000 字まで）にして返す。
 次の回が続きから始める。できないときは `signal:"error"` と `error`（理由）。
 
 最後に、pane に `AUTOPILOT_DONE`（秘密を頼む文を見つけたら `AUTOPILOT_HITL`、失敗は `AUTOPILOT_ERROR`）を単独行で出す。

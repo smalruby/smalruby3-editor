@@ -93,8 +93,11 @@ function verifyBody(agreed, decided, storyMd) {
     const list = (head, rows) => (rows.length ? [`## ${head}`, '', ...rows, ''] : []);
     // 見本の変更は、絵だけが変わり基準の文に出ない。合意した文を渡さないと、場面の AI がまた「決まらない」と書く
     const drawn = (agreed.samples || []).flatMap((s) => (s.changed || []).map((t) => `- 画面の見本「${oneLine(s.text)}」の変更: ${oneLine(t)}`));
+    // ストーリーの節は AI が書き、機械は番号しか照らさない。合意した文をいつも並べ、変更に合意したあとの古い文や、意味のずれを、場面の AI が見つけられるようにする
+    const ids = /^### S\d/m.test(String(storyMd || '')) ? sceneStoryIds(agreed.stories) : null;
+    const stories = agreed.stories.map((s, i) => `- ストーリー${ids ? ` ${ids[i]}` : ''}: ${oneLine(s.text)}`);
     return [String(storyMd || '').trim(), '',
-        ...list('人間が決めたこと', [...agreed.choices.map((c) => `- ${oneLine(c.text)} → ${oneLine(c.answer)}`), ...drawn]),
+        ...list('人間が決めたこと', [...stories, ...agreed.choices.map((c) => `- ${oneLine(c.text)} → ${oneLine(c.answer)}`), ...drawn]),
         '## 受け入れ基準', '', '| 番号 | 基準 |', '|---|---|', ...agreed.criteria.map((c) => `| ${c.id} | ${oneLine(c.text)} |`), '',
         ...list('AI が決めたこと', agreed.decided.map((d) => `- **${d.id}** ${oneLine(d.text)}`)),
         ...list('検証で決めたこと', decided.map((d) => `- **${d.id}** ${oneLine(d.text)}`))].join('\n');
@@ -116,6 +119,8 @@ function sceneStoryIds(stories) {
  */
 function storyProblems(md, stories) {
     const form = sectionProblems(md);
+    // 検証の道具は、コメントやコードの中の見出しも節として読む。隠れた「## 受け入れ基準」で、合意した基準の表が置きかわらないようにする
+    if (!form.length && md.trim().split('\n').slice(1).some((l) => /^\s*#{1,2}\s/.test(l))) form.push('コメントかコードの中に、節の見出しがある');
     if (form.length) return form.map((p) => `story.md: ${p}`);
     const r = checkEpicStory({ body: md });
     if (!r.ok) return r.problems.map((p) => `story.md: ${p}`);
@@ -238,7 +243,8 @@ function verifyWork(v, agreed, ev) {
         return { verify: base, page: { stage: 'verify', kind: 'changes', summary: str(w.summary).slice(0, MAX_TEXT) || (items.length ? '検証で、ここが変わります。これでよいですか？' : '検証の途中で、決めてほしいことが出ました。'),
             items, questions: lists.questions } };
     }
-    const step = v.step === 'spec' ? 'scenes' : v.step === 'scenes' ? (v.proto ? 'run' : 'proto') : v.step === 'proto' ? 'run' : respec ? 'scenes' : 'run';
+    // 試作を書くあいだに足した決めも、場面の AI に見せてから流す。見せないと、その決めを確かめる場面が無いまま合格する
+    const step = v.step === 'spec' ? 'scenes' : v.step === 'scenes' ? (v.proto ? 'run' : 'proto') : respec ? 'scenes' : 'run';
     return { verify: { ...base, step, proto: v.proto || v.step === 'proto' } };
 }
 

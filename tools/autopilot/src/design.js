@@ -74,6 +74,7 @@ function designDraftProblems(draft, stage) {
         out.push(...textProblems(`${row.id}: text`, row.text));
         if (samples.includes(row)) { if (!str(row.html)) out.push(`${row.id}: html が無い`); continue; }
         out.push(...earlierOf(row));
+        if (stage === 'story' && items.includes(row) && !/^T\d/.test(row.id)) out.push(`${row.id}: ストーリーの番号は T1 の形にする（ほかの文字は、見本・基準の番号と重なる）`);
         if (stage === 'criteria' && items.includes(row)) {
             for (const k of CRITERIA_FIELDS) out.push(...textProblems(`${row.id}: ${k}`, row[k]));
             if (!CRITERIA_ID_RE.test(row.id)) out.push(`${row.id}: 基準の番号は、A1・G1 のような大文字にする（S・T・H・Q・C・O は、ほかの番号に使う）`);

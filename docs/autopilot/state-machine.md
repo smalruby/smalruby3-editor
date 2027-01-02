@@ -329,7 +329,7 @@ AI が案を作るのは `story` と `criteria`（`design.js` の `DRAFT_KEYS`�
 |---|---|---|
 | `spec` 仕様書 | 設計の worker（`autopilot-design`） | `scenes` |
 | `scenes` 場面 | 仕様書だけを渡した別の worker（`autopilot-design-scenes`） | 試作がまだなら `proto`、あれば `run` |
-| `proto` 試作 | 設計の worker | `run` |
+| `proto` 試作 | 設計の worker | `run`。決めを足した、場面の見直しを頼んだ → `scenes` |
 | `run` 流す | **daemon**（`bin/epic-verify run --detail`） | 合格 → `handoff` の段。合格しない → `fix`。場面のファイルが読めない → `scenes` |
 | `fix` 直す | 設計の worker | 決め・仕様書を変えた、場面の見直しを頼んだ → `scenes`。試作だけ → `run` |
 
@@ -350,6 +350,7 @@ AI が案を作るのは `story` と `criteria`（`design.js` の `DRAFT_KEYS`�
 
 - **AI が見分ける**: 直しが、基準の意味・できること・人間が選んだ答え・見せた絵を変えるか（決め方の正は `.claude/skills/epic-design/SKILL.md` の「聞くことは、段ごとに 1 つ」）。迷ったら見せる。
 - **機械が見る**: 合意した番号（ストーリー・基準・決め・選んだ答え・見本）の文と絵は、`changes` のページに人間が合意したときだけ変わる（`agreedOf`）。仕様書と本文は、毎回そこから作る。
+  ストーリーの節だけは AI が書く（機械が照らすのは番号）ので、合意したストーリーの文も「人間が決めたこと」にいつも並べる。
   見本の変更は、絵ではなく「何が変わったか」の 1 文を「人間が決めたこと」に入れる（入れないと、場面を書く AI がまた「決まらない」と挙げる）。
   「検証で決めたこと」に合意ずみの番号を使うと差し戻す。前の文は AI に書かせず、合意したページから写す。前の決めの無いもの・前と同じものも差し戻す。
 
@@ -366,7 +367,7 @@ AI が案を作るのは `story` と `criteria`（`design.js` の `DRAFT_KEYS`�
 （伝わるのは、見直す番号と、道具がファイルを読めなかった理由だけ）。**手順書**: 読んでよいものを決める。**道具の拒否**: 状態の置き場・設計の worktree・`docs`・`notes`・GitHub・ウェブを `deny` にする
 （worker は root で動くので、越えようとすれば越えられる。足しの守り）。
 
-流すときは、AI が書いたコードを動かすので、daemon の環境（トークン）を渡さず、Node の `--permission` で、読めるのを道具と置き場だけにする。10 分で止める。
+流すときは、AI が書いたコードを動かすので、daemon の環境（トークン）を渡さず、Node の `--permission` で、読めるのを道具と置き場だけにする。10 分で止める。EPIC が閉じた・頼み直した・daemon が止まるときは、すぐ止める。
 
 設計中の EPIC と、まだ始まっていない子は、triage・understand・discuss・decompose・implement に動かさない（`isDesignHeld`。巡回の候補と
 `dispatch` の入口の両方で止める）。「始める」ボタンと `/delegate`・`/answer`・`/inject` は、これまでどおり `epic-design-gate.js` が断る。

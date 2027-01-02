@@ -21,6 +21,8 @@ const TAKEN = { spec: ['story.md', 'ops.md'], scenes: ['scenes.mjs'], proto: ['p
 /** worker が書いた 1 つのファイルの上限 */
 const MAX_FILE = 400_000;
 const RUN_TIMEOUT_MS = 10 * 60_000;
+/** 流しているあいだ、止めるかを見る間隔 */
+const STOP_POLL_MS = 500;
 const WORK_DIR = path.join('tmp', 'design-verify');
 const TOOL_ROOT = path.join(__dirname, '..');
 
@@ -85,29 +87,41 @@ function sceneDeny(env, repoRoot) {
         'WebFetch', 'WebSearch', 'Bash(gh:*)', 'Bash(bin/bot-gh:*)', 'Bash(curl:*)', 'Bash(git:*)', 'Bash(bin/bot-git:*)'];
 }
 
-/** 道具を走らせる。daemon の環境（トークン）を渡さず、読めるのは道具と置き場だけにする。AI が書いたコードを動かすため */
-function execVerify(dir) {
+/** 道具を走らせる。daemon の環境（トークン）を渡さず、読めるのは道具と置き場だけにする。AI が書いたコードを動かすため。
+ * 設計が閉じた・頼み直した（shouldStop）ときと、daemon が止まるときは、すぐ止める（終わらない場面が残って動き続けるのを防ぐ）
+ */
+function execVerify(dir, shouldStop = () => false) {
     const tool = path.join(TOOL_ROOT, 'bin', 'epic-verify');
     const allow = [dir, TOOL_ROOT, path.resolve(TOOL_ROOT, '..', '..', 'package.json')].map((d) => `--allow-fs-read=${d}`);
     const args = ['--permission', ...allow, '--max-old-space-size=512', tool, 'run', dir, path.join(dir, 'body.md'), '--detail'];
     return new Promise((resolve, reject) => {
-        execFile(process.execPath, args, { cwd: dir, env: { PATH: process.env.PATH, LANG: 'C.UTF-8' }, timeout: RUN_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
+        const kill = () => child.kill('SIGKILL');
+        const watch = setInterval(() => { if (shouldStop()) kill(); }, STOP_POLL_MS);
+        process.once('exit', kill);
+        const child = execFile(process.execPath, args, { cwd: dir, env: { PATH: process.env.PATH, LANG: 'C.UTF-8' }, timeout: RUN_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
             // 0 = 合格・2 = 足りない。ほかは道具の失敗
-            (e, stdout, stderr) => (e && e.code !== 2 ? reject(new Error(e.killed ? '時間切れか、出力が多すぎる（終わらない場面か試作がある）' : String(stderr || e.message).slice(-600))) : resolve(stdout)));
+            (e, stdout, stderr) => {
+                clearInterval(watch);
+                process.removeListener('exit', kill);
+                if (e && e.code !== 2) reject(new Error(e.killed ? '時間切れか、出力が多すぎる（終わらない場面か試作がある）' : String(stderr || e.message).slice(-600)));
+                else resolve(stdout);
+            });
     });
 }
 
 /**
  * 試作に場面を流す。合格は、この結果だけで決める（G7）。道具が終わらなければ、合格しなかったことにして AI に直させる。
+ * @param {function():boolean} [shouldStop] もう使わない回になったら true
  * @returns {Promise<object>} `epic-verify run --detail` の最後の行
  */
-async function runVerify(env, rec, deps = {}) {
+async function runVerify(env, rec, deps = {}, shouldStop = undefined) {
     const dir = verifyDir(env, rec.epic);
     write(dir, 'body.md', bodyOf(rec, dir));
     fs.rmSync(ranDir(env, rec.epic), { recursive: true, force: true });
     for (const n of FILES) { const text = read(dir, n); if (text !== null) write(ranDir(env, rec.epic), n, text); }
     try {
-        const out = String(await (deps.execVerify || execVerify)(dir)).trim().split('\n').pop();
+        // 置き場の場所には EPIC の番号が入っている。道具の失敗の文は場面を書く AI にも渡るので、消す（e4）
+        const out = String(await (deps.execVerify || execVerify)(dir, shouldStop)).replaceAll(dir, '.').trim().split('\n').pop();
         const r = JSON.parse(out);
         return r && typeof r === 'object' ? r : { ok: false, problems: ['検証の道具の結果が読めない'] };
     } catch (e) { return { ok: false, problems: [`検証の道具が最後まで動かなかった: ${e.message}`] }; }

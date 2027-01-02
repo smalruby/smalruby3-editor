@@ -143,7 +143,7 @@ async function runOne(ctx, rec) {
         if (!apply(ctx, epic, { type: 'start' }).ok) return true;
         log(`design: #${epic} の ${stage}${stage === 'verify' ? `（${rec.verify.step}）` : ''} を始める（回 ${run}）`);
         if (stage === 'verify' && rec.verify.step === 'run') {
-            const outcome = await runVerify(deps.env, rec, deps);
+            const outcome = await runVerify(deps.env, rec, deps, () => !mine());
             if (mine()) apply(ctx, epic, { type: 'ran', run, outcome });
             return true;
         }
