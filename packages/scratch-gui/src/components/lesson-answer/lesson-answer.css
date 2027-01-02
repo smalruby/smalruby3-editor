@@ -545,6 +545,12 @@
         padding-bottom: 0.25rem;
     }
 
+    /* 字の高さが少しちがうパソコンでも送らずに済むように、いちばん長い問でも数 px 余らせる */
+    .panel[data-scored='true'] .table-area,
+    .panel[data-scored='true'] .question {
+        margin-bottom: $space-small;
+    }
+
     .table th,
     .table td {
         height: 1.625rem;
