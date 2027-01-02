@@ -194,7 +194,35 @@ function topicFastForwardPlan({ base, defaultBase = 'develop', ahead, behind }) 
     return { action: 'fast-forward', reason: `独自のコミットが無く ${defaultBase} より ${behind} 遅れている` };
 }
 
+/**
+ * `bin/epic-followup` が Project にも入れるか。何も付けなければ入れる: 付け忘れると、EPIC がどの画面にも出ずに
+ * 忘れられる（#6279）。入れないのは、探すだけの `find`・worker（結果の `followUps` で daemon に渡す）・`--no-enroll`（daemon）。
+ * @param {object} p
+ * @param {string} p.cmd `find` / `ensure` / `add`
+ * @param {string[]} p.argv 引数
+ * @param {object} p.env 環境変数
+ * @returns {boolean} Project に入れるか
+ */
+function enrollDecision({ cmd, argv, env }) {
+    const on = argv.includes('--enroll');
+    const off = argv.includes('--no-enroll');
+    if (on && off) throw new Error('--enroll と --no-enroll の両方は付けられません');
+    if (on && env.AUTOPILOT_ISSUE) throw new Error('worker の中では --enroll を使えません（結果の followUps で daemon に渡す）');
+    return cmd !== 'find' && !off && !env.AUTOPILOT_ISSUE;
+}
+
+/**
+ * Project に入れるもの。EPIC だけ入れて子を忘れないよう、足した子も一緒に入れる。
+ * @param {{followUpEpic:number, added?:{issue:number}[]}} out ensure / add の出力
+ * @returns {{number:number, mode:string}[]} daemon の followUps と同じ形
+ */
+function enrollFollowUps(out) {
+    return [{ number: out.followUpEpic, mode: 'epic' }, ...(out.added || []).map((a) => ({ number: a.issue, mode: 'deferred' }))];
+}
+
 module.exports = {
+    enrollDecision,
+    enrollFollowUps,
     followUpEpicMarker,
     followUpEpicOf,
     isTrustedIssueAuthor,
