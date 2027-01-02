@@ -475,7 +475,10 @@ const runUnit = async (locale) => {
         if (path.endsWith('/assignment')) return json({ assignment: { pages: [{ text: '課題' }] } });
         return json(classrooms.find((c) => path.endsWith(`/${c.classroomId}`)) || {});
     });
-    for (const [state, over] of Object.entries(UNIT_STATES).filter(([name]) => STATES.test(name))) {
+    const states = Object.entries(UNIT_STATES).filter(([name]) => STATES.test(name));
+    // 絞りこみの書きまちがいで、何も確かめずに「all passed」にしない。
+    if (!states.length) throw new Error(`no state matches STATES=${process.env.STATES}`);
+    for (const [state, over] of states) {
         classrooms = unitClassrooms(over);
         seats = over.now ? classrooms.flatMap((c, i) => Array.from({ length: over.now[i % 2] }, (_, k) => ({ seatNumber: k + 1, classroomId: c.classroomId }))) : [];
         await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
