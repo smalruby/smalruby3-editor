@@ -131,7 +131,7 @@ const ClassroomModal = ({
     submitToday = null,
     submitBusy = false,
     submitOpenKind = null,
-    submitPreviousThumbnailUrl = null,
+    submitPreviousThumbnailUrl,
     onMakeWork,
     onOpenSubmitted,
     onSubmitToToday,

@@ -3,7 +3,7 @@
  * 提出の画面の出し分け（#6019）: 今日の課題がほかにある・前に出した作品と置きかわる・まだ作っていない。
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentSubmitScreen from '../../../src/components/classroom-modal/student-submit-screen.jsx';
@@ -81,6 +81,12 @@ describe('A2: 前に出した作品と置きかわる', () => {
         fireEvent.error(getByTestId('classroom-submit-before'));
         expect(queryByTestId('classroom-submit-before')).toBeNull();
         expect(getByTestId('classroom-phase-submit-confirm')).toHaveTextContent('画像がありません');
+    });
+
+    test('前の作品の絵が無いと分かったら言い、読んでいるあいだは言わない', () => {
+        expect(show({ view: 'replace', previousThumbnailUrl: null }).phase).toHaveTextContent('画像がありません');
+        cleanup();
+        expect(show({ view: 'replace' }).phase).not.toHaveTextContent('画像がありません');
     });
 
     test('返却のコメントは、いままでどおり出す', () => {

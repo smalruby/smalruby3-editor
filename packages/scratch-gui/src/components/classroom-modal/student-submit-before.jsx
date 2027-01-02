@@ -6,10 +6,10 @@ import styles from './student-submit-confirm.css';
 /**
  * 提出の確認で、いまの作品の左に並べる「前に出した作品」の絵と矢印（#6019）。
  * @param {object} props - component props
- * @param {?string} [props.src] - 前に出した作品の画像（無い・読めないときは、そう書く）
+ * @param {?string} [props.src] - 前に出した作品の画像（null = 無い・読めない: そう書く。undefined = 読んでいるところ: 枠だけ）
  * @returns {React.ReactElement} the image
  */
-const StudentSubmitBefore = ({ src = null }) => {
+const StudentSubmitBefore = ({ src }) => {
     const [failedSrc, setFailedSrc] = useState(null);
     const handleError = useCallback(() => setFailedSrc(src), [src]);
     return (
@@ -23,9 +23,10 @@ const StudentSubmitBefore = ({ src = null }) => {
                     />
                 </div>
                 <div className={styles.thumbnail}>
-                    {src && src !== failedSrc ? (
+                    {src && src !== failedSrc && (
                         <img alt="" data-testid="classroom-submit-before" src={src} onError={handleError} />
-                    ) : (
+                    )}
+                    {(src === null || (src && src === failedSrc)) && (
                         <div className={styles.noImage}>
                             <FormattedMessage
                                 defaultMessage="No image"

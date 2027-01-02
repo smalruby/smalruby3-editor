@@ -1745,39 +1745,53 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         submitToday && submitViewOf({ ...submitState, hasOtherToday: true }) === 'today'
             ? submitToday.classroomId
             : null;
-    // Whether today's assignment takes a work now ({id, takes}). The list does not say so; asked only when needed.
-    const [todayTakesWork, setTodayTakesWork] = useState(null);
+    // The student's submissions in the class ({classroomId, items}; items is null when they could not be read).
+    // Only these say whether today's assignment takes a work and have the image of the work that will be replaced.
+    const [classSubmissions, setClassSubmissions] = useState(null);
+    const readsClassSubmissions =
+        confirmingSubmit &&
+        !submitScreenFixed &&
+        submitViewOf({ ...submitState, hasOtherToday: false }) === 'replace';
     useEffect(() => {
-        if (!submitTodayId) return () => {};
+        if (!readsClassSubmissions) return () => {};
         let active = true;
-        setTodayTakesWork(null);
+        const { classroomId, sessionToken } = classroomState;
         classroomAPI
-            .listMyClassSubmissions(classroomState.sessionToken, classroomState.classroomId)
-            .then((data) => {
-                const item = data.assignments.find((a) => a.classroomId === submitTodayId);
-                // A lesson may have to be cleared first; once submitted, it can be submitted again.
-                return !!item && item.submitWork !== false && (!item.hasLesson || !!item.submission);
-            })
+            .listMyClassSubmissions(sessionToken, classroomId)
+            .then((data) => data.assignments)
             .catch((err) => {
-                log.warn("[classroom] today's assignment could not be read", err);
-                return false;
+                log.warn('[classroom] the submissions of the class could not be read', err);
+                return null;
             })
-            .then((takes) => {
-                if (active) setTodayTakesWork({ id: submitTodayId, takes });
+            .then((items) => {
+                if (active) setClassSubmissions({ classroomId, items });
             });
         return () => {
             active = false;
         };
-    }, [submitTodayId, classroomState.sessionToken, classroomState.classroomId]);
+    }, [readsClassSubmissions, classroomState.sessionToken, classroomState.classroomId]);
+    useEffect(() => {
+        if (phase !== 'student-submit-confirm') setClassSubmissions(null);
+    }, [phase]);
+    const classSubmissionsRead = classSubmissions?.classroomId === classroomState.classroomId;
+    const roundOf = (id) =>
+        (classSubmissionsRead && classSubmissions.items?.find((a) => a.classroomId === id)) || null;
     if (confirmingSubmit && !submitScreenFixed) {
-        const known = !submitTodayId || todayTakesWork?.id === submitTodayId;
+        const round = submitTodayId && roundOf(submitTodayId);
+        // A lesson may have to be cleared first; once submitted, it can be submitted again.
+        const takes = !!round && round.submitWork !== false && (!round.hasLesson || !!round.submission);
         submitScreenRef.current = {
-            view: known
-                ? submitViewOf({ ...submitState, hasOtherToday: !!submitTodayId && todayTakesWork.takes })
-                : 'checking',
+            view:
+                submitTodayId && !classSubmissionsRead
+                    ? 'checking'
+                    : submitViewOf({ ...submitState, hasOtherToday: takes }),
             today: submitToday,
         };
     }
+    // undefined while it is read, null when there is none.
+    const submitPreviousThumbnailUrl = classSubmissionsRead
+        ? roundOf(classroomState.classroomId)?.submission?.thumbnailUrl || null
+        : undefined; // eslint-disable-line no-undefined
     const handleSubmitToToday = useCallback(() => switchToSubmit(submitScreenRef.current.today), [switchToSubmit]);
     // The work to go on from, in the same order as the way to start: submitted here, then the time before.
     const submitted = studentAssignment.continueOptions;
@@ -2182,7 +2196,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             submitToday={submitScreenRef.current.today}
             submitBusy={movingToSubmit || isLoading}
             submitOpenKind={submitOpenKind}
-            submitPreviousThumbnailUrl={submitted?.current?.thumbnailUrl || null}
+            submitPreviousThumbnailUrl={submitPreviousThumbnailUrl}
             onSubmitToToday={handleSubmitToToday}
             onOpenSubmitted={studentAssignment.handleLoadSubmission}
             onMakeWork={submit.handleMakeWork}

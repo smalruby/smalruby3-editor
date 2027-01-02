@@ -60,7 +60,7 @@ SubmitButtonLabel.propTypes = {
  * @param {boolean} [props.isSubmitting] - 送信中（このときだけ「提出中...」。確かめ中には出さない）
  * @param {boolean} [props.resubmit] - この課題にもう出した（提出済み・返却済み）
  * @param {boolean} [props.replaces] - 前に出した作品とは別に作った作品を出す（#6019）。置きかわる 2 つの絵を並べる
- * @param {?string} [props.previousThumbnailUrl] - 前に出した作品の画像（`replaces` のときだけ出す）
+ * @param {?string} [props.previousThumbnailUrl] - 前に出した作品の画像（`replaces` のときだけ出す。読んでいるところは undefined）
  * @param {?object} [props.submitProgress] - ブロック画像を撮っている途中の進み具合
  * @param {?string} [props.teacherComment] - 返却されたときの先生のコメント（再提出のときだけ出す）
  * @param {?string} [props.error] - エラーの文
@@ -78,7 +78,7 @@ const StudentSubmitConfirm = ({
     isSubmitting = false,
     resubmit = false,
     replaces = false,
-    previousThumbnailUrl = null,
+    previousThumbnailUrl,
     submitProgress,
     teacherComment = null,
     error,

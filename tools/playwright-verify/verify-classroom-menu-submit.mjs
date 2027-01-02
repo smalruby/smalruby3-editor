@@ -18,6 +18,7 @@
 import { chromium } from 'playwright';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeWork } from './student-work.mjs';
 
 const HEADLESS = process.env.HEADLESS !== 'false';
 const CHANNEL = process.env.CHANNEL || undefined;
@@ -84,20 +85,23 @@ const session = (submissionStatus) => ({
  * @param {number} [opts.submitDelay] - 提出の API を返すまでの ms（送信中の操作の確認）
  * @param {string} [opts.comment] - 返却の先生のコメント
  * @param {boolean} [opts.submitFails] - 提出の API が失敗する
- * @returns {Promise<{ctx: object, page: import('playwright').Page, submits: Array}>} context と page
+ * @param {boolean} [opts.make] - 何か作ってある（空の作品は提出できない）
+ * @returns {Promise<{ctx: object, page: import('playwright').Page, submits: Array, server: object}>} context と page。
+ *   server.submission は verify-session が答える提出
  */
-const studentPage = async ({ viewport, locale, status, lesson = null, verifyDelay = 0, submitDelay = 0, submitFails = false, comment = LONG_COMMENT }) => {
+const studentPage = async ({ viewport, locale, status, lesson = null, verifyDelay = 0, submitDelay = 0, submitFails = false, make = true, comment = LONG_COMMENT }) => {
     const ctx = await browser.newContext({ viewport });
     const page = await ctx.newPage();
     const submits = [];
     submits.bodies = [];
-    const submission = status
+    const server = {};
+    server.submission = status
         ? { status, submittedAt: '2026-11-14T01:00:00.000Z', teacherComment: status === 'returned' ? comment : null }
         : null;
     const later = (ms) => new Promise((done) => setTimeout(done, ms));
     await page.route('**/classrooms/verify-session', async (r) => {
         if (verifyDelay) await later(verifyDelay);
-        await r.fulfill({ json: { valid: true, hasAssignment: false, submission } }).catch(() => {});
+        await r.fulfill({ json: { valid: true, hasAssignment: false, submission: server.submission } }).catch(() => {});
     });
     await page.route('**/continuable-submissions', (r) => r.fulfill({ json: {} }));
     await page.route('**/classrooms/c1/assignment', (r) => r.fulfill({ json: { assignment: null, lesson } }));
@@ -136,7 +140,8 @@ const studentPage = async ({ viewport, locale, status, lesson = null, verifyDela
         .first()
         .waitFor({ state: 'visible', timeout: 60000 });
     await page.waitForTimeout(800);
-    return { ctx, page, submits };
+    if (make) await makeWork(page);
+    return { ctx, page, submits, server };
 };
 
 /**
@@ -194,7 +199,7 @@ const measureButton = (page) =>
 for (const vp of PART ? [] : VIEWPORTS) {
     for (const locale of LOCALES) {
         for (const { kind, status } of KINDS) {
-            const { ctx, page } = await studentPage({ viewport: vp, locale, status });
+            const { ctx, page } = await studentPage({ viewport: vp, locale, status, make: false });
             if (vp.phone) {
                 await page.locator('[data-testid="mobile-side-rail-menu"]').click();
                 await page.locator('[data-testid="mobile-drawer"][data-state="open"]').waitFor({ timeout: 10000 });
@@ -311,7 +316,7 @@ const shotBoth = async (page, tmpName, docName) => {
     await page.locator('[data-testid="classroom-submit-confirm"]').waitFor({ timeout: 10000 });
     const after = await page.locator('[data-testid="classroom-phase-submit-confirm"]').textContent();
     const enabled = await page.locator('[data-testid="classroom-submit-confirm"]').isEnabled();
-    record(/もう一度提出します/.test(after) && enabled && !/提出中/.test(after), 'slow verify: then the resubmit confirmation', after.slice(0, 40));
+    record(/前に出した作品と、置きかわります/.test(after) && enabled && !/提出中/.test(after), 'slow verify: then the confirmation to replace', after.slice(0, 40));
     await ctx.close();
 }
 
@@ -365,9 +370,15 @@ for (const [status, docName] of [
     ['submitted', '0342-student-resubmit-confirm.png'],
     ['returned', '0343-student-resubmit-returned.png'],
 ]) {
-    const { ctx, page } = await studentPage({ viewport: PC, locale: 'ja', status });
+    // ここで出した作品を、もう一度出す（別に作った作品だと、置きかわる確かめになる）
+    const { ctx, page, server } = await studentPage({ viewport: PC, locale: 'ja', status: null });
     await page.locator('[data-testid="classroom-menu-submit"]').click();
-    await page.locator('[data-testid="classroom-phase-submit-confirm"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="classroom-submit-confirm"]').click();
+    await page.locator('[data-testid="classroom-submit-done-continue"]').click({ timeout: 60000 });
+    const { lastSubmittedAt } = await page.evaluate(() => JSON.parse(window.localStorage.getItem('smalruby:classroom')));
+    server.submission = { status, submittedAt: lastSubmittedAt, teacherComment: status === 'returned' ? LONG_COMMENT : null };
+    await page.locator('[data-testid="classroom-menu-submit"]').click();
+    await page.locator('[data-testid="classroom-submit-confirm"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(1500);
     const text = await page.locator('[data-testid="classroom-phase-submit-confirm"]').textContent();
     record(/もう一度提出します/.test(text) && /置きかわります/.test(text), `${status}: resubmit wording`);

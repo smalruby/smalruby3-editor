@@ -135,7 +135,10 @@ const makeServer = () => {
         getContinuableSubmissions: async (_token, id) => {
             const of = (from) => {
                 const { submission } = (from && find(from)) || {};
-                return submission ? { classroomId: from, projectUrl: `${from}.sb3`, ...submission } : null;
+                // この応答には、絵（thumbnailUrl）が無い
+                return submission
+                    ? { classroomId: from, projectUrl: `${from}.sb3`, submittedAt: submission.submittedAt }
+                    : null;
             };
             return { current: of(id), previous: of(s.previous) };
         },
@@ -327,13 +330,27 @@ describe('submitting from the menu does not replace last week without the studen
         ['today takes no work (only a lesson)', (s) => Object.assign(s.find('l5'), { submitWork: false })],
         ['the lesson of today has to be cleared first', (s) => Object.assign(s.find('l5'), { hasLesson: true })],
         ['the lesson open now comes after today', (s) => Object.assign(s, { today: 'l3' })],
-        ['today cannot be read', (s) => Object.assign(s, { listFails: true })],
-    ])('A2: asks before replacing when %s', async (_name, arrange) => {
+        ['today cannot be read', (s) => Object.assign(s, { listFails: true }), null],
+    ])('A2: asks before replacing when %s', async (_name, arrange, image = 'l4.png') => {
         server.submitted('l4');
         arrange(server);
         edit();
         await pressSubmit();
-        expect(mockProps).toMatchObject({ submitView: 'replace', submitPreviousThumbnailUrl: 'l4.png' });
+        expect(mockProps).toMatchObject({ submitView: 'replace', submitPreviousThumbnailUrl: image });
+        expect(mockApi.listMyClassSubmissions).toHaveBeenCalledTimes(1);
+    });
+
+    test('A2: the image of the work submitted before comes later, and the screen does not wait for it', async () => {
+        server.submitted('l4');
+        server.today = 'l4';
+        let answer;
+        mockApi.listMyClassSubmissions.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+        edit();
+        await pressSubmit();
+        expect(mockProps.submitView).toBe('replace');
+        expect(mockProps.submitPreviousThumbnailUrl).toBeUndefined();
+        await act1(() => answer({ assignments: [server.find('l4')] }));
+        expect(mockProps.submitPreviousThumbnailUrl).toBe('l4.png');
     });
 
     test('A3: the blank project is not submitted; the one before opens', async () => {
