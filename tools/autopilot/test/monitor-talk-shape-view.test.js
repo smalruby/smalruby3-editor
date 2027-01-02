@@ -2,6 +2,7 @@
 // 形の決まっていない話と、案を先に見る所の描画（#6140）
 const { test } = require('node:test');
 const assert = require('node:assert');
+const vm = require('node:vm');
 const T = require('../src/talk');
 const { page } = require('./helpers/talk-page');
 
@@ -12,6 +13,8 @@ const talk = (o = {}) => ({ id: ID, at: NOW - 60000, text: '話した言葉', im
 const reply = (raw) => { const r = T.checkReply(raw); assert.deepEqual(r.errors, []); return r.reply; };
 const res = (body) => ({ ok: !body.status, status: body.status || 200, headers: { get: () => null }, json: async () => body, text: async () => '' });
 const FIELDS = { who: '先生', when: '授業', what: '見る', joy: '分かる' };
+/** ページのスクリプトの中の関数・変数を使う */
+const run = (p, code) => vm.runInContext(code, p.ctx);
 const has = (p, act) => p.body().includes(`data-act="${act}"`);
 
 test('何のことか分からないときは、聞くことは 1 つだけ。替える・言い直す・やめるはできる', async () => {
@@ -84,4 +87,38 @@ test('案を先に: 頼む → 待つ → 案が見えて「よい」。待つ�
     p.input({ dataset: { talk: ID, field: 'what' }, value: '読む' });
     assert.equal(p.el('tkedited').hidden, false, '案のあとで欄を直したと、その場で分かる');
     assert.ok(!p.body().includes('<img src=x') && !p.el('tkout').innerHTML.includes('<img src=x'));
+});
+
+test('作業机: 案がめやすを過ぎたら、その場でもう一度頼めるボタンが出る', () => {
+    const p = page();
+    const proposal = { state: 'reading', phase: 'late', try: 1, since: 1, askedAt: 1, etaAt: 2, error: null, text: null, basis: null };
+    p.set([talk({ proposal, reply: reply({ kind: 'small', title: '直す', first: true, fields: FIELDS }) })]);
+    assert.match(p.desk({ items: [], running: [] }), /data-act="tk-again"[^>]*>もう一度頼む/);
+});
+
+test('答えを渡しているあいだに足した画像は、黙って消えず、上の書く欄に残る。渡した答えの書きかけは残らない', async () => {
+    const t = talk({ reply: reply({ kind: 'which', ask: 'どの画面' }) });
+    let p;
+    const image = (data) => ({ type: 'image/png', data });
+    p = page({ fetch: async () => {
+        run(p, `tkAnswerImages['${ID}'].push({ type: 'image/png', data: 'bGF0ZQ==' })`);
+        return res({ ok: true, talk: { ...t, state: 'reading', phase: 'reading', reply: null, rev: 3, seq: 3 } });
+    } });
+    p.set([t]);
+    p.open(ID);
+    p.ctx.first = image('Zmlyc3Q=');
+    run(p, `tkAnswerImages['${ID}'] = [first]; tkKeepAnswer('${ID}', '一覧')`);
+    p.el('tkans').value = '一覧';
+    await p.act('tk-answer', { dataset: { talk: ID } });
+    assert.deepEqual(p.images().map((x) => x.data), ['bGF0ZQ==']);
+    assert.equal(p.store['autopilot:talkAnswers'], '{}');
+});
+
+test('話を消すと、渡す前の答えもブラウザに残らない', async () => {
+    const t = talk({ reply: reply({ kind: 'which', ask: 'どの画面' }) });
+    const p = page({ fetch: async () => res({ ok: true, id: ID }) });
+    p.set([t]);
+    run(p, `tkKeepAnswer('${ID}', '書きかけ')`);
+    await p.act('tk-remove', { dataset: { talk: ID } });
+    assert.equal(p.store['autopilot:talkAnswers'], '{}');
 });

@@ -189,7 +189,7 @@ function talkDeskRow(t) {
     const r = talkReady(t);
     if (t.paste) return { title, now: talkPlaceWords(place).label + ' · 文をコピーして、ホストの Claude に渡す', late: false, ready: true, host: true };
     if (t.opening && place.kind === 'task') return { title, now: '定期タスク · GitHub で作るのを待っています', late: false, ready: true };
-    const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : place.kind === 'vague' ? '近い案を選んでください' : place.kind === 'split' ? '分けてよいか決めてください' : first.state === 'read' ? '案が返りました。よいか決めてください' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
+    const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : place.kind === 'vague' ? '近い案を選んでください' : place.kind === 'split' ? '分けてよいか決めてください' : first.state === 'read' ? '案が返りました。よいか決めてください' : r.ok && !first.ready ? '作る前に、案を見せてもらうところです' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
     return { title, now: talkPlaceWords(place).label + (more ? ' · ' + more : ''), late: false, ready: r.ok };
 }
 

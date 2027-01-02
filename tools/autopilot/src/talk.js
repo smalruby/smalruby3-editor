@@ -306,7 +306,7 @@ function checkReply(raw) {
         if (!PLACE_KINDS.includes(x.kind)) return one;
         if (given(rest.secret) && rest.secret.length !== 0) errors.push(`${n}.secret は、分ける前の secret に書く`);
         const names = FIELDS[x.kind === 'task' ? 'task' : rest.form === 'bug' ? 'bug' : 'story'];
-        const sub = checkReply({ ...(MAKE_KINDS.includes(x.kind) ? { fields: Object.fromEntries(names.map((k) => [k, null])) } : {}), ...rest });
+        const sub = checkReply({ ...(MAKE_KINDS.includes(x.kind) ? { fields: Object.fromEntries(names.map((k) => [k, null])) } : {}), ...rest, kind: x.kind, title: x.title });
         errors.push(...sub.errors.map((e) => `${n}: ${e}`));
         return { ...one, reply: sub.reply };
     });
@@ -377,7 +377,7 @@ function looksSimilar(a, b) {
 }
 
 /**
- * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ。
+ * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ（分けたものなら、その全部）。
  * まだ読んでいないもの（公開しない言葉があるか分からない）と、印の残ったものは渡さない。すぐ前の 1 つがそれなら、もっと前の話で代えない
  * （「本件」を、ちがう話に当ててしまう）。
  * @param {object} me いま読むもの
@@ -385,12 +385,16 @@ function looksSimilar(a, b) {
  */
 function relatedTalks(me, talks) {
     const earlier = talks.filter((t) => t.id !== me.id && t.at <= me.at && !isSplit(t)).sort((a, b) => b.at - a.at);
+    // 分けたものは同時にできるので、どれが「すぐ前」かを 1 つに決められない。全部を渡すか、渡せないものがあればどれも渡さない
+    const [last] = earlier;
+    const just = last && last.split ? earlier.filter((t) => t.split && t.split.from === last.split.from) : earlier.slice(0, 1);
+    const canShow = (t) => Boolean(t.reply) && !openMarks(t).length;
     const because = (t) => {
         if (me.issue && t.issue === me.issue) return 'same-issue';
         if (looksSimilar(me.text, t.text)) return 'similar';
-        return t === earlier[0] && POINTING.test(me.text.trim()) ? 'just-before' : null;
+        return just.includes(t) && just.every(canShow) && POINTING.test(me.text.trim()) ? 'just-before' : null;
     };
-    return earlier.filter((t) => t.reply && !openMarks(t).length).map((t) => ({ t, why: because(t) })).filter((x) => x.why).slice(0, RELATED_MAX)
+    return earlier.filter(canShow).map((t) => ({ t, why: because(t) })).filter((x) => x.why).slice(0, RELATED_MAX)
         .sort((a, b) => a.t.at - b.t.at)
         .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title, text: t.text.slice(0, LINE_MAX) }));
 }

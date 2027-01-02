@@ -110,3 +110,19 @@ test('案の形: 長すぎる・空・知らない欄は受けない', () => {
     assert.deepEqual(R.checkProposal({ text: ' 案 ', outside: [5, 5] }), { errors: [], reply: { text: '案', outside: [5] } });
     for (const x of [{}, { text: '' }, { text: 'あ'.repeat(4001) }, { text: 'a', more: 1 }, { text: 'a', outside: ['x'] }, null]) assert.ok(R.checkProposal(x).errors.length, JSON.stringify(x));
 });
+
+test('D9: 「いまはやらない」に外した話も、案が届く・めやすを過ぎると、作業机に戻る。案を待つあいだは用が無い', () => {
+    const { boardNeeds, asideKeys, putAside } = require('../src/aside');
+    const { talkNeedFacts } = require('../src/aside-io');
+    const needs = (t, now) => boardNeeds({ items: [] }, { talks: [talkNeedFacts(t, now)] });
+    const t = small({ first: true });
+    const store = putAside({}, 't-1', needs(t, 1)['t-1'], 1);
+    assert.deepEqual(asideKeys(store, needs(t, 1)), ['t-1']);
+    const w = ask(t);
+    assert.deepEqual(needs(w, 1)['t-1'], []);
+    assert.match(M.talkDeskRow({ ...t, phase: 'read' }).now, /案を見せてもらう/, '作れない様子を「全部そろいました」と言わない');
+    assert.deepEqual(asideKeys(store, needs(w, 11 * MIN)), [], 'めやすを過ぎた');
+    assert.deepEqual(asideKeys(store, needs(got(w), 6)), [], '案が届いた');
+    const late = putAside({}, 't-1', needs(w, 11 * MIN)['t-1'], 1);
+    assert.deepEqual(asideKeys(late, needs(w, 12 * MIN)), ['t-1'], '同じ用なら、外したまま');
+});

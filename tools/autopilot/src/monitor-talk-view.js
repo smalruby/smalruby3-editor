@@ -174,17 +174,17 @@ const tkBase64 = (blob) => new Promise((done) => {
 });
 async function addTalkImages(files, to) {
   const no = [];
-  const list = to ? tkAnswerImages[to] || (tkAnswerImages[to] = []) : tkImages;
   for (const f of files) {
     if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].indexOf(f.type) < 0) { no.push('PNG・JPEG・GIF・WebP の画像だけ付けられます'); continue; }
     if (f.size > TALK_IMAGE_BYTES_MAX) { no.push('画像が大きすぎます（1 枚 5 MB まで）'); continue; }
     const data = await tkBase64(f);
     if (!data) { no.push('画像を読めませんでした'); continue; }
+    const list = tkImagesFor(to); // 読んでいるあいだに、答えを渡し終えていることがある
     if (list.length >= TALK_IMAGES_MAX) { no.push('画像は ' + TALK_IMAGES_MAX + ' 枚までです'); break; }
     list.push({ type: f.type, data });
   }
   if (no.length) toast(no.filter((x, i) => no.indexOf(x) === i).join('。'), true, { list: false });
-  if (to) { renderTalk(); return; }
+  if (to) renderTalk();
   paintImages();
   tkSaveImages();
 }
@@ -496,16 +496,17 @@ async function talkAction(act, b) {
     return;
   }
   if (act === 'tk-again') { await talkOp((o) => runOp({ op: 'talks/again', ...o }), id, {}, { ok: (j) => 'もう一度頼みました。めやすは ' + talkClock((j.talk.proposal || j.talk).etaAt, Date.now()) + ' ごろです' }); return; }
-  if (act === 'tk-stop') { await talkOp((o) => runOp({ op: 'talks/stop', ...o }), id, {}, { ok: (j) => 'やめました。' + (j.talk.made ? '#' + j.talk.made.issue + ' は GitHub に残っています。' : (j.talk.adding ? '#' + j.talk.adding + ' に足した文か、選んだ画像が、GitHub に残っているかもしれません。' : 'GitHub には何も書いていません。')) + '前に話したことから探せます' }); return; }
+  if (act === 'tk-stop') { if (await talkOp((o) => runOp({ op: 'talks/stop', ...o }), id, {}, { ok: (j) => 'やめました。' + (j.talk.made ? '#' + j.talk.made.issue + ' は GitHub に残っています。' : (j.talk.adding ? '#' + j.talk.adding + ' に足した文か、選んだ画像が、GitHub に残っているかもしれません。' : 'GitHub には何も書いていません。')) + '前に話したことから探せます' })) tkDropAnswer(id); return; }
   if (act === 'tk-redo') {
     const r = await talkOp((o) => runOp({ op: 'talks/close', ...o }), id, {}, { ok: () => '書いた言葉を戻しました。直して、もう一度渡してください' });
-    if (r) talkToBox(r.talk);
+    if (r) { tkDropAnswer(id); talkToBox(r.talk); }
     return;
   }
   if (act === 'tk-remove') {
     const r = await talkOp((o) => runOp({ op: 'talks/remove', ...o }), id, {}, { ok: () => '消しました' });
     tkGone = null;
     if (r) {
+      tkDropAnswer(id);
       lastTalks = lastTalks.filter((t) => t.id !== id);
       talkAll = (talkAll || []).filter((t) => t.id !== id);
       talkBroken = talkBroken.filter((x) => x !== id);

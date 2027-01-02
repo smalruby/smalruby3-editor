@@ -134,7 +134,8 @@ function deskParts(r, isNext) {
   if (r.type === 'talk') {
     const t = r.talk;
     const open = (cls, label) => '<button type="button" class="' + cls + '" data-act="tk-show" data-talk="' + t.id + '" data-testid="desk-talk-open">' + label + '</button>';
-    return { btn: t.phase === 'late' ? '<button type="button" class="vbtn a-check" data-act="tk-again" data-talk="' + t.id + '" data-op-key="' + opKey('talks', t.id) + '" data-testid="desk-talk-again">' + esc(r.button) + '</button>' + open('ibtn', '開く')
+    // 読むのが遅れたときも、作る前の案が遅れたときも（行の言葉は talkDeskRow）、その場でもう一度頼める
+    return { btn: (talkDeskRow(t) || {}).late ? '<button type="button" class="vbtn a-check" data-act="tk-again" data-talk="' + t.id + '" data-op-key="' + opKey('talks', t.id) + '" data-testid="desk-talk-again">' + esc(r.button) + '</button>' + open('ibtn', '開く')
       : open('vbtn a-' + r.tag.key, esc(r.button)), below: '' };
   }
   if (r.type === 'last') {

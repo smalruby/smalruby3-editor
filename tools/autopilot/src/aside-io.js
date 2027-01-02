@@ -11,6 +11,7 @@ const { stateDir } = require('./current-status-job');
 const { learningsResponse, tasksResponse, readBody } = require('./learn-tasks');
 const { humanWaitRows } = require('./phases');
 const { talkPhase } = require('./talk');
+const { talkFirst } = require('./monitor-talk');
 const { LEARN_KEY, TALK_KEY_RE, boardNeeds, asideKeys, putAside, pruneAside } = require('./aside');
 
 const asidePath = (env) => path.join(stateDir(env), 'aside.json');
@@ -37,6 +38,12 @@ function saveAside(state, next, log, deps = {}) {
     }
 }
 
+/** 話したことの用を決める材料。proposal は、作る前の案を頼んでいるか、届いたとき（#6140） */
+function talkNeedFacts(t, now) {
+    const p = !t.made && talkFirst(t).state !== 'none' ? t.proposal : null;
+    return { id: t.id, try: t.try, readAt: t.readAt, phase: talkPhase(t, now), proposal: p ? { phase: talkPhase(p, now), try: p.try, readAt: p.readAt } : null };
+}
+
 /** いまの板（GET /board と同じ値）と、用 */
 function current(cfg, state) {
     const questions = state.answerStore ? state.answerStore.list() : [];
@@ -51,7 +58,7 @@ function current(cfg, state) {
         const r = learningsResponse(cfg, state);
         learn = { action: r.action.action, number: r.pr && r.action.action === 'merge' ? r.pr.number : null };
     } catch { /* 学びを読めなければ、学びの行だけ外せない */ }
-    const talks = state.talkStore ? state.talkStore.list().map((t) => ({ id: t.id, try: t.try, readAt: t.readAt, phase: talkPhase(t, cfg.now()) })) : [];
+    const talks = state.talkStore ? state.talkStore.list().map((t) => talkNeedFacts(t, cfg.now())) : [];
     return { board, needs: boardNeeds(board, { talks, tasks: tasksResponse(cfg, state), turnMarks: state.turnMarks, marksRead: Boolean(state.board) && !state.boardError, learn }) };
 }
 
@@ -107,4 +114,4 @@ function handleAsideHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { loadAside, asideView, asideOnce, reconcileAside, forgetAside, handleAsideHttp };
+module.exports = { talkNeedFacts, loadAside, asideView, asideOnce, reconcileAside, forgetAside, handleAsideHttp };

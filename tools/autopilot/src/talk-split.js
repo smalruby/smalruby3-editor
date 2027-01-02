@@ -18,6 +18,9 @@ const { talkPlace, talkPlaceWords, talkState, talkText } = require('./monitor-ta
  */
 function splitTalks(t, now) {
     if (t.state !== 'read' || (talkPlace(t) || {}).kind !== 'split') return null;
+    // どの分のことか書かれていない、読まなかった外の人の番号。落とさずに、全部に引きつぐ（D32）
+    const told = new Set(t.reply.parts.flatMap((p) => (p.reply ? p.reply.outside : [])));
+    const untold = (t.reply.outside || []).filter((n) => !told.has(n));
     const children = t.reply.parts.map((p, i) => {
         // 前の版の返事には、1 つずつの欄が無い
         const reply = p.reply || T.checkReply({ kind: p.kind, title: p.title, ...(T.MAKE_KINDS.includes(p.kind) ? { fields: Object.fromEntries(T.FIELDS[p.kind === 'task' ? 'task' : 'story'].map((k) => [k, null])) } : {}) }).reply;
@@ -26,7 +29,7 @@ function splitTalks(t, now) {
         const mine = `${p.text}\n${Object.values({ title: reply.title, ...reply.fields, last: reply.last && reply.last.what }).filter(Boolean).join('\n')}`;
         const base = T.newTalk({ id: `${t.id}-${i + 1}`, text: p.text, images: t.images, issue: t.issue, purpose: t.purpose }, { now, waiting: 0, limits: T.DEFAULT_TALK_LIMITS });
         return T.withPaste({
-            ...base, state: 'read', readAt: now, reply: { ...reply, similar }, marks: (t.marks || []).filter((m) => m.state !== 'open' || mine.includes(m.words)),
+            ...base, state: 'read', readAt: now, reply: { ...reply, similar, outside: [...new Set([...reply.outside, ...untold])] }, marks: (t.marks || []).filter((m) => m.state !== 'open' || mine.includes(m.words)),
             ...(t.searched === undefined ? {} : { searched: t.searched }), ...(t.seen ? { seen: t.seen } : {}), ...(t.answers ? { answers: t.answers } : {}),
             split: { from: t.id, n: i + 1, of: t.reply.parts.length, whole: talkText(t), after: p.after },
         });

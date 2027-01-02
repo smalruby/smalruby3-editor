@@ -66,6 +66,9 @@ function hitlNeeds(it, ctx) {
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }
 
+/** 作る前の案（#6140）の用。待つあいだは AI の番で、届くか、めやすを過ぎると、別の用として戻ってくる */
+const proposalNeeds = (p) => (p.phase === 'reading' ? [] : p.phase === 'late' ? [`talk-proposal-late#${p.try}`] : [`talk-proposal#${p.readAt || ''}`]);
+
 /** 1 件の用。worker が走っているあいだは、決められないので null */
 function itemNeeds(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
@@ -121,7 +124,7 @@ function boardNeeds(board, x = {}) {
         if (rows.length && out[t.issue]) out[t.issue] = [...out[t.issue], `task-last#${rows[0].run}`];
     }
     // 話したこと: めやすを過ぎた（何回めか）・読み終わって人間が決める。作業机に出す行（monitor-talk.js の talkDeskRow）と同じもの
-    for (const t of x.talks || []) out[t.id] = t.phase === 'late' ? [`talk-late#${t.try}`] : t.phase === 'read' ? [`talk-read#${t.readAt || ''}`] : [];
+    for (const t of x.talks || []) out[t.id] = t.phase === 'late' ? [`talk-late#${t.try}`] : t.phase !== 'read' ? [] : t.proposal ? proposalNeeds(t.proposal) : [`talk-read#${t.readAt || ''}`];
     const learn = x.learn;
     out[LEARN_KEY] = !learn || ['creating', 'reviewing', 'merging'].includes(learn.action) ? null
         : ['create', 'merge'].includes(learn.action) ? [`learn-${learn.action}#${learn.number || ''}`] : [];

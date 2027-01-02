@@ -31,6 +31,14 @@ function tkKeepAnswer(id, text) {
   try { localStorage.setItem(TALK_ANSWERS_KEY, JSON.stringify(tkAnswers)); } catch (e) { /* storage 不可でも動く */ }
 }
 
+// 終えた・消した話の、渡す前の答えを残さない
+function tkDropAnswer(id) { tkKeepAnswer(id, ''); delete tkAnswerImages[id]; }
+// 画像を付ける所。答えを渡し終えて欄が無くなっていたら、上の書く欄に付ける（黙って消さない）
+function tkImagesFor(to) {
+  const t = to && getTalk(to);
+  return t && t.phase === 'read' && talkPlace(t) && talkPlace(t).kind === 'which' ? tkAnswerImages[to] || (tkAnswerImages[to] = []) : tkImages;
+}
+
 // 人間の言葉の下に出すもの: 分ける前の言葉の全部・聞かれて答えたこと
 function tkMoreWordsHtml(t) {
   return (t.split ? '<details class="tk-whole" data-testid="talk-whole"><summary>もとの言葉の全部（' + Number(t.split.of) + ' つに分けた ' + Number(t.split.n) + ' つめ）</summary><p class="tk-words">' + esc(t.split.whole) + '</p></details>' : '')
@@ -102,8 +110,14 @@ async function talkShapeAction(act, b) {
     const box = tkEl('tkans');
     const sent = (tkAnswerImages[id] || []).slice();
     if (!box.value.trim() && !sent.length) { toast('答えか画像を入れてください', true, { list: false }); box.focus(); return true; }
+    box.readOnly = true;
     const r = await talkOp((x) => runOp({ op: 'talks/answer', ...x }), id, { text: box.value, images: sent.map((im) => ({ data: im.data })) }, { ok: (j) => '読みました。' + talkClock(j.talk.etaAt, Date.now()) + ' ごろまでに、行き先をお知らせします' });
-    if (r) { tkKeepAnswer(id, ''); delete tkAnswerImages[id]; }
+    box.readOnly = false;
+    if (!r) return true;
+    // 渡しているあいだに足したものは残す
+    const more = (tkAnswerImages[id] || []).filter((im) => sent.indexOf(im) < 0);
+    tkDropAnswer(id);
+    if (more.length) { tkImages = tkImages.concat(more); paintImages(); tkSaveImages(); toast('あとから足した画像は、渡していません。上の欄に残しました', true, { list: false }); }
     return true;
   }
   if (act === 'tk-ansattach') { tkAttachTo = id; tkEl('talkfile').click(); return true; }

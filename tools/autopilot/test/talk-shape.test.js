@@ -216,3 +216,29 @@ test('返事の形: 分けたものの中身（欄・分かったこと）も、
     bad({ options: OPTIONS }, /parts\[0\]/);
     bad({ kind: 'which' }, /kind/);
 });
+
+test('D83: 分けた直後の「本件」には、分けたものを全部渡す。1 つでも渡せないものがあれば、どれも渡さない', () => {
+    const s = setup();
+    const { id } = s.say(WHOLE, { ...SPLIT, secret: [] });
+    s.press('split', id);
+    s.clock.now += 1;
+    const me = s.get(s.post('add', { text: '本件、急ぎで' }).body.talk.id);
+    assert.deepEqual(T.relatedTalks(me, s.state.talkStore.list()).map((x) => [x.id, x.because]), [1, 2, 3].map((n) => [`${id}-${n}`, 'just-before']));
+    s.state.talkStore.put({ ...s.get(`${id}-2`), marks: [{ words: 'x', why: 'y', state: 'open' }] });
+    assert.deepEqual(T.relatedTalks(me, s.state.talkStore.list()), []);
+});
+
+test('D32: 読まなかった外の人の番号は、どの分か書かれていなければ、分けたもの全部に引きつぐ', () => {
+    const s = setup();
+    const parts = SPLIT.parts.map((p, i) => (i === 0 ? { ...p, outside: [7] } : p));
+    const { id } = s.say(WHOLE, { ...SPLIT, parts, outside: [7, 8] });
+    const talks = s.press('split', id).body.talks.map((x) => s.get(x.id));
+    assert.deepEqual(talks.map((t) => t.reply.outside), [[7, 8], [8], [8]]);
+    assert.match(talks[1].paste, /#8/);
+});
+
+test('返事の形: 分けたものの種類は、中身でも同じ', () => {
+    const nested = { kind: 'split', parts: [{ text: 'a', title: 'a', kind: 'host', reply: story({ kind: 'epic' }) }, { text: 'b', title: 'b', kind: 'host' }] };
+    const r = T.checkReply(nested);
+    assert.ok(r.errors.length || r.reply.parts.every((p) => p.reply.kind === p.kind));
+});
