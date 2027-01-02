@@ -35,7 +35,7 @@ const { SPLIT_CLIENT_FNS } = require('./monitor-split');
 const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 // 作業机の「次の 1 件」と「そのあと」: 並べ方の判断と見た目（#6028）
 const { DESK_CLIENT_FNS } = require('./monitor-desk');
-const { DESK_CSS, DESK_SCRIPT } = require('./monitor-desk-view');
+const { DESK_CSS, DESK_SCRIPT, DESK_EVENTS } = require('./monitor-desk-view');
 const { FLOW_CLIENT_FNS } = require('./monitor-flow');
 const { BOARD_CLIENT_FNS } = require('./monitor-board');
 const { FINISHED_CLIENT_FNS } = require('./monitor-finished');
@@ -2887,10 +2887,14 @@ async function loadSide() {
   if (l) lastLearn = l;
   if (t) lastTasks = t;
 }
+let shownAskedAt = 0; // いま出している板を頼んだ時刻
 async function refresh() {
   try {
     const askedAt = Date.now();
     const [d] = await Promise.all([fetch('/board').then((r) => r.json()), loadSide()]);
+    // 先に頼んだ返事があとから届いても、新しい板を古い板で上書きしない（戻ったときの読み直しと、5 秒ごとの読み直しが重なる・#6166）
+    if (askedAt < shownAskedAt) return;
+    shownAskedAt = askedAt;
     lastBoard = d;
     deskOffline = false;
     // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
@@ -3213,6 +3217,7 @@ function findFromHash() {
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 ${HOST_EVENTS}
+${DESK_EVENTS}
 ${RELEASE_VIEW_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);

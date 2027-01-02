@@ -1217,7 +1217,7 @@ async function hasMergedPullRequest(repo, issueNumber, token, deps = {}) {
     const query =
         'query($owner:String!,$name:String!,$num:Int!){' +
         'repository(owner:$owner,name:$name){issue(number:$num){' +
-        'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{merged state}}}}}';
+        'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{number merged state}}}}}';
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
         { token, caller: 'hasMergedPullRequest' },
@@ -1339,13 +1339,13 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const nums = [...new Set(issueNumbers)].filter((n) => Number.isInteger(n));
     const bodyOf = new Set(deps.bodyOf || []);
     const topicPrs = deps.topicPrs || {};
-    const prFields = 'number state isDraft mergeable headRefName headRefOid baseRefName';
+    const prFields = 'number state isDraft mergeable headRefName headRefOid baseRefName reviewDecision';
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
                 ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
-            'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
+            'subIssuesSummary{ total completed percentCompleted } parent{ number title labels(first:20){nodes{name}} } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{' + prFields + '}} }' +
             (Number.isInteger(topicPrs[n]) ? ` t${n}: pullRequest(number:${topicPrs[n]}){ ${prFields} }` : ''),
         ).join(' ');
@@ -1493,7 +1493,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
-            '--json', 'number,state,isDraft,mergeable,headRefName,baseRefName', '--limit', '10'],
+            '--json', 'number,state,isDraft,mergeable,headRefName,baseRefName,reviewDecision', '--limit', '10'],
         { token, caller: 'listHeadPrs' },
     );
     const arr = JSON.parse(out);
@@ -1504,6 +1504,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
         mergeable: p.mergeable || null,
         branch: p.headRefName || null,
         base: p.baseRefName || null,
+        ...(p.reviewDecision ? { review: p.reviewDecision } : {}),
     }));
 }
 

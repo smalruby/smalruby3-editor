@@ -228,7 +228,7 @@ test('D26: 読めないときは、いつの時点かを出す。一度も読め
     assert.strictEqual(deskReadNote({ updatedAt: at }), null);
     assert.deepStrictEqual(deskReadNote({ updatedAt: at, boardError: { at: 1, kind: 'github' } }), { text: '10:00 の時点（いま GitHub を読めません）', blind: false });
     assert.deepStrictEqual(deskReadNote({ updatedAt: at }, true), { text: '10:00 の時点（いま autopilot につながりません）', blind: false });
-    assert.deepStrictEqual(deskReadNote({ updatedAt: null, boardError: { at: 1 } }), { text: 'いま GitHub を読めません', blind: true });
+    assert.deepStrictEqual(deskReadNote({ updatedAt: null, boardError: { at: 1 } }), { text: 'まだ GitHub を読めていません', blind: true });
     assert.deepStrictEqual(deskReadNote({ updatedAt: null }), { text: 'GitHub を読んでいます', blind: true });
 });
 

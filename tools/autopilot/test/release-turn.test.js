@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 const { answerTurn, talkTurn, TURN_CLIENT_FNS } = require('../src/release-turn');
-const { epicHalted } = require('../src/human-action');
+const { epicHalted, latestPr, prFate } = require('../src/human-action');
 
 const it = (o = {}) => ({ issue: 7, status: 'In Progress', aiStatus: 'Release Check', hitl: true, ...o });
 const mark = (state, o = {}) => ({ state, at: 50, stale: false, pr: null, note: null, ...o });
@@ -88,8 +88,8 @@ test('止まった訳と進め方を出す。長く読まれていないもの�
         assert.strictEqual(answerTurn(it({ hitl: false, ...o }), { running: 'release-check' }).tone, 'ai', 'AI が動いていれば AI の番');
     }
 });
-test('モニターに埋め込んでも動く（ほかに使うのは、一緒に埋め込む epicHalted だけ）', () => {
+test('モニターに埋め込んでも動く（ほかに使うのは、一緒に埋め込む epicHalted・latestPr・prFate だけ）', () => {
     const ctx = vm.createContext({});
-    vm.runInContext([epicHalted, ...TURN_CLIENT_FNS].map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
+    vm.runInContext([epicHalted, latestPr, prFate, ...TURN_CLIENT_FNS].map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
     assert.strictEqual(ctx.r, 'human');
 });

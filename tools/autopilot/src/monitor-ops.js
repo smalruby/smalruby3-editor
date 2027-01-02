@@ -41,6 +41,7 @@ const MONITOR_OPERATIONS = [
     { op: 'screen-check/switch', label: '画面の確認に替える', background: false },
     { op: 'screen-check/new-issue', label: '書きかけを新しい Issue にする', background: false },
     { op: 'host-turn/check', label: 'GitHub を見直す', background: false },
+    { op: 'desk/reread', label: '次の 1 件の PR を読み直す', background: false },
     { op: 'finished/seen', label: '済みを見たと覚える', background: false },
     { op: 'aside', label: '「いまはやらない」に移す・戻す', background: false },
     { op: 'tick', label: 'tick を走らせる', background: true },

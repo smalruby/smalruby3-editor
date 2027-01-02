@@ -172,7 +172,8 @@ test('hasMergedHeadPr: true iff a merged PR is present', async () => {
 // あればそれが今の PR なのでマージ済みとみなさない（#2498）。
 test('hasMergedHeadPr: false when an open PR remains on the same head branch (#2498)', async () => {
     assert.equal(hasMergedHeadPr([{ number: 2490, state: 'OPEN' }, { number: 1997, state: 'MERGED' }]), false);
-    assert.equal(hasMergedHeadPr([{ number: 1997, state: 'MERGED' }, { number: 2000, state: 'CLOSED' }]), true);
+    // 開いている PR が無ければ、いちばん新しい PR で決める（#6166・D32）
+    assert.equal(hasMergedHeadPr([{ number: 1997, state: 'MERGED' }, { number: 2000, state: 'CLOSED' }]), false);
 });
 
 // findPrForIssue: close リンク優先 → 無ければ head ブランチ検索（base 非依存）。

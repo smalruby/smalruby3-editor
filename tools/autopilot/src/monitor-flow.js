@@ -12,6 +12,7 @@
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { deskPriority, deskWaiters, deskBehind } = require('./monitor-desk');
 const { finishedRows } = require('./monitor-finished');
+const { prFate } = require('./human-action');
 
 /**
  * EPIC の段。設計がまだか（合意の行）を先に見る（D18）。本文を読めていない（agreed が null）ときだけ、分解済みかで決める。
@@ -19,6 +20,7 @@ const { finishedRows } = require('./monitor-finished');
  * @returns {0|1|2|3} 設計 / 作る / 受け入れ確認 / リリース
  */
 function flowStage(it) {
+    if (prFate(it).state === 'merged') return 3; // 合意の行を読めていなくても、マージしたものはリリース（#6166）
     const sub = it.subIssues || {};
     const split = it.aiStatus === 'EPIC Decomposed' || sub.total > 0;
     if (!(it.agreed == null ? split : it.agreed)) return 0;
@@ -42,6 +44,8 @@ function flowWords(r, kid) {
     // 定期のタスクは、作業机の一文の 1 文めを写す（#6073）。「タスクを」は省く（「子の #N が」に続けて読め、表の狭い列でも「始められない」が切れない）
     if (r.task) return r.now.split('。')[0].replace(/^タスクを/, '');
     if (w.planBack) return w.planBack; // コンフリクトしていても、案が返ったことを先に伝える（#6101）
+    if (w.approved) return w.state;
+    if (w.prClosed) return 'PR #' + w.prClosed + ' を閉じたあとの返事待ち';
     if (w.act === 'merge-epic') return '全部 OK。マージ待ち';
     if (w.act === 'close-epic') return 'マージ済み。EPIC を閉じる';
     if (w.act === 'resolve') return 'コンフリクトの解消待ち';
@@ -99,6 +103,7 @@ function flowModel(o) {
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
         if (own) { say('human', flowWords(own, false)); continue; }
+        if (prFate(it).state === 'merged') { say('wait', 'マージを受け取りました'); continue; }
         if (kidStop != null) { say('human', '子の #' + kidStop + ' が 返事待ちで止まっています' + count); continue; }
         if (kidRow) { say('human', '子の #' + kidRow.issue + ' が ' + flowWords(kidRow, true) + count); continue; }
         if (hosting.indexOf(n) >= 0) { say('ai', 'ホストで進めています'); continue; }

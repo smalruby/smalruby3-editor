@@ -68,16 +68,18 @@ test('見た日: 見えている画面に出した済みだけを、1 回だけ�
     assert.deepStrictEqual([hidden.posts, table.posts, closed.posts], [[], [`/finished/seen?issues=2&date=${p.today()}`], []]);
 });
 
-test('見た日: 板をまだ読めず流れを出していないあいだの EPIC は、見たことにしない（D3・D26）', async () => {
+test('M4（D76）: 板をまだ読めないあいだも、覚えているマージした EPIC をリリースの段に出す。出したものは、見たことにする（D3）', async () => {
     const done = [fin(1, { size: 'epic', doneAt: Date.now() })];
     const p = page();
     p.render({ ...board(done), updatedAt: null });
     await new Promise(setImmediate);
-    assert.ok(!p.flow().includes('data-issue="1"'));
-    assert.deepStrictEqual(p.posts, []);
-    p.render(board(done));
-    await new Promise(setImmediate);
+    assert.match(p.flow(), /GitHub を読んでいます/);
+    assert.match(p.flow(), /data-issue="1"/);
+    assert.deepStrictEqual(p.flow().match(/data-stage="\d"/g), ['data-stage="3"']);
     assert.strictEqual(p.posts.length, 1);
+    const none = page();
+    none.render({ ...board([]), updatedAt: null });
+    assert.ok(!none.flow().includes('flow-stage'));
 });
 
 test('見た日: 開き直してもう一度済んだものは、同じ画面でも送り直す', async () => {

@@ -9,7 +9,7 @@
  *
  * 何をするかの判断は human-action.js をそのまま使い、ここで決め直さない。I/O・`Date.now()` は持ち込まない（置き場は aside-io.js）。
  */
-const { humanAction, epicHalted } = require('./human-action');
+const { humanAction, epicHalted, latestPr, prFate } = require('./human-action');
 const { hostRowOf } = require('./monitor-host');
 const { wantsHostThread } = require('./host-turn');
 
@@ -30,7 +30,7 @@ const bare = (it) => ({
 /** 人間が AI に解消を頼めるコンフリクトの鍵。途中の相談の行は子のコンフリクトを指すので、自分の PR のときだけ */
 function conflictNeeds(it, ctx) {
     const a = humanAction({ ...bare(it), prs: it.prs || [] }, ctx);
-    return a && a.act === 'resolve' && a.targets[0] === it.issue ? [`conflict#${it.prs.find((p) => p.state === 'OPEN').number}`] : [];
+    return a && a.act === 'resolve' && a.targets[0] === it.issue ? [`conflict#${latestPr(it.prs, 'OPEN').number}`] : [];
 }
 
 /** 🙋 の用の鍵（コンフリクトの下にある、もとの用） */
@@ -38,11 +38,13 @@ function hitlNeeds(it, ctx) {
     const x = bare(it);
     const a = humanAction(x, ctx);
     if (!a || !['check', 'answer', 'go', 'hand'].includes(a.kind)) return [];
-    const pr = (x.prs.find((p) => p.state === 'OPEN') || {}).number || '';
+    const pr = (latestPr(x.prs, 'OPEN') || {}).number || '';
     if (it.kind === 'Task') {
         const t = ctx.task;
         return [t ? `task#${t.state}:${t.run == null ? '' : t.run}` : 'task#'];
     }
+    // マージせずに閉じたのは、レビューとは別の用（#6166）
+    if (a.prClosed) return [`closed#${a.prClosed}`];
     if (a.epicPhase === 'before-delegate') return a.targets.map((n) => `start#${n}`);
     if (a.epicPhase === 'consult') return a.targets.map((n) => `consult#${n}`);
     // 止まったのは、確認とは別の用（#6067）
@@ -69,7 +71,7 @@ function hitlNeeds(it, ctx) {
 /** 1 件の用。worker が走っているあいだは、決められないので null */
 function itemNeeds(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
-    if (AWAY.includes(it.status)) return [];
+    if (AWAY.includes(it.status) || prFate(it).state === 'merged') return [];
     const q = ctx.open.find((x) => x.issue === it.issue) || null;
     const host = hostRowOf(it, q && q.assist && q.assist.kind === 'host' ? q : null);
     if (host && host.state === 'working') return [];
@@ -88,7 +90,7 @@ function itemNeeds(it, ctx) {
     const halted = epicHalted(it);
     if (it.releaseHandover && it.status === 'In Progress' && !it.hitl && !halted) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
     // 画面を撮る段が止まっているかもしれない（#6118）
-    if (!it.hitl && it.shotStale) return [...out, `shoot#${(it.prs.find((p) => p.state === 'OPEN') || {}).number || ''}`];
+    if (!it.hitl && it.shotStale) return [...out, `shoot#${(latestPr(it.prs, 'OPEN') || {}).number || ''}`];
     // 送った言葉に返事が無いまま止まっている（#6079）。残りが変われば、別の用
     if (!it.hitl && !halted && it.status !== 'Backlog' && it.releaseReply && it.releaseReply.stale) return [...out, `reply#${it.releaseReply.round}:${it.releaseReply.left.join(',')}`];
     return it.hitl || halted ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;
@@ -176,7 +178,7 @@ function pruneAside(store, board, needs) {
         // ホストの様子（会話）を読めなかったら host は空になる。済んだとは言えないので残す
         const unread = Boolean(it && !AWAY.includes(it.status) && !it.host && wantsHostThread(it, asked.has(it.issue)));
         // GitHub がコンフリクトを計算しなおしているあいだ（UNKNOWN）は、解けたとは言えない
-        const pr = it && (it.prs || []).find((p) => p.state === 'OPEN');
+        const pr = it && latestPr(it.prs, 'OPEN');
         const unsure = pr && pr.mergeable !== 'MERGEABLE' ? `conflict#${pr.number}` : null;
         const keep = rec.needs.filter((r) => now.some((n) => sameNeed(n, r)) || (unread && r.startsWith('host')) || (now.length && r === unsure));
         if (keep.length !== rec.needs.length) changed = true;

@@ -127,7 +127,7 @@ test('親の題名も、隠したあとの一覧から取る', async () => {
     await refreshBoard(d.cfg, d.state, () => {}, { ...d.deps, forceFetch: true, listItems: async () => [d.item, { issue: 1, title: OUTSIDE_TITLE, status: 'Backlog', labels: [], assignees: [] }],
         getBoardEnrichment: async () => ({ 7: { subIssues: { total: 0, completed: 0 }, prs: [{ number: 2, state: 'OPEN' }], parent: { number: 1, title: '外の人の題名' } } }),
         listHeadPrs: async () => [], getViewOrder: async () => [], getHitlActivity: async () => ({}), getIssueBody: async () => '' });
-    assert.deepStrictEqual(d.state.board.items[0].parent, { number: 1, title: OUTSIDE_TITLE });
+    assert.deepStrictEqual(d.state.board.items[0].parent, { number: 1, epic: false, title: OUTSIDE_TITLE });
 });
 
 test('会話の読み取りは、1 回の問い合わせにまとめる', async () => {

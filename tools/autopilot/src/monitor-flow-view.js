@@ -59,13 +59,17 @@ function flowCard(c) {
 }
 function flowHtml(d) {
   const read = deskReadNote(d, deskOffline);
-  if (read && read.blind) return '<div class="empty">' + esc(read.text) + '</div>';
+  const blind = Boolean(read && read.blind);
   const m = flowModel({ board: d, desk: lastDesk, blocked: deskBlocked, today: deskToday() });
   const o = d.designOrder;
   const known = o && Array.isArray(o.numbers);
   const note = o && m.orderUnknown ? '<div class="fl-note" role="status" data-testid="flow-order-note">' + (known ? '設計の順番を読めていません。前に読めた順で出しています' : '設計の順番を読めていません')
     + '（<a href="' + esc(o.url) + '" target="_blank" rel="noopener">GitHub のビュー</a>）</div>' : '';
-  return '<div class="fl">' + m.stages.map((s, i) => {
+  // 板をまだ読めていないあいだは、daemon が覚えているマージしたものだけを、リリースの段に出す（D76・#6166）
+  const none = blind ? '<div class="empty">' + esc(read.text) + '</div>' : '';
+  if (blind && !m.stages[3].count && !m.past.length) return none;
+  return none + '<div class="fl">' + m.stages.map((s, i) => {
+    if (blind && i !== 3) return '';
     const key = 'flow' + i;
     // 設計の順番は、次に何を設計するかを決める所。リリースの待ちは、マージしたものが本番へ出るのを見る所。どちらも、はじめから開いておく
     const open = deskFolds[key] == null ? i === 0 || i === 3 : deskFolds[key];
@@ -84,8 +88,7 @@ const seenKey = (f) => f.issue + ':' + f.doneAt;
 function markFinishedSeen(d, shown) {
   if (document.visibilityState !== 'visible' || deskOffline || busyOps.has('finished/seen')) return;
   const today = deskToday();
-  const read = deskReadNote(d, deskOffline);
-  const flow = shown === 'flow' && !(read && read.blind); // 板をまだ読めていないあいだは、流れを選んでいてもカードは出ない
+  const flow = shown === 'flow';
   const small = deskFolds.small !== false && (inboxOpen || !wideLayout()) && !String(findQuery() || '').trim();
   const rows = finishedRows(d, today).filter((f) => f.view.state === 'done' && !f.seenOn && !seenSent.has(seenKey(f)) && (f.size === 'epic' ? flow : small));
   if (!rows.length) return;

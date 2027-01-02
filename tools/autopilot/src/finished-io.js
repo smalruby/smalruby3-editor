@@ -13,6 +13,7 @@ const project = require('./project');
 const { isTrackerItem, sanitizeForSurface } = require('./phases');
 const { stateDir } = require('./current-status-job');
 const { deskSize } = require('./monitor-desk');
+const { parentWithKind } = require('./merged-io');
 const {
     SITE_WORKFLOW, INFRA_WORKFLOW, LOOK_BACK_DAYS, DAY_MS, SLACK_MS,
     deployTargets, selectFinishedCandidates, checkedKey, mergedPrNumber, runDeployFacts, runsToRead, applyDeploys, reconcileFinished, markSeen,
@@ -91,7 +92,7 @@ async function addCandidates(store, ctx) {
     const extra = await io.getBoardEnrichment(cfg.repo, list.map((x) => x.issue), token);
     for (const it of list) {
         const x = extra[it.issue] || { prs: [], parent: null };
-        const size = deskSize({ ...byIssue[it.issue], parent: x.parent }, byIssue).key;
+        const size = deskSize({ ...byIssue[it.issue], parent: parentWithKind(state, x.parent, items) }, byIssue).key;
         try {
             let pr = null;
             if (size === 'epic') {
