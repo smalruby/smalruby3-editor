@@ -3,16 +3,20 @@
  * and the assignment detail's ⋮ menu (#1303: own file so the detail view
  * does not import from the board).
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useRef, useState } from 'react';
 import styles from './classroom-modal.css';
 import useDismissMenu from './use-dismiss-menu.js';
+import useMenuPlacement from './use-menu-placement.js';
 
 /**
  * A small dropdown: a toggle button and a list shown under it. Closes on an
  * outside click and after an item runs (items call `close`). In the teacher's
  * class management, Escape closes it too (#3484, use-dismiss-menu.js).
  * Running an item also puts the focus back on the toggle (#3018).
+ * Where the frame around it would cut the list, it opens above or to the other side (#6319,
+ * use-menu-placement.js).
  * @param {object} props - component props
  * @param {Function} props.children - (close) => menu items
  * @param {string} props.buttonClassName - class of the toggle button
@@ -27,6 +31,7 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
     const buttonRef = useRef(null);
+    const listRef = useRef(null);
     // An item's button goes away with the list, so the focus moves to the toggle (WAI-ARIA menu
     // button): a dialog the item opens then remembers ⋮ as its opener and gives the focus back to it
     // on close. An item that moves the focus itself wins, since it runs after `close` (#3018).
@@ -36,6 +41,7 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
     }, []);
     const handleToggle = useCallback(() => setOpen((v) => !v), []);
     useDismissMenu(open, setOpen, ref);
+    const placement = useMenuPlacement(open, alignRight, ref, listRef);
     return (
         <div className={styles.boardMenu} ref={ref}>
             <button
@@ -53,8 +59,12 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
             </button>
             {open ? (
                 <div
-                    className={alignRight ? styles.boardMenuListRight : styles.boardMenuList}
+                    className={classNames(placement.alignRight ? styles.boardMenuListRight : styles.boardMenuList, {
+                        [styles.boardMenuListAbove]: placement.above,
+                    })}
+                    data-placement={`${placement.above ? 'above' : 'below'}-${placement.alignRight ? 'left' : 'right'}`}
                     data-testid={`${testId}-list`}
+                    ref={listRef}
                     role="menu"
                 >
                     {children(close)}

@@ -4857,7 +4857,9 @@ $seat-tile-min: 36px;
 }
 
 /* クラスのカード（EPIC #1956 Q4）: 低めのカードを 4 列。8 クラスが 1300×600 の 1 画面に入る。
-   9 クラス目からはこの一覧の枠の中だけがスクロールする（R6 の例外）。 */
+   9 クラス目からはこの一覧の枠の中だけがスクロールする（R6 の例外）。
+   カードに overflow: hidden を付けない。⋮ のメニューがカードの外へ開くので、切れて押せなくなる（#6319）。
+   色の帯の角は、帯の側で丸める。 */
 .class-cards {
     list-style: none;
     margin: 0;
@@ -4874,7 +4876,6 @@ $seat-tile-min: 36px;
     border: 1px solid $color-border;
     border-radius: $radius-medium;
     background: $color-surface;
-    overflow: hidden;
 }
 
 .class-card:hover {
@@ -4914,6 +4915,8 @@ $seat-tile-min: 36px;
     box-sizing: border-box;
     height: 4rem;
     padding: 0.5rem 0.875rem;
+    /* カードの角の内側（枠線 1px の分だけ小さい） */
+    border-radius: calc($radius-medium - 1px) calc($radius-medium - 1px) 0 0;
 }
 
 /* 長いクラス名は 1 行で「…」（全体はカードの title で読める）。 */
@@ -5011,9 +5014,10 @@ $seat-tile-min: 36px;
     font-weight: $font-weight-bold;
 }
 
-/* カードの下: ［採点］［⚙ 設定］と ⋮。 */
+/* カードの下: ［採点］［⚙ 設定］と ⋮。スマホの横ではカードが細いので、入らないボタンは次の行へ折り返す。 */
 .class-card-footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: $space-small;
     padding: 0.25rem 0.5rem;
@@ -5903,6 +5907,12 @@ $seat-tile-min: 36px;
 
 .board-menu-list-right {
     right: 0;
+}
+
+/* 下に開くと一覧の枠で切れるとき（use-menu-placement.js・#6319）。 */
+.board-menu-list-above {
+    top: auto;
+    bottom: calc(100% + 0.25rem);
 }
 
 .board-menu-item {
