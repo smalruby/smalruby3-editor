@@ -29,7 +29,7 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - **トークンごとに覚える**: ETag はトークンごとに違う（Bot の ETag を読み取りのトークンで送ると 200 になる）。tick は読み取りの
   トークン、ボードの取り直しや `findItemId` は Bot で読むので、覚えはトークンごと（sha256 の頭をキーにし、トークンそのものは置かない）。
   Bot のトークンは 1 時間ごとに替わるので、覚えるのは 4 つまでにし、古いものから捨てる。
-- **形**: フィールドの値は `fields=<Status / AI Status / Kind / Size / Priority の id>` を付けたときだけ返る。ラベル・担当は
+- **形**: フィールドの値は `fields=<Status / AI Status / Kind / Size / Priority / 段階 などの id>` を付けたときだけ返る。ラベル・担当は
   `content.labels` / `content.assignees`、項目の id は `node_id`。`src/project-rest.js` の `restItemToGhItem` で item-list の
   形にしてから `normalizeProjectItem` を通すので、daemon から見える形は変わらない（並び順も同じ手動の並び順）。
 - **戻し方**: env `AUTOPILOT_ITEMS_READS=graphql` で従来の `gh project item-list` に戻せる。
@@ -46,8 +46,27 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - **書いたら捨てる**: daemon が Project を書いたとき（`setField`・`addIssue`・`editLabels`）は覚えを捨て、次は取り直す。
   取りに行っている最中に書き込みがあれば、その結果は覚えない（書き込みより前の一覧なので）。
 - **「更新」は取り直す**: モニターの「更新」（`POST /refresh`）は使い回さない。
+- **［同期］は相乗りもしない**: 設計の順番の［同期］は `{fresh: true}` で、取りに行っている最中のものが終わるのを待ってから取り直す
+  （人間が GitHub で替える前に読み始めた一覧で答えないため）。
 - 呼び出しごとに別の配列を返すので、daemon が受け取った一覧を書きかえても覚えは変わらない。
 - 判断は `phases.js` の `listItemsMemoAction`（純粋関数）、覚えと取得は `project.js` の `listItemsMemoized`。
+
+### 設計の順番と段階を 1 組で読む（#6356）
+
+設計の順番（ビュー `designView`）・EPIC の「段階」・本文の `合意:` の行・Issue の開閉は、別々の問い合わせで返る。
+そろって読めたときだけ、`GET /board` の `designOrder` を全部まとめて新しくする。どれか 1 つでも読めなければ、全部を前の組のまま残す。
+
+| 読むもの | 5 分ごとの板の読み直し | ［同期］ |
+|---|---|---|
+| ビューの並びと段階（`getViewOrder`） | REST＋ETag。`fields=<段階の id>` を付ける（付けないと題だけが返る） | 同じ |
+| ビューに出ていない EPIC の段階 | いつもの一覧（`listItems`）に欄を足したもの。問い合わせは増えない | 一覧を取り直す（REST＋ETag） |
+| 本文の `合意:` の行・開閉 | 板のまとめ読み（`getBoardEnrichment`）の結果を使う | `getEpicBodies`（GraphQL・50 件で 1 回） |
+
+- 変わっていなければ、一覧もビューも 304 で、API の残りは減らない。段階の id は、一覧が起動のときに 1 回読むフィールドの一覧から取る。
+- 読んでいるあいだに人間や autopilot が書きかえて、読んだものどうしが食い違ったときは、`design-order.js` が決める。ふつうはビューを正とし、
+  autopilot が書いたもの（`design-handoff-io.js` の段階と `合意:` の行）は、書く前に読み始めたものより新しいとみなす。
+- autopilot が書いた値は、読み直しを待たずに最後の組へ写す（`noteDesignWrite`）。読んだ時刻は変えない。
+- 列「段階」の無い Project では、ビューの並びだけを読む。
 
 ### 終わった項目を Project でアーカイブする（#2706）
 

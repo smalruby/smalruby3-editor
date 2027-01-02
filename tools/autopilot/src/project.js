@@ -22,12 +22,14 @@ const {
     listItemsMemoAction, itemsMemoTtlMs,
     isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
     normalizeIssueAuthorship, parseBotEmailOutput,
+    EPIC_STAGE_FIELD,
 } = require('./phases');
 const { userFromGhJson } = require('./outside-text');
 const { checkThread } = require('./outside-text-io');
 const { topicSyncBranch } = require('./epic-pr');
 const { hostThreadQuery, hostOtherQuery, maskTitles } = require('./host-turn');
 const projectRest = require('./project-rest');
+const { hasAgreementLine } = require('./epic-design-gate');
 const apiLedgerIo = require('./api-ledger-io');
 const ciFailuresIo = require('./ci-failures-io');
 
@@ -290,6 +292,8 @@ function normalizeProjectItem(i) {
         lookDate: typeof i['次に見る日'] === 'string' ? i['次に見る日'].slice(0, 10) : null,
         // だれが・何を待って設計しているか（#6126・D29）。人間とセッションの AI が書く文。gh の item-list は頭を小文字にして返す
         epicWait: [i['EPIC なに待ち'], i['ePIC なに待ち']].find((v) => typeof v === 'string') ?? null,
+        // EPIC の「段階」（#6356）。設計の順番と一緒に 1 組で使う（design-order.js）
+        epicStage: typeof i['段階'] === 'string' ? i['段階'] : null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,
@@ -300,7 +304,7 @@ function normalizeProjectItem(i) {
 }
 
 // listItems の REST＋ETag の覚え（#2698）。キーは `owner/number`。daemon のメモリだけに持ち、
-// 再起動のあとは 1 回だけ取り直す。値は { base, fieldIds, byToken: Map<tokenKey, Map<path, {etag, link, items}>> }。
+// 再起動のあとは 1 回だけ取り直す。値は { base, fieldIds, stageId, byToken: Map<tokenKey, Map<path, {etag, link, items}>> }。
 // ETag はトークンごとに違う（ほかのトークンの ETag を送ると 200）ので、ページの覚えはトークンごとに分ける
 const restItemsCache = new Map();
 
@@ -325,6 +329,29 @@ async function ghRestConditional(ghFn, path, etag, opts) {
 }
 
 /**
+ * Project の REST の基のパスと、値を取るフィールドの id。1 回だけ読んで覚え、一覧（{@link listItemsRest}）とビュー
+ * （{@link getViewOrder}）で分け合う（#6356。ビューの段階を読むために問い合わせを増やさない）。
+ * @returns {Promise<{base:string, fieldIds:number[], stageId:(number|null), byToken:Map}>}
+ */
+async function projectRestEntry(ghFn, cache, owner, number, token) {
+    const key = `${owner}/${number}`;
+    let entry = cache.get(key);
+    if (!entry) {
+        let base = projectRest.projectRestBasePath('orgs', owner, number);
+        let res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'projectFields' });
+        if (res.status === 404) {
+            base = projectRest.projectRestBasePath('users', owner, number);
+            res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'projectFields' });
+        }
+        if (res.status !== 200) throw new Error(`project fields: HTTP ${res.status}`);
+        const fields = JSON.parse(res.body);
+        entry = { base, fieldIds: projectRest.projectItemFieldIds(fields), stageId: projectRest.projectFieldId(fields, EPIC_STAGE_FIELD), byToken: new Map() };
+        cache.set(key, entry);
+    }
+    return entry;
+}
+
+/**
  * Project の全 item を REST で読む（#2698）。ページごとに ETag を覚え、次からは `If-None-Match` を送る。
  * 304（変わっていない）は上限に数えないので、多くの回が 0 点になる。正規化は gh の item-list と同じ
  * （{@link projectRest.restItemToGhItem} → {@link normalizeProjectItem}）。
@@ -337,19 +364,7 @@ async function ghRestConditional(ghFn, path, etag, opts) {
 async function listItemsRest(owner, number, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const cache = deps.cache || restItemsCache;
-    const key = `${owner}/${number}`;
-    let entry = cache.get(key);
-    if (!entry) {
-        let base = projectRest.projectRestBasePath('orgs', owner, number);
-        let res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'listItems' });
-        if (res.status === 404) {
-            base = projectRest.projectRestBasePath('users', owner, number);
-            res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'listItems' });
-        }
-        if (res.status !== 200) throw new Error(`project fields: HTTP ${res.status}`);
-        entry = { base, fieldIds: projectRest.projectItemFieldIds(JSON.parse(res.body)), byToken: new Map() };
-        cache.set(key, entry);
-    }
+    const entry = await projectRestEntry(ghFn, cache, owner, number, token);
     const tokenKey = projectRest.restCacheTokenKey(token);
     const known = entry.byToken.get(tokenKey) || new Map();
     const pages = new Map();
@@ -385,19 +400,20 @@ async function listItemsRest(owner, number, token, deps = {}) {
     return items.map((i) => ({ ...i, labels: [...i.labels], assignees: [...i.assignees] }));
 }
 
-// getViewOrder の ETag の覚え。キーは `トークンの鍵|ビュー`、値は Map<path, {etag, link, numbers}>（#6029）
+// getViewOrder の ETag の覚え。キーは `トークンの鍵|ビュー`、値は Map<path, {etag, link, rows}>（#6029・#6356）
 const viewOrderCache = new Map();
 
 /**
  * GitHub Projects のビューの並び（上からの Issue の番号）を REST で読む（#6029・設計の順番）。
+ * `stage` を頼むと、列「段階」の値も同じ応答で返る（#6356。頼まないと題だけが返る）。
  * ビューの絞り込みと、人間が手で並べた順が返る。**列でのソートは反映されない**ので、手で並べるビューを指すこと。
  * ETag を覚えて送るので、変わっていなければ 0 点。読めなければ throw（呼ぶ側が前の並びを残して知らせる）。
  * @param {string} owner
  * @param {number} number Project の番号
  * @param {number} view ビューの番号（URL の /views/<番号>）
  * @param {string} token
- * @param {{gh?:Function, cache?:Map}} [deps]
- * @returns {Promise<number[]>}
+ * @param {{stage?:boolean, gh?:Function, cache?:Map, itemsCache?:Map}} [deps] stage は段階も読むか
+ * @returns {Promise<{issue:number, stage:(string|null), open:boolean}[]>}
  */
 async function getViewOrder(owner, number, view, token, deps = {}) {
     const ghFn = deps.gh || gh;
@@ -406,7 +422,8 @@ async function getViewOrder(owner, number, view, token, deps = {}) {
     const known = cache.get(key) || new Map();
     const pages = new Map();
     const out = [];
-    let path = `${projectRest.projectRestBasePath('orgs', owner, number)}/views/${view}/items?per_page=100`;
+    const stageId = deps.stage ? (await projectRestEntry(ghFn, deps.itemsCache || restItemsCache, owner, number, token)).stageId : null;
+    let path = `${projectRest.projectRestBasePath('orgs', owner, number)}/views/${view}/items?per_page=100${stageId ? `&fields=${stageId}` : ''}`;
     for (let n = 0; path && n < projectRest.PROJECT_ITEMS_MAX_PAGES; n++) {
         const prev = known.get(path);
         const res = await ghRestConditional(ghFn, path, prev ? prev.etag : null, { token, caller: 'getViewOrder' });
@@ -415,20 +432,20 @@ async function getViewOrder(owner, number, view, token, deps = {}) {
             const raw = JSON.parse(res.body);
             page = {
                 etag: res.etag, link: res.link,
-                numbers: (Array.isArray(raw) ? raw : []).map((x) => x && x.content && x.content.number).filter(Number.isInteger),
+                rows: (Array.isArray(raw) ? raw : []).map(projectRest.viewRow).filter(Boolean),
             };
         } else if (res.status !== 304 || !prev) {
             throw new Error(`project view ${view}: HTTP ${res.status}`);
         }
         pages.set(path, page);
-        out.push(...page.numbers);
+        out.push(...page.rows);
         path = projectRest.nextPagePath(page.link);
     }
     // Bot のトークンは 1 時間ごとに替わるので、古いトークンの覚えから捨てる
     cache.delete(key);
     cache.set(key, pages);
     while (cache.size > projectRest.PROJECT_ITEMS_TOKEN_CACHES) cache.delete(cache.keys().next().value);
-    return out;
+    return out.map((r) => ({ ...r }));
 }
 
 /**
@@ -532,7 +549,8 @@ const copyItems = (items) => items.map((i) => ({ ...i, labels: [...(i.labels || 
  * @param {string} owner
  * @param {number} number
  * @param {string} token
- * @param {{force?:boolean}} opts
+ * @param {{force?:boolean, fresh?:boolean}} opts fresh は、いま取りに行っている最中のものにも相乗りせず、そのあとに取り直す
+ *   （人間が GitHub で替えた直後に［同期］を押したとき、替える前に読み始めた一覧で答えないため・#6356）
  * @param {{fetch?:Function, now?:Function, memo?:Map, ttlMs?:number}} [deps]
  * @returns {Promise<Array<object>>}
  */
@@ -542,6 +560,11 @@ async function listItemsMemoized(owner, number, token, opts = {}, deps = {}) {
     const fetch = deps.fetch || fetchItems;
     const ttlMs = deps.ttlMs != null ? deps.ttlMs : itemsMemoTtlMs(process.env.AUTOPILOT_ITEMS_MEMO_MS);
     const key = `${owner}/${number}`;
+    if (opts.fresh) {
+        const before = memo.get(key);
+        if (before && before.inflight) await before.inflight.catch(() => {});
+        return listItemsMemoized(owner, number, token, { force: true }, deps);
+    }
     const cur = memo.get(key);
     const action = listItemsMemoAction({ now: now(), memo: cur, maxAgeMs: ttlMs, force: Boolean(opts.force) });
     if (action === 'join') return copyItems(await cur.inflight);
@@ -1369,6 +1392,28 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
 }
 
 /**
+ * EPIC の本文の「合意:」の行の有無と、開いているかを、50 件ずつまとめて読む（#6356・D10）。［同期］だけが使う
+ * （5 分ごとの読み直しは {@link getBoardEnrichment} の結果を使う）。本文そのものは返さない。
+ * @param {string} repo `owner/name`
+ * @param {number[]} issues
+ * @param {string} token
+ * @param {{gh?:Function}} [deps]
+ * @returns {Promise<Object<number, {issueState:string, agreed:boolean}>>} 消えた Issue の番号は無い
+ */
+async function getEpicBodies(repo, issues, token, deps = {}) {
+    const [owner, name] = repo.split('/');
+    const out = {};
+    for (let i = 0; i < issues.length; i += 50) {
+        const fields = issues.slice(i, i + 50).map((n) => `i${n}: issue(number:${n}){ state body }`).join(' ');
+        const data = await readFoundNumbers(`query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`, token, 'getEpicBodies', deps);
+        for (const n of issues.slice(i, i + 50)) {
+            if (data[`i${n}`]) out[n] = { issueState: data[`i${n}`].state, agreed: hasAgreementLine(data[`i${n}`].body) };
+        }
+    }
+    return out;
+}
+
+/**
  * 🙋 の付いた item の Issue と open PR の timeline（🙋 を付けた時刻・コメント・レビュー）を読む（#2719）。
  * 「答えたのに 🙋 が付いたまま」をモニターで知らせるための材料で、判定は phases.js の hitlAnsweredAfter。
  * 表示専用の読み取りなので、ボードと同じトークン（boardToken）で、alias で 20 件ずつ 1 回の GraphQL にまとめる
@@ -1957,7 +2002,7 @@ module.exports = {
     clearAiStatus,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder, getEpicBodies,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

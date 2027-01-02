@@ -187,7 +187,7 @@ test('refreshBoard: 設計の順番は、設定のビューから読む。読め
     const state = { running: new Map() };
     const c = { ...cfg, settings: { designView: 5 } };
     const asked = [];
-    await refreshBoard(c, state, () => {}, boardDeps({ getViewOrder: async (...a) => { asked.push(a.slice(0, 3)); return [2, 1]; } }));
+    await refreshBoard(c, state, () => {}, boardDeps({ getViewOrder: async (...a) => { asked.push(a.slice(0, 3)); return [2, 1].map((issue) => ({ issue, stage: null, open: true })); } }));
     assert.deepStrictEqual(asked, [['o', 4, 5]]);
     assert.deepStrictEqual(boardResponse(c, state).designOrder, { view: 5, url: 'https://github.com/orgs/o/projects/4/views/5', numbers: [2, 1], at: 1, error: null, failedAt: null });
     await refreshBoard(c, state, () => {}, boardDeps({ getViewOrder: async () => { throw new Error('HTTP 404'); } }));
@@ -223,8 +223,8 @@ test('getViewOrder: ビューの並びを REST で読み、変わっていなけ
         return args[args.length - 1] === first ? page([30, 10], 'next') : page([20, 0]);
     };
     const cache = new Map();
-    assert.deepStrictEqual(await getViewOrder('o', 4, 5, 't', { gh, cache }), [30, 10, 20]);
-    assert.deepStrictEqual(await getViewOrder('o', 4, 5, 't', { gh, cache }), [30, 10, 20]);
+    assert.deepStrictEqual((await getViewOrder('o', 4, 5, 't', { gh, cache })).map((x) => x.issue), [30, 10, 20]);
+    assert.deepStrictEqual((await getViewOrder('o', 4, 5, 't', { gh, cache })).map((x) => x.issue), [30, 10, 20]);
     assert.deepStrictEqual(calls, ['getViewOrder', 'getViewOrder', 'getViewOrder', 'getViewOrder']);
     await assert.rejects(getViewOrder('o', 4, 9, 't', { gh: async () => { throw Object.assign(new Error('x'), { stdout: 'HTTP/2.0 404 Not Found\n\n' }); }, cache: new Map() }), /404/);
 });

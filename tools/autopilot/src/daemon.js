@@ -3412,10 +3412,11 @@ async function tickInScope(cfg, state, log) {
     await refreshRateLimits(cfg, state, log);
     let items;
     try {
+        const seq = designOrderIo.nextSeq(state);
         items = await project.listItems(cfg.owner, cfg.project, await project.readToken());
         // 直後に走る refreshBoard が同じ listItems（~100 GraphQL pt）を撃ち直さず再利用できるよう
         // スナップショットを保存する（#read-GraphQL 予算節約 / shouldReuseItemsCache）。
-        state.itemsCache = { items, at: cfg.now() };
+        designOrderIo.keepItems(state, items, cfg.now(), seq);
     } catch (e) {
         log(`poll error: ${e.message}`);
         return { paused: false, picked: [] };
@@ -3892,6 +3893,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         return;
     }
     state.boardRefreshing = true;
+    let items = null;
+    let listSeq = designOrderIo.nextSeq(state);
     try {
         // ボードは読み取り専用。read（個人）トークンの GraphQL 予算に一点集中させないため、
         // 既定で Bot の GraphQL 予算へ振り分ける（project.boardToken / C）。
@@ -3902,13 +3905,13 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         // tick が直前に取得した item スナップショットが十分新しければ listItems を撃たず再利用する
         // （B・~100 GraphQL pt/サイクルの重複排除）。POST /refresh は forceFetch で最新を取り直す。
         const maxAgeMs = cfg.itemsCacheMs || Math.floor((cfg.intervalMs || 300_000) / 2);
-        let items;
         if (shouldReuseItemsCache({ now: cfg.now(), cache: state.itemsCache, maxAgeMs, forceFetch: deps.forceFetch })) {
             items = state.itemsCache.items;
+            listSeq = state.itemsCache.seq || 0;
         } else {
             // モニターの「更新」（forceFetch）は、project.listItems の使い回し（#2705）も越えて取り直す
             items = await listItems(cfg.owner, cfg.project, token, { force: Boolean(deps.forceFetch) });
-            state.itemsCache = { items, at: cfg.now() };
+            designOrderIo.keepItems(state, items, cfg.now(), listSeq);
         }
         // 閉じた Issue の答え・質問をモニターの答えの置き場から片づける（#3786。起動時の最初の読み直しも通る）
         pruneClosedMonitorAnswers(items, state, log);
@@ -3922,15 +3925,18 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const boardItems = orderItemsLikeBoard(withDirectives, cfg.statusOrder);
         let enrichment = {};
         let partial = null;
+        let bodySeq = designOrderIo.nextSeq(state);
         const topicPrs = Object.fromEntries(boardItems.map((it) => [it.issue, releaseCheckHttp.topicPrNumber(state, it)]).filter(([, pr]) => pr));
         try {
             // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
-            enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
-                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), topicPrs });
+            const offBoard = designOrderIo.offBoardEpics(cfg, items, boardItems);
+            enrichment = await getBoardEnrichment(cfg.repo, [...boardItems.map((i) => i.issue), ...offBoard], token,
+                { bodyOf: [...boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), ...offBoard], topicPrs });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
             partial = e;
+            bodySeq = (state.board && state.board.bodySeq) || 0;
             for (const x of (state.board && state.board.items) || []) {
                 enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null, agreed: x.agreed, topicPr: x.topicPr || null };
             }
@@ -4021,15 +4027,18 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
         await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
         await screenSortIo.attachSorts(enriched, cfg, state, log, { ...deps, token });
-        await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
+        await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token }, { items, listSeq, bodies: enrichment, bodySeq, error: partial });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
-        state.board = { updatedAt: cfg.now(), items: enriched };
+        // 読んでいるあいだに［同期］が読んだ・autopilot が書いた「合意:」の行を、古く戻さない（#6356）
+        bodySeq = designOrderIo.settleAgreed(state, enriched, bodySeq);
+        state.board = { updatedAt: cfg.now(), items: enriched, bodySeq };
         designIo.reconcileDesigns(designContext(cfg, state, log));
         state.boardError = null;
         if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
     } catch (e) {
         log(`board refresh failed: ${e.message}`);
         rememberBoardError(cfg, state, 'github', e.message);
+        if (!items) designOrderIo.missDesignOrder(cfg, state, log, e, listSeq);
     } finally {
         state.boardRefreshing = false;
     }
@@ -4238,7 +4247,7 @@ function boardResponse(cfg, state) {
         updatedAt: state.board ? state.board.updatedAt : null,
         // ボードを読めなかったとき（#6028）。items は前に読めたもの
         boardError: state.boardError || null,
-        // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, at, error, failedAt }。設定が無ければ null
+        // 設計を待つ EPIC の順番と段階（#6029・#6356）。形は designOrderView。設定が無ければ null
         designOrder: designOrderIo.designOrderView(cfg, state),
         // 設計中に GitHub で閉じられた EPIC（#6137）。板に出なくなったものも知らせる
         designClosed: designIo.closedDesigns(state),
@@ -4554,7 +4563,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         // 人間が話したこと（GET・POST /talks*・#6130）
         if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
         // 設計の順番の［同期］（POST /design-order/sync・#6124）
-        if (designOrderIo.handleDesignOrderHttp(req, res, url, { cfg, state, log })) return;
+        if (designOrderIo.handleDesignOrderHttp(req, res, url, { cfg, state, log, deps: { onSynced: () => designIo.reconcileDesigns(designContext(cfg, state, log)) } })) return;
         // 設計を頼む（POST /design/ask・#6126）
         if (designIo.handleDesignHttp(req, res, url, designContext(cfg, state, log))) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
