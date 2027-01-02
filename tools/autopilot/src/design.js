@@ -11,7 +11,7 @@ const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlie
 const { newVerify, isVerify, agreedOf, verifyWork, verifyRan, verifyAnswer, verifyNote } = require('./design-verify');
 const { newHandoff, isHandoff, handoffHold, writeDue, handoffWork, handoffAnswer, handoffWrote, handoffNote, dayOf } = require('./design-handoff');
 const { isBack, isHosts, openHosts, hostProblems, addHosts, hostPage, SUMMARY, issuedStep, hostBackStep, withdrawStep, seeHosts, hostsMoved, hostsView } = require('./design-host');
-const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, isUnread, unreadStep, dropUnread, isStuck, unreadNote, stallStep, historyView, continueAsk } = require('./design-back');
+const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, isUnread, unreadStep, readableStep, dropUnread, isStuck, unreadNote, stallStep, historyView, continueAsk } = require('./design-back');
 const { giveBasis, tookBasis, outdated, recheckDue, toRecheck, askPlan, waitText } = require('./design-ahead');
 
 /** 設計の段。並びは進む順（docs/autopilot/state-machine.md の「設計の段と番」） */
@@ -282,8 +282,9 @@ const STEPS = {
     quit: quitStep,
     // 長く動いていないことを、1 回だけ数える（daemon の巡回・D19）
     stall: stallStep,
-    // 始める前に、GitHub から EPIC を読めなかった（daemon・#6216）
+    // 始める前に、GitHub から EPIC を読めなかった・読めるようになったが AI の枠が無い（daemon・#6216）
     unread: unreadStep,
+    readable: readableStep,
     // ホストへの頼み（design-host.js）: 指示書ができた・結果か断りが戻った・取り下げた
     hostIssued: issuedStep,
     hostBack: hostBackStep,

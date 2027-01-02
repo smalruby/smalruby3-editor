@@ -106,6 +106,7 @@ test('案だけを頼んだ EPIC でも、並びの行に出し、2 時間続く
     assert.deepStrictEqual([it.design, it.designAhead.state, it.designAhead.human], [undefined, 'making', false]);
     assert.match(it.designAhead.note, /^GitHub からこの EPIC を読めません（23:40 から）/);
     s.clock.now += 2 * HOUR + 1;
+    await s.go();
     io.attachDesigns(s.cfg, s.state);
     assert.deepStrictEqual([it.designAhead, it.design.turn, it.design.again], [undefined, 'human', true]);
     assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 200);
@@ -117,12 +118,14 @@ test('［もう一度頼む］で、すぐ試す。まだ読めなければ、�
     await s.go();
     assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 409, '2 時間たつまでは、押すものが無い');
     s.clock.now = T0 + 2 * HOUR + 1;
+    await s.go();
     assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 200);
     await s.settle();
     const { frame } = places(s);
     assert.deepStrictEqual([frame.turn, frame.again, frame.stalls, frame.canHost], ['ai', false, 0, false]);
     assert.match(frame.note, /1\/1 23:40 から/);
     s.clock.now += 2 * HOUR + 1;
+    await s.go();
     assert.strictEqual(places(s).frame.turn, 'human');
     s.down.clear();
     assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 200);
@@ -138,7 +141,7 @@ test('daemon を起動し直しても、時刻が残る。形の合わない値�
     s.state.designs = io.loadDesigns({ env: s.env, now: s.clock.now });
     await s.go();
     assert.match(places(s).frame.note, /（1\/1 23:40 から）/);
-    assert.deepStrictEqual(s.state.designs[5].unread, { since: T0, from: T0 });
+    assert.deepStrictEqual(s.state.designs[5].unread, { since: T0, from: T0, last: T0 + HOUR });
     assert.strictEqual(normalizeDesignRecord({ ...s.state.designs[5], unread: 'x' }), null);
 });
 
@@ -155,8 +158,54 @@ test('読めない EPIC があっても、読めるほかの設計を待たせ�
     assert.deepStrictEqual([both.state.designs[5].unread.since, both.state.designs[6].unread.since, both.state.designBusy], [T0, T0, null]);
 });
 
+test('2 時間は、読んで確かめた分だけを数える。ほかの設計が動いていて試せなかったあいだは、人間の番に出さない', async () => {
+    const s = setup({ 5: atHandoff(), 6: { ...F.asked(), epic: 6 } });
+    s.down.add(5);
+    await s.go();
+    assert.strictEqual(s.state.designBusy, 6);
+    s.clock.now = T0 + 5 * HOUR;
+    await s.go();
+    assert.deepStrictEqual([places(s).frame.turn, places(s).frame.again], ['ai', false]);
+    // 長く読めないことを確かめたあとでも、ほかの設計が動いていれば、押してもすぐには試せない
+    const long = { ...s.state.designs[5], unread: { since: T0, from: T0, last: T0 + 3 * HOUR } };
+    assert.doesNotMatch(designView(long, { now: s.clock.now, staleMs: 2 * HOUR, busy: { epic: 6, label: 'ストーリー' } }).note, /すぐに試すなら/);
+});
+
+test('AI の枠が空いていなくても、読めるようになったかは確かめる。読めたら、始めずに印だけを消す', async () => {
+    const s = setup({ 5: atHandoff(), 6: { ...F.asked(), epic: 6 } });
+    s.down.add('trust');
+    await s.go();
+    s.ctx.deps.pickSlot = () => false;
+    s.clock.now = T0 + 2 * HOUR + 1;
+    await s.go();
+    assert.deepStrictEqual([places(s).frame.turn, s.state.designs[6].unread.last], ['human', s.clock.now]);
+    s.down.clear();
+    await s.go();
+    const { frame } = places(s);
+    assert.deepStrictEqual([s.calls, frame.turn, s.state.designs[5].unread, s.state.designs[6].unread, s.state.designs[5].startedAt], [[], 'ai', undefined, undefined, null]);
+    assert.match(frame.note, /AI の手が空くと/);
+});
+
+test('一覧を読んでいる途中（起動のすぐあと）は、GitHub を読めないことにしない', async () => {
+    const s = setup({ 5: atHandoff() });
+    Object.assign(s.state, { board: null, boardRefreshing: true });
+    await s.go();
+    assert.strictEqual(s.state.designs[5].unread, undefined);
+    s.state.boardRefreshing = false;
+    await s.go();
+    assert.strictEqual(s.state.designs[5].unread.since, T0);
+});
+
+test('巡回が失敗した回に、設計を始める所も失敗しても、daemon を落とさない', async () => {
+    const state = { running: new Map() };
+    const r = await runTickOnce({ now: () => T0 }, state, () => {}, { tick: async () => { throw new Error('HTTP 503'); }, startNextDesign: () => { throw new Error('壊れた記録'); } });
+    assert.deepStrictEqual([r.error, state.ticking], [true, false]);
+});
+
 test('一時停止中は試していないので、人間の番に出さない。ホストで続ける EPIC には出さない', () => {
-    const { rec } = designStep(atHandoff(), { type: 'unread', run: atHandoff().run, at: T0 });
+    const first = designStep(atHandoff(), { type: 'unread', run: atHandoff().run, at: T0 }).rec;
+    const { rec } = designStep(first, { type: 'unread', run: first.run, at: T0 + 4 * HOUR });
+    assert.strictEqual(designView(rec, { now: T0 + 5 * HOUR, staleMs: 2 * HOUR }).turn, 'human');
     const v = (o) => designView(rec, { now: T0 + 5 * HOUR, staleMs: 2 * HOUR, ...o });
     assert.deepStrictEqual([v({ paused: true }).turn, v({ paused: true }).again], ['ai', false]);
     assert.match(v({ paused: true }).note, /読めません[\s\S]*autopilot を再開すると/);
@@ -171,7 +220,7 @@ test('読めなかった印は、待っている AI の番のいまの回だけ�
     assert.strictEqual(mark(F.start(rec)).ok, false);
     assert.strictEqual(mark(F.atStory()).ok, false);
     const was = mark(rec).rec;
-    assert.deepStrictEqual(designStep(was, { type: 'unread', run: was.run, at: T0 + 9 }).rec.unread, { since: T0, from: T0 });
+    assert.deepStrictEqual(designStep(was, { type: 'unread', run: was.run, at: T0 + 9 }).rec.unread, { since: T0, from: T0, last: T0 + 9 });
     for (const ev of [{ type: 'quit' }, { type: 'closed' }, { type: 'start' }, { type: 'back', run: was.answers[0].run, count: was.answers.length }]) {
         const r = designStep(was, { at: T0 + 10, ...ev });
         assert.ok(r.ok, r.why);

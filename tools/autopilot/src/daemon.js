@@ -4147,7 +4147,7 @@ async function runTickOnce(cfg, state, log, deps = {}) {
         }
         log(`tick error（プロセス継続）: ${sanitizeForSurface(`${(e && e.message) || e}`, 300)}`);
         // GitHub が落ちて巡回が失敗しても、頼まれた設計は試す。読めなければ、何を待っているかが画面に残る（#6216）
-        startDesign();
+        try { startDesign(); } catch (err) { log(`design: 始められない: ${sanitizeForSurface(`${(err && err.message) || err}`, 300)}`); }
         return { ran: false, error: true, running: [...state.running.keys()] };
     } finally {
         state.ticking = false;

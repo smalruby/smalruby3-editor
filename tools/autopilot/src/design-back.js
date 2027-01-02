@@ -103,13 +103,21 @@ const isStale = (rec, now, staleMs) => rec.turn === 'ai' && Boolean(rec.startedA
 
 // ---- GitHub から EPIC を読めない（#6216） ----
 
-/** 読めなかった印か。since ははじめて読めなかった時刻（画面に出す）、from は 2 時間を数えはじめる時刻（［もう一度頼む］で数え直す） */
-const isUnread = (u) => Boolean(u) && Number.isFinite(u.since) && Number.isFinite(u.from);
+/** 読めなかった印か。since ははじめて読めなかった時刻（画面に出す）、from は 2 時間を数えはじめる時刻（［もう一度頼む］で数え直す）、last は最後に試して読めなかった時刻 */
+const isUnread = (u) => Boolean(u) && [u.since, u.from, u.last].every(Number.isFinite);
 
 /** AI を始める前に、本文か書き手を GitHub で読めなかった。待っている番・回・失敗の数は変えない（D9） */
 function unreadStep(rec, ev) {
     if (rec.rest || rec.turn !== 'ai' || rec.startedAt || ev.run !== rec.run) return { why: '始めるのを待っている回ではない' };
-    return { rec: rec.unread ? rec : { ...rec, unread: { since: ev.at, from: ev.at } } };
+    return { rec: { ...rec, unread: { since: ev.at, from: ev.at, ...rec.unread, last: ev.at } } };
+}
+
+/** 読めるようになったが、AI の枠が空いていないので始めない。待っているわけが変わるので、印だけを消す */
+function readableStep(rec, ev) {
+    if (!rec.unread || ev.run !== rec.run) return { why: '読めずに待っている回ではない' };
+    const { unread, ...rest } = rec;
+    void unread;
+    return { rec: rest };
 }
 
 /** 印が残るのは、始まるのを待っているあいだだけ。始まった・戻した・やめた・閉じた のどれでも消すよう、移ったあとの 1 か所で見る */
@@ -122,8 +130,8 @@ function dropUnread(rec) {
 
 /** いま読めずに待っているか。ホストで続ける EPIC は読みに行かないので、入れない */
 const unreadOf = (rec, o) => (!o.hostOnly && rec.turn === 'ai' && !rec.startedAt && rec.unread) || null;
-/** 読めないまま長くたったか。一時停止中は試していないので、数えない */
-const isUnreadLong = (rec, o) => { const u = unreadOf(rec, o); return Boolean(u) && !o.paused && o.now - u.from > o.staleMs; };
+/** 読めないまま長くたったか。試して読めなかった時刻までを数える（一時停止中・ほかの設計が動いているあいだ・daemon が止まっていたあいだは、試していない） */
+const isUnreadLong = (rec, o) => { const u = unreadOf(rec, o); return Boolean(u) && !o.paused && u.last - u.from > o.staleMs; };
 /** 人間の番に出して［もう一度頼む］を押せるようにするか（動いていない・読めない） */
 const isStuck = (rec, o) => isStale(rec, o.now, o.staleMs) || isUnreadLong(rec, o);
 
@@ -138,7 +146,7 @@ function unreadNote(rec, o, wait) {
     const u = unreadOf(rec, o);
     if (!u) return '';
     const then = o.paused ? 'autopilot を再開すると、もう一度読みます。' : wait || `読めるようになると、自動で${rec.stage === 'handoff' ? '渡します' : '続けます'}。`;
-    return `GitHub からこの EPIC を読めません（${clockOf(u.since, o.now)} から）。${then}${isUnreadLong(rec, o) ? 'すぐに試すなら［もう一度頼む］を押してください。' : ''}`;
+    return `GitHub からこの EPIC を読めません（${clockOf(u.since, o.now)} から）。${then}${isUnreadLong(rec, o) && !wait ? 'すぐに試すなら［もう一度頼む］を押してください。' : ''}`;
 }
 
 /** 止まったことを 1 回だけ数える。頼み直す前に daemon を起動し直しても、回数が残るように（D37） */
@@ -165,4 +173,4 @@ function continueAsk(rec, stages) {
         detail: [`EPIC #${rec.epic}「${rec.title}」。いまの段は「${label}」。設計の進め方は .claude/skills/epic-design/SKILL.md。`, ...(said.length ? ['ここまでの人間の答え:', ...said] : [])].join('\n') };
 }
 
-module.exports = { HOST_AFTER_STALLS, CLOSED_KEEP_MS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, isUnread, unreadStep, dropUnread, isStuck, unreadNote, stallStep, historyView, continueAsk };
+module.exports = { HOST_AFTER_STALLS, CLOSED_KEEP_MS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, isUnread, unreadStep, readableStep, dropUnread, isStuck, unreadNote, stallStep, historyView, continueAsk };
