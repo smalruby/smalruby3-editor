@@ -69,6 +69,18 @@ describe('ClassroomTab', () => {
         expect(onClick.mock.calls[0][0].target.dataset.tab).toBe('b');
     });
 
+    // react-modal walks the focus by itself on Safari and counts a disabled button with
+    // tabindex="0" as a stop, so the Tab key got stuck in front of it (#5930).
+    test.each([
+        ['selected', { selected: true }],
+        ['focusable', { focusable: true }],
+    ])('a disabled %s tab is not in the Tab order, and is back when it can be pressed', (_name, props) => {
+        const { getByTestId, rerender } = render(<ClassroomTab dataTestId="tab" disabled {...props} />);
+        expect(getByTestId('tab')).toHaveAttribute('tabindex', '-1');
+        rerender(<ClassroomTab dataTestId="tab" {...props} />);
+        expect(getByTestId('tab')).toHaveAttribute('tabindex', '0');
+    });
+
     test('nextTabIndex', () => {
         expect(nextTabIndex('ArrowRight', 0, 3)).toBe(1);
         expect(nextTabIndex('ArrowRight', 2, 3)).toBe(0);

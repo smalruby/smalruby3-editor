@@ -20,10 +20,13 @@ const {
     autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
-    screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
+    isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
     normalizeIssueAuthorship, parseBotEmailOutput,
 } = require('./phases');
+const { userFromGhJson } = require('./outside-text');
+const { checkThread } = require('./outside-text-io');
 const { topicSyncBranch } = require('./epic-pr');
+const { hostThreadQuery, hostOtherQuery, maskTitles } = require('./host-turn');
 const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
 const ciFailuresIo = require('./ci-failures-io');
@@ -283,10 +286,14 @@ function normalizeProjectItem(i) {
         size: i.size,
         // Project の Priority（P0〜P3・EPIC #2384）。gh の item-list はフィールド名を小文字始まりで返す
         priority: i.priority ?? i.Priority ?? null,
+        // 人間の作業を、作業机にいつ出すか（YYYY-MM-DD・#6028）
+        lookDate: typeof i['次に見る日'] === 'string' ? i['次に見る日'].slice(0, 10) : null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,
         closedAt: (i.content && i.content.closedAt) || null,
+        author: (i.content && i.content.author) || null,
+        repo: (i.content && i.content.repo) || null,
     };
 }
 
@@ -376,12 +383,121 @@ async function listItemsRest(owner, number, token, deps = {}) {
     return items.map((i) => ({ ...i, labels: [...i.labels], assignees: [...i.assignees] }));
 }
 
+// getViewOrder の ETag の覚え。キーは `トークンの鍵|ビュー`、値は Map<path, {etag, link, numbers}>（#6029）
+const viewOrderCache = new Map();
+
+/**
+ * GitHub Projects のビューの並び（上からの Issue の番号）を REST で読む（#6029・設計の順番）。
+ * ビューの絞り込みと、人間が手で並べた順が返る。**列でのソートは反映されない**ので、手で並べるビューを指すこと。
+ * ETag を覚えて送るので、変わっていなければ 0 点。読めなければ throw（呼ぶ側が前の並びを残して知らせる）。
+ * @param {string} owner
+ * @param {number} number Project の番号
+ * @param {number} view ビューの番号（URL の /views/<番号>）
+ * @param {string} token
+ * @param {{gh?:Function, cache?:Map}} [deps]
+ * @returns {Promise<number[]>}
+ */
+async function getViewOrder(owner, number, view, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const cache = deps.cache || viewOrderCache;
+    const key = `${projectRest.restCacheTokenKey(token)}|${owner}/${number}/${view}`;
+    const known = cache.get(key) || new Map();
+    const pages = new Map();
+    const out = [];
+    let path = `${projectRest.projectRestBasePath('orgs', owner, number)}/views/${view}/items?per_page=100`;
+    for (let n = 0; path && n < projectRest.PROJECT_ITEMS_MAX_PAGES; n++) {
+        const prev = known.get(path);
+        const res = await ghRestConditional(ghFn, path, prev ? prev.etag : null, { token, caller: 'getViewOrder' });
+        let page = prev;
+        if (res.status === 200) {
+            const raw = JSON.parse(res.body);
+            page = {
+                etag: res.etag, link: res.link,
+                numbers: (Array.isArray(raw) ? raw : []).map((x) => x && x.content && x.content.number).filter(Number.isInteger),
+            };
+        } else if (res.status !== 304 || !prev) {
+            throw new Error(`project view ${view}: HTTP ${res.status}`);
+        }
+        pages.set(path, page);
+        out.push(...page.numbers);
+        path = projectRest.nextPagePath(page.link);
+    }
+    // Bot のトークンは 1 時間ごとに替わるので、古いトークンの覚えから捨てる
+    cache.delete(key);
+    cache.set(key, pages);
+    while (cache.size > projectRest.PROJECT_ITEMS_TOKEN_CACHES) cache.delete(cache.keys().next().value);
+    return out;
+}
+
+/**
+ * 外の人が作った Issue の題名を置きかえる（#6032・D34）。題名も外の人の文なので、画面・通知・worker への文のどこにも出さない。
+ * 一覧の出口の 1 か所で行い、使う側に書かせない。権限は 1 時間覚える（{@link resolvePermissions}）。一時の失敗なら見せない側に倒す。
+ * @param {object[]} items
+ * @param {string} token
+ * @param {object} [deps] { resolvePermissions }
+ * @returns {Promise<object[]>}
+ */
+async function hideOutsideTitles(items, token, deps = {}) {
+    const resolve = deps.resolvePermissions || resolvePermissions;
+    const permissions = {};
+    const unknown = [];
+    const seen = new Set();
+    for (const it of items) {
+        if (!it.author || !it.author.login || !it.repo || seen.has(it.author.login)) continue;
+        seen.add(it.author.login);
+        try { Object.assign(permissions, await resolve(it.repo, [it.author], token, { strict: true })); }
+        catch (e) { unknown.push(it.author.login); }
+    }
+    return maskTitles(items, permissions, unknown);
+}
+
+/**
+ * 番号ごとの別名で読む GraphQL。見つからない番号（外の人のアカウントが凍結されて PR が消えた など）が混ざると gh は終了コード 1 を返すが、
+ * 読めた分は標準出力に残るので使う。1 件のために、ほかの Issue の案内まで止めない（#6032）。ほかの失敗は、そのまま投げる。
+ */
+async function readFoundNumbers(query, token, caller, deps) {
+    let raw;
+    try { raw = await (deps.gh || gh)(['api', 'graphql', '-f', `query=${query}`], { token, caller }); }
+    catch (e) {
+        let res = null;
+        try { res = JSON.parse(String(e.stdout || '')); } catch { /* 応答が無い */ }
+        if (!(res && res.data && res.data.repository && (res.errors || []).every((x) => x.type === 'NOT_FOUND'))) throw e;
+        return res.data.repository;
+    }
+    const res = JSON.parse(raw);
+    return (res.data && res.data.repository) || {};
+}
+
+/**
+ * ホストの手が要る Issue の会話と記録を読む（#6032）。1 回の GraphQL にまとめる。
+ * @param {string} repo
+ * @param {number[]} issues
+ * @param {string} token
+ * @returns {Promise<Object<number, object>>} 番号 → host-turn.js の hostState に渡す形。読めなかった番号は無い
+ */
+async function getHostThreads(repo, issues, token, deps = {}) {
+    const data = await readFoundNumbers(hostThreadQuery(repo, issues), token, 'getHostThreads', deps);
+    const out = {};
+    for (const n of issues) {
+        const branch = data[`b${n}`];
+        if (data[`i${n}`]) {
+            out[n] = { ...data[`i${n}`], headPrs: ((data[`h${n}`] || {}).nodes || []).filter(Boolean), branchAt: (branch && branch.target && branch.target.committedDate) || null };
+        }
+    }
+    return out;
+}
+
+/** 外の人の文があった、ほかの Issue・PR の書いた人と時刻を読む（文は読まない・#6032） */
+async function getHostOthers(repo, numbers, token, deps = {}) {
+    return Object.values(await readFoundNumbers(hostOtherQuery(repo, numbers), token, 'getHostOthers', deps)).filter(Boolean);
+}
+
 /**
  * Project の全 item を GitHub から取る（使い回しなし。{@link listItems} が使い回しを足す）。
  * @returns {Promise<Array<object>>}
  */
 async function fetchItems(owner, number, token) {
-    if (process.env.AUTOPILOT_ITEMS_READS !== 'graphql') return listItemsRest(owner, number, token);
+    if (process.env.AUTOPILOT_ITEMS_READS !== 'graphql') return hideOutsideTitles(await listItemsRest(owner, number, token), token);
     const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'listItems' });
     const items = JSON.parse(out).items || [];
     return items
@@ -531,8 +647,8 @@ async function botIdentity(deps = {}) {
  *   labels:{nodes:Array<{name:string}>}}>} nodes
  * @returns {{number:number, labels:string[], isDraft:boolean, branch:string, base:string}|null}
  */
-function selectClosingPr(nodes) {
-    const open = (Array.isArray(nodes) ? nodes : []).filter((n) => n && n.state === 'OPEN');
+function selectClosingPr(nodes, permissions) {
+    const open = (Array.isArray(nodes) ? nodes : []).filter((n) => n && n.state === 'OPEN' && isOwnPr(n, n.author, permissions));
     if (!open.length) return null;
     const pr = open.sort((a, b) => b.number - a.number)[0];
     return {
@@ -553,8 +669,8 @@ function selectClosingPr(nodes) {
  *   labels:Array<{name:string}>}>} prs `gh pr list --json ...` の配列
  * @returns {{number:number, labels:string[], isDraft:boolean, branch:string, base:string}|null}
  */
-function selectHeadPr(prs) {
-    const list = (Array.isArray(prs) ? prs : []).filter(Boolean);
+function selectHeadPr(prs, permissions) {
+    const list = (Array.isArray(prs) ? prs : []).filter((n) => n && isOwnPr(n, userFromGhJson(n.author), permissions));
     if (!list.length) return null;
     const pr = list.sort((a, b) => b.number - a.number)[0];
     return {
@@ -566,13 +682,21 @@ function selectHeadPr(prs) {
     };
 }
 
+/**
+ * 自分たちの PR か（純粋関数）。だれでも、本文に `Closes #N` と書いた PR や、同じ名前の枝の PR を fork から出せるので、
+ * 枝がこのリポジトリにあり、作者が信用する書き手のものだけを対象にする。
+ */
+function isOwnPr(pr, author, permissions) {
+    return pr.isCrossRepository === false && isTrustedAuthor(author, permissions);
+}
+
 /** autopilot の head ブランチ名（env `AUTOPILOT_BRANCH_PREFIX` があれば bash 側に合わせる）。 */
 function headBranchFor(issueNumber) {
     return autopilotHeadBranch(issueNumber, process.env.AUTOPILOT_BRANCH_PREFIX || undefined);
 }
 
 /**
- * Issue にひも付く open PR を返す（implement が PR 本文に `Closes #N` を書く規約）。
+ * Issue にひも付く open PR を返す（外の人の PR は選ばない・{@link isOwnPr}。implement が PR 本文に `Closes #N` を書く規約）。
  * 解決はまず GitHub が認識する「この Issue を閉じる PR」リンク
  * （`closedByPullRequestsReferences`、{@link hasMergedPullRequest} と同経路）を使う。
  * 旧実装は `Closes #N in:body` の全文あいまい検索で、本文が `#N` に言及しただけの無関係 PR を
@@ -595,7 +719,8 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
         'query($owner:String!,$name:String!,$num:Int!){' +
         'repository(owner:$owner,name:$name){issue(number:$num){' +
         'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{' +
-        'number state isDraft headRefName baseRefName labels(first:20){nodes{name}}}}}}}';
+        'number state isDraft headRefName baseRefName isCrossRepository author{__typename login ... on User{databaseId} ... on Bot{databaseId}}' +
+        ' labels(first:20){nodes{name}}}}}}}';
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`,
             '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
@@ -603,15 +728,17 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
     const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
-    const viaLink = selectClosingPr(nodes);
+    const permissionsOf = (users) => (deps.resolvePermissions || resolvePermissions)(repo, users, token, { ...deps, strict: true });
+    const viaLink = selectClosingPr(nodes, await permissionsOf(nodes.map((n) => n && n.author)));
     if (viaLink) return viaLink;
     // close リンクが無い（非デフォルト base 宛て PR 等）→ head ブランチで base 非依存に解決（#831）
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'open',
-            '--json', 'number,isDraft,headRefName,baseRefName,labels', '--limit', '10'],
+            '--json', 'number,isDraft,headRefName,baseRefName,labels,isCrossRepository,author', '--limit', '10'],
         { token, caller: 'findPrForIssue' },
     );
-    return selectHeadPr(JSON.parse(listOut));
+    const prs = JSON.parse(listOut);
+    return selectHeadPr(prs, await permissionsOf((prs || []).map((n) => userFromGhJson(n.author))));
 }
 
 /**
@@ -867,7 +994,7 @@ async function getRepoPermission(repo, login, token, deps = {}) {
  * @param {string} repo
  * @param {Array<{login?:string}|null>} users
  * @param {string} token 呼び出し元のトークン（問い合わせは Bot で行う・{@link fetchRepoPermission}）
- * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function}} [deps]
+ * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function, strict?:boolean}} [deps] strict は、一時の失敗で throw する
  * @returns {Promise<Object<string,(string|null)>>} login → 権限
  */
 async function resolvePermissions(repo, users, token, deps = {}) {
@@ -876,10 +1003,32 @@ async function resolvePermissions(repo, users, token, deps = {}) {
     const { known, fetch } = permissionCachePlan(permissionLoginsFor(users), cache, now);
     for (const login of fetch) {
         const { permission, transient } = await fetchRepoPermission(repo, login, token, deps);
+        if (transient && deps.strict) throw new Error(`${login} の権限を確かめられない（一時の失敗）`);
         if (!transient) cache.set(loginKey(login), { permission, at: now });
         known[login] = permission;
     }
     return known;
+}
+
+/**
+ * 1 つの Issue・PR の会話に、外の人の文があるか（outside-text-io.js の checkThread）。確かめられなければ throw する。
+ * @returns {Promise<object[]>} 外の人の文。無ければ空
+ */
+async function findOutsideText(repo, number, token, deps = {}) {
+    const permissions = deps.resolvePermissions || ((r, users, t, opts) => resolvePermissions(r, users, t, { ...deps, ...opts }));
+    return checkThread(repo, number, token, { gh: deps.gh || gh, resolvePermissions: permissions });
+}
+
+/** AI Status を空にする（ホストに渡した Issue を、止まった worker と見て起こし直さないため） */
+async function clearAiStatus(cfg, item, token) {
+    const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
+    await setField({ projectId: cfg.projectId, fields: cfg.fields }, itemId, 'AI Status', null, token);
+}
+
+/** ラベルが無ければ作り、Issue に付ける */
+async function addLabelEnsured(repo, number, label, color, description, token) {
+    await gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description, '--force'], { token, caller: 'addLabelEnsured' });
+    await editLabels(repo, number, 'issue', { add: [label] }, token);
 }
 
 /**
@@ -1177,7 +1326,7 @@ async function closeIssue(repo, issueNumber, token, deps = {}) {
  * @param {string} repo `owner/name`
  * @param {number[]} issueNumbers
  * @param {string} token
- * @param {{gh?:Function}} [deps]
+ * @param {{gh?:Function, bodyOf?:number[]}} [deps] bodyOf は本文と、更新の新しいコメント 10 件も頼む番号（EPIC の合意の行・#6029 と、印・#6030 を見るため。問い合わせの回数は増えない）
  * @returns {Promise<object>} issue 番号 → normalizeBoardEnrichment の結果
  */
 async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
@@ -1185,10 +1334,12 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const [owner, name] = repo.split('/');
     const out = {};
     const nums = [...new Set(issueNumbers)].filter((n) => Number.isInteger(n));
+    const bodyOf = new Set(deps.bodyOf || []);
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
-            `i${n}: issue(number:${n}){ number state ` +
+            `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
+                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName baseRefName}} }',
         ).join(' ');
@@ -1347,6 +1498,46 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
         branch: p.headRefName || null,
         base: p.baseRefName || null,
     }));
+}
+
+/**
+ * マージ済みの PR の、マージの commit と時刻（#6031・REST 1 回）。マージされていなければ null。
+ * @returns {Promise<{sha:string, mergedAt:number, changedFiles:number}|null>}
+ */
+async function getMergedPr(repo, number, token, deps = {}) {
+    const out = JSON.parse(await (deps.gh || gh)(['api', `repos/${repo}/pulls/${number}`, '--jq',
+        '{merged_at, merge_commit_sha, changed_files}'], { token, caller: 'getMergedPr' }));
+    if (!out.merged_at || !out.merge_commit_sha) return null;
+    return { sha: out.merge_commit_sha, mergedAt: Date.parse(out.merged_at), changedFiles: out.changed_files || 0 };
+}
+
+/** PR が変えたファイル（#6031）。名前を変えたものは前の名前も入れる。GitHub は 3000 件までしか返さない */
+async function listPrFiles(repo, number, token, deps = {}) {
+    const out = await (deps.gh || gh)(['api', '--paginate', `repos/${repo}/pulls/${number}/files?per_page=100`, '--jq',
+        '.[] | .filename, (.previous_filename // empty)'], { token, caller: 'listPrFiles' });
+    return out.split('\n').filter(Boolean);
+}
+
+/**
+ * develop で動いた workflow の run（新しい順に 50 件・#6031・REST 1 回）。
+ * @returns {Promise<Array<{id:number, attempt:number, sha:string, event:string, status:string, createdAt:number}>>}
+ */
+async function listDeployRuns(repo, workflow, token, deps = {}) {
+    const out = await (deps.gh || gh)(['api', `repos/${repo}/actions/workflows/${workflow}/runs?branch=develop&per_page=50`, '--jq',
+        '[.workflow_runs[] | {id, attempt: .run_attempt, sha: .head_sha, event, status, createdAt: .created_at}]'], { token, caller: 'listDeployRuns' });
+    return JSON.parse(out).map((r) => ({ ...r, createdAt: Date.parse(r.createdAt) }));
+}
+
+/** run のジョブと段の結果（#6031・REST 1 回） */
+async function listRunJobs(repo, runId, token, deps = {}) {
+    return JSON.parse(await (deps.gh || gh)(['api', `repos/${repo}/actions/runs/${runId}/jobs?per_page=100`, '--jq',
+        '[.jobs[] | {name, conclusion, completed_at, steps: [.steps[]? | {name, conclusion}]}]'], { token, caller: 'listRunJobs' }));
+}
+
+/** commit が head に入っているか（#6031・REST 1 回） */
+async function isCommitIn(repo, sha, head, token, deps = {}) {
+    const out = await (deps.gh || gh)(['api', `repos/${repo}/compare/${sha}...${head}?per_page=1`, '--jq', '.status'], { token, caller: 'isCommitIn' });
+    return ['ahead', 'identical'].includes(out.trim());
 }
 
 /**
@@ -1692,17 +1883,21 @@ module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, withLargeFieldsInFiles, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
-    setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
+    setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber, hideOutsideTitles, getHostThreads, getHostOthers,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
+    getMergedPr, listPrFiles, listDeployRuns, listRunJobs, isCommitIn,
     getPrInfo, getIssueLabels, getIssueBody, editLabels, setPrDraft, upsertStickyComment, upsertMarkedComment,
     applyUpsertPlan, applyCommentPlans,
     listIssueComments,
     getRepoPermission,
     getIssueAuthorship,
+    findOutsideText,
+    addLabelEnsured,
+    clearAiStatus,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

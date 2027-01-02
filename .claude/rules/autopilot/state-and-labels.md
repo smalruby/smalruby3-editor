@@ -67,6 +67,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | `🐞 既存の不具合`・`📐 仕様の変更` | `EXISTING_BUG_LABEL`・`SPEC_CHANGE_LABEL` | 後続の EPIC へ出したものの種類（`docs/autopilot/decision-promises.md`） | daemon が後続の Issue を作るときにどちらか 1 つを付ける（`deferral.js`。`bugBasis` があれば前者）。release-check の worker とセッションが作る後続の Issue も同じ。状態からは導出しない（人間・セッションが付け替えてよい） |
 | `🔒 個人情報` | `PRIVACY_LABEL` | 後続の EPIC へ出したもののうち、人が分かる情報が見えてはいけない人に見える・端末に残るもの | 種類のラベルと別に付ける（`deferral.js`。`privacy` があれば）。付け方は `🐞`・`📐` と同じ |
 | `🧱 infra` | `INFRA_LABEL` | infra だけを変える Issue（infra-first・後方互換のみ・develop へ先行マージ） | Issue を作る側（decompose / 人間）が付ける。**daemon は読むだけ**（merge で GitHub の Issue を閉じない・`autopilot-after` の相手としては GitHub で closed まで未完了）。prod デプロイ成功で `Deploy Infra` workflow が閉じる |
+| `🖥 ホストで続ける` | `HOST_ONLY_LABEL` | 外の人の文に当たって止めた Issue。ホストの AI と人間が続ける（`docs/autopilot/outside-text.md`） | 付けるのは daemon（`handOverToHost`）、外すのは人間だけ。付いているあいだ `phaseForItem` は null |
 | `👥 human-review-required` | `HUMAN_REVIEW_LABEL` | 本人以外のレビューを必須にする PR | 人間が付ける。**autopilot は付けも外しもしない**（worker は workflow のファイルを push しないので、個人トークン経路の PR はもう作らない・#2902） |
 
 ### ラベル判定は `labelActions()` が唯一の真実（二重定義しない）
@@ -144,7 +145,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-decisions-unsaved -->`（`UNSAVED_DECISIONS_MARKER`・`epic-flow.js`） | 決定待ちをまとめコメントに書けなかったときに、その分を EPIC に残すコメント（#5335）。**書くのは daemon だけ**。目印を `<!-- autopilot-epic-decisions` で始めない（まとめコメントの重複として消される） | run の結果 1 つにつき 1 回だけ（`appendEpicDecisions` の失敗のとき）。機械は読まない |
 | `<!-- autopilot-fix-reset round=N -->`（`FIX_RESET_MARKER`・`epic-flow.js`） | 人間が 🙋 を外した topic 宛ての PR の、Must の直しの回数の数え直し（#2721）。**書くのは daemon だけ** | `fixResetPlan` — いまの round で印があれば書かない。両方の面を外した解除は、直しが尽きたときに timeline から `fixResetRoundFromUnlabels`（印より後の人間の解除だけ・#2725）。数えるのは `roundSinceReset` |
 | `<!-- autopilot-review-findings round=N -->`（`reviewFindingsMarker`） | review フェーズの全指摘のまとめコメント（`M1` / `Q1` / `FYI1` 連番・#1248） | `findReviewFindingsComment` — 同じ round が既にあれば **PATCH**（二重投稿しない）。新 round は `nextReviewFindingsRound`、連番の継続は `nextReviewFindingNumbers` |
-| `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、機械は読まない | プロンプト（`autopilot-implement.md` の 3.5）が書く前に同じマーカー・同じ中身のコメントを探す |
+| `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、モニターが「ホストですること」を出すために読む（`hostState`。そのあとに 🙋 が外れていれば済み） | プロンプト（`parts/workflow-files.md`）が書く前に同じマーカー・同じ中身のコメントを探す（そのあとに 🙋 が外れていれば書き直す） |
 | `<!-- autopilot-topic-sync-handoff pr=N cause=C -->`（`topicSyncHandoffMarker`・`epic-pr.js`） | develop を topic に取り込む PR を人間に渡したときの EPIC へのコメント（#3306）。**書くのは daemon だけ**（`applyEpicTopicSync`） | `shouldPostTopicSyncHandoff`（メモリの `handedOff` と理由）→ 無ければ `hasTopicSyncHandoffComment`（Bot の同じ目印があれば書かない） |
 | `<!-- autopilot-topic-sync-fix pr=N round=R -->`（`topicSyncFixMarker`・`epic-pr.js`） | develop を topic に取り込む PR の CI を、AI が直し始めた印（取り込む PR へのコメント・#5086）。直した回数の正。**書くのは daemon だけ**（`runTopicSyncFix`） | `countTopicSyncFixes`（Bot の同じ PR の目印を数える。2 回で人間に渡す） |
 | `<!-- autopilot-credential-rotation assignee=<担当> -->`（`credentialAlertMarker`・`credentials.js`） | 鍵と読むだけの PAT の期限が近づいたときの人間待ちの Issue の本文の 1 行目（#3355）。**書くのは daemon だけ**（組みこみのタスク `credential-expiry`） | `pickCredentialAlertIssue`（同じ担当の目印で Bot が作った開いた Issue があれば作らない） |
@@ -161,7 +162,10 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-host-missing dir=… -->`（`hostMissingMarker`・`task-issues.js`） | `RESULT.md` が無いまま 🙋 が外れたときの説明（#4645）。**書くのは daemon だけ** | 同じ `dir` の目印があれば書かない（🙋 は付け直す）。これより後の人間のコメントは、`RESULT.md` の代わりの答えとみなす |
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
 | `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |
+| `<!-- autopilot-turn state=S at=… fixed=… pr=N url=… note=… -->`（`TURN_MARKER`・`epic-turn.js`） | EPIC の Issue の「だれの番か」の印（#6030）。**書くのは、セッションの AI（`bin/epic-turn`）と、人間が「答えた」を押したときの daemon**。worker は書かない | コメントは 1 つで、書きかえる（`stickyUpsertPlan`）。Bot のものだけを読む（`latestTurn`）。板には、更新の新しい 10 件のコメントから載せる |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
+| `<!-- autopilot-outside-text at=… -->`（`OUTSIDE_TEXT_MARKER`・`outside-text.js`） | 外の人の文に当たって止め、ホストに渡したときの説明。文は写さない。**書くのは daemon だけ**（`handOverToHost`） | `hasOutsideComment` — 同じ見つけ方（だれが・どこに）の Bot の目印があれば書かない |
+| `<!-- autopilot-host-turn state=working\|done -->`（`hostMark`・`host-turn.js`） | ホストの AI が、ホストへの頼み・workflow の push を引き取った・済ませた知らせ（#6032）。**書くのはホストの AI だけ**（`bin/bot-gh issue comment`） | 止まった時刻より後の、Bot の最後の目印だけを読む（`hostState`）。何度書いてもよい（動きとして数える） |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、
 `screenComments` で信用しない書き手のものを捨てる）からだけ読み、コメント・レビューの書き手の判定は `isTrustedAuthor`

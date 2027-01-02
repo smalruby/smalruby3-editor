@@ -88,9 +88,60 @@
     transform: translateX(-12px);
 }
 
+/* フォームの設定の行（クラスの設定）: ルビティーのスイッチと同じ大きさ・同じ操作の青。文字は行の名前 */
+.form {
+    height: 1.5rem;
+    gap: 0.4rem;
+    padding: 0;
+}
+
+.form .track {
+    width: 2.2rem;
+    height: 1.2rem;
+    border-radius: 0.6rem;
+}
+
+.form .thumb {
+    width: 0.9rem;
+    height: 0.9rem;
+    top: calc(0.15rem - 1px);
+    left: calc(0.15rem - 1px);
+}
+
+[dir='rtl'] .form .thumb {
+    right: calc(0.15rem - 1px);
+    left: auto;
+}
+
+.form[aria-checked='true'] > .track {
+    border-color: $color-action;
+    background-color: $color-action;
+}
+
+.form[aria-checked='true'] > .track .thumb {
+    transform: translateX(1rem);
+}
+
+[dir='rtl'] .form[aria-checked='true'] > .track .thumb {
+    transform: translateX(-1rem);
+}
+
+.form:hover {
+    background-color: transparent;
+}
+
+.form:focus-visible {
+    outline-color: $color-action;
+}
+
 .label {
     color: $text-primary;
     font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
+}
+
+.form .label {
+    font-size: $font-size-dialog;
+    font-weight: $font-weight-bold;
 }

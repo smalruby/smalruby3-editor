@@ -60,6 +60,18 @@ const DEFAULT_SETTINGS = {
      */
     workerContext: { rules: 'phase', skills: false, connectors: false },
     /**
+     * モニターの「EPIC の流れ」で、設計を待つ EPIC を並べる GitHub Projects のビューの番号（URL の /views/<番号>・#6029）。
+     * 手で並べるビューを指す（GitHub の API は、列でのソートを返さない）。null なら並びを読まない。
+     */
+    designView: null,
+    /**
+     * 「AI が確かめ中・直し中・設計中・答えを読んでいます」が何分新しくならなければ、止まっているかもしれないとして人間の番に出すか
+     * （#6030・EPIC #5985 の D21）。
+     */
+    turnStaleMinutes: 120,
+    /** ホストの AI が引き取ったあと、何分動きが無ければ、止まっているかもしれないとして人間の番に出すか（既定 24 時間・#6032・D32） */
+    hostStaleMinutes: 1440,
+    /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }
      */

@@ -600,4 +600,18 @@ if (!buildDist && finalConfig.devServer) {
     };
 }
 
-module.exports = finalConfig;
+// === Smalruby: Start of phone play page ===
+// `/play/`（QR コードか合言葉で開いた作品を動かすスマホのページ・docs/play/README.md）を、エディタと同じフォルダに出す。
+// 別のビルドにして、エディタの gui.js の中身と大きさを変えない。ライブラリのビルド（dist・dist-standalone）には出さない。
+if (['dist', 'dist-standalone'].includes(process.env.BUILD_TYPE) && buildDist) {
+    module.exports = finalConfig;
+} else {
+    const playConfig = require('./webpack.play.config.js')({
+        outputPath: finalConfig.output.path,
+        hashed: buildDist && process.env.BUILD_TYPE === 'dist-html'
+    });
+    module.exports = [finalConfig, playConfig];
+    // 1 つずつ作り、メモリの山を重ねない
+    module.exports.parallelism = 1;
+}
+// === Smalruby: End of phone play page ===

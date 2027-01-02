@@ -47,7 +47,7 @@ const buildStore = (classroom, textbookLayout = { handyFeatures: false, classroo
     configureStore()({
         locales: { isRtl: false, locale: 'en-US' },
         scratchGui: {
-            menus: menuInitialState,
+            menus: { ...menuInitialState, fileMenu: true },
             projectState: { loadingState: LoadingState.NOT_LOADED },
             settings: { colorMode: DEFAULT_MODE },
             timeTravel: { year: 'NOW' },
@@ -164,5 +164,26 @@ describe('MenuBar classroom entries (#1199)', () => {
             { onClickAbout: aboutItems },
         );
         expect(container.textContent).not.toContain('Welcome to Smalruby');
+    });
+
+    // 「作品をスマホで見せる」（EPIC #5707 A1・A12）: 「ファイル」メニューの中だけ
+    const student = { role: 'student', sessionToken: 'tok', classroomId: 'c1', className: '8年1組', seatNumber: 3 };
+    const opened = { teacherLoggedIn: true, teacherPlaySource: { classroomId: 'c9', groupId: 'g9', enabled: true } };
+    test.each([
+        ['a student of a class with the setting on', { ...student, playShareEnabled: true }, true],
+        ['a student of a class with the setting off', { ...student, playShareEnabled: false }, false],
+        ['a student of a class without the setting', student, false],
+        ['nobody joined', { playShareEnabled: true }, false],
+        ['a teacher with a work opened from the class', opened, true],
+        [
+            'a teacher whose class has the setting off',
+            { ...opened, teacherPlaySource: { ...opened.teacherPlaySource, enabled: false } },
+            false,
+        ],
+        ['a teacher with their own work', { teacherLoggedIn: true }, false],
+    ])('offers showing the work on a phone: %s', (_name, classroom, shown) => {
+        const { container } = renderMenuBar(classroom, { canManageFiles: true });
+        const item = container.querySelector('[data-testid="file-menu-play-share"]');
+        expect(Boolean(item)).toBe(shown);
     });
 });

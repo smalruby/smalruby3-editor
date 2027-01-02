@@ -14,8 +14,9 @@
 #   3. ホスト用の clone の .devcontainer/verify-egress.sh を `docker exec -i` で app の中で流す
 #      （iptables・プロキシを通さない通信・DNS・ホストとゲートウェイ・プロキシの絞り・SSH のエージェント）。
 #      共有の checkout のスクリプトは使わない（コンテナから書きかえられるため）。
-#   4. ホストからの bind（/app と Claude の memory のほか）が読むだけであること。
-#   5. 人間が確かめること（Remote Control と、プロキシの拒否のログ）を案内する。
+#   4. ホストからの bind（/app のほか）が読むだけであること。
+#   5. コンテナの Claude の管理用の設定（ほかのセッションへ送る道具を外す）が、読むだけで入っていること。
+#   6. 人間が確かめること（Remote Control と、プロキシの拒否のログ）を案内する。
 #
 # Usage:
 #   bin/devcontainer-verify-egress [--workspace <共有の checkout>]
@@ -125,18 +126,29 @@ fi
 
 # 4) 読むだけのはずのマウントが、読むだけになっている。
 #    devcontainer CLI（と VS Code）は compose の形で devcontainer.json の mounts の readonly を黙って捨てる。
-#    書けてよい bind は、共有の checkout（/app）と Claude の memory（/root/.claude/projects/-app）だけ。
+#    書けてよい bind は、共有の checkout（/app）だけ。Claude のメモリもホストと共有しない（named volume）。
 #    ほかの bind（ホストの ~/.gitconfig・~/ghq・~/.claude の設定など）が書けたら NG。
-RW_OK="/app /root/.claude/projects/-app"
+RW_OK="/app"
 while read -r mtype dest rw; do
     [[ "${mtype}" == bind ]] || continue
     [[ " ${RW_OK} " != *" ${dest} "* ]] || continue
-    if [[ "${rw}" == true ]]; then
+    if [[ "${rw}" == true && "${dest}" == /root/.claude/projects* ]]; then
+        ng "ホストからの bind ${dest} が書ける（ホストの Claude のメモリをコンテナから書きかえられる。compose.mounts.yml の、この行を消し、bin/devc up --rebuild で作り直す）"
+    elif [[ "${rw}" == true ]]; then
         ng "ホストからの bind ${dest} が書ける（読むだけにする。compose.mounts.yml の read_only を確かめる）"
     else
         ok "ホストからの bind ${dest} は読むだけ"
     fi
 done < <(docker inspect -f '{{range .Mounts}}{{.Type}} {{.Destination}} {{.RW}}{{"\n"}}{{end}}' "${APP}")
+
+# 5) コンテナの Claude から、ほかのセッション（ホストのものを含む）へ送る道具を外してある
+MANAGED=/etc/claude-code/managed-settings.json
+if docker inspect -f '{{range .Mounts}}{{.Type}} {{.Destination}} {{.RW}}{{"\n"}}{{end}}' "${APP}" | grep -qx "bind /etc/claude-code false" \
+    && docker exec "${APP}" cat "${MANAGED}" 2>/dev/null | cmp -s - "${HOST_CLONE}/.devcontainer/claude-managed-settings.json"; then
+    ok "コンテナの Claude は、ほかのセッションへ送る道具を使えない（${MANAGED}）"
+else
+    ng "コンテナの Claude が、ほかのセッションへ送る道具を使える（${MANAGED} が無い・書ける・ホスト用の clone のものと違う。ホスト用の clone を pull し、bin/devc up --rebuild で作り直す）"
+fi
 
 if [[ "${FAILED}" -ne 0 ]]; then
     echo "devcontainer-verify-egress: 外への規則が効いていない。NG の行を直すまで、このコンテナで作業しない" >&2

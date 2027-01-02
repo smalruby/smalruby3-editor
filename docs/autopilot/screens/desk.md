@@ -1,64 +1,178 @@
 # 作業机（`desk`）
 
-人間がすることを集めた左の欄。答えが要る質問・止まっている worker・学び・人間待ちを、上から順に出す。
+人間がすることを 1 列に集めた左の欄。いちばん上に「次の 1 件」を 1 つだけ大きく出し、残りを「そのあと」に並べる。
 
-- **部品**: `monitor.js`・`monitor-inbox.js`・`human-action.js`・`blocked-panel.js`（`tools/autopilot/src/`）
-- **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は人間がすることで分ける」
-- **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
+- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
+- **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は次の 1 件とそのあとの 1 列にする」
+- **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[ホストですること](host-guide.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
 ## 出るもの
 
 | 出るもの | 押すと・出る条件 | data-testid |
 |---|---|---|
-| 答えが要る | worker の質問があるとき | 欄 `inbox-questions`・質問 `inbox-question`・前の決め `inbox-question-earlier` |
-| 質問のボタン | 「AI に任せる（推奨 X で進める）」/「選んだ答えで進める」/「メモだけ保存」 | `inbox-answer-recommended`・`inbox-answer-chosen`・`inbox-answer-save` |
-| 止まっている worker | worker が入力を待っているとき | `blocked-panel` |
-| 学び・確かめてほしい | 学びの PR を作る / マージする番のとき | 欄 `inbox-learnings`・行 `inbox-learning` |
-| 人間待ち | 人間がすることがあるとき | 全体 `inbox-waits`・見出し `inbox-foryou-head`・することごとの欄 `inbox-section`（`data-kind`） |
-| 人間待ちの行 | — | 行 `inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・番号の行 `inbox-wait-meta` |
-| 行のボタン | 行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
-| 行の 2 つ目のボタン | 確認ページのあるリリース確認の「答えを AI に渡す」。押すとすぐ送る | `inbox-secondary` |
+| 見出しの「いま動けるもの N」 | 次の 1 件 + そのあと + 止まっている worker。探す欄で絞ると「当たったもの N」 | `desk-count` |
+| いつの時点か | 板を読めないとき（下の「[読めないとき](#読めないとき)」） | `desk-note` |
+| 止まっている worker | worker が入力を待っているとき。「次の 1 件」より上 | `blocked-panel` |
+| 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
+| そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
+| 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
+| 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
+| 行の 2 つ目のボタン | 確認ページのあるリリース確認の「答えを AI に渡す」・設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」。押すとすぐ送る | `inbox-secondary` |
+| ［いまはやらない］ | 次の 1 件は文字のボタン、そのあとは「↓」。作業机から外す（下の「[いまはやらない](#いまはやらない)」） | `desk-aside-btn` |
 | 人間の作業を AI に渡す確かめ | ⋯ の「AI に始めてもらう」を押したとき | `inbox-handover-confirm`（`inbox-handover-do` / `inbox-handover-cancel`） |
 | マージの確かめの結果 | 「GitHub で Approve してマージする」の確かめのあと | 通らない理由 `inbox-merge-refused`・確かめた commit `inbox-merge-sha` |
+| 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
+| することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数。全部を外したときは「いま出しているものはありません」と、外した件数 | `desk-empty` |
+| 「ホストで進めています」 | ホストの AI が引き取ったもの。数に入れない。［手順を見る］で案内を開ける | `desk-hosting`・`host-open` |
+| 「いまはやらない」 | 外したもの。たたんである。数に入れない。［戻す］で作業机に戻る | `desk-aside`・`desk-aside-back` |
+| 「小さなタスクのいま」 | AI の番・待ち・済みの小さなタスクがあるとき。はじめから開いてある（下の「[小さなタスクのいま](#小さなタスクのいま)」） | `desk-small`・行 `desk-small-row` |
+| 「まだ出さない作業」 | たたんである。いつ出るかを書く | `desk-not-yet` |
+| 「設計ずみで、まだ始めていない EPIC」 | たたんである。設計がまだの EPIC は、右の [EPIC の流れ](epic-flow.md) の設計の列に出す | `desk-design` |
 | 「人間の番ではない」 | たたんである | `inbox-idle` |
 | 「AI に始めてもらえる（Backlog）」 | たたんである | `inbox-backlog-start` |
 | 開け閉め・閉じた帯・仕切り | 下の「[「作業机」の開け閉めと仕切り](#作業机の開け閉めと仕切り)」 | `inbox-toggle`・`inbox-rail`・`desk-split` |
+
+![作業机（ライト）](../screenshots/monitor-for-you-light.png)
+![作業机（ダーク）](../screenshots/monitor-for-you-dark.png)
+![作業机（スマホの幅）](../screenshots/monitor-for-you-phone.png)
+![することが無いとき](../screenshots/monitor-desk-empty.png)
+![外したものを開いたところ（ライト）](../screenshots/monitor-aside-light.png)
+![外したものを開いたところ（ダーク）](../screenshots/monitor-aside-dark.png)
+![外したものを開いたところ（スマホの幅）](../screenshots/monitor-aside-phone.png)
+![全部を外したとき](../screenshots/monitor-aside-empty.png)
+![止まっている worker があるとき](../screenshots/monitor-desk-blocked.png)
+
+## 並べ方と、数えるもの
+
+（`monitor-desk.js` の `deskModel`）
+
+順は、優先度 → 後ろで待っている件数 → 番号。
+
+- **優先度**は、自分の値 → 親の EPIC から継いだ値 → P2。理由の文にも、この値を出す。
+- **後ろで待っている件数**は、`autopilot-after` でその Issue を待っているものと、その先で待っているものの全部。閉じたものと自分は数えない。
+- 止まっている worker は、この列に入れずにいちばん上に出す。数には入れ、同じ Issue の行は重ねない。
+
+「いま動けるもの」に**入れないもの**は、次の欄にたたむ。
+
+| 入れないもの | 出る欄 | 書くこと |
+|---|---|---|
+| 人間の作業で、Project の「次に見る日」が先 | まだ出さない作業 | 「1/4 になったら出る」 |
+| 人間の作業で、日が無い | まだ出さない作業 | 「日を決めていない」 |
+| 人間の作業で、ほかの Issue を待っている | まだ出さない作業 | 「#N のあと」（リリースのあとにするものは「リリースのあと」） |
+| 定期のタスク（Kind=Task）で、次の回を待っている | まだ出さない作業 | 「1/4 に AI の用意ができたら出る」。見張りのタスク（組みこみ）は出さない |
+| 合意ずみで、まだ始めていない EPIC | 設計ずみで、まだ始めていない EPIC | — |
+| 設計がまだの EPIC（本文に `合意:` の行が無く、Status が Backlog。作り終わっていても同じ） | 右の EPIC の流れの「設計」 | 「設計の順番 N 番め」 |
+| AI が確かめ中・直し中・設計中・答えを読んでいる EPIC（[印](epic-flow.md#印)） | 右の EPIC の流れ | 「AI が直し中（PR #N）」など |
+| 小さなタスクで、AI の番・ほかの Issue を待っている・マージした | 小さなタスクのいま | 「AI が作業中」「#N のあと」「本番へ出るのを待っています」など |
+| EPIC の子で、始めてよいかの返事が、ほかの Issue を待っている | 人間の番ではない | 何を待っているか |
+
+設計の相談の答え待ちは「答える」の行で出す。［相談のページを開く］で答えを送ったあと、［答えた］を押すと「AI の番」になる（相談のページの答えは、
+daemon からは読めない）。AI の確かめ・直し・設計・答えの読み取りが長く止まっているときは「確かめる」の行で出し、Issue を開けるようにする。
+
+質問・PR・確認・相談・止まったものは、ほかの Issue を待っていても出す。定期のタスクは、AI の案や質問ができていれば、待っていても出す。
+
+行の**札**は、答える（質問・相談・定期の案）/ 確かめる（確認ページ・PR・コンフリクト・止まったもの・学び）/ 認める（全部 OK のあとのマージ）/
+返事（始めてよいか）/ 人間の作業 / 頼みの札。**大きさの印**は、EPIC / EPIC #N の子 / 小さなタスク（EPIC を作らない Issue）。
+
+することが無いときの「AI が EPIC N つと小さなタスク M 件を進めています」には、EPIC の子・タスク・待っているもの・
+`🖥 ホストで続ける` のものを入れない（`deskAiCount`）。
+
+## いまはやらない
+
+（`aside.js`・`aside-io.js`）
+
+いまはできないものを、作業机の行と「次の 1 件」から外す。優先度・ラベル・Status は変えず、GitHub にも書かない。
+
+- **どのモニターでも同じ**: 記録は daemon の `tmp/autopilot-state/aside.json` に置く。開き直しても、別のブラウザでも、daemon を起動し直しても同じに見える。
+  GitHub を読めないあいだも、外す・戻すができる。
+- **外すのは、そのとき出ていた用だけ**。次の質問・次の回の確認・次の回の定期の案・次の段（Review → DoD など）が来たら、出し直す。
+  あとから PR がコンフリクトしたときも、別の理由なので出し直す。優先度・日・待ちが変わっただけでは出し直さない。用は `種類#id` の鍵で見分ける（`review#123`・`question#2:…`。全部の一覧は `aside.js`）。
+- **記録が消えるとき**: ［戻す］を押した・その用が済んだ・worker を起こした（コンフリクトの解消は除く）・Issue が閉じた・Icebox に移った。
+  板を読めなかったときは、済んだとは言えないので消さない。
+- EPIC と子は別々に外す。外しても、右の流れのカードは「人間の番」のまま。
+- 止まっている worker は外せない（枠を 1 つふさいでいるため）。
+- 押す直前に新しい用が来ていたら、隠さずに断る（画面で見ていた用を `needs` で送り、daemon がいまの用と比べる）。
+- `💤 later`（[あとでやる](issues.md)）とは別のもの。later は、順番を決めずに置く Issue を Issues の表から隠すラベルで、作業机には効かない。
+
+## 小さなタスクのいま
+
+（`monitor-finished.js` の `smallModel`）
+
+EPIC を作らない Issue（小さなタスク）が、人間の手を離れたあとどうなったかを見る欄。EPIC は右の流れで見えるが、小さなタスクは流れに出ないため。
+
+- 行は、題名・札（AI の番・待ち・済み）・`#番号`・いまの様子。数は「いま動けるもの」に入れない。
+- マージすると「本番へ出るのを待っています」、出ると「済み」になる。済みは見た日の終わりまで出す
+  （[マージから本番まで](epic-flow.md#マージから本番まで) と同じ決まり）。
+- 人間の番のものは上の列に出すので、ここには出さない。定期・見張りのタスク（Kind=Task）と、人間の作業も出さない。
+- 探す欄で絞ると、ここの行も絞る。
+
+![小さなタスクのいま（スマホの幅）](../screenshots/monitor-merged-phone.png)
+
+## 読めないとき
+
+GitHub を読めなかったとき（API の残りが少なくて読まなかったときも）、daemon は前に読めた中身を残し、`GET /board` の `boardError` に
+`{at, kind, message}` を載せる（読めたら消える）。モニターは前の行を残し、見出しの下に「10:00 の時点（いま GitHub を読めません）」と出す。
+daemon につながらないときも同じ形で「いま autopilot につながりません」と出す。どちらのあいだも「することはありません」とは言わない。
+頼むボタンが届かなかったときは、トーストで伝えて行を残す。ページを開くだけのボタンは、そのまま開く。
 
 ## することごとの欄
 
 （`human-action.js` の `forYouModel` / `humanAction`）
 
-人間待ちを、人間がすることで分ける。
-順は 確かめる → 答える → ゴーサインを出す → 分解を始めるか決める → 人間の作業、欄の中は優先度（P0→P3）→ 番号順。
-見出しは「することがある · N」と内訳。人間の番ではないもの（🚀 after-release・⏳ 待ち・AI が作業中・子を進めている EPIC）は
+行のボタンと、押すと起きることは、次の表で決める（画面では 1 列に混ぜて並べる）。
+人間の番ではないもの（🚀 after-release・⏳ 待ち・AI が作業中・子を進めている EPIC）は
 数えず、最後に「人間の番ではない」としてたたむ。決まりの理由は [`design-system.md`](../design-system.md) の
-「『作業机』は人間がすることで分ける」。
+「『作業机』は次の 1 件とそのあとの 1 列にする」。
 
 | 状態 | すること | ボタン | 押すと |
 |---|---|---|---|
 | 🧭 EPIC の最後の確認（Release Check・子が全部済んだ）で topic → develop の PR が develop とコンフリクト | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。EPIC の PR は直接 push せず、develop を topic に取り込む PR を作って解く（`resolveEpicTopicConflict` → `runTopicSync`。CI が通れば daemon が topic にマージする）。🙋 と Status はそのまま。済めば行は確認のボタンに戻る。まとめの PR が板に載っていない（本文が `Refs #<EPIC>`）ときも、develop 宛ての open な PR から探す。自律で進んでいる途中の EPIC は AI の番なのでボタンにしない |
-| 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。子に答え待ちの質問があれば一文で示す（子は「答えが要る」の欄に出る） |
-| 🧭 EPIC で子が全部済んだ（Release Check の前） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
+| 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。いまの一文は「子は全部済み（8/8）」。残りがあれば「子は 7/8 済み」。子に答え待ちの質問があれば一文で示す（子は自分の行に出る） |
+| 🧭 EPIC で子が全部済んだ（Release Check の前。In Progress / EPIC Decomposed か、設計がまだの EPIC） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
+| 🧭 EPIC でリリース確認が全部 OK（マージ待ち） | 認める | GitHub で Approve してマージする | topic → develop の PR を確かめ、通れば PR を新しいタブで開く。Approve とマージは人間が GitHub で行う（[リリース確認](../release-check.md)） |
 | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
-| 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | ゴーサイン | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
+| 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | 返事 | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
 | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
-| Blocked | 確かめる | Issue を見る | Issue を開く |
+| Blocked（分ける前の EPIC も） | 確かめる | Issue を見る | Issue を開く。直したら 🙋 を外す |
+| 🧭 EPIC が Blocked（Release Check・区切り・子が残っている、のどれでも。**🙋 を外したあとも同じ**） | 確かめる | Issue を見る | Issue を開く。いまの一文は「止まった。理由はコメントにある」。🙋 を外したあとは「止まったまま。🙋 を外すだけでは動かない」。確認ページで答えても先へ進まないので、［確認ページを開く］［答えを AI に渡す］は出さない。🙋 を外すだけでも動かないので、ツールチップに動き出す手順を書く（下の「[止まった EPIC](#止まった-epic)」） |
+| 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
 | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
-| Sprint Backlog + 🙋（Issue） | ゴーサイン | 実装を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が実装して PR を作る |
-| 🧭 EPIC で、子に Sprint Backlog + 🙋 がある（任せる前） | ゴーサイン（EPIC にまとめる） | この EPIC を AI に任せる | 子 N 件の 🙋 を外す（子ごとに `POST /delegate`）。AI が順に実装して topic にマージし、最後の確認だけ返す。子の行は重ねない |
-| 🧭 EPIC で、子が答え・確認を待つ（途中の相談） | 答える / 確かめる | 子のボタン（答える・Issue を見る など） | 子の質問の欄・Issue を開く。子の行は重ねない |
+| Sprint Backlog + 🙋（Issue） | 返事 | 始めてもらう | 🙋 を外す（`POST /delegate`）。AI が実装して PR を作る |
+| Sprint Backlog + 🙋（EPIC・未分解・合意ずみ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
+| 🧭 EPIC で、子に Sprint Backlog + 🙋 がある（任せる前） | 返事（EPIC にまとめる） | この EPIC を AI に任せる | 子 N 件の 🙋 を外す（子ごとに `POST /delegate`）。AI が順に実装して topic にマージし、最後の確認だけ返す。子の行は重ねない |
+| 🧭 EPIC で、子が答え・確認を待つ（途中の相談） | 答える / 確かめる | 子のボタン（答える・Issue を見る など） | 子の質問の欄・Issue を開く。作業机には EPIC の行ではなく、子の行を「EPIC #N の子」の印で出す |
 | 🧭 EPIC で、子を AI が進めている（自律で進行中） | 人間の番ではない | なし | — 進み具合と「決定待ち n 件（最後にまとめて確認）」を一文に出す |
-| Awaiting Continuation | ゴーサイン | 続きを始めてもらう | 🙋 を外す |
-| In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | ゴーサイン | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
-| Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
-| Kind=Task + 🙋（どの Status でも） | 人間の作業 | Issue を開く | Issue を開く。Bot のコメントを読み、質問があればコメントで答え、よければ GitHub で 🙋 を外す（やめるなら閉じる）。行に AI に渡すボタンは出さない |
+| Awaiting Continuation | 返事 | 続きを始めてもらう | 🙋 を外す |
+| In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | 返事 | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
+| 設計がまだの EPIC と、まだ始めていないその子 | 人間の番ではない | なし | 始めるボタンを出さない（[設計がまだの EPIC は始めない](desk-delegate.md#設計がまだの-epic-は始めない)） |
+| Backlog + 🙋（EPIC・未分解・合意ずみ） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
+| Kind=Task + 🙋（どの Status でも） | 返事（始めてよいか）/ 答える（案・質問）/ 確かめる（始められない） | Issue を開く | Issue を開く。Bot のコメントを読み、質問があればコメントで答え、よければ GitHub で 🙋 を外す（やめるなら閉じる）。行に AI に渡すボタンは出さない |
 | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
 | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |
 
-行は 優先度・題・`#番号`・状態の一文（EPIC の子には札「EPIC #N」）・「押すと: …」・動詞のボタン・「⋯」。
-ボタンを押すと行の中で「これを行います: …」と確かめ、「行う」で初めて行う。前の「AI に任せる」「AI に直してもらう」
-「確認の結果を書く」は「⋯」のメニューに残す。一文・「押すと」の `#N` は別タブで開くリンク。
+行は 題名・札・大きさの印・`#番号`・優先度・いまの一文・動詞のボタン・「⋯」。「押すと: …」は、ボタンと題名のツールチップに出す。
+前の「AI に任せる」「AI に直してもらう」「確認の結果を書く」は「⋯」のメニューに残す。一文の `#N` は別タブで開くリンク。
 `GET /board` の `waitReason`（`humanWaitReason`）も同じ分け方（`continue` / `epic` / `go` / `decompose` / `hand`）にそろえた。
+
+## 止まった EPIC
+
+（`human-action.js` の `humanAction`。流れと表は、この行を写す）
+
+分解済みの EPIC は、Blocked のまま 🙋 を外しても AI が動かない（`phaseForItem` が null）。行のツールチップには、そのとおりにすれば動き出す手順を書く。
+止まったときに autopilot が Issue に書くコメントも、同じ手順を書く（文はどちらも `restartSteps` が作る）。
+
+🙋 だけを外しても、番は消えない。人間の番のまま「止まったまま。🙋 を外すだけでは動かない」と出し、ツールチップには残りの手順（Status の戻し方）だけを書く
+（AI が動けないかは `epicHalted` が見分ける）。「いまはやらない」に外してあれば、🙋 を外しても外したまま。
+
+| 止まったときの AI Status | 手順（理由を直したあと） | そのあと |
+|---|---|---|
+| Release Check と、子が全部済んだ Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
+| EPIC Decomposed | 同じ | 残りの子を AI が進め、全部済むとリリース確認を始める |
+| そのほか（分解の途中・子が残る Awaiting Continuation など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す。分解の途中で止まったものは、先に子がそろっているかを見る（分解済みにすると、残りの子は作られない） | 同じ |
+| 🧭 が付いているのに子が 0 件 | Status を Sprint Backlog にして、🧭 と 🙋 を外す。設計がまだなら、先に受け入れ基準を合意して「合意:」の行を書く | AI が分解を始める |
+
+AI が確かめ中・直し中の印があるときと、worker が動いているときは、AI の番のまま。設計中・答えを読んでいる印は、子が残るあいだだけ AI の番にする。
+受け入れ確認の段（Release Check・子が全部済んだ）では印を載せず、止まったことを先に出す（番が消えないように）。マージ済みの EPIC は［EPIC を閉じる］を先に出す。
 
 ## 答えたのに 🙋 が付いたまま
 
@@ -88,24 +202,16 @@ Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）�
    出さず（同じ番を 2 回出さない）、一文で「#N（入れ子の EPIC）のリリース確認」のように示す。残りがそれと人間の作業だけなら
    「AI が進めています」と言わない。「topic に自動でマージ」は、topic があると分かるとき（EPIC の topic → develop の PR か、topic 宛ての子の PR）だけ書く。
 3. **途中の相談**（`consult`）: 途中で人間に返すのは 2 種類だけ — 方針が 3 案以上に分かれた（`diverge`。子の質問に答える）と、
-   環境の問題で止まった（`environment`。Blocked の理由を確かめる）。EPIC の行に子の番号とボタンを出す。
+   環境の問題で止まった（`environment`。Blocked の理由を確かめる）。作業机には子の行を出す（EPIC の行は重ねない）。
 4. **最後の確認**（`final-check`）: 子が全部 topic に入ると Release Check になる。「確認ページを開く」で確かめて答える
    （確認ページの artifact ができるまでは「確認の結果を書く」のダイアログ）。develop へのマージは人間。
-
-![EPIC の「いま」（ライト・人間の番ではない欄の自律で進行中の EPIC）](../screenshots/monitor-for-you-epic-light.png)
-![EPIC の「いま」（ダーク）](../screenshots/monitor-for-you-epic-dark.png)
-![EPIC の「いま」（スマホの幅）](../screenshots/monitor-for-you-epic-phone.png)
-
-![作業机（ライト・確かめの表示）](../screenshots/monitor-for-you-light.png)
-![作業机（ダーク）](../screenshots/monitor-for-you-dark.png)
-![作業机（スマホの幅）](../screenshots/monitor-for-you-phone.png)
 
 ## 「作業机」の開け閉めと仕切り
 
 （幅 900px 以上）
 
 見出しの左のサイドバーの印か `[` キーで閉じると、細い帯（44px）に
-なり、机のアイコンと答え・学び・人間待ちの件数を縦に残す（帯のどこを押しても開く）。数字キー `1` でも開く。
+なり、机のアイコンと「いま動けるもの」の件数を残す（帯のどこを押しても開く）。数字キー `1` でも開く。
 左右のあいだの**仕切り**（`data-testid="desk-split"`）をドラッグすると作業机の幅が変わり、ダブルクリックで既定の幅
 （9 : 16）に戻る。左端から 160px 以内まで引くと閉じ、閉じた帯を押すと閉じる前の幅で開く。仕切りにフォーカスがあるときは
 ← → で 16px、Enter で開け閉め、Home で既定の幅。左は 300px、右は 420px より狭くならない。開け閉めは
@@ -126,6 +232,11 @@ Review / DoD で押すと差し戻し（address-review）に進むので、そ�
 質問では **「AI に任せる（推奨 X で進める）」** で、全部の問いに AI の推奨があるときだけ出し、推奨の選択肢を
 `POST /answer`（`proceed:true`）で送る。ほかに「選んだ答えで進める」「メモだけ保存」（`proceed:false`）。
 メモを書いている途中は 5 秒ごとの描き直しを止める。
+
+## 理由が重なったとき
+
+1 つの Issue に理由がいくつあっても、行は 1 つ。止まっている worker → ホストですること（外の人の文 → ホストへの頼み → 人間の push）→ 質問 → そのほか の順で、
+いちばん上の理由だけを出す。片方が済めば、残りの理由に変わる。
 
 ## License
 

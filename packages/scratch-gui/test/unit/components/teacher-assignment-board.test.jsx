@@ -3,8 +3,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import TeacherAssignmentBoard from '../../../src/components/classroom-modal/teacher-assignment-board.jsx';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
+import TeacherAssignmentBoard from '../../helpers/teacher-board-with-tabs.jsx';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const classroom = (over = {}) => ({
@@ -58,13 +58,7 @@ const renderStream = (props) =>
         </IntlProvider>,
     );
 // It opens on［授業］directly so the stream card does not load a summary first.
-const renderBoard = (props) => {
-    const result = renderStream({ initialTab: 'classwork', ...props });
-    // A sub view (e.g. the share step) hides the tabs.
-    const classworkTab = byTestId('classroom-board-tab-classwork');
-    if (classworkTab) fireEvent.click(classworkTab);
-    return result;
-};
+const renderBoard = (props) => renderStream({ initialTab: 'classwork', ...props });
 
 // The create ways live in the［＋ 作成 ▾］menu, rare actions in「…」, and the
 // per-row topic / date / share in the row's ⋮ menu (#1301).
@@ -361,7 +355,8 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         const nearAt = inDays(5);
         // 画面の言葉（ja）の書式で、年つきの日付。ブラウザの言葉（toLocaleDateString）に従わない。
         const jaDate = (iso) => new Intl.DateTimeFormat('ja').format(new Date(iso));
-        const jaShortDate = (iso) => new Intl.DateTimeFormat('ja', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
+        const jaShortDate = (iso) =>
+            new Intl.DateTimeFormat('ja', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
         render(
             <IntlProvider locale="ja">
                 <TeacherAssignmentBoard
@@ -743,7 +738,9 @@ describe('TeacherAssignmentBoard — stream entries (B5)', () => {
     });
 
     test('an active entry opens that assignment on Classwork', async () => {
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 0, joinedToday: 0, capacity: 40, submitted: 0 });
+        const onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValue({ joined: 0, joinedToday: 0, capacity: 40, submitted: 0 });
         renderStream({ onLoadAssignmentSummary });
         fireEvent.click(byTestId('classroom-board-stream-item-created-c1'));
         expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
@@ -1399,7 +1396,8 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
     test('the catalog is a sub view: the board is hidden and the path ends with みんなの課題 (A1)', () => {
         renderStream({ shared: catalogShared() });
         expect(byTestId('shared-catalog')).toBeInTheDocument();
-        expect(byTestId('classroom-board-tab-classwork')).not.toBeInTheDocument();
+        // The tabs stay (#5832): the catalog is a screen of［授業］.
+        expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
         expect(byTestId('classroom-board-create-menu')).not.toBeInTheDocument();
         expect(byTestId('classroom-breadcrumbs').textContent).toMatch(/みんなの課題$/);
     });
@@ -1792,7 +1790,9 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
             classroom({ classroomId: 'c3', assignmentName: '課題3', sortDate: '2026-11-24' }),
         ];
         const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 2, classroomId: 'c1' }]);
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
+        const onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
         renderBoard({
             classrooms,
             group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c2' },
@@ -1809,7 +1809,9 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
 
     test("［授業］also reads today's assignment, where students move to (#3849)", async () => {
         const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
+        const onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
         renderBoard({
             classrooms: twoAssignments(),
             group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c1' },
@@ -1825,7 +1827,9 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         jest.useFakeTimers();
         try {
             const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 1, classroomId: 'c1' }]);
-            const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
+            const onLoadAssignmentSummary = jest
+                .fn()
+                .mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
             renderStream({
                 classrooms: twoAssignments(),
                 onLoadGroupPresence,
@@ -2355,7 +2359,10 @@ describe('TeacherAssignmentBoard — the same order as the student list (#3809)'
         const und = (id, at) =>
             classroom({ classroomId: id, topic: '単元', sortDate: at, lessonDateUndecided: true });
         renderBoard({
-            classrooms: [und('s2', new Date(2026, 11, 14, 9).toISOString()), und('s1', new Date(2026, 11, 14, 8).toISOString())],
+            classrooms: [
+                und('s2', new Date(2026, 11, 14, 9).toISOString()),
+                und('s1', new Date(2026, 11, 14, 8).toISOString()),
+            ],
             group: { groupId: 'g1', name: '技術', year: 2026, topics: ['単元'] },
         });
         const toggle = byTestId('classroom-board-later-toggle-単元');
@@ -2419,7 +2426,11 @@ describe('TeacherAssignmentBoard — the current assignment with no lesson today
     test('the name shows the whole name as a tooltip, as it can be cut short by the marks (#4627)', () => {
         renderBoard({
             classrooms: [
-                classroom({ classroomId: 'c1', assignmentName: 'RC3904 くり返しで図形をかこう', sortDate: daysAgo(3) }),
+                classroom({
+                    classroomId: 'c1',
+                    assignmentName: 'RC3904 くり返しで図形をかこう',
+                    sortDate: daysAgo(3),
+                }),
                 classroom({ classroomId: 'c2', assignmentName: '', className: '1 組', sortDate: daysAgo(7) }),
             ],
         });
@@ -2446,7 +2457,8 @@ describe('TeacherAssignmentBoard — one card of today’s assignment on the str
         return d.toISOString();
     };
     const pinned = (id) => ({ ...defaultProps().group, todayAssignmentId: id });
-    const shortDate = (iso) => new Intl.DateTimeFormat('en', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
+    const shortDate = (iso) =>
+        new Intl.DateTimeFormat('en', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
 
     test('one card has the name, the join code, the counts and the full screen button', async () => {
         const onSelectClassroom = jest.fn();
@@ -2455,7 +2467,9 @@ describe('TeacherAssignmentBoard — one card of today’s assignment on the str
                 classroom({ classroomId: 'c1', assignmentName: 'A', joinCode: 'k7m2p9', sortDate: daysFromNow(0) }),
                 classroom({ classroomId: 'c2', assignmentName: 'B', joinCode: 'r2v6ty', sortDate: daysFromNow(7) }),
             ],
-            onLoadAssignmentSummary: jest.fn().mockResolvedValue({ joined: 3, joinedToday: 3, capacity: 30, submitted: 1 }),
+            onLoadAssignmentSummary: jest
+                .fn()
+                .mockResolvedValue({ joined: 3, joinedToday: 3, capacity: 30, submitted: 1 }),
             onSelectClassroom,
         };
         const { rerender } = renderStream({ ...props, group: pinned('c1') });
@@ -2463,7 +2477,9 @@ describe('TeacherAssignmentBoard — one card of today’s assignment on the str
         expect(cards()).toHaveLength(1);
         expect(cards()[0]).toHaveTextContent('k7m2p9');
         expect(byTestId('classroom-board-current-name')).toHaveTextContent('A');
-        await waitFor(() => expect(byTestId('classroom-board-current-counts-c1')).toHaveTextContent('Joined 3 of 30'));
+        await waitFor(() =>
+            expect(byTestId('classroom-board-current-counts-c1')).toHaveTextContent('Joined 3 of 30'),
+        );
         fireEvent.click(byTestId('classroom-board-current-fullscreen'));
         expect(onSelectClassroom).toHaveBeenCalledWith('c1', { project: true });
 
@@ -2476,7 +2492,9 @@ describe('TeacherAssignmentBoard — one card of today’s assignment on the str
         expect(cards()).toHaveLength(1);
         expect(cards()[0]).toHaveTextContent('r2v6ty');
         expect(byTestId('classroom-board-current-name')).toHaveTextContent('B');
-        await waitFor(() => expect(byTestId('classroom-board-current-counts-c2')).toHaveTextContent('Joined 3 of 30'));
+        await waitFor(() =>
+            expect(byTestId('classroom-board-current-counts-c2')).toHaveTextContent('Joined 3 of 30'),
+        );
     });
 
     test('from the day after the lesson, the card says it is from the last lesson', () => {

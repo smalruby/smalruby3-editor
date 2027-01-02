@@ -1,0 +1,14 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "bash /app/.devcontainer/statusline.sh"
+  },
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(npm run build:*) in this repo — prefer build:dev; treat bare `npm run build` as a soft block to steer toward the documented dev workflow",
+      "Writes to infra/*/.env.prod* files in this repo",
+      "aws cdk deploy targeting prod stage in infra/* of this repo"
+    ]
+  }
+}

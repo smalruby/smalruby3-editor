@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Bot の名義の gh を、外の人の文を見せない関所を通して動かす（docs/autopilot/outside-text.md）。
+# autopilot が止めた作業を、ホストの AI が引き継いで Issue・PR を読むときに使う。
+#   tools/autopilot/bin/safe-gh issue view <N> --repo smalruby/smalruby3-editor --json title,body
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export AUTOPILOT_GATE_REPO="${AUTOPILOT_GATE_REPO:-smalruby/smalruby3-editor}"
+PATH="${here}/gate:${PATH}" exec "${here}/../../../bin/bot-gh" "$@"

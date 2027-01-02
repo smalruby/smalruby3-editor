@@ -280,6 +280,22 @@ describe('lesson analytics', () => {
         expect(lessonEventIds(null, false)).toBeNull();
     });
 
+    test('［どこがまだ？］ sends which phrase was marked as page, and nothing else (#5858)', () => {
+        const send = jest.fn();
+        const current = { course: { id: 'c' }, lesson: { id: 'l' }, challenge: { id: 'x' } };
+        sendLessonEvent(LESSON_EVENTS.NOT_YET_VIEW, current, { page: 2 }, send);
+        expect(send).toHaveBeenCalledWith({
+            category: 'lessons',
+            action: 'not_yet_view',
+            label: 'x',
+            course_id: 'c',
+            lesson_id: 'l',
+            challenge_id: 'x',
+            from_assignment: false,
+            page: 2,
+        });
+    });
+
     test('sendLessonEvent sends through the given sender and swallows failures', () => {
         const send = jest.fn();
         const current = { course: { id: 'c' }, lesson: { id: 'l' }, challenge: { id: 'x' } };

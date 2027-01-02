@@ -123,6 +123,7 @@ const LessonMode = ({
     lastAssignmentChallengeId = null,
     menuOpen,
     mySeat = null,
+    notYetOffered = false,
     onCancelStart,
     onCloseLesson,
     onDismissCompleted,
@@ -155,6 +156,7 @@ const LessonMode = ({
     rubyVersion,
     scratchBlocks = null,
     studuinoMode = false,
+    taskPartsDone = null,
     teacherLoggedIn = false,
     toastVisible,
     vm,
@@ -565,6 +567,20 @@ const LessonMode = ({
         if (completedHidden) onShowCompleted();
     }, [completedHidden, onShowCompleted]);
 
+    // ［どこがまだ？］を開く（#5858）。課題の文に重ならないよう、ヒントは小さくする（ページはそのまま）
+    const handleOpenNotYet = useCallback(
+        (partIndex) => {
+            handleOpenFullText();
+            sendLessonEvent(LESSON_EVENTS.NOT_YET_VIEW, current, {
+                fromAssignment,
+                // 印の付いた言葉の番号（1 から）
+                ...(partIndex === null ? {} : { page: partIndex + 1 }),
+                teacherLoggedIn,
+            });
+        },
+        [current, fromAssignment, handleOpenFullText, teacherLoggedIn],
+    );
+
     // 課題バーのボタンの GA 計測（どのチャレンジで押したか。lib/lessons/lesson-analytics.js）
     // 課題のチャレンジからは、レッスン表を課題のチャレンジだけで開き直す（#1599）
     // 「おさらい」のチャレンジからも課題のチャレンジだけで開き直す（おさらいの前にやっていた課題のチャレンジの次から）
@@ -619,6 +635,8 @@ const LessonMode = ({
                 // 答えを書く問題のうち、ヒントの無いもの（表・回数）では、押せないボタンを出さない
                 onHint={answerProblem && !(hint && hint.count > 0) ? null : handleHint}
                 onOpenFullText={handleOpenFullText}
+                notYetDone={notYetOffered ? taskPartsDone : null}
+                onOpenNotYet={handleOpenNotYet}
                 onQuit={handleQuit}
                 onTogglePartNames={hidesPartNames ? null : handleTogglePartNames}
                 partNamesVisible={partNames.visible && !hidesPartNames}
@@ -728,6 +746,9 @@ LessonMode.propTypes = {
     pendingRoleSource: PropTypes.string,
     // クラスでの自分の出席番号（クラスの外・先生は null。出席番号のペアで役を決める）
     mySeat: PropTypes.number,
+    // 動かしたのに「できた！」が出なかったか（課題バーに［どこがまだ？］を出す）と、課題の文の言葉ごとの「できた」
+    notYetOffered: PropTypes.bool,
+    taskPartsDone: PropTypes.arrayOf(PropTypes.bool),
     // いまのチャレンジの役（役のあるチャレンジだけ）と、出席番号のペアの印
     role: PropTypes.shape({ role: PropTypes.string.isRequired, source: PropTypes.string }),
     rolePair: PropTypes.string,
@@ -777,6 +798,8 @@ const mapStateToProps = (state) => {
         pendingRole: state.scratchGui.lessonMode.pendingRole || null,
         pendingRoleSource: state.scratchGui.lessonMode.pendingRoleSource || null,
         mySeat: seatOf(state.scratchGui.classroom),
+        notYetOffered: Boolean(state.scratchGui.lessonMode.notYetOffered),
+        taskPartsDone: state.scratchGui.lessonMode.taskPartsDone || null,
         role: getCurrentRole(state),
         rolePair: state.scratchGui.lessonMode.rolePair || null,
         progress: state.scratchGui.lessonMode.progress,

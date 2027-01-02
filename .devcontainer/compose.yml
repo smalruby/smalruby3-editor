@@ -43,6 +43,20 @@ services:
       - type: volume
         source: root_cache
         target: /root/.cache
+      # Claude Code のメモリと会話の記録。コンテナ専用で、ホストの ~/.claude とは共有しない（コンテナの root が
+      # 書いた文を、ホストの Claude に読ませないため）。--rebuild・down でも残る
+      - type: volume
+        source: claude_project
+        target: /root/.claude/projects/-app
+      # Claude Code の管理用の設定（managed-settings.json）。コンテナの Claude から、ほかのセッションへ送る道具を外す。
+      # bin/devc が起動のたびに、origin/develop の claude-managed-settings.json を控えのディレクトリに置く。
+      # 共有の checkout のものを直接マウントすると、コンテナの root が /app の側から書きかえられる
+      - type: bind
+        source: ${HOME}/.config/smalruby-devcontainer/claude-code
+        target: /etc/claude-code
+        read_only: true
+        bind:
+          create_host_path: true
     networks:
       - internal
     # iptables などネットワークの設定を変える力を持たせない。規則はコンテナの外にある。
@@ -114,3 +128,5 @@ volumes:
   root_cache:
     external: true
     name: smalruby3-editor_smalruby3-editor_root_cache
+  # external にせず名前も決めない。compose のプロジェクト（workspace）ごとに別のものになる
+  claude_project:

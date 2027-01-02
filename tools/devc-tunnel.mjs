@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// devc-tunnel: forward TCP ports between the host and a dev container over a
+// devc-tunnel: forward host TCP ports to a dev container over a
 // single `docker exec -i` stream, without publishing ports and without ssh.
 //
-//   node devc-tunnel.mjs --workspace-folder <dir> [-L port]... [-R port]...
+//   node devc-tunnel.mjs --workspace-folder <dir> -L port [-L port]...
 //   node devc-tunnel.mjs --container <id> ...
 //
 //   -L [hostPort:]port       host 127.0.0.1:hostPort -> container 127.0.0.1:port (dev server)
-//   -R [containerPort:]port  container 127.0.0.1:containerPort -> host 127.0.0.1:port (host MCP)
+//
+// There is no way to forward the other way (a host port into the container): the container
+// is assumed to be hostile, and must not reach anything on the host.
 //
 // The container side is this same multiplexer, run with the container's node
 // (`node -e`), so nothing is installed in the container. Everything listens on
@@ -128,7 +130,7 @@ process.stdout.on('error', () => process.exit(0));
 `;
 
 function parseArgs(argv) {
-  const a = { L: [], R: [], container: '', folder: '' };
+  const a = { L: [], container: '', folder: '' };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = argv[i + 1];
     const num = (x) => {
@@ -142,13 +144,12 @@ function parseArgs(argv) {
       return b === undefined ? { port: num(a), target: num(a) } : { port: num(a), target: num(b) };
     };
     if (k === '-L') a.L.push(port());
-    else if (k === '-R') a.R.push(port());
     else if (k === '--container') { a.container = v; i++; }
     else if (k === '--workspace-folder') { a.folder = path.resolve(v); i++; }
     else throw new Error(`unknown argument: ${k}`);
   }
   if (!a.container && !a.folder) throw new Error('give --workspace-folder or --container');
-  if (!a.L.length && !a.R.length) throw new Error('give at least one -L or -R');
+  if (!a.L.length) throw new Error('give at least one -L');
   return a;
 }
 
@@ -173,17 +174,16 @@ function connect() {
   let cid;
   try { cid = findContainer(args); } catch (e) { log(e.message); }
   if (!cid) { log('no running container; retrying in 5s'); setTimeout(connect, 5000); return; }
-  // The container side listens for -R and may open only the -L targets; the host
-  // side may open only the -R targets (see the OPEN check in mux).
-  const remoteCfg = { listen: args.R, allow: args.L.map((l) => l.target) };
+  // The container side may open only the -L targets. The host side opens nothing for the
+  // container (see the OPEN check in mux).
+  const remoteCfg = { listen: [], allow: args.L.map((l) => l.target) };
   const child = spawn('docker', ['exec', '-i', cid, 'node', '-e', REMOTE, JSON.stringify(remoteCfg)],
     { stdio: ['pipe', 'pipe', 'inherit'] });
-  const m = mux(child.stdout, child.stdin, { net, listen: [], allow: args.R.map((r) => r.target), idBase: 2, name: 'host', onBadPeer: () => child.kill() });
+  const m = mux(child.stdout, child.stdin, { net, listen: [], allow: [], idBase: 2, name: 'host', onBadPeer: () => child.kill() });
   current = { child, m };
   log(`connected to ${cid.slice(0, 12)}`);
   child.stdin.on('error', () => {});
   child.on('exit', (code) => {
-    if (code === 3) { log('the container side could not listen; stopping'); process.exit(1); }
     log(`container stream ended (exit ${code}); reconnecting in 5s`);
     m.closeAll();
     current = null;

@@ -23,6 +23,10 @@ $color-primary: $looks-secondary;
 $color-primary-dark: $looks-secondary-dark;
 /* 主の色の淡いほう: フォーカスの輪・ホバーの枠 */
 $color-primary-transparent: $looks-transparent;
+/* 主の色の帯（クラス管理の紫のヘッダー）の中のタブの地: 選ばれたタブと、ホバー。帯を少し暗くする
+   （白い文字は、帯の上で 4.7:1、選ばれた地で 5.7:1） */
+$color-tab-on-primary-selected: hsla(0, 0%, 0%, 0.12);
+$color-tab-on-primary-hover: hsla(0, 0%, 0%, 0.06);
 /* 操作の青: 独自の画面の文字リンク（どの画面でも）と、クラス管理など青を主の色にしている画面の
    主ボタン・選ばれたタブ・フォーカス。上流の青 $motion-primary（白に 2.9:1）は白い文字が読めないので、濃いほう（白に 4.7:1） */
 $color-action: $motion-tertiary;
@@ -62,6 +66,16 @@ $color-emphasis-background: $ui-alert-orange;
    押す場所を囲む黄色の輪。暗くしても画面の中身が読める濃さ（人間がモックアップで 50% に決めた） */
 $color-hint-dim: hsla(0, 0%, 0%, 0.5);
 $color-hint-press: #f2b500;
+/* 課題バーの［どこがまだ？］と、そのパネル（レッスン・#5858）。「まちがい」ではなく「まだ」なので、赤でなくオレンジ。
+   ボタンの地と文字（6.9:1）・まだの言葉の地と文字（8.3:1）と下線（白に 3:1）・「まだ」の札の地（白い文字に 4.9:1）・
+   できた言葉の ✓（白に 5.4:1） */
+$color-not-yet-button: #fff3d6;
+$color-not-yet-button-text: #8a3d00;
+$color-not-yet: #ffe3b0;
+$color-not-yet-text: #6b2f00;
+$color-not-yet-line: #e07a00;
+$color-not-yet-tag: #b85300;
+$color-done-mark: #1d7a46;
 /* 文の中のマーカー（課題のページの `*ことば*`）。黄色の蛍光ペンの地。本文の文字（$color-text）は地に 5.6:1 */
 $color-highlight-background: #fff59d;
 /* メッシュブーストのロケット（全画面のステージの上）: ブースト中の札の地と文字（11:1）・休み中のボタンのホバーの地。
@@ -142,6 +156,12 @@ $color-presence-5-text: #3f5208;
 $color-presence-6: #d2f0f2;
 $color-presence-6-text: #0d5660;
 
+/* 先生の画面の、メッシュにつながっている数と、まだの番号（濃い青緑の文字。文字は札の地に 6.7:1・枠の地に 7.2:1） */
+$color-mesh-background: #e4f4fb;
+$color-mesh-text: #0b5a7a;
+$color-mesh-surface: #f3fafd;
+$color-mesh-border: #9cc9de;
+
 /* 押せないボタンの地と文字（クラス管理のボタン）。押せない部品は WCAG 1.4.3 の対象外なので、
    はっきり淡くして「押せない」ことを示す */
 $color-disabled: #eceef3;
@@ -210,6 +230,8 @@ $size-button-height: 2.25rem;
 $size-button-height-small: 1.875rem;
 /* 選ばれたタブの下の線の太さ（クラス管理のタブ。#1956 Q7） */
 $size-tab-indicator: 3px;
+/* 紫の帯の中のタブ（クラス管理）の下の線の太さ */
+$size-tab-indicator-on-primary: 4px;
 /* 縦のステッパーの番号の丸の大きさ 26px と、外の枠・丸をつなぐ縦の線の太さ 2px（#2454） */
 $size-stepper-marker: 1.625rem;
 $size-stepper-line: 2px;

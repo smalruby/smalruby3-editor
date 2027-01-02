@@ -2,11 +2,14 @@
  * クラスの［いまの様子］のタブ（EPIC #2704・#2989）。座席（出席番号）を格子に並べ、席ごとに
  * いま開いている課題（1 時間以内に参加か verify-session した課題のうち、いちばん新しいもの）を
  * 課題ごとの色で塗る。色だけで伝えないよう、席には課題名の文字を入れ、凡例を格子の下に置く（R5）。
+ * メッシュを使っている課題では、つながっていない席に「未接続」の札を付け、右上に数を出す（#5764）。
  * ニックネームは出さない（出席番号だけ）。画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  */
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { useClassroomsMesh } from '../../containers/use-classroom-mesh-status.js';
+import { summarizeGridMesh } from '../../lib/classroom-mesh-status.js';
 import { presenceGrid, presenceLegend } from '../../lib/classroom-today-assignment.js';
 import styles from './classroom-modal.css';
 
@@ -14,6 +17,16 @@ import styles from './classroom-modal.css';
 const PRESENCE_REFRESH_MS = 30 * 1000;
 
 const nameOf = (classroom) => classroom.assignmentName || classroom.className || '';
+
+const MeshOffTag = () => (
+    <span className={styles.presenceMeshOff}>
+        <FormattedMessage
+            defaultMessage="Off mesh"
+            description="Short tag on a seat of the Now tab: this student is not on the mesh yet (#5764)"
+            id="gui.classroom.board.nowMeshOff"
+        />
+    </span>
+);
 
 const TeacherPresenceTab = ({ classrooms, failed, seats, studentCount, onOpenSeat }) => {
     const intl = useIntl();
@@ -25,16 +38,42 @@ const TeacherPresenceTab = ({ classrooms, failed, seats, studentCount, onOpenSea
     const colorById = new Map(legend.map((entry) => [entry.classroom.classroomId, entry.colorIndex]));
     const grid = presenceGrid(seats, classrooms, studentCount);
     const loaded = Array.isArray(seats);
+    const meshById = useClassroomsMesh(legend.map((entry) => entry.classroom));
+    const mesh = summarizeGridMesh({ grid, meshById, now: Date.now() });
 
     return (
         <div className={styles.presenceScreen} data-testid="classroom-board-now">
-            <p className={styles.presenceLead}>
-                <FormattedMessage
-                    defaultMessage="Which assignment each seat has open now (within an hour). Press a seat to see it."
-                    description="One line at the top of the Now tab of a class"
-                    id="gui.classroom.board.nowLead"
-                />
-            </p>
+            <div className={styles.presenceHead}>
+                <p className={styles.presenceLead}>
+                    <FormattedMessage
+                        defaultMessage="Which assignment each seat has open now (within an hour). Press a seat to see it."
+                        description="One line at the top of the Now tab of a class"
+                        id="gui.classroom.board.nowLead"
+                    />
+                </p>
+                {mesh && mesh.failed ? (
+                    <span className={styles.presenceMeshFailed} data-testid="classroom-board-now-mesh-failed">
+                        <FormattedMessage
+                            defaultMessage="Could not read the mesh status"
+                            description="Teacher status panel: the last read of the mesh failed; the old numbers stay (#5763)"
+                            id="gui.classroomTeacherPanel.meshFailed"
+                        />
+                    </span>
+                ) : null}
+                {mesh ? (
+                    <span className={styles.presenceMeshCount} data-testid="classroom-board-now-mesh">
+                        <FormattedMessage
+                            defaultMessage="Mesh {connected} / {total}"
+                            description="Teacher status panel: students on the mesh / seated students (#5763)"
+                            id="gui.classroomTeacherPanel.mesh"
+                            values={{
+                                connected: mesh.counts ? mesh.counts.connected : '-',
+                                total: mesh.counts ? mesh.counts.total : '-',
+                            }}
+                        />
+                    </span>
+                ) : null}
+            </div>
             {failed ? (
                 <p className={styles.presenceNotice} data-testid="classroom-board-now-failed">
                     <FormattedMessage
@@ -92,7 +131,10 @@ const TeacherPresenceTab = ({ classrooms, failed, seats, studentCount, onOpenSea
                                         type="button"
                                         onClick={handleClick}
                                     >
-                                        <span className={styles.presenceSeatNumber}>{seatLabel}</span>
+                                        <span className={styles.presenceSeatNumber}>
+                                            {seatLabel}
+                                            {mesh && mesh.missing.has(seatNumber) ? <MeshOffTag /> : null}
+                                        </span>
                                         <span className={styles.presenceSeatName}>{name}</span>
                                     </button>
                                 </li>
@@ -128,6 +170,16 @@ const TeacherPresenceTab = ({ classrooms, failed, seats, studentCount, onOpenSea
                             id="gui.classroom.board.nowLegendNone"
                         />
                     </li>
+                    {mesh ? (
+                        <li className={styles.presenceLegendItem} data-testid="classroom-board-now-legend-mesh">
+                            <MeshOffTag />
+                            <FormattedMessage
+                                defaultMessage="= not connected to mesh yet"
+                                description="Legend entry of the Now tab, after the tag (nowMeshOff): what the tag means (#5764)"
+                                id="gui.classroom.board.nowLegendMeshOff"
+                            />
+                        </li>
+                    ) : null}
                 </ul>
             ) : null}
         </div>

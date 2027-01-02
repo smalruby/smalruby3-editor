@@ -9,6 +9,8 @@ const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
 const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 const { isWebpackServerProcess } = require('./dev-server');
+const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
+const { latestTurn } = require('./epic-turn');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -108,22 +110,35 @@ function resolveBaseRef(base, defaultBase = DEFAULT_BASE_BRANCH) {
 }
 
 /**
+ * 止まったときのコメントの「人間の対応」（純粋関数・#6071）。分解済みの EPIC は 🙋 を外すだけでは動かないので、モニターの
+ * ツールチップと同じ手順（human-action.js の `restartSteps`）を書く。
+ * @param {string|null} steps 分解済みの EPIC の手順。ほかは null
+ * @param {string} usual ふつうの Issue の文
+ * @param {string} [first] 手順の前に書く、そのコメントだけの確かめること
+ * @returns {string}
+ */
+function humanStepsText(steps, usual, first = '') {
+    return `**人間の対応**: ${steps ? `${first}この EPIC は、🙋 を取るだけでは動きません。${steps}。` : usual}`;
+}
+
+/**
  * base 追従（#950）でコンフリクトし自動追従できなかったときの Blocked コメント本文（純粋関数）。
  * 勝手にコンフリクトを解決せず、merge を中断（`--abort`）して元に戻したうえで人間へ渡す。
  * @param {string} skill フェーズスキル名
  * @param {number} issue Issue 番号
  * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
  * @param {string} detail サニタイズ済みの git 出力（呼び出し側で {@link sanitizeForSurface} 済み）
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string} Blocked コメント本文
  */
-function baseFollowConflictBody(skill, issue, baseRef, detail) {
+function baseFollowConflictBody(skill, issue, baseRef, detail, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの着手時に、作業ブランチを最新の base（\`${baseRef}\`）へ` +
         '自動追従（merge）しようとしましたが**コンフリクト**したため、安全のため merge を中断して' +
         '元に戻し **Blocked** にしました（古い起点のまま進めると PR が大量コンフリクトになるため）。\n\n' +
         `**詳細（サニタイズ済み）**: ${detail || '（ローカルログ参照）'}\n\n` +
-        '**人間の対応**: worktree で base を手動 merge / rebase してコンフリクトを解決し、' +
-        '`🙋 HITL` を外すと autopilot が再開します。'
+        humanStepsText(steps, 'worktree で base を手動 merge / rebase してコンフリクトを解決し、`🙋 HITL` を外すと autopilot が再開します。',
+            'worktree で base を手動 merge / rebase してコンフリクトを解決してください。')
     );
 }
 
@@ -133,9 +148,10 @@ function baseFollowConflictBody(skill, issue, baseRef, detail) {
  * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
  * @param {string[]} files コンフリクトしたファイル
  * @param {string} reason サニタイズ済みの理由（worker の要約か runner の失敗理由）
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string} コメント本文
  */
-function resolveConflictFailureBody(baseRef, files, reason) {
+function resolveConflictFailureBody(baseRef, files, reason, steps = null) {
     const list = (files || []).slice(0, 20).map((f) => `- \`${f}\``).join('\n') || '- （不明）';
     return (
         `🤖 autopilot: 作業ブランチを最新の base（\`${baseRef}\`）へ merge したところコンフリクトしたため、` +
@@ -143,8 +159,8 @@ function resolveConflictFailureBody(baseRef, files, reason) {
         'merge は中断して元に戻してあります。\n\n' +
         `**コンフリクトしたファイル**:\n${list}\n\n` +
         `**理由**: ${reason || '（ローカルログ参照）'}\n\n` +
-        '**人間の対応**: 解消方針をコメントで指示して `🙋 HITL` を外すか、手で解消して push してから ' +
-        '`🙋 HITL` を外してください。'
+        humanStepsText(steps, '解消方針をコメントで指示して `🙋 HITL` を外すか、手で解消して push してから `🙋 HITL` を外してください。',
+            '解消方針をコメントで指示するか、手で解消して push してください。')
     );
 }
 
@@ -177,9 +193,10 @@ function classifyDirtyWorktree(porcelain) {
  * resolve-conflict を頼んでも汚れは消えないので、同じ頼みを繰り返さずに人間へ渡す。
  * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
  * @param {string[]} files 汚れているファイル（消してよい生成物を除いたもの）
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string} コメント本文
  */
-function dirtyWorktreeBlockBody(baseRef, files) {
+function dirtyWorktreeBlockBody(baseRef, files, steps = null) {
     const all = files || [];
     const shown = all.slice(0, 20).map((f) => `- \`${f}\``).join('\n') || '- （不明）';
     const rest = all.length > 20 ? `\n- ほか ${all.length - 20} 件` : '';
@@ -188,7 +205,8 @@ function dirtyWorktreeBlockBody(baseRef, files) {
         'merge しようとしましたが、**worktree にコミットしていない変更や未追跡のファイルがある**ため、' +
         'merge を始められませんでした。AI に頼んでも変わらないので、繰り返さずに **Blocked** にしました。\n\n' +
         `**汚れているファイル**:\n${shown}${rest}\n\n` +
-        '**人間の対応**: worktree でこれらのファイルを消すかコミットしてから、`🙋 HITL` を外してください。' +
+        humanStepsText(steps, 'worktree でこれらのファイルを消すかコミットしてから、`🙋 HITL` を外してください。',
+            'worktree でこれらのファイルを消すかコミットしてください。') +
         '要らない生成物なら `.gitignore` に足すと、次から止まりません。'
     );
 }
@@ -391,6 +409,27 @@ function unresolvedAfterIssues(after, ctx = {}) {
         if (closedOnly.has(n)) return true;
         return !TERMINAL_STATUSES.has(statusByIssue[n]);
     });
+}
+
+/**
+ * おたがいを待つ輪（`autopilot-after` がたがいに、または回って自分に戻る）の中の相手を、待ちから外す（純粋関数・#6028）。
+ * 輪のままにすると、どれも永久に始まらず、作業机にも出てこない。輪の外の相手は、これまでどおり待つ。
+ * @param {number} issue
+ * @param {Map<number, number[]>} graph Issue → まだ完了していない先行 Issue（輪を外す前のもの）
+ * @returns {{waits:number[], loop:number[]}} waits = 待つ相手 / loop = 輪の中なので待たない相手
+ */
+function splitAfterLoop(issue, graph) {
+    const reaches = (from) => {
+        const seen = new Set([from]);
+        for (const n of seen) {
+            if (n === issue) return true;
+            for (const m of graph.get(n) || []) seen.add(m);
+        }
+        return false;
+    };
+    const after = graph.get(issue) || [];
+    const loop = after.filter(reaches);
+    return { waits: after.filter((n) => !loop.includes(n)), loop };
 }
 
 /**
@@ -1641,9 +1680,10 @@ function untrustedTaskBody(plan) {
  * 外部の人の Issue を止めたときの説明コメント（純粋関数・#2901）。login は英数字とハイフンだけを出す
  * （外部の人の名前で Markdown を崩させない・メンションで通知しない）。
  * @param {{reason:('author'|'edit'), login:(string|null), known:boolean}} plan
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string}
  */
-function untrustedIssueBody(plan) {
+function untrustedIssueBody(plan, steps = null) {
     if (plan && plan.humanOnly) return untrustedTaskBody(plan);
     const raw = String((plan && plan.login) || '');
     const who = /^[A-Za-z0-9-]+(\[bot\])?$/.test(raw) ? `\`${raw}\`` : '（分からない書き手）';
@@ -1654,14 +1694,17 @@ function untrustedIssueBody(plan) {
     const what = plan && plan.reason === 'edit'
         ? `この Issue の本文を、${whom}が最後に書きかえました。`
         : `この Issue は、${whom}が書きました。`;
+    // 外部の人が書いた Issue は、本文を直して手順どおりに動かしても、書き手の確かめでまた止まる。手順は、本文の書き直しで済むときだけ書く
+    const fixable = steps && plan && plan.reason === 'edit';
+    const retry = fixable ? '下の手順で動かすと' : steps ? '次の手順で動かすと（🙋 を取るだけでは動きません）、' : '🙋 を外すと';
     const unknown = plan && !plan.known
-        ? '\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、🙋 を外すと確かめ直します。）'
+        ? `\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、${retry}確かめ直します。${steps && !fixable ? `手順: ${steps}。` : ''}）`
         : '';
     return [
         UNTRUSTED_ISSUE_MARKER,
         `🤖 autopilot: ${what}外部の人の文を指示として読まないため、autopilot はこの Issue では作業せず **Blocked** にしました。${unknown}`,
         '',
-        '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
+        fixable ? humanStepsText(steps, '', '中身を確かめ、信用する人が本文を書き直してください。') : '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
             + 'この Issue は参照だけにします（Icebox / Close にしても構いません）。'
             + (plan && plan.reason === 'edit' ? '本文を確かめて信用する人が書き直したときは、🙋 を外すと再開します。' : ''),
     ].join('\n');
@@ -1934,6 +1977,8 @@ function phaseForItem(item, ctx = {}) {
     if (!item) return null;
     // Kind=Task（#4642）はどの状態でも何もしない。🧭 が付いていてもリリース確認に回さないよう、先に見る
     if (isTaskItem(item)) return null;
+    // 外の人の文に当たって止めた Issue は、ホストで続ける。どの状態でも拾わない
+    if (isHostOnlyItem(item)) return null;
     // リリース確認（#2430）: 分解済み EPIC で唯一の AI の段。🙋 を外したときだけ進む（I2〜I3）。
     // 観点をまとめるか、結果を受けるかは、プロンプトがトラッカーの目印付きコメントから決める
     // （release-check.js の releaseCheckMode）。
@@ -2118,7 +2163,7 @@ function selectStalledInFlightItems(items, liveIssues, stopped) {
     const stop = stopped || new Set();
     const out = [];
     for (const item of items || []) {
-        if (!item || item.status !== 'In Progress' || isTaskItem(item)) continue;
+        if (!item || item.status !== 'In Progress' || isTaskItem(item) || isHostOnlyItem(item)) continue;
         const phase = IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus];
         if (!phase) continue;
         if (live.has(item.issue)) continue;
@@ -2452,6 +2497,17 @@ function scopedRuleFilesFor(files, rules) {
  * 任意の Issue をトラッカー扱いにもできる（外せば作業 item に戻る）。
  */
 const TRACKING_LABEL = '🧭 tracking';
+
+/**
+ * 外の人の文に当たって止めた Issue の印（outside-text.js）。ホストの AI と人間が続ける。付いているあいだは、
+ * 🙋 を外しても autopilot は拾わない（{@link phaseForItem}）。付けるのは daemon、外すのは人間。
+ */
+const HOST_ONLY_LABEL = '🖥 ホストで続ける';
+
+/** ホストで続ける Issue か（純粋関数） */
+function isHostOnlyItem(item) {
+    return Boolean(item) && Array.isArray(item.labels) && item.labels.includes(HOST_ONLY_LABEL);
+}
 
 /**
  * item がトラッカー（sub-issue に分解済みの親 = 作業 item ではない）か（純粋関数）。
@@ -3094,6 +3150,10 @@ function normalizeBoardEnrichment(node) {
     const nodes = (node && node.closedByPullRequestsReferences && node.closedByPullRequestsReferences.nodes) || [];
     return {
         issueState: (node && node.state) || null,
+        // 合意の行があるか（#6029）。本文は EPIC の分だけ頼む。頼んでいなければ null
+        agreed: node && typeof node.body === 'string' ? hasAgreementLine(node.body) : null,
+        // AI が確かめ中・設計の相談の答え待ち などの印（#6030）。コメントは EPIC の分だけ頼む。ほかの人の文は、ここで捨てる
+        turn: latestTurn((node && node.comments && node.comments.nodes) || [], isAutopilotBot),
         // 親の EPIC（#2388。EPIC ごとにまとめるため。無ければ null）
         parent: node && node.parent && Number.isInteger(node.parent.number)
             ? { number: node.parent.number, title: node.parent.title || '' } : null,
@@ -5338,7 +5398,7 @@ function renderAssistComment(issue, round, qs, opts) {
         a.kind === 'session'
             ? 'モニターの「セッションで一緒にやる」で引き継ぎの文をコピーし、Claude のセッションに貼ってください。セッションの AI が済ませたら、Issue を Sprint Backlog・🙋 なしに戻します。'
             : host
-                ? 'コンテナだけではやらないほうがよい作業を、ホストの Claude に頼みます。モニターの「ホストに頼む」で引き継ぎのプロンプトをコピーし、ホスト用の clone の Claude に貼ってください（`.claude/rules/host-handoff.md`）。ホストの Claude が RESULT.md を書いたら、モニターの「済んだ」で worker が結果を確かめて続けます。それまでこの Issue は止まります。'
+                ? 'コンテナだけではやらないほうがよい作業を、ホストの Claude に頼みます。モニターの「🖥 ホストですること」の手順で、貼る 1 行をコピーし、ホスト用の clone の Claude に貼ってください（`.claude/rules/host-handoff.md`）。ホストの Claude が RESULT.md を書いたら、モニターの「済んだ」で worker が結果を確かめて続けます。それまでこの Issue は止まります。'
                 : 'モニターの「済んだ」で、worker が続きから進めます。GitHub で済ませたときは、済んだことをコメントしてから 🙋 を外してください。',
         '',
         `頼み: ${s(a.what)}`,
@@ -6099,6 +6159,8 @@ function hitlAnsweredAfter(activity) {
  * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
  *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
+ * - 設計がまだの EPIC（本文に合意の行が無い）と、その子で、始める段へ進むもの → 受けない（409 `undesigned`・#6029）。
+ *   板の `designBlock`（epic-design-gate.js の designBlocks）を見る。押したときは delegateOnce が GitHub の本文で確かめ直す
  * - 分解済みの EPIC のリリース確認（🧭 tracking・In Progress / Release Check か Awaiting Continuation）→ 🙋 を外す（release-check へ）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
@@ -6147,6 +6209,7 @@ function planDelegate(item, opts = {}) {
     };
     const nextPhase = phaseForItem(projected, { monitorReleased: true, pr: Boolean(opts.pr) });
     if (!nextPhase) return no(409, 'no-ai-phase', 'autopilot has nothing to do after releasing 🙋');
+    if (item.designBlock && isDesignStart(item, nextPhase)) return no(409, 'undesigned', `EPIC #${item.designBlock} has no agreement line`);
     return { ok: true, status: 200, action, intents, nextPhase };
 }
 
@@ -6156,14 +6219,18 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'not-human-wait': '🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください',
     task: 'タスク（Kind=Task）の Issue は、「AI に任せる」では進みません。人間が GitHub で 🙋 を外すと、予定どおりに AI が行います',
     running: 'AI が作業中です。終わってから、もう一度押してください',
-    'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
+    'open-questions': '答え待ちの質問があります。作業机のその行で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
     tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
     'human-work': '人間がする作業（🙋 の付いた Backlog の Issue）です。AI に渡すなら、行の ⋯ の「AI に始めてもらう」で確かめてから渡してください',
+    undesigned: '設計がまだの EPIC なので始められません。受け入れ基準を人間と合意して、EPIC の本文に「合意:」の行を書いてから始めてください',
     'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',
     'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
     'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',
     'in-flight': 'いま任せている最中です。少し待ってから、モニターを更新してください',
+    'ai-turn': 'AI が確かめ・直しを始めています。頼まずに、モニターの行を直しました。済むと人間の番になります',
+    'already-released': 'GitHub で 🙋 がもう外れています（AI の番です）。頼まずに、モニターの行を直しました',
+    'already-closed': 'GitHub でもう閉じられています。頼まずに、モニターの行を直しました',
     'no-pr': '開いている PR が見つからないので、指示を書けませんでした',
 };
 
@@ -6174,6 +6241,20 @@ const DELEGATE_REFUSAL_MESSAGES = {
  */
 function delegateRefusalMessage(code) {
     return DELEGATE_REFUSAL_MESSAGES[code] || ('任せられませんでした（' + (code || '理由不明') + '）。Issue を開いて状態を確かめてください');
+}
+
+/**
+ * 「AI に任せる」を押したときに GitHub のその 1 件を読み直して、もう頼まなくてよくなっていたか（純粋関数・#6028）。
+ * ボードは最大で数分古いので、そのあいだに人間が GitHub で閉じた・🙋 を外したものを、もう一度頼まない。
+ * Backlog は、🙋 が外れていても Status を動かさないと進まないので、頼んでよい（{@link planDelegate} と同じ）。
+ * @param {object} item board item
+ * @param {{state:string, labels:string[]}} meta GitHub のいまの姿
+ * @returns {'already-closed'|'already-released'|null}
+ */
+function delegateStaleCode(item, meta) {
+    if (meta.state === 'CLOSED') return 'already-closed';
+    if (item.status !== 'Backlog' && !(meta.labels || []).includes(HITL_LABEL)) return 'already-released';
+    return null;
 }
 
 /**
@@ -6303,6 +6384,7 @@ module.exports = {
     directivesBlockDispatch,
     directiveIssuesToForget,
     unresolvedAfterIssues,
+    splitAfterLoop, delegateStaleCode,
     isInfraItem,
     infraIssueSet,
     shouldCloseIssueOnMerge,
@@ -6323,6 +6405,7 @@ module.exports = {
     resolveConflictFailureBody,
     classifyDirtyWorktree,
     dirtyWorktreeBlockBody,
+    humanStepsText,
     prConflictState,
     canResolveConflict,
     shouldPushAfterFollow,
@@ -6362,6 +6445,9 @@ module.exports = {
     loginKey,
     isAutopilotBot,
     isCiBot,
+    isBotAccount,
+    HOST_ONLY_LABEL,
+    isHostOnlyItem,
     isBotKind,
     isAutopilotMarkerComment,
     permissionOf,

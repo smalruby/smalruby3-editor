@@ -17,7 +17,7 @@
 
 const zlib = require('node:zlib');
 const {
-    applyResult, keepSprintBacklogIntents, hitlDesireFromResult, isTrackerItem, isTaskItem, isCheckpointResult, isGateReleased,
+    applyResult, keepSprintBacklogIntents, hitlDesireFromResult, isTrackerItem, isTaskItem, isHostOnlyItem, isCheckpointResult, isGateReleased,
     nextReviewFindingsRound,
     isAutopilotMarkerComment,
 } = require('./phases');
@@ -724,7 +724,7 @@ function selectAutoMergeCandidates(items, running, contexts = {}) {
     // 🙋 は Issue と PR の OR で見る（I2）。item.hitlLabel（Issue の面）だけを見ると、PR の 🙋 だけを
     // 外した解除で phaseForItem（autoMerge で null）と自動マージのどちらも動かなくなる（#2721）
     return (items || []).filter((it) => it && it.status === 'Review' && isGateReleased(it, contexts[it.issue] || {})
-        && it.kind !== 'EPIC' && !isTrackerItem(it) && !isTaskItem(it)
+        && it.kind !== 'EPIC' && !isTrackerItem(it) && !isTaskItem(it) && !isHostOnlyItem(it)
         && !(running && running.has(it.issue))
         && contexts[it.issue] && contexts[it.issue].autoMerge && contexts[it.issue].pr);
 }
