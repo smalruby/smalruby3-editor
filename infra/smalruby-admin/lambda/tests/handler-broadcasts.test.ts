@@ -150,7 +150,7 @@ describe('全員へのお知らせと共同の先生 (issue #5144)', () => {
       ['知らない種類', { category: 'urgent' }],
       ['種類が無い', { category: undefined }],
       ['題が無い', { title: '  ' }],
-      ['題が長い', { title: 'x'.repeat(101) }],
+      ['題が長い', { title: 'x'.repeat(41) }],
       ['本文が無い', { message: '' }],
       ['本文が長い', { message: 'x'.repeat(1001) }],
       ['始まりが無い', { startsAt: undefined }],

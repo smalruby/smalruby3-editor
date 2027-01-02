@@ -55,7 +55,7 @@
 ## レッスンの練習相手（ブラウザの中で折り返す）
 
 レッスンのメッシュのチャレンジでは、ひとりでも練習できるように「練習相手」を出せる（詳しくは
-[`docs/lessons/README.md` の「メッシュの練習相手」](../lessons/README.md#メッシュの練習相手)）。メッシュの拡張は変えず、
+[`docs/lessons/practice-partner.md` の「メッシュの練習相手」](../lessons/practice-partner.md#メッシュの練習相手)）。メッシュの拡張は変えず、
 ひとりで使える練習相手と同じ共通の部品（`lib/mesh-practice/loopback.js`）が、拡張の受け取り口（`meshService.remoteData` の
 `smalruby-mesh-practice-partner`）・履歴と `startMessageHats` / `runtime.startHats` だけを使う。**本物のメッシュでつながっている・つなごうとしているあいだは何もしない**ので、本物のメッシュの動きは変わらない。
 

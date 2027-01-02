@@ -23,10 +23,37 @@ function answerTurn(item, o) {
     const gone = !item || item.status === 'Close' || item.status === 'Done';
     const f = gone ? o.finished : null; // 開き直して板に戻ったものは、板の行が正（D25）
     if (f && f.doneAt) return shut('done', '済み', 'done', (f.toProd === false ? 'マージしました。本番へは出ない変更です。' : '本番に出ました。') + 'することはありません。', 'merged');
-    if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。することはありません。', 'merged');
+    if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。' + (f.unseen ? '画面は見ないまま出すものです。' : '') + '授業の時間の外に、本番に出ます。することはありません。', 'merged');
     if (gone) return shut('closed', '終わり', 'idle', 'この Issue は閉じています。答えは送れません。', 'closed');
     // 子が残ったままマージされた EPIC は、板には残る（作業机の［EPIC を閉じる］・#6080 の D25）
     if (item.epicCloseOffer) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。終わっていない子があるかもしれないので、作業机の #' + item.issue + ' の行の［EPIC を閉じる］で閉じてください。', 'merged');
+    // 小さな PR（#6118）。人間が 🙋 を外した DoD は AI Status が空なので、撮る前とは見分けられる
+    if (item.kind !== 'EPIC' && !item.tracker && ((item.status === 'DoD' && !item.hitl && item.aiStatus === 'Running DoD') || o.running === 'verify')) {
+        return shut('shooting', 'AI が画面を撮っています', 'ai', 'AI が、前の画面とあとの画面を撮っています。撮り終えると、人間の番になります。', 'ai-turn');
+    }
+    const small = item.kind !== 'EPIC' && !item.tracker;
+    // マージせずに閉じた PR（#6119・D42）。Issue は開いたままのことがある
+    const prs = item.prs || [];
+    if (small && item.status === 'DoD' && prs.some((p) => p.state === 'MERGED') && !prs.some((p) => p.state === 'OPEN')) {
+        return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。することはありません。', 'merged');
+    }
+    if (small && item.status === 'DoD' && prs.length && prs.every((p) => p.state === 'CLOSED')) {
+        return shut('closed', '終わり', 'idle', 'PR #' + prs[0].number + ' は、マージせずに閉じています。答えは送れません。', 'closed');
+    }
+    const sort = item.screenSort;
+    // 「AI が確かめる」PR（#6121）。前と後の画面を見るだけで、答える所は無い
+    if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'ai' && sort.shot && (!o.running || o.running === 'resolve-conflict')) {
+        return shut('checked', 'AI が確かめた画面', 'idle', '崩れや誤りを、あるべき形に戻しただけの変更なので、答える所はありません。よければ、作業机の［PR を見る］から Approve してマージしてください。自分で確かめて答えたいときは、作業机の［画面の確認に替える］を押してください。', 'checked');
+    }
+    if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'human' && sort.shot && (!o.running || o.running === 'resolve-conflict')) {
+        // 全部［よい］が届いている（#6119）
+        if (sort.check && sort.check.state === 'ok') return shut('approve', '人間の番', 'human', '全部「よい」と届いています。確認の画面の［GitHub を開く］か［まだ出さない］で進めてください。' + (sort.check.reply ? 'AI の返事: ' + sort.check.reply : ''), 'already-answered');
+        return { key: 'screen', label: '人間の番', tone: 'human', note: '', open: true, code: null, at: null };
+    }
+    // 答えか PR への書きこみを渡したあと（#6119）
+    if (small && !item.hitl && (o.running === 'address-review' || (item.status === 'DoD' && !o.running))) {
+        return shut('fixing', 'AI が直し中', 'ai', 'AI が答えを読んで、直しています。終わると、画面を撮り直して、もう一度ここに出ます。', 'ai-turn');
+    }
     const closing = '終わるまで、答える所は閉じています。画面は見られます。';
     const t = item.turn && !item.turn.stale ? item.turn : null;
     if (t && t.state === 'checking') return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'ai-turn', t.at);

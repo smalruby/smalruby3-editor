@@ -92,6 +92,10 @@ describe('お知らせセンター (EPIC #1111)', () => {
 
     test('returns the caller-scoped inbox with unreadCount', async () => {
       mockSend.mockImplementation(async (command) => {
+        // 行き先の課題を管理しているか（handler-notifications-access.test.ts で確かめる）。
+        if (command.constructor.name === 'BatchGetCommand') {
+          return { Responses: { Classrooms: [{ classroomId: 'c1', teacherSub: 'dev-test-teacher' }] } };
+        }
         expect(command.constructor.name).toBe('QueryCommand');
         // 全員へのお知らせと印は別のパーティション（handler-broadcasts.test.ts で確かめる）。
         if (command.input.ExpressionAttributeValues[':sub'] !== 'dev-test-teacher') return { Items: [] };
@@ -169,6 +173,9 @@ describe('お知らせセンター (EPIC #1111)', () => {
               notice('n1'),
             ],
           };
+        }
+        if (command.constructor.name === 'BatchGetCommand') {
+          return { Responses: { Classrooms: [{ classroomId: 'c1', teacherSub: 'dev-test-teacher' }] } };
         }
         updates.push(command.input);
         return {};

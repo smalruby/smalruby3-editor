@@ -428,6 +428,12 @@ function hostedProblems() {
   return out;
 }
 function hasWords() { return Boolean((ans.comment || '').trim() || points().some((p) => { const a = ans.results[p.id] || {}; return !Number.isInteger(p.carriedFrom) && (a.verdict || (a.note || '').trim() || marksOf(p.id).length); })); }
+// 「認める」を開いたまま版が変わった: 前の版への案を消す。小さな PR では、返事の無い最後の理由は残す（screen-approve.js の screenApproveOf と同じ決まり・#6213）
+function newVersion(version) {
+  const A = HOSTED.approve; const last = A.asks[A.asks.length - 1];
+  const keep = HOSTED.small && last && !last.plan ? [last] : [];
+  A.dropped = !keep.length && (A.dropped || A.asks.length > 0); A.asks = keep; A.version = version; HOSTED.version = version;
+}
 // 親（モニターの窓）からの知らせ。ほかの窓からのものは聞かない
 function onParent(e) {
   if (e.source !== window.parent || !e.data) return;
@@ -438,7 +444,7 @@ function onParent(e) {
     const A = HOSTED.approve; const r = m.result; opening = false; check = r;
     // 自動の確かめでも届くので、断った理由（notice）は消さない。番が変わったときだけ消す
     if (m.blocked) notice = 'ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください。'; else if (r.turn && r.turn.key !== turn.key) notice = '';
-    if (r.version && r.version !== A.version) { A.dropped = A.dropped || A.asks.length > 0; A.asks = []; A.version = r.version; HOSTED.version = r.version; }
+    if (r.version && r.version !== A.version) newVersion(r.version);
     if (r.turn) turn = r.turn;
     // 打っている途中の理由の欄から、フォーカスを取らない
     const was = document.activeElement && document.activeElement.id === 'notyet' ? document.activeElement : null; const at = was ? [was.selectionStart, was.selectionEnd] : null;
@@ -446,12 +452,17 @@ function onParent(e) {
   }
   if (m.type === 'autopilot:notyet-sent' && HOSTED.approve) {
     const A = HOSTED.approve; sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
-    if (m.ok) { A.asks = A.asks.concat([{ reason: A.reason.trim(), plan: null }]); A.reason = ''; asking = false; }
-    if (m.version && m.version !== A.version) { A.version = m.version; HOSTED.version = m.version; check = null; A.dropped = A.dropped || A.asks.length > 0; A.asks = []; tell({ type: 'autopilot:check' }); }
+    if (m.ok) { const said = { reason: A.reason.trim(), plan: null, waits: true }; A.asks = A.asks.concat([said]); if (HOSTED.small) HOSTED.lastAsk = said; A.reason = ''; asking = false; }
+    if (m.version && m.version !== A.version) { newVersion(m.version); check = null; tell({ type: 'autopilot:check' }); }
     if (m.turn) turn = m.turn;
     render();
   }
   if (m.type === 'autopilot:pending' && m.patch && HOSTED.approve && typeof m.patch.notYet === 'string') { HOSTED.approve.reason = m.patch.notYet; asking = Boolean(m.patch.notYet); render(); }
+  if (m.type === 'autopilot:newissue-done') {
+    making = false; madeText = m.ok ? '#' + m.number + ' を作りました。AI が続きから進めます。' : m.message || '作れませんでした'; madeUrl = m.ok ? m.url || '' : '';
+    if (m.ok) { HOSTED.leftover = ''; held = {}; heldApart = false; takeAnswers({}); told = seenAnswers(); }
+    render();
+  }
   if (m.type === 'autopilot:saved') { unsaved = m.ok ? '' : m.message || '書きかけを保存できませんでした'; setStatus(unsaved || '書きかけを保存しました', unsaved ? 'stop' : ''); updateSend(); }
   // 終わった画面（マージ済み・閉じた）は会話を読まずに作るので、回の番号が無いことがある。答える所が無いので、回を見ずに受け取り、写せるように見せる
   if (m.type === 'autopilot:pending' && m.patch && isOver() && m.patch.round !== DATA.round) { held = m.patch; heldApart = true; render(); }
@@ -749,6 +760,8 @@ function renderPoint(p) {
   return c;
 }
 // 合意した絵と、いまの画面を並べる。答えたあとで変わった観点は、合意した絵を小さくし、直す前と直したあとを大きく並べる（#6079）
+// 小さな PR（#6118）では、合意した絵の代わりに前の画面が並ぶ
+const AGREED = (HOSTED && HOSTED.small && HOSTED.small.side) || '合意した絵';
 function pairOf(p, c) {
   const x = (HOSTED.points || {})[p.id] || { agreed: { shots: [], why: '', look: '' }, now: { shots: [], why: '' } };
   const before = x.before; const was = x.fixed ? '直す前' : '前に答えたときの画面';
@@ -762,12 +775,12 @@ function pairOf(p, c) {
       picture(b, img, p.id, q, () => openViewer(p.id, from + i, b), frames);
       f.append(b); if (q.caption) f.append(linked('figcaption', null, q.caption)); d.append(f);
     });
-    if (s.why) { const n = el('div', 'none'); n.append(linked('p', 'muted', s.why)); if (s.look) n.append(linked('p', null, '見ること: ' + s.look)); d.append(n); }
+    if (s.why) { const n = el('div', 'none'); n.append(linked('p', 'muted', s.why)); if (s.look) n.append(linked('p', null, '見ること: ' + s.look)); if (HOSTED.small && s === x.now && DATA.previewUrl) { const q = el('p'); q.append(link(DATA.previewUrl, '▶ プレビューを開いて見る')); n.append(q); } d.append(n); }
     return d;
   };
   // 絵が無いのに版を書くと、撮ったように見える
   const taken = (v) => (v.version && v.shots.length ? '撮った版 ' + v.version : ''); const n = x.agreed.shots.length;
-  pair.append(side('合意した絵', x.agreed, '', 0));
+  pair.append(side(AGREED, x.agreed, HOSTED.small ? taken(x.agreed) : '', 0));
   if (before) pair.append(side(was, before, taken(before), n));
   pair.append(side(before && x.fixed ? '直したあと' : 'いまの画面', x.now, taken(x.now), n + (before ? before.shots.length : 0)));
   c.append(pair);
@@ -839,6 +852,8 @@ function renderHostedPoint(p, a, c) {
   pairOf(p, c);
   renderTalk(talkOf(p.id), c, p.id);
   // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
+  // 小さな PR の見る点には、手順も問いも無い（#6118）
+  if (HOSTED.small) { if (turn.open) hostedAnswer(p, a, c); return c; }
   const line = aiLine(p, null);
   if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
   // 相談のある観点は、読まないと答えられないので畳まず、答えるボタンより先に出す
@@ -1066,7 +1081,7 @@ function viewerList() {
   if (viewer.list) return viewer.list;
   const h = HOSTED && (HOSTED.points || {})[viewer.id];
   const name = (list, n) => list.map((s) => ({ src: s.src, name: n, caption: s.caption, round: s.round, version: s.version, file: s.file }));
-  const list = h ? name(h.agreed.shots, '合意した絵').concat(h.before ? name(h.before.shots, (h.fixed ? '直す前' : '前に答えたときの画面') + (h.before.version ? '（撮った版 ' + h.before.version + '）' : '')) : [], name(h.now.shots, (h.before && h.fixed ? '直したあと' : 'いまの画面') + (h.now.version ? '（撮った版 ' + h.now.version + '）' : ''))) : (shots[viewer.id] || {}).shots || [];
+  const list = h ? name(h.agreed.shots, AGREED + (HOSTED.small && h.agreed.version ? '（撮った版 ' + h.agreed.version + '）' : '')).concat(h.before ? name(h.before.shots, (h.fixed ? '直す前' : '前に答えたときの画面') + (h.before.version ? '（撮った版 ' + h.before.version + '）' : '')) : [], name(h.now.shots, (h.before && h.fixed ? '直したあと' : 'いまの画面') + (h.now.version ? '（撮った版 ' + h.now.version + '）' : ''))) : (shots[viewer.id] || {}).shots || [];
   return list.filter(shotSrc);
 }
 // 開いたボタン。閉じたらフォーカスを戻す（戻さないと、次の Tab でページのいちばん上へ飛ぶ）。画面が作り直されてボタンが替わっていれば、同じ目印（pic）のものを探す
@@ -1369,7 +1384,7 @@ function renderHosted(app, d) {
   const over = isOver(); // マージしたもの・閉じたものは、番だけを出す
   const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
   if (turn.label) top.append(el('span', 'chip' + (TURN_CHIP[turn.tone] || ''), turn.label));
-  top.append(linked('h1', null, '受け入れ確認: ' + (d.title || '')));
+  top.append(linked('h1', null, (HOSTED.small ? '画面の確認: ' : '受け入れ確認: ') + (d.title || '')));
   if (!over) { const ver = el('span', 'small muted', HOSTED.version ? '見ている版 ' + HOSTED.version : '見ている版は、いま読めません'); ver.dataset.testid = 'release-page-version'; top.append(ver); }
   app.append(top);
   if (!turn.open && !(approving && turn.key === 'approve')) app.append(hostedBand());
@@ -1377,14 +1392,18 @@ function renderHosted(app, d) {
   const links = el('div', 'links small');
   if (d.previewUrl && !over) links.append(link(d.previewUrl, '▶ プレビューを開く'));
   // 「認める」では、GitHub を開く口を［GitHub を開く］の 1 つだけにする（B10）
-  if (d.prNumber && !approving) links.append(link(d.prUrl, 'topic → develop の PR #' + d.prNumber));
-  if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
+  if (d.prNumber && !approving) links.append(link(d.prUrl, (HOSTED.small ? 'PR #' : 'topic → develop の PR #') + d.prNumber));
+  if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, (HOSTED.small ? 'Issue #' : 'トラッカー #') + d.epic));
+  // 前の画面が訳だけのときに撮った場所を書くと、訳と食い違う（#6191）
+  const shotBefore = Object.values(HOSTED.points || {}).some((x) => x.agreed.shots.some(shotSrc));
+  if (HOSTED.small && !over) { const w = linked('p', 'small muted', '変わる理由: ' + HOSTED.small.reason + '（' + HOSTED.small.when + '）。' + (shotBefore ? '前の画面は、develop のプレビューで撮ったものです。' : '')); w.dataset.testid = 'release-page-small-why'; app.append(w); }
   if (approving) renderApprove(app);
   if (over || approving) leftoverBox(app, over);
   app.append(links);
   if (over) return;
   const pts = el('section', 'section'); pts.id = 'sec-points'; appendPoints(pts);
-  if (approving) { renderMoreTalk(app); const f = el('details', 'fold'); f.open = open.has('answered'); f.ontoggle = () => { if (f.open) open.add('answered'); else open.delete('answered'); }; f.append(el('summary', null, '答えた観点を見る'), pts); app.append(f); paintMarks(); return; }
+  if (approving) { if (!HOSTED.approve.asks.length) renderLastAsk(app); renderMoreTalk(app); const f = el('details', 'fold'); f.open = open.has('answered'); f.ontoggle = () => { if (f.open) open.add('answered'); else open.delete('answered'); }; f.append(el('summary', null, '答えた観点を見る'), pts); app.append(f); paintMarks(); return; }
+  renderLastAsk(app);
   app.append(pts); paintMarks();
   renderMoreTalk(app);
   appendDecisionTiers(app);
@@ -1393,19 +1412,36 @@ function renderHosted(app, d) {
 // ---- 認める（#6080・B10・B11）: 何を出すか・押すと起きること・元に戻せるか → ［GitHub を開く］［まだ出さない］ ----
 let check = null; // 自動の確かめの結果（親が daemon に聞く）。null は、確かめている途中
 let opening = false; let asking = Boolean(HOSTED && HOSTED.approve && HOSTED.approve.reason);
+// ［まだ出さない］の理由と返事を 1 組ずつ並べる。none は、返事がまだ無いときの文（空なら書かない）
+function sayAsk(box, x, none) {
+  const say = (who, text, cls) => { const l = el('div', 'say'); l.append(el('b', null, who), linked('p', cls, text)); box.append(l); };
+  say('人間', x.reason);
+  if (x.plan) say('AI', x.plan.text + (x.plan.issues.length ? '（' + x.plan.issues.map((n) => '#' + n).join('・') + '）' : '')); else if (none) say('AI', none, 'noreply');
+}
+// 小さな PR: 前の回の［まだ出さない］の理由と返事（#6192）。直した所をもう一度見る画面の上と、次の「認める」に出す
+function renderLastAsk(app) {
+  const x = HOSTED.lastAsk; if (!x) return;
+  const s = el('section', 'card'); s.dataset.testid = 'release-page-last-ask';
+  const box = el('div', 'talk'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', '前に書いた［まだ出さない］のやりとり');
+  sayAsk(box, x, x.waits && turn.tone === 'human' ? 'まだ返事がありません' : '');
+  s.append(el('h3', null, '［まだ出さない］の理由と、AI の返事'), box);
+  if (x.plan && x.version && x.version !== HOSTED.version) s.append(el('p', 'small muted', '返事は、前の版（' + x.version + '）のときに書いたものです。'));
+  app.append(s);
+}
 function renderApprove(app) {
   const A = HOSTED.approve; const thinking = turn.key === 'thinking';
   const c = el('section', 'card approve'); c.dataset.testid = 'release-page-approve';
   const h = el('div', 'head'); h.append(el('span', 'chip ask', '認める'), el('h2', null, '全部よいと答えました。本番に出しますか')); c.append(h);
   const dl = el('dl'); for (const w of (check && check.words) || A.words) dl.append(el('dt', null, w.k), el('dd', null, w.v)); c.append(dl);
-  if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は Issue に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
+  if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は ' + (HOSTED.small ? 'PR' : 'Issue') + ' に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
   if (A.asks.length) {
     const box = el('div', 'talk'); box.dataset.testid = 'release-page-plan'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '［まだ出さない］のやりとり');
-    const say = (who, text, cls) => { const l = el('div', 'say'); l.append(el('b', null, who), linked('p', cls, text)); box.append(l); };
-    for (const x of A.asks) { say('人間', x.reason); if (x.plan) say('AI', x.plan.text + (x.plan.issues.length ? '（' + x.plan.issues.map((n) => '#' + n).join('・') + '）' : '')); else if (!thinking) say('AI', 'まだ案がありません', 'noreply'); }
+    for (const x of A.asks) sayAsk(box, x, thinking ? '' : HOSTED.small ? 'まだ返事がありません' : 'まだ案がありません');
     c.append(box);
     if (!thinking && A.asks[A.asks.length - 1].plan) c.append(el('p', 'small muted', '案は読むだけです。案のとおりにしてほしいときも、［まだ出さない］の理由に書いてください。'));
   }
+  // 小さな PR に直接書いて戻したときの、AI の一言（#6120・D31）
+  if (A.reply && !A.asks.length) { const p = linked('p', 'small', 'AI の返事: ' + A.reply); p.dataset.testid = 'release-page-approve-reply'; c.append(p); }
   const why = thinking ? '' : !check ? '版と CI を確かめています…' : check.ok ? '' : '［GitHub を開く］は、まだ押せません。' + check.message;
   if (why) { const p = el('p', check ? 'sendmsg' : 'small muted', why); p.dataset.testid = 'release-page-approve-why'; p.setAttribute('role', 'status'); c.append(p); }
   for (const n of (check && check.ok && check.notes) || []) if (!/^release-/.test(n.code)) c.append(el('p', 'small', '⚠️ ' + n.text));
@@ -1416,7 +1452,7 @@ function renderApprove(app) {
   no.disabled = thinking || sending; no.dataset.testid = 'release-page-not-yet'; acts.append(go, no); c.append(acts);
   if (asking && !thinking) {
     const l = el('label', null, 'まだ出さない理由'); l.htmlFor = 'notyet';
-    const t = el('textarea'); t.id = 'notyet'; t.value = A.reason; t.placeholder = '理由（AI が、代わりの案を返します）'; t.disabled = sending;
+    const t = el('textarea'); t.id = 'notyet'; t.value = A.reason; t.placeholder = HOSTED.small ? '理由（AI が読んで、直すか、代わりの案を返します）' : '理由（AI が、代わりの案を返します）'; t.disabled = sending;
     const send = button(sending ? '送っています…' : 'AI に伝える', 'go', null, () => { if (sending || !A.reason.trim()) return; sending = true; notice = ''; tell({ type: 'autopilot:notyet', round: A.round, reason: A.reason, version: A.version }); render(); });
     send.dataset.testid = 'release-page-not-yet-send'; send.disabled = sending || !A.reason.trim();
     t.oninput = () => { A.reason = t.value; send.disabled = sending || !t.value.trim(); tell({ type: 'autopilot:draft', patch: { round: DATA.round, notYet: t.value } }); };
@@ -1447,13 +1483,24 @@ function unsentWords() {
   return mine.concat(reason).filter(Boolean).join('\n');
 }
 function leftoverBox(app, over) {
-  const words = unsentWords(); if (!words) return;
+  const words = unsentWords(); if (!words) { madeLine(app); return; }
   const s = el('section', 'card leftover'); s.dataset.testid = 'release-page-leftover';
-  s.append(el('h3', null, '書きかけがあります'), el('p', 'small', 'AI には届いていません。' + (over ? '要るものは、写して、新しい Issue に書いてください。' : '伝えたいことは、写して［まだ出さない］の理由に書いてください。')));
+  s.append(el('h3', null, '書きかけがあります'), el('p', 'small', 'AI には届いていません。' + (over ? (canNewIssue() ? '要るものは、新しい Issue にできます。' : '要るものは、写して、新しい Issue に書いてください。') : '伝えたいことは、写して［まだ出さない］の理由に書いてください。')));
   const t = el('textarea'); t.value = words; t.readOnly = true; t.setAttribute('aria-label', '送っていない書きかけ');
   const b = button('全部選ぶ', 'plain', null, () => { t.focus(); t.select(); }); b.dataset.testid = 'release-page-leftover-select';
-  s.append(t, b); app.append(s);
+  s.append(t, b);
+  // 小さな PR だけ（#6119・D42）。EPIC は、残った気になる所をフォローアップに移すしくみが別にある
+  if (over && canNewIssue()) {
+    const acts = el('div', 'acts'); acts.append(b);
+    const n = button(making ? '作っています…' : '新しい Issue にする', 'go', null, () => { making = true; madeText = ''; tell({ type: 'autopilot:newissue', words }); render(); });
+    n.disabled = making; n.dataset.testid = 'release-page-new-issue'; acts.append(n); s.append(acts);
+  }
+  app.append(s);
+  madeLine(app);
 }
+let making = false; let madeText = ''; let madeUrl = '';
+function canNewIssue() { return Boolean(HOSTED && (HOSTED.small || HOSTED.newIssue)); }
+function madeLine(app) { if (!madeText) return; const p = el('p', 'sendmsg', madeText); p.dataset.testid = 'release-page-made'; p.setAttribute('role', 'status'); if (madeUrl) p.append(link(madeUrl, 'Issue を開く ↗')); app.append(p); }
 function hostedBand() {
   const b = el('div', 'band ' + (turn.tone || '')); b.dataset.testid = 'release-page-band'; b.setAttribute('role', 'status');
   b.append(linked('p', null, turn.note || ''));

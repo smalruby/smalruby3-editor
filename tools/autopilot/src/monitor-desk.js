@@ -128,7 +128,7 @@ function deskWords(w, it) {
     const LABEL = { check: '確かめる', answer: '答える', go: '返事', hand: '人間の作業' };
     const r = { tag: { key: w.kind, label: w.act === 'merge-epic' || (w.planBack && w.act === 'review') ? '認める' : LABEL[w.kind] || '' }, now: w.state || '', button: w.button || null };
     const pr = (w.prs || []).find((p) => p.state === 'OPEN');
-    if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
+    if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && !w.beforeLook && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
     if (w.kind === 'go' && it.status === 'Sprint Backlog' && !w.epicPhase && !w.reminder) {
         r.now = '始めてよいかの返事待ち';
         if (it.kind !== 'EPIC') r.button = '始めてもらう'; // EPIC は「分解を始めてもらう」のまま（#6067）
@@ -141,6 +141,22 @@ function deskWords(w, it) {
         r.now = (note ? note[0] : '') + kids + '画面を見て答える';
     }
     return r;
+}
+
+/**
+ * 「PR を見る」の行に足す、画面の確認の分け（#6117）。言葉は daemon が載せる（screen-sort.js の sortView）。
+ * EPIC の子と、始める前からある PR（分けが無い）は null。親が板に無いものは、閉じた小さなタスクの後続かもしれないので、
+ * 分けがあれば出す（EPIC の子なら、daemon が分けを書かない）。
+ * @param {object} w forYouModel の行
+ * @param {object} it board item
+ * @param {Object<number, object>} byIssue
+ * @returns {{pr:number, kind:string, label:string, reason:string, when:string, shown:boolean, swap:(string|null)}|null} shown は前と後の画面を見られるか、swap は画面の確認に替えられるか（#6121）
+ */
+function deskSort(w, it, byIssue) {
+    const s = it.screenSort;
+    const size = deskSize(it, byIssue);
+    const pr = (w.prs || []).find((p) => p.state === 'OPEN');
+    return s && pr && pr.number === s.pr && w.kind === 'check' && (size.key === 'small' || (size.key === 'kid' && !byIssue[size.parent])) ? s : null;
 }
 
 /**
@@ -175,8 +191,9 @@ function deskModel(o) {
         }, extra);
     };
     const wait = (w, extra) => {
-        const words = deskWords(w, byIssue[w.issue] || {});
-        return make('wait', w.issue, Object.assign({ w, title: w.title, url: w.url && w.act === 'open' ? (byIssue[w.issue] || {}).url : w.url, prs: w.prs || [], later: w.later }, words, extra));
+        const it = byIssue[w.issue] || {};
+        const words = deskWords(w, it);
+        return make('wait', w.issue, Object.assign({ w, sort: deskSort(w, it, byIssue), title: w.title, url: w.url && (w.act === 'open' || w.act === 'screen-pr') ? it.url : w.url, prs: w.prs || [], later: w.later }, words, extra));
     };
     const rows = [];
     const out = { handed: [], notYet: [], design: [], idle: [], start: [] };
@@ -285,6 +302,12 @@ function deskModel(o) {
     // 人間が「いまはやらない」に外したもの（#6033）。どの用を外したかは daemon（aside.js）が決める。日を先へ変えた人間の作業も、ここに置いたままにする
     const isAside = (r) => (o.aside || []).indexOf(r.type === 'learn' ? 'learn' : r.type === 'talk' ? r.talk.id : r.issue) >= 0;
     const aside = live.concat(out.notYet.filter((r) => stopped.indexOf(r.issue) < 0)).filter(isAside);
+    // 設計を待つ並びから外した EPIC（#6137）。作業机の行が無いので、ここで足す。when があるので、人間の番には数えない
+    for (const it of items) {
+        if (!(it.kind === 'EPIC' || it.tracker) || it.designBlock !== it.issue || it.status === 'Close' || it.status === 'Done' || (it.design && it.design.turn !== 'done')
+            || (o.aside || []).indexOf(it.issue) < 0 || aside.some((r) => r.issue === it.issue)) continue;
+        aside.push(make('wait', it.issue, { shelved: true, when: '設計の順番から外してあります' + (it.designKept ? '。設計の作りかけ（' + it.designKept.label + '）が残っています' : '') }));
+    }
     const all = live.filter((r) => !isAside(r)).sort(order);
     const q = String(o.query || '').trim();
     const hit = (list) => (q ? list.filter((r) => matchesQuery(r, q)) : list);
@@ -312,6 +335,9 @@ function deskAiCount(items) {
     const r = { epics: 0, small: 0 };
     for (const it of items || []) {
         const labels = it.labels || [];
+        // モニターから頼んだ設計（#6126）
+        if (it.design && it.design.turn !== 'done' && it.status !== 'Close' && it.status !== 'Done') { if (it.design.turn === 'ai') r.epics++; continue; }
+        if (it.designAhead && it.designAhead.state === 'making') { r.epics++; continue; }
         // 🙋 や Backlog のままでも、AI が確かめ中・直し中・設計中の EPIC は AI が進めている（#6030）
         if (it.turn && it.turn.state !== 'asking' && !it.turn.stale && it.status !== 'Close' && it.status !== 'Done') { r.epics++; continue; }
         if (['Close', 'Done', 'Backlog', 'Icebox'].indexOf(it.status) >= 0 || it.hitl || it.waiting || it.kind === 'Task' || epicHalted(it)) continue;
@@ -352,10 +378,10 @@ function undatedNoticePlan(prev, today) {
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
 const DESK_CLIENT_FNS = [
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
 ];
 
 module.exports = {
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
     DESK_CLIENT_FNS,
 };

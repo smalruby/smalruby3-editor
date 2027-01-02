@@ -31,13 +31,15 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `understand` / `discuss` | 要件をはっきりさせる / 人間と方針を相談する | `ask-human` |
 | `decompose` | EPIC を子に分ける | `ask-human` |
 | `implement` | TDD で実装し、Draft PR を作る | `ask-human`・`workflow-files` |
-| `review` | 敵対的レビューと直し | `ask-human` |
-| `address-review` | 人間の指示・Must・落ちた CI に対応する | `ask-human`・`learnings-reason` |
-| `verify` | DoD を画面で確かめる | `ask-human` |
+| `review` | 敵対的レビューと直し | `ask-human`・`screen-sort` |
+| `address-review` | 人間の指示・Must・落ちた CI に対応する | `ask-human`・`learnings-reason`・`screen-sort`・`small-pr-answers` |
+| `verify` | DoD を画面で確かめる。「人間が先に見る」小さな PR は、前とあとの画面を撮る | `ask-human`・`small-pr-screens` |
 | `resolve-conflict` | コンフリクトと取りこみの CI を直す | — |
 | `release-check` | EPIC のリリース確認 | 段ごとに `release-check-collect` / `-verify` / `-result` |
 | `recheck`・`task` | 外のものの確かめ直し・タスクの Issue | — |
 | `learnings`・`learnings-review` | 学びを PR にする・PR の前に見直す | — |
+| `design` | モニターから頼まれた EPIC の設計を 1 段だけ進める（GitHub に書かない。書くのは daemon・#6126） | — |
+| `design-scenes` | その検証の場面を、仕様書だけを読んで書く。会話・試作・EPIC の番号を知らない別の worker（#6131） | — |
 | `current-status`・`release-answer` | 現在地のページ・確認ページの答えを写す（Issue に属さない job） | — |
 | `talk-propose` | 作る前に、人間に見せる案を書く（Issue に属さない job。`talk-sort` と同じ道具だけ） | いつも `talk-public` |
 | `talk-sort` | 人間が話したことの行き先を見分ける（Issue に属さない job。Bash も書きこみも使えない・[`talk.md`](talk.md)） | いつも `talk-sorting`・`talk-public` |
@@ -47,6 +49,9 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `ask-human` | 質問（`questions`）か頼み（`assist`）を返すと決めた・`two-way` を書く |
 | `workflow-files` | push が `route=refused` で断られた |
 | `learnings-reason` | PR のコメントに `autopilot-learnings-reason-request` の目印がある |
+| `screen-sort` | develop 宛ての PR（`AUTOPILOT_EPIC_FLOW` が `1` でない）の結果を書く前 |
+| `small-pr-answers` | develop 宛ての PR のコメントに `autopilot-release-review` の目印がある（address-review） |
+| `small-pr-screens` | `verify` の手順 2 で `"shoot":true` と出た |
 | `release-check-*` | リリース確認の段が決まった |
 | `talk-sorting` | 人間が話した言葉の行き先を見分ける（見分けの決まりと手本。人間も直せるよう、手順書と分けてある） |
 | `talk-public` | 公開の GitHub に出さないほうがよい言葉（見分けるときと、作る直前の見直しの両方が読む） |

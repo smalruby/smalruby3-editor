@@ -18,7 +18,7 @@ const { readResultFile } = require('./contract');
 const { releasePageUrl } = require('./release-page');
 const { sanitizeForSurface } = require('./phases');
 const http = require('./release-check-http');
-const { topicPrOf } = require('./release-review-http');
+const { topicPrOf } = require('./release-version');
 
 const RELEASE_ANSWER_PHASE = 'release-answer';
 
@@ -75,7 +75,8 @@ async function runOne(cfg, state, issue, log, deps) {
         const answer = await readAnswer(cfg, state, issue, log, deps);
         // 読んでいるあいだに取り消された。答えは書かない
         if (!isReadingAnswer(state, issue)) return;
-        const r = await http.postReleasePageAnswer({ cfg, log }, { issue, answer, pr: topicPrOf(((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || {}) }, deps);
+        const item = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || {};
+        const r = await http.postReleasePageAnswer({ cfg, log }, { issue, answer, pr: (topicPrOf(item) || {}).number || null }, deps);
         if (!r.ok) throw new Error(r.error);
         if (r.action === 'none' || r.action === 'incomplete') {
             // 答えを送る前に押した・一部の観点だけの答えだった。人間の番に戻して、押し直せるようにする

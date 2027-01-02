@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -11,6 +11,7 @@ import ConnectedLessonsLibrary, {
 } from '../../../src/containers/lessons-library.jsx';
 import { normalizeAssignmentLesson } from '../../../src/lib/lessons/assignment-progress';
 import { emptyProgress } from '../../../src/lib/lessons/lesson-progress';
+import ja from '../../../src/locales/ja.js';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../../../src/reducers/lesson-mode';
 import { closeLessonsLibrary } from '../../../src/reducers/modals';
 
@@ -31,7 +32,7 @@ const buildStore = ({ visible, focus = null, startFocus = false, challengeId = n
         },
     });
 
-const renderUnconnected = (props = {}) => {
+const renderUnconnected = (props = {}, locale = 'en') => {
     const store = buildStore({ visible: true });
     const all = {
         colorMode: 'default',
@@ -45,7 +46,7 @@ const renderUnconnected = (props = {}) => {
     };
     const utils = render(
         <Provider store={store}>
-            <IntlProvider locale="en">
+            <IntlProvider locale={locale} messages={locale === 'ja' ? ja : null}>
                 <LessonsLibrary {...all} />
             </IntlProvider>
         </Provider>,
@@ -53,7 +54,7 @@ const renderUnconnected = (props = {}) => {
     const rerender = (next) =>
         utils.rerender(
             <Provider store={store}>
-                <IntlProvider locale="en">
+                <IntlProvider locale={locale} messages={locale === 'ja' ? ja : null}>
                     <LessonsLibrary {...all} {...next} />
                 </IntlProvider>
             </Provider>,
@@ -346,7 +347,23 @@ describe('LessonsLibrary container: reopened during a challenge (#3386)', () => 
     });
 });
 
-// 日本語専用のコース（A33）。renderUnconnected の表示は英語
+// 高校の「情報Ⅰ」の 4 つのコース。先生は「コース 4 のレッスン 1」のように、並びの順で指示する
+test('LessonsLibrary container: the four courses of 情報Ⅰ are in the Japanese courses, in order', () => {
+    const { getByTestId, baseElement } = renderUnconnected({}, 'ja');
+    fireEvent.click(getByTestId('lessons-library-tab-dncl'));
+    const courses = [...baseElement.querySelectorAll('section[data-testid^="lessons-library-course-"]')];
+    expect(courses.map((course) => course.dataset.testid.replace('lessons-library-course-', ''))).toEqual([
+        'trace-table',
+        'array-index',
+        'nested-loops',
+        'time-model',
+    ]);
+    courses.forEach((course) =>
+        expect(within(course).getByTestId('lessons-library-course-audience')).toHaveTextContent('情報・高校 1 年生'),
+    );
+});
+
+// 日本語専用のコース（A33）。renderUnconnected の表示は、選ばなければ英語
 describe('LessonsLibrary container: the Japanese courses in English', () => {
     const TAB = 'lessons-library-tab-dncl';
     const TRACE = 'lessons-library-course-trace-table';
