@@ -276,7 +276,7 @@ const SCENES = {
         t.check('同じ端末で開いた生徒だけを数え、ほかの番号は空いたまま', /参加 1 ?\/ ?30/.test(one.full) && one.seats === 'joined,empty', JSON.stringify(one));
         await week.click('classroom-projection-close');
         await week.click('classroom-board-tab-classwork');
-        t.check('［授業］の今日の課題の行も同じ人数', /1 ?\/ ?30/.test(await week.text(`classroom-board-row-tag-joined-${t.ids[0]}`)));
+        t.check('［授業］の右の今日の課題も同じ人数', /1 ?\/ ?30/.test(await week.text(`classroom-board-pane-tag-joined-${t.ids[0]}`)));
     },
     // A6: 単元の最後。
     unitend: async (t) => {

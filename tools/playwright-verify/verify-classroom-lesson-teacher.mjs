@@ -303,15 +303,15 @@ try {
         (await text("classroom-board-lesson-mark-c1")) === "レッスン",
     );
     await page.locator(tid("classroom-board-row-toggle-c1")).click();
-    await page.waitForSelector(tid("classroom-board-row-lesson-cleared-c1"), {
+    await page.waitForSelector(tid("classroom-board-pane-tag-cleared-c1"), {
         timeout: 10000,
     });
     record(
-        "board: 課題クリア N in the opened row",
-        /課題クリア \d+/.test(
-            await text("classroom-board-row-lesson-cleared-c1"),
+        "board: クリア N on the right",
+        /クリア \d+/.test(
+            await text("classroom-board-pane-tag-cleared-c1"),
         ),
-        await text("classroom-board-row-lesson-cleared-c1"),
+        await text("classroom-board-pane-tag-cleared-c1"),
     );
     const openBtn = await box(tid("classroom-board-open-c1"));
     record(

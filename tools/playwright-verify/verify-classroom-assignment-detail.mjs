@@ -481,7 +481,7 @@ try {
             const q = (id) => document.querySelector(`[data-testid="${id}"]`);
             return {
                 classwork: q('classroom-board-tab-classwork')?.getAttribute('aria-selected'),
-                rowOpen: q('classroom-board-row-toggle-c1')?.getAttribute('aria-expanded'),
+                rowOpen: q('classroom-board-row-toggle-c1')?.getAttribute('aria-pressed'),
                 detail: !!q('classroom-board-row-detail-c1'),
             };
         });
@@ -505,7 +505,7 @@ try {
     await page.waitForTimeout(500);
     record(
         'no unsaved change: ✕ goes back at once (#2089)',
-        (await page.getAttribute(tid('classroom-board-row-toggle-c2'), 'aria-expanded')) === 'true',
+        (await page.getAttribute(tid('classroom-board-row-toggle-c2'), 'aria-pressed')) === 'true',
         '',
     );
 

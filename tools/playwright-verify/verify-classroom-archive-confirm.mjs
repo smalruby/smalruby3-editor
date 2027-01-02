@@ -114,6 +114,8 @@ const ctx = await browser.newContext({
 const page = await ctx.newPage();
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 const deleted = [];
+// ここに用意の無い口は空で答える（プレビュー・stg では、にせのトークンが 401 になってログアウトするため）。
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route("**/notifications", (r) =>
     r.fulfill({ json: { notifications: [], unreadCount: 0 } }),
 );

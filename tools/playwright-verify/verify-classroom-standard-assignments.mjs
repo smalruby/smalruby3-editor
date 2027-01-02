@@ -4,7 +4,10 @@
 //
 // Measures (R6): the bottom of the main button ［作成］／［N 件を作成］, that the page and the
 // modal's main do not scroll, and that only the list of units and hours scrolls inside its
-// frame. Then creates one unit and checks the success alert and the 📘 marks on the board.
+// frame. The 8 hours of a unit are in the frame without scrolling, at 1300x600 (#6000), and the
+// two columns are checked at the other sizes too. Then creates one unit and checks the success
+// alert, the 📘 marks and the open row (the first one made) on the board; and once more with a
+// failure in the middle.
 // Takes the docs screenshots with DOCS_SHOTS=1.
 //
 //   node verify-classroom-standard-assignments.mjs                 # headless, asserts
@@ -127,7 +130,9 @@ await page.route(/\/classrooms\/s[0-9]+$/, (r) => {
         },
     });
 });
+let failPutFrom = Infinity; // この回数めの PUT から失敗させる
 await page.route(/\/classrooms\/[a-z0-9]+\/assignment$/, (r) => {
+    if (r.request().method() === 'PUT' && put.length + 1 >= failPutFrom) return r.fulfill({ status: 500, json: {} });
     if (r.request().method() === 'PUT') put.push(r.request().postDataJSON());
     return r.fulfill({ json: {} });
 });
@@ -163,6 +168,37 @@ const measure = () =>
             bg: view ? getComputedStyle(view).backgroundColor : null,
         };
     });
+// 単元 1 つの行が、一覧の枠の中に切れずに入っているか（枠と、単元の見出し・各行の上下の端）。
+const measureUnit = (unit) =>
+    page.evaluate((name) => {
+        const box = (el) => {
+            const b = el.getBoundingClientRect();
+            return [Math.round(b.top * 10) / 10, Math.round(b.bottom * 10) / 10];
+        };
+        const list = document.querySelector('[data-testid="classroom-standard-list"]');
+        const series = list.querySelector(`[data-testid="classroom-standard-series-${name}"]`);
+        const frame = box(list);
+        const head = box(series.firstElementChild);
+        const rows = [...series.querySelectorAll('[role="button"]')].map(box);
+        const inside = rows.filter(([top, bottom]) => top >= head[1] - 1 && bottom <= frame[1]).length;
+        return { scrollTop: list.scrollTop, frame, head, rows, inside };
+    }, unit);
+// 左右の枠の位置と幅（1023px 以下は上下に並ぶ）。
+const measureFrames = () =>
+    page.evaluate(() => {
+        const list = document.querySelector('[data-testid="classroom-standard-list"]');
+        const l = list.getBoundingClientRect();
+        const b = list.nextElementSibling.getBoundingClientRect();
+        const btn = document.querySelector('[data-testid="classroom-standard-create"]').getBoundingClientRect();
+        const box = (e) => ['left', 'top', 'width', 'height'].map((k) => Math.round(e[k]));
+        return {
+            list: box(l),
+            body: box(b),
+            side: b.left >= l.right,
+            wide: Math.max(0, ...[...document.querySelectorAll('main, [data-testid="classroom-standard-list"]')].map((e) => e.scrollWidth - e.clientWidth)),
+            button: [Math.round(btn.right), Math.round(btn.bottom)],
+        };
+    });
 const r6 = (m) =>
     `create bottom=${m.bottom}/${VIEWPORT.height} label=${m.label} page=${m.pageOk ? 'no scroll' : 'SCROLLS'} ` +
     `main=${m.main} view=${m.view} list=${m.list} detail=${m.detail}`;
@@ -189,9 +225,30 @@ try {
         items.indexOf('classroom-board-create-standard') === items.indexOf('classroom-board-create-lesson') + 1,
         items.join(' / '),
     );
+    // 目録が読めないとき（D10）: 説明の文は残り、その場で読み直せる。
+    await page.route('**/assignments/index.json*', (r) => r.abort(), { times: 1 });
     await page.locator(tid('classroom-board-create-standard')).click();
+    await page.waitForSelector(tid('classroom-standard-reload'), { timeout: 20000 });
+    const hintShown = () => page.evaluate(() => {
+        const body = document.querySelector('[data-testid="classroom-standard-list"]').nextElementSibling;
+        return body.lastElementChild.textContent.trim();
+    });
+    const failedHint = await hintShown();
+    await shot('standard-index-failed');
+    await page.locator(tid('classroom-standard-reload')).click();
     await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
     await page.waitForTimeout(500);
+    record(
+        'the catalog could not be read: the explanation stays, and it is read again there',
+        failedHint.length > 20 && failedHint === (await hintShown()) && !(await page.$(tid('classroom-standard-error'))),
+        failedHint,
+    );
+    record(
+        'nothing is checked at first, and the first hour is shown',
+        (await page.locator(`${tid('classroom-standard-list')} input:checked`).count()) === 0 &&
+            (await page.locator(tid('classroom-standard-create')).isDisabled()),
+        await page.locator(`${tid('classroom-standard-detail')} h4`).innerText(),
+    );
 
     let m = await measure();
     record(
@@ -201,8 +258,66 @@ try {
     );
     await shot('standard');
 
-    // Check a whole unit: the main button says［N 件を作成］.
+    // 中学校に絞ると、8 時間の単元がいちばん上に出る。8 行とも、送らずに見える（#6000）。
     const seriesId = 'chat';
+    await page.selectOption(tid('classroom-standard-school'), 'jhs');
+    await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
+    await page.waitForTimeout(300);
+    const u = await measureUnit(seriesId);
+    record(
+        'the 8 hours of a unit are in the frame without scrolling',
+        u.scrollTop === 0 && u.rows.length === 8 && u.inside === 8,
+        JSON.stringify(u),
+    );
+    for (const [width, height] of [[1024, 600], [1920, 1080], [1023, 768], [667, 320], [1300, 600]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(400);
+        const f = await measureFrames();
+        const wideEnough = width >= 1024;
+        record(
+            `the two frames at ${width}x${height}`,
+            f.side === wideEnough && (!wideEnough || f.list[2] === 440) && f.wide === 0 && f.button[0] <= width &&
+                (height < 500 || f.button[1] <= height),
+            JSON.stringify(f),
+        );
+        await shot(`frames-${width}x${height}`);
+    }
+
+    // キーボードだけで: 行へ移って Enter で右が替わる。チェックの欄は Space。チェックでは右は替わらない。
+    const title = () => page.locator(`${tid('classroom-standard-detail')} h4`).innerText();
+    const before = await title();
+    await page.locator(tid('classroom-standard-school')).focus();
+    const focused = () => page.evaluate(() => document.activeElement.dataset.testid || '');
+    const press = async (target) => {
+        for (let i = 0; i < 12 && (await focused()) !== target; i++) await page.keyboard.press('Tab');
+        return (await focused()) === target;
+    };
+    const toCheck = await press('classroom-standard-item-check-chat-input-output');
+    await page.keyboard.press('Space');
+    const same = (await title()) === before;
+    const checkedByKey = await page.locator(tid('classroom-standard-item-check-chat-input-output')).isChecked();
+    const toRow = await press('classroom-standard-item-chat-message');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    record(
+        'keyboard: Tab, Space checks (the detail stays), Enter shows the detail',
+        toCheck && same && checkedByKey && toRow && (await title()) !== before,
+        `${before} -> ${await title()}`,
+    );
+    await page.locator(tid('classroom-standard-item-check-chat-input-output')).uncheck();
+
+    // ✕ と［キャンセル］で［授業］に戻る。学校の種類は覚えている。
+    for (const close of ['classroom-close-row-close', 'classroom-standard-cancel']) {
+        await page.locator(tid(close)).click();
+        const back = await page.locator(tid('classroom-board-list')).isVisible();
+        await page.locator(tid('classroom-board-create-menu')).click();
+        await page.locator(tid('classroom-board-create-standard')).click();
+        await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
+        const school = await page.locator(tid('classroom-standard-school')).inputValue();
+        record(`${close} goes back to the board, the school type is kept`, back && school === 'jhs', school);
+    }
+
+    // Check a whole unit: the main button says［N 件を作成］.
     await page.locator(tid(`classroom-standard-series-check-${seriesId}`)).check();
     await page.locator(tid('classroom-standard-item-chat-message')).click();
     await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
@@ -243,10 +358,21 @@ try {
         `POST=${posted.length} PUT=${put.length} topic=${posted[0] && posted[0].topic} teacher materials in pages=${teacherOnly} ` +
             `alert=${after.alert} marks=${after.marks.join(',')} topic marks=${after.topic.join(',')}`,
     );
+    // 作った中のいちばん前の時間の課題が右に出て、その行が一覧の枠の中に見える（D10）。
+    const openedRow = (id) =>
+        page.evaluate((rowId) => {
+            const list = document.querySelector('[data-testid="classroom-board-list"]').getBoundingClientRect();
+            const row = document.querySelector(`[data-testid="classroom-board-row-${rowId}"]`).getBoundingClientRect();
+            const ids = [...document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"][aria-pressed="true"]')]
+                .map((e) => e.dataset.testid.replace('classroom-board-row-toggle-', ''));
+            const at = [row.top, row.bottom, list.top, list.bottom].map(Math.round);
+            return { ids, at, seen: at[0] >= at[2] - 1 && at[1] <= at[3] + 1 };
+        }, id);
+    const first = await openedRow('s1');
+    record('the first one made is open, and in sight', first.ids.join() === 's1' && first.seen, JSON.stringify(first));
     await shot('standard-created', '0268-board-standard-created.png');
 
     // The assignment screen of the first session: ［今日にする］ decides the lesson date in one click (#3470).
-    await page.locator(tid('classroom-board-row-toggle-s1')).click();
     await page.locator(tid('classroom-board-open-s1')).click();
     await page.waitForSelector(tid('classroom-detail-lesson-date-undecided'), { timeout: 20000 });
     await page.waitForTimeout(500);
@@ -274,6 +400,27 @@ try {
             !(await page.$(tid('classroom-detail-lesson-date-undecided'))),
         JSON.stringify(p0),
     );
+
+    // 途中で失敗したとき（D10）: できた分は残り、失敗を伝え、できた中のいちばん前の行が開く。
+    await page.locator(tid('classroom-close-row-close')).click();
+    await page.locator(tid('classroom-board-create-menu')).click();
+    await page.locator(tid('classroom-board-create-standard')).click();
+    await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
+    await page.locator(tid('classroom-standard-series-check-sensor-control')).check();
+    const madeBefore = posted.length;
+    failPutFrom = put.length + 3;
+    await page.locator(tid('classroom-standard-create')).click();
+    await page.waitForSelector(tid('classroom-standard-success'), { timeout: 20000 });
+    await page.waitForTimeout(700);
+    const firstId = `s${madeBefore + 1}`;
+    const partly = await openedRow(firstId);
+    const told = await page.locator(tid('classroom-error')).first().innerText().catch(() => '');
+    record(
+        'stopped in the middle: what was made stays, the failure is told, the first one made is open',
+        posted.length === madeBefore + 3 && partly.ids.join() === firstId && partly.seen && told.length > 0,
+        `POST=${posted.length - madeBefore} told=${told} ${JSON.stringify(partly)}`,
+    );
+    await shot('standard-stopped');
 } finally {
     await browser.close();
 }
