@@ -4,15 +4,20 @@
  * 日付は、運営の端末の時差によらず日本時間で数える（先生が見る日付とそろえるため）。
  * API の endsAt は「その時刻を含まない」ので、終わりの日の次の日の 0 時にする。
  */
+import teacherLabels from './teacher-screen-labels.json';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
-// 帯と一覧で 1 行に収まる長さ（API の上限は 100）。
+// 帯に収まる長さ（API の上限と同じ）。
 const MAX_TITLE_LENGTH = 40;
 const MAX_MESSAGE_LENGTH = 1000;
 const GUIDE_ORIGIN = 'https://smalruby.app';
 
-const CATEGORY_LABELS = {important: '大事なお知らせ', news: '新しいこと'};
+const CATEGORY_LABELS = {
+    important: teacherLabels['gui.classroom.notifications.section.important'],
+    news: teacherLabels['gui.classroom.notifications.section.news']
+};
 const LIVE_STATES = ['scheduled', 'active'];
 
 /**
@@ -99,7 +104,7 @@ const broadcastPeriodLabel = item =>
     `${slashDate(Date.parse(item.startsAt))}〜${slashDate(Date.parse(item.endsAt) - 1)}`;
 
 /**
- * 同じ中身で、これから出る・出ているお知らせ。送り直しで 2 件にしないために見る。
+ * 同じ中身で、これから出る・出ているお知らせ。送信の番号が変わっても（開き直したなど）気づけるように見る。
  * @param {Array<object>} items - 送ったものの一覧
  * @param {object} payload - これから送る中身
  * @returns {object|undefined} 見つけたお知らせ

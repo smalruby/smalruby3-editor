@@ -55,6 +55,9 @@ const request = async (method, path, body) => {
         }
         const error = new Error(data.error || `API error ${response.status}`);
         error.status = response.status;
+        // お知らせの送り直しの 409 だけが持つ（docs/admin/README.md の「送信の番号」）。
+        error.reason = data.reason;
+        error.broadcast = data.broadcast;
         throw error;
     }
     return data;
@@ -295,10 +298,9 @@ export {
 const fetchBroadcasts = () => request('GET', '/admin/notifications/broadcasts');
 
 /**
- * 全員の先生へ送る。API は同じ中身でも呼ばれた回数だけ作るので、
- * 呼ぶ側が 1 回だけ呼ぶ。
- * @param {object} payload - `buildBroadcast` が作った中身
- * @returns {Promise<object>} 作ったお知らせ
+ * 全員の先生へ送る。同じ `sendId` は、何回送っても 1 件になる。
+ * @param {object} payload - `buildBroadcast` が作った中身と、送信の番号 `sendId`
+ * @returns {Promise<object>} 作ったお知らせ（送り直しなら、前に作ったもの）
  */
 const sendBroadcast = payload => request('POST', '/admin/notifications/broadcasts', payload);
 

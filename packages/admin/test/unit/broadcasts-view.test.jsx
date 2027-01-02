@@ -10,6 +10,12 @@ jest.mock('../../src/lib/admin-api.js', () => ({
     cancelBroadcast: (...args) => mockCancelBroadcast(...args)
 }));
 
+const mockCheckGuidePage = jest.fn();
+jest.mock('../../src/lib/guide-page.js', () => ({
+    checkGuidePage: (...args) => mockCheckGuidePage(...args)
+}));
+
+import labels from '../../src/lib/teacher-screen-labels.json';
 import BroadcastsView from '../../src/components/broadcasts-view.jsx';
 
 const row = (id, state, extra = {}) => ({
@@ -48,6 +54,13 @@ describe('BroadcastsView', () => {
         mockFetchBroadcasts.mockReset();
         mockSendBroadcast.mockReset();
         mockCancelBroadcast.mockReset();
+        mockCheckGuidePage.mockReset();
+        let count = 0;
+        // jsdom には randomUUID が無い。
+        Object.defineProperty(global.crypto, 'randomUUID', {
+            configurable: true,
+            value: () => `send-id-${++count}`
+        });
     });
 
     test('終わりの日が無いと確かめに進めず、理由を出す', async () => {
@@ -214,5 +227,223 @@ describe('BroadcastsView', () => {
         render(<BroadcastsView />);
         await waitFor(() => expect(screen.getByTestId('broadcast-list-error')).toHaveTextContent('down'));
         expect(screen.getByTestId('broadcast-title')).toBeEnabled();
+    });
+
+    const sendIds = () => mockSendBroadcast.mock.calls.map(([payload]) => payload.sendId);
+    const checkAndSend = async () => {
+        click('broadcast-check');
+        click('broadcast-send');
+        await waitFor(() => expect(screen.getByTestId('broadcast-check')).toBeInTheDocument());
+    };
+    const conflict = (reason, broadcast) =>
+        Object.assign(new Error('conflict'), {status: 409, reason, broadcast});
+    const sentRow = (id, state = 'active') => row(id, state, {
+        category: 'important', title: 'クラス管理が止まります', body: '1 時間だけです。'
+    });
+
+    describe('送り直し (A11)', () => {
+        test('返事が来ずに送り直すときは、同じ番号で送る。届いていても一覧に 2 つ並ばない', async () => {
+            mockSendBroadcast.mockRejectedValueOnce(new Error('Failed to fetch'));
+            await renderView();
+            fill();
+            mockFetchBroadcasts.mockResolvedValue({broadcasts: [sentRow('landed')]});
+            await checkAndSend();
+            expect(screen.getByTestId('broadcast-send-error')).toHaveTextContent('送れたか分かりません');
+
+            mockSendBroadcast.mockResolvedValueOnce(sentRow('landed'));
+            await checkAndSend();
+            expect(sendIds()).toEqual(['send-id-1', 'send-id-1']);
+            expect(screen.getAllByTestId('broadcast-row-landed')).toHaveLength(1);
+            expect(screen.getByTestId('broadcast-sent')).toBeInTheDocument();
+        });
+
+        test('送れたら、次のお知らせは新しい番号で送る', async () => {
+            mockSendBroadcast.mockResolvedValueOnce(sentRow('a')).mockResolvedValueOnce(sentRow('b'));
+            await renderView();
+            fill();
+            await checkAndSend();
+            fill();
+            await checkAndSend();
+            expect(sendIds()).toEqual(['send-id-1', 'send-id-2']);
+        });
+
+        test('断られた（400）あとに直して送るときは、同じ番号のまま', async () => {
+            mockSendBroadcast
+                .mockRejectedValueOnce(Object.assign(new Error('bad'), {status: 400}))
+                .mockResolvedValueOnce(sentRow('a'));
+            await renderView();
+            fill();
+            await checkAndSend();
+            await checkAndSend();
+            expect(sendIds()).toEqual(['send-id-1', 'send-id-1']);
+        });
+
+        test('中身を変えて送り直したら、もう送ってあると伝えて止める。続けて送るなら 2 件になると知らせる', async () => {
+            mockSendBroadcast
+                .mockRejectedValueOnce(new Error('Failed to fetch'))
+                .mockRejectedValueOnce(conflict('broadcastAlreadySent', sentRow('landed')))
+                .mockResolvedValueOnce(row('second', 'active'));
+            await renderView();
+            fill();
+            await checkAndSend();
+            change('broadcast-message', '直した本文');
+            await checkAndSend();
+            expect(screen.getByTestId('broadcast-send-error')).toHaveTextContent('もう送ってあります');
+            expect(screen.queryByTestId('broadcast-sent')).not.toBeInTheDocument();
+            expect(screen.getByTestId('broadcast-message')).toHaveValue('直した本文');
+            expect(screen.getByTestId('broadcast-row-landed')).toHaveTextContent('1 時間だけです。');
+
+            click('broadcast-check');
+            expect(screen.getByTestId('broadcast-same')).toHaveTextContent('送ると 2 件になります');
+            click('broadcast-send');
+            await waitFor(() => expect(screen.getByTestId('broadcast-row-second')).toBeInTheDocument());
+            expect(sendIds()).toEqual(['send-id-1', 'send-id-1', 'send-id-2']);
+        });
+
+        test('取り消したものの送り直しは、もう取り消してあると伝え、次は新しい番号で送れる', async () => {
+            mockSendBroadcast
+                .mockRejectedValueOnce(conflict('broadcastCanceled', sentRow('landed', 'canceled')))
+                .mockResolvedValueOnce(sentRow('again'));
+            await renderView();
+            fill();
+            await checkAndSend();
+            expect(screen.getByTestId('broadcast-send-error')).toHaveTextContent('もう取り消してあります');
+            expect(screen.getByTestId('broadcast-row-landed')).toHaveTextContent('取り消した');
+            click('broadcast-check');
+            expect(screen.queryByTestId('broadcast-same')).not.toBeInTheDocument();
+            click('broadcast-send');
+            await waitFor(() => expect(screen.getByTestId('broadcast-row-again')).toBeInTheDocument());
+            expect(sendIds()).toEqual(['send-id-1', 'send-id-2']);
+        });
+
+        test('返事の中身を読めなかったときも、送れたとは言わない', async () => {
+            mockSendBroadcast.mockResolvedValueOnce({});
+            await renderView();
+            fill();
+            await checkAndSend();
+            expect(screen.getByTestId('broadcast-send-error')).toHaveTextContent('送れたか分かりません');
+            expect(screen.queryByTestId('broadcast-sent')).not.toBeInTheDocument();
+        });
+
+        test('送る前に頼んだ一覧があとから届いても、送ったものが消えない', async () => {
+            let resolveOld;
+            mockFetchBroadcasts
+                .mockReturnValueOnce(new Promise(resolve => {
+                    resolveOld = resolve;
+                }))
+                .mockResolvedValue({broadcasts: [sentRow('new'), row('old', 'ended')]});
+            mockSendBroadcast.mockResolvedValueOnce(sentRow('new'));
+            render(<BroadcastsView />);
+            fill();
+            await checkAndSend();
+            resolveOld({broadcasts: [row('old', 'ended')]});
+            await waitFor(() => expect(screen.getByTestId('broadcast-row-old')).toBeInTheDocument());
+            expect(screen.getByTestId('broadcast-row-new')).toBeInTheDocument();
+        });
+    });
+
+    describe('行き先のページ (A11・D13)', () => {
+        const fillGuide = () => {
+            fill();
+            change('broadcast-guide', 'https://smalruby.app/guide/first-screen/');
+        };
+
+        test.each([
+            ['missing', 'ページがありません'],
+            ['unknown', '確かめられませんでした']
+        ])('%s なら、送る欄を出さずに理由を出す', async (result, reason) => {
+            mockCheckGuidePage.mockResolvedValue(result);
+            await renderView();
+            fillGuide();
+            click('broadcast-check');
+            await waitFor(() => expect(screen.getByTestId('broadcast-error-guide')).toHaveTextContent(reason));
+            expect(mockCheckGuidePage).toHaveBeenCalledWith('/guide/first-screen/');
+            expect(screen.queryByTestId('broadcast-send')).not.toBeInTheDocument();
+            expect(screen.getByTestId('broadcast-guide')).toBeEnabled();
+        });
+
+        test('確かめているあいだは書きかえられず、2 回押しても 1 回だけ確かめ、あれば送る欄を出す', async () => {
+            let resolveCheck;
+            mockCheckGuidePage.mockReturnValue(new Promise(resolve => {
+                resolveCheck = resolve;
+            }));
+            await renderView();
+            fillGuide();
+            click('broadcast-check');
+            click('broadcast-check');
+            expect(mockCheckGuidePage).toHaveBeenCalledTimes(1);
+            expect(screen.getByTestId('broadcast-guide')).toBeDisabled();
+            expect(screen.queryByTestId('broadcast-confirm')).not.toBeInTheDocument();
+            resolveCheck('ok');
+            await waitFor(() => expect(screen.getByTestId('broadcast-confirm')).toBeInTheDocument());
+        });
+
+        test('行き先が無ければ確かめない', async () => {
+            await renderView();
+            fill();
+            click('broadcast-check');
+            expect(screen.getByTestId('broadcast-confirm')).toBeInTheDocument();
+            expect(mockCheckGuidePage).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('キーボードの位置', () => {
+        test('確かめの欄が出たら欄へ移り、やめると押したボタンへ戻る', async () => {
+            await renderView();
+            fill();
+            click('broadcast-check');
+            expect(screen.getByTestId('broadcast-confirm')).toHaveFocus();
+            click('broadcast-back');
+            expect(screen.getByTestId('broadcast-check')).toHaveFocus();
+        });
+
+        test('取り消しの確かめも同じ。取り消したあとは、その行に残る', async () => {
+            mockCancelBroadcast.mockResolvedValue(row('b', 'canceled'));
+            await renderView([row('b', 'active')]);
+            fireEvent.click(screen.getByText('取り消す'));
+            expect(screen.getByTestId('broadcast-cancel-confirm')).toHaveFocus();
+            fireEvent.click(screen.getByText('やめる'));
+            expect(screen.getByText('取り消す')).toHaveFocus();
+            fireEvent.click(screen.getByText('取り消す'));
+            click('broadcast-cancel-yes');
+            await waitFor(() => expect(screen.getByTestId('broadcast-row-b')).toHaveFocus());
+        });
+    });
+
+    test('確かめの文は、送るときも取り消すときも、次に開いたときから出なくなると伝える (A12)', async () => {
+        await renderView([row('b', 'active')]);
+        fill();
+        click('broadcast-check');
+        const text = '先生が次に開いたときから出なくなります';
+        expect(screen.getByTestId('broadcast-confirm')).toHaveTextContent(text);
+        expect(screen.getByTestId('broadcast-confirm')).not.toHaveTextContent('まだ読んでいない');
+        fireEvent.click(screen.getByText('取り消す'));
+        expect(screen.getByTestId('broadcast-cancel-confirm')).toHaveTextContent(text);
+    });
+
+    test('開いているあいだに終わったものは、取り消しを送らず「終わった」に変える (D14)', async () => {
+        await renderView([row('b', 'active', {endsAt: '2026-12-24T15:00:00.000Z'})]);
+        fireEvent.click(screen.getByText('取り消す'));
+        click('broadcast-cancel-yes');
+        await waitFor(() => expect(screen.getByTestId('broadcast-row-b')).toHaveTextContent('終わった'));
+        expect(mockCancelBroadcast).not.toHaveBeenCalled();
+    });
+
+    test('見本は、先生の画面と同じ文字・本文・日付を出す', async () => {
+        await renderView();
+        fill();
+        change('broadcast-start', '2099-12-26');
+        change('broadcast-guide', '/guide/first-screen/');
+        const text = id => labels[`gui.classroom.notifications.${id}`];
+        expect(screen.getByTestId('broadcast-preview-band')).toHaveTextContent(text('section.important'));
+        expect(screen.getByTestId('broadcast-preview-band')).toHaveTextContent(text('band.detail'));
+        const item = screen.getByTestId('broadcast-preview-item');
+        expect(item).toHaveTextContent('1 時間だけです。');
+        expect(item).toHaveTextContent('2099/12/26');
+        const detail = screen.getByTestId('broadcast-preview-detail');
+        ['backToList', 'section.important', 'go.guide'].forEach(id => {
+            expect(detail).toHaveTextContent(text(id));
+        });
+        expect(detail).toHaveTextContent('2099/12/26');
     });
 });

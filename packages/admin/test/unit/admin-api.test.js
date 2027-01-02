@@ -115,4 +115,16 @@ describe('全員へのお知らせ (#5148)', () => {
             ]
         ]);
     });
+
+    test('409 の理由と、前に送った 1 件を、エラーに付けて渡す', async () => {
+        const broadcast = {notificationId: 'a'};
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: false,
+            status: 409,
+            json: () => Promise.resolve({error: 'sent', reason: 'broadcastAlreadySent', broadcast})
+        });
+        await expect(sendBroadcast({})).rejects.toMatchObject({
+            status: 409, reason: 'broadcastAlreadySent', broadcast
+        });
+    });
 });
