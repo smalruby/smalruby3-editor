@@ -19,6 +19,7 @@ const T = require('./talk');
 const R = require('./talk-propose');
 const W = require('./talk-work');
 const I = require('./talk-inquiry');
+const { checkSummary } = require('./talk-summary');
 const { placeOf, readNotes } = require('./talk-io');
 const { talkPlace, talkPlaceKey, talkFields, talkBasis } = require('./monitor-talk');
 const { seenFacts } = require('./talk-similar');
@@ -98,8 +99,9 @@ function answerJob(cfg, state, t) {
     const it = items.find((x) => x.issue === t.issue);
     const row = (x) => ({ issue: x.issue, title: x.title, status: x.status, aiStatus: x.aiStatus || null, waitingForHuman: Boolean(x.hitl), prs: (x.prs || []).map((p) => p.number) });
     return {
-        phase: TALK_ANSWER_PHASE, check: W.checkWorkReply,
-        material: { place: { issue: t.issue, about: t.about || null, title: placeOf(state, t.issue).title, now: it ? row(it) : null, children: items.filter((x) => x.parent && x.parent.number === t.issue).map(row) },
+        phase: TALK_ANSWER_PHASE, check: (raw) => (t.way === 'design' ? checkSummary(W.checkWorkReply(raw)) : W.checkWorkReply(raw)),
+        // 人間が「設計に戻す」と決めたあとは、合意の何が変わるかを書く（D54）
+        material: { ...(t.way === 'design' ? { returned: true } : {}), place: { issue: t.issue, about: t.about || null, title: placeOf(state, t.issue).title, now: it ? row(it) : null, children: items.filter((x) => x.parent && x.parent.number === t.issue).map(row) },
             working: T.workingNow(items, state.running), talks: W.talksForWorker(state.talkStore.list(), t.issue, t.id) },
         wanted: (now) => now.state === 'reading' && !now.picked && t.try >= (now.since || 1),
         got: (reply) => ({ reply }),

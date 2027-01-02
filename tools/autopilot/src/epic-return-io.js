@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { stateDir } = require('./current-status-job');
 const R = require('./epic-return');
-const { ENDS, endTalk } = require('./talk');
+const { ENDS, endTalk, talkLimits, pressed } = require('./talk');
 
 const dirOf = (env) => path.join(stateDir(env), 'returns');
 const fileOf = (env, epic) => path.join(dirOf(env), `${epic}.json`);
@@ -29,6 +29,12 @@ function loadReturns({ env, log = () => {} } = {}) {
     }));
 }
 
+/** 止まっていることを、板の項目に載せる（`returned` は止めている EPIC の番号）。作業机・EPIC の流れが、どれも同じ 1 つの値で出す */
+function markReturned(state) {
+    const items = (state.board && state.board.items) || [];
+    for (const it of items) it.returned = R.returnedEpic(state.returns, items, it.issue, (n) => state.parents && state.parents.get(n));
+}
+
 /** 書いてから覚える。書けなければ投げ、前のものが残る */
 function saveReturn({ state, env }, rec) {
     fs.mkdirSync(dirOf(env), { recursive: true });
@@ -36,6 +42,7 @@ function saveReturn({ state, env }, rec) {
     fs.writeFileSync(`${file}.tmp`, JSON.stringify(rec, null, 1));
     fs.renameSync(`${file}.tmp`, file);
     state.returns = { ...state.returns, [rec.epic]: rec };
+    markReturned(state);
     return rec;
 }
 
@@ -44,6 +51,7 @@ function dropReturn({ state, env }, epic) {
     fs.rmSync(fileOf(env, epic), { force: true });
     const { [epic]: _, ...rest } = state.returns || {};
     state.returns = rest;
+    markReturned(state);
 }
 
 /** この Issue が「設計に戻した EPIC」か、その下にあるか。どの入口の着手・自動マージも、ここで止める */
@@ -52,6 +60,9 @@ const isReturned = (state, issue) => Boolean(state.returns && Object.keys(state.
 
 const addTo = (state, key, issue) => { if (!(state[key] instanceof Set)) state[key] = new Set(); state[key].add(issue); };
 
+/** 段階は、板に載せていないので、一覧から取る */
+const stageOf = (state, epic) => { const it = ((state.itemsCache && state.itemsCache.items) || []).find((x) => x && x.issue === epic); return it && it.epicStage ? { epicStage: it.epicStage } : {}; };
+
 /**
  * 記録を残し、動いている worker を止める。GitHub には触らないので、書けないあいだも効く（D61）。
  * @param {object} ctx { state, cfg, log, env, killSession }
@@ -59,7 +70,7 @@ const addTo = (state, key, issue) => { if (!(state[key] instanceof Set)) state[k
  */
 function stopEpic(ctx, t, item) {
     const { state, cfg, log, killSession } = ctx;
-    const rec = saveReturn(ctx, R.startReturn(t, item, cfg.now()));
+    const rec = saveReturn(ctx, R.startReturn(t, { ...stageOf(state, item.issue), ...item }, cfg.now()));
     for (const [issue, r] of state.running || []) {
         if (!isReturned(state, issue)) continue;
         // 解消の worker は、印を読む所が違う（daemon の POST /stop と同じ）
@@ -78,23 +89,51 @@ function takeReturnStop(state, issue) {
     return true;
 }
 
-/** 戻したときの話を終わりにする。合意しなおした（returned）か、取り消した（undone）か */
-function endReturned({ state, cfg, log }, epic, kind) {
+/** 戻したときの話を終わりにする。合意しなおした（returned）・取り消した（undone）・EPIC が閉じた（closed） */
+const endReturned = (ctx, epic, kind) => eachReturned(ctx, epic, (t) => ({ ...endTalk(t, 'done', ctx.cfg.now()), result: { kind } }));
+
+/**
+ * 合意しなおしたあとの頼み。子がもうある EPIC は分け直されないので、足りない所は、いつもの直しの子（talk-fix.js）で作る。
+ * 子がまだ無ければ、分けるときに新しい合意を読むので、終わりにする。まとめを待っているうちなら、ふつうの頼みに戻す。
+ */
+function resumeReturned(ctx, item) {
+    if (!(item.subIssues && item.subIssues.total > 0)) return endReturned(ctx, item.issue, 'returned');
+    return eachReturned(ctx, item.issue, ({ way: _, ...t }) => {
+        if (!t.reply) return { ...t, ...pressed(t) };
+        const next = { ...t, ...pressed(t), picked: null, redone: true, reply: { ...t.reply, kind: 'request', fits: true } };
+        return { ...next, fix: require('./talk-fix').newFix(next, ctx.cfg.now(), talkLimits(ctx.cfg.settings)) };
+    });
+}
+
+function eachReturned({ state, log }, epic, change) {
     for (const t of state.talkStore ? state.talkStore.list() : []) {
         if (t.issue !== epic || t.way !== 'design' || ENDS.includes(t.state)) continue;
-        const next = { ...endTalk(t, 'done', cfg.now()), result: { kind } };
+        const next = change(t);
         try { state.talkStore.put(next); } catch (e) { log(`talk ${t.id}: not saved: ${e.code || e.name}`); state.talkStore.remember(next); }
     }
 }
 
-/** 板を読み直したとき。合意しなおした EPIC の止めを外す。前からある子は、止めたときの段から続く */
-function settleReagreed(ctx, items, readAt) {
-    for (const rec of Object.values(ctx.state.returns || {})) {
-        if (!R.reagreed(rec, items.find((x) => x.issue === rec.epic), readAt)) continue;
-        dropReturn(ctx, rec.epic);
-        endReturned(ctx, rec.epic, 'returned');
-        ctx.log(`#${rec.epic}: 合意しなおしたので、止めを外した`);
-    }
+/** EPIC が閉じた。止めを外し、話を終わりにする */
+function closeReturn(ctx, epic) {
+    dropReturn(ctx, epic);
+    endReturned(ctx, epic, 'closed');
+    ctx.log(`#${epic}: 閉じたので、止めた記録を片づけた`);
 }
 
-module.exports = { endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop };
+/** 板を読み直したとき。合意しなおした・閉じた EPIC の止めを外す。前からある子は、止めたときの段から続く。GitHub に書いている途中のものは、次に見る */
+function settleReagreed(ctx, items, readAt) {
+    const writing = ctx.state.returnWrites;
+    for (const rec of Object.values(ctx.state.returns || {})) {
+        if (writing && writing.has(rec.epic)) continue;
+        const item = items.find((x) => x.issue === rec.epic);
+        if (R.isOver(item)) closeReturn(ctx, rec.epic);
+        else if (R.reagreed(rec, item, readAt)) {
+            dropReturn(ctx, rec.epic);
+            resumeReturned(ctx, item);
+            ctx.log(`#${rec.epic}: 合意しなおしたので、止めを外した`);
+        }
+    }
+    markReturned(ctx.state);
+}
+
+module.exports = { markReturned, closeReturn, endReturned, settleReagreed, loadReturns, saveReturn, dropReturn, isReturned, stopEpic, takeReturnStop };

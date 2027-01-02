@@ -9,6 +9,7 @@
  */
 const { isEpicLike } = require('./epic-design-gate');
 const { ENDS } = require('./talk');
+const { EPIC_STAGE_FIELD, EPIC_STAGE_DESIGN } = require('./phases');
 
 /** 設計の順番を待つ EPIC の Status */
 const RETURNED_STATUS = 'Backlog';
@@ -35,13 +36,13 @@ function returnedEpic(recs, items, issue, parentOf = () => null) {
 /** 人間が「設計に戻す」を選べるか。AI の見立て（合意が変わるか）では決めない（D19） */
 function canReturn(t, item, recs) {
     return Boolean(t && !ENDS.includes(t.state) && !t.way && isEpicLike(item) && item.agreed === true
-        && !['Done', 'Close'].includes(item.status) && !(recs && recs[item.issue]));
+        && !t.redone && !['Done', 'Close'].includes(item.status) && !(recs && recs[item.issue]));
 }
 
 /** 止めた記録。`was` は取り消すときに戻す値、`lines` は効かなくした合意の行の数 */
 const startReturn = (t, item, now) => ({
     epic: item.issue, talk: t.id, at: now, state: 'stopped',
-    was: { status: item.status || null, aiStatus: item.aiStatus || null, hitl: Boolean(item.hitl) },
+    was: { status: item.status || null, aiStatus: item.aiStatus || null, hitl: Boolean(item.hitl || item.hitlLabel), stage: item.epicStage || null },
     lines: 0, wrote: { body: false, fields: false, last: false },
 });
 
@@ -65,10 +66,18 @@ function agreementOn(body, lines) {
  */
 const canUndo = (rec, { design, turn }) => Boolean(rec) && !(design && design.turn !== 'done') && !(turn && ['designing', 'asking'].includes(turn.state));
 
-/** 取り消すときに書く列。戻したときの値のままのものだけを、前の値にする（人間が変えたものを上書きしない） */
-const undoIntents = (rec, now) => (now.status === RETURNED_STATUS && rec.was.status !== RETURNED_STATUS ? [{ field: 'Status', value: rec.was.status }] : []);
+/** 取り消すときに書く列。戻したときの値のままのものだけを、前の値にする（人間が変えたものを上書きしない）。
+ * AI Status は、人間が Status を動かしていれば戻さない。Status より先に書く（あとにすると、途中で止まったときに、人間が動かしたのと見分けられない） */
+const undoIntents = (rec, now) => [
+    { field: EPIC_STAGE_FIELD, key: 'epicStage', set: EPIC_STAGE_DESIGN, value: rec.was.stage },
+    ...(now.status === RETURNED_STATUS ? [{ field: 'AI Status', key: 'aiStatus', set: null, value: rec.was.aiStatus }] : []),
+    { field: 'Status', key: 'status', set: RETURNED_STATUS, value: rec.was.status },
+].filter((x) => x.value && x.value !== x.set && (now[x.key] || null) === x.set);
+
+/** 済んだか閉じた EPIC。止めておくものが無い（閉じた EPIC が子を止めないのは epic-design-gate.js と同じ） */
+const isOver = (item) => Boolean(item) && ['Done', 'Close'].includes(item.status);
 
 /** 合意しなおしたか。本文を書きかえるより前に読んだ板は、戻す前の合意を見ているので使わない */
 const reagreed = (rec, item, readAt) => rec.state === 'stopped' && Boolean(rec.wrote.body) && readAt > rec.bodyAt && Boolean(item && item.agreed === true);
 
-module.exports = { RETURNED_STATUS, reagreed, returnedEpic, canReturn, startReturn, agreementOff, agreementOn, canUndo, undoIntents };
+module.exports = { RETURNED_STATUS, isOver, reagreed, returnedEpic, canReturn, startReturn, agreementOff, agreementOn, canUndo, undoIntents };

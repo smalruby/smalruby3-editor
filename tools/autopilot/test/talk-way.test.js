@@ -150,3 +150,86 @@ test('画面は、選べる道と公開される文を受け取る。印を片�
     assert.equal(talkIo.placeOf(s.state, 10).returned.undo, true);
     assert.equal(talkIo.placeOf(s.state, 11).returned.epic, 10);
 });
+
+const job = (s) => T.nextReads(s.state.talkStore.list(), [], T.DEFAULT_TALK_LIMITS);
+const settle = (s, reply, no) => s.state.talkStore.put(require('../src/talk-work').takeWorkReply(s.get(), { no, reply, now: 700, limits: T.DEFAULT_TALK_LIMITS }));
+const REQ = { kind: 'request', request: 'x', saw: [], unsure: [], found: [], plan: [], outside: [] };
+
+test('まとめの無い頼みで戻すと、すぐ止まり、AI がまとめを書き、見せてから本文に足す（D54）', async () => {
+    const s = setup({ reply: { ...REQ, fits: true } });
+    assert.equal((await s.go(W.returnTalk)).status, 200);
+    assert.equal(ret.isReturned(s.state, 11), true);
+    assert.deepEqual([s.get().state, T.talkPhase(s.get(), 600)], ['reading', 'reading']);
+    assert.equal(job(s).length, 1, '答える worker に頼む');
+    assert.equal(s.get().etaAt, 500 + 10 * 60_000, 'めやすがある');
+    assert.equal(T.talkPhase(s.get(), s.get().etaAt + 1), 'late');
+    settle(s, { ...REQ, fits: false, changes: '基準 3 が変わる' }, s.get().try);
+    assert.equal(T.talkPhase(s.get(), 800), 'returned');
+    assert.doesNotMatch(s.gh.body, /基準 3/, '見せる前に足さない');
+    const view = talkIo.talkView(s.get(), s.ctx.cfg, false, s.state);
+    assert.match(view.ways.sumText, /基準 3 が変わる/);
+    assert.equal((await s.go(W.addSummary, { text: view.ways.sumText })).status, 200);
+    assert.match(s.gh.body, /基準 3 が変わる/);
+    assert.equal(ret.isReturned(s.state, 11), true);
+});
+
+test('戻す前に頼んだ答えがあとから届いても、同じ所に付くだけで、作業は動かない（D94）', async () => {
+    const s = setup({ state: 'reading', reply: null, fix: undefined });
+    const first = s.get().try;
+    await s.go(W.returnTalk);
+    settle(s, { ...REQ, kind: 'answer', text: 'できます', saw: ['a'] }, first);
+    assert.equal(s.get().before, 'できます', '答えは残る');
+    assert.equal(s.get().state, 'reading', 'まとめは、まだ要る');
+    assert.ok(s.get().try > first);
+    assert.equal(ret.isReturned(s.state, 11), true);
+    const m = setup({ state: 'reading', reply: null, fix: undefined });
+    await m.go(W.returnTalk);
+    settle(m, { ...REQ, fits: false, changes: '変わる' }, m.get().try);
+    assert.equal(m.get().fix, undefined, '直す人に渡さない');
+    assert.match(W.summaryText(m.get()), /変わる/);
+});
+
+test('作っている AI の返事があとから届いても、合意の中の直しとして終わらせない（D94）', async () => {
+    const s = setup({ reply: { ...REQ, fits: true } });
+    s.state.talkStore.put({ ...s.get(), fix: { ...F.newFix(s.get(), 2, T.DEFAULT_TALK_LIMITS), state: 'given', to: 11 } });
+    await s.go(W.returnTalk);
+    require('../src/talk-fix-io').takeReplies(s.state, 11, { signal: 'done', talkReplies: [{ id: 't-1', did: 'fixed', text: '直した' }] }, s.ctx.cfg, () => {});
+    assert.equal(s.get().state, 'reading');
+    assert.equal(s.get().before, '直した');
+    assert.equal(ret.isReturned(s.state, 11), true);
+});
+
+test('合意しなおすと、止めが外れ、頼みは直しの子で進む。前の子は作り直さない', async () => {
+    const s = setup();
+    await s.go(W.returnTalk);
+    ret.settleReagreed(s.ctx, [{ issue: 10, agreed: true, subIssues: { total: 1, completed: 0 } }], 900);
+    assert.equal(ret.isReturned(s.state, 11), false);
+    const t = s.get();
+    assert.deepEqual([t.state, t.way, t.reply.fits, T.talkPhase(t, 600)], ['read', undefined, true, 'fixing']);
+    assert.equal(F.wantsFix(t), true);
+    assert.deepEqual(W.waysOf(t, s.state), { design: false, later: false }, '別の道は選べない（D55）');
+    s.state.board.items[0].status = 'In Progress';
+    assert.equal(F.fixRoute(t, { items: s.state.board.items }).to, 'child');
+});
+
+test('止めているあいだは、確認もマージの前の確かめも進まない', async () => {
+    const s = setup({}, { aiStatus: 'Release Check', hitl: true });
+    await s.go(W.returnTalk);
+    const io = require('../src/talk-fix-io');
+    s.state.talkStore.remove('t-1');
+    assert.match(io.mergeCheckHeld(s.state, 10), /設計に戻した/);
+    assert.equal(io.isHeld(s.state, { issue: 10 }, 'release-check'), true);
+});
+
+test('記録が壊れていて合意の行が残っていれば、続きから動かせる。無ければ、戻し方を伝える', async () => {
+    const s = setup();
+    s.state.returns = { 10: { epic: 10, state: 'broken' } };
+    assert.equal(W.returnedView(s.state, 11).undo, true);
+    assert.equal((await W.goOn(s.ctx, { issue: 10 }, s.deps)).status, 200);
+    assert.equal(ret.isReturned(s.state, 11), false);
+    s.state.returns = { 10: { epic: 10, state: 'broken' } };
+    s.state.board.items[0].agreed = false;
+    assert.deepEqual([W.returnedView(s.state, 11).undo, W.returnedView(s.state, 11).broken], [false, true]);
+    const r = await W.goOn(s.ctx, { issue: 10 }, s.deps);
+    assert.deepEqual([r.status, /合意:/.test(r.body.message)], [409, true]);
+});

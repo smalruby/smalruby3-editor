@@ -44,7 +44,7 @@ test('人間が設計に戻せるのは、作っている途中・確かめる�
 
 test('前の値を残す。本文・列はまだ書いていない', () => {
     const r = R.startReturn(talk(), epic({ hitl: true, aiStatus: 'Running DoD' }), 100);
-    assert.deepEqual(r, { epic: 10, talk: 't-1', at: 100, state: 'stopped', was: { status: 'In Progress', aiStatus: 'Running DoD', hitl: true }, lines: 0, wrote: { body: false, fields: false, last: false } });
+    assert.deepEqual(r, { epic: 10, talk: 't-1', at: 100, state: 'stopped', was: { status: 'In Progress', aiStatus: 'Running DoD', hitl: true, stage: null }, lines: 0, wrote: { body: false, fields: false, last: false } });
 });
 
 test('合意の行だけが効かなくなり、取り消すと元どおりになる', () => {
@@ -80,7 +80,8 @@ test('取り消せるのは、設計の相談が始まるまで（D45）', () =>
 
 test('取り消すとき、そのあいだに人間が変えた値は上書きしない', () => {
     const r = R.startReturn(talk(), epic({ aiStatus: 'Running DoD' }), 100);
-    assert.deepEqual(R.undoIntents(r, { status: 'Backlog', aiStatus: 'Running DoD' }), [{ field: 'Status', value: 'In Progress' }]);
+    assert.deepEqual(R.undoIntents(r, { status: 'Backlog', aiStatus: 'Running DoD' }), [{ field: 'Status', key: 'status', set: 'Backlog', value: 'In Progress' }]);
+    assert.deepEqual(R.undoIntents(r, { status: 'Backlog', aiStatus: null }).map((x) => x.field), ['AI Status', 'Status'], '途中で止まっても、続きから戻せる順');
     assert.deepEqual(R.undoIntents(r, { status: 'Icebox', aiStatus: null }), []);
     assert.deepEqual(R.undoIntents(r, { status: 'In Progress', aiStatus: 'Running DoD' }), [], 'まだ書いていなければ、戻すものも無い');
 });

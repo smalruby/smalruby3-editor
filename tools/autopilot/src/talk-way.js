@@ -12,6 +12,7 @@ const S = require('./talk-similar');
 const R = require('./epic-return');
 const ret = require('./epic-return-io');
 const write = require('./epic-return-write');
+const M = require('./talk-summary');
 const make = require('./talk-make');
 const { talkView } = require('./talk-io');
 const { AUTOPILOT_LABEL, SPEC_CHANGE_LABEL } = require('./phases');
@@ -48,14 +49,14 @@ const itemOf = (state, n) => ((state.board && state.board.items) || []).find((x)
 /** いま選べる道。画面も、受け口も、これで決める */
 const waysOf = (t, state) => ({
     design: t.purpose === 'work' && R.canReturn(t, itemOf(state, t.issue), state.returns),
-    later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.picked && Boolean(requestOf(t)),
+    later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.redone && !t.picked && Boolean(requestOf(t)),
 });
 
 /** 画面に渡す値。作業の所の話だけ */
 const wayView = (t, state) => {
     const ways = waysOf(t, state);
     const texts = wayTexts(t);
-    return { ...ways, designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: t.way === 'design' && !t.summed ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
+    return { ...ways, designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: t.way === 'design' && !t.summed && !t.picked ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
 };
 /** 止まっている EPIC のこと。無ければ null */
 function returnedView(state, issue) {
@@ -63,8 +64,11 @@ function returnedView(state, issue) {
     const rec = epic && state.returns[epic];
     if (!rec) return null;
     const item = itemOf(state, epic);
-    return { epic, at: rec.at || null, undo: rec.state !== 'broken' && R.canUndo(rec, { design: (state.designs || {})[epic], turn: item && item.turn }), wrote: Boolean(rec.wrote && rec.wrote.fields) };
+    const broken = rec.state === 'broken';
+    return { epic, at: rec.at || null, broken, undo: undoable(state, rec, item), wrote: broken || Boolean(rec.wrote.fields) };
 }
+/** 取り消せるか。記録が壊れていると、効かなくした合意の行を戻せないので、行が残っているときだけ */
+const undoable = (state, rec, item) => R.canUndo(rec, { design: (state.designs || {})[rec.epic], turn: item && item.turn }) && (rec.state !== 'broken' || Boolean(item && item.agreed === true));
 
 const no = (status, error, message) => ({ status, body: { error, message, ...(status === 409 ? { notNow: true } : {}) } });
 const CHANGED = ['the talk has changed', '様子が変わりました。いまの様子を見てください。'];
@@ -117,14 +121,17 @@ const returnTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
     if (!waysOf(t, state).design) return no(409, 'not returnable', 'いまは、設計に戻せません。いまの様子を見てください。');
     if (body.text !== wayTexts(t).design) return no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。');
     try { ret.stopEpic(ctx, t, itemOf(state, t.issue)); } catch { return no(500, 'not stopped', '保存できなかったので、止められませんでした。もう一度押してください。'); }
-    const kept = { ...t, ...T.pressed(t), way: 'design' };
+    const limits = T.talkLimits(ctx.cfg.settings);
+    // 合意の何が変わるかがまだ無ければ、AI に書いてもらう（D54）。GitHub に書けるのを待たずに頼む
+    const kept = M.startSummary({ ...t, ...T.pressed(t), way: 'design' }, { now: ctx.cfg.now(), waiting: T.waitingCount(state.talkStore.list().filter((x) => x.id !== t.id)), limits });
     try { state.talkStore.put(kept); } catch { state.talkStore.remember(kept); }
+    if (ctx.onChange) ctx.onChange();
     // ここからは書くだけ。だめでも、止めたことは変わらない。続きは巡回が書く
     try { await write.writeReturn({ ...ctx, deps: { ...ctx.deps, ...deps } }, t.issue); } catch (e) {
         ctx.log(`#${t.issue}: 設計に戻したことを書けない（次の巡回でやり直す）: ${make.reasonOf(e)}`);
         return { status: 200, body: { ok: true, warn: `#${t.issue} を止めました。GitHub にはまだ書けていないので、あとで自動で書きます。` } };
     }
-    if (!summaryText(t)) return { status: 200, body: { ok: true } };
+    if (!summaryText(kept)) return { status: 200, body: { ok: true } };
     let r;
     try { r = await putSummary(ctx, kept, toolsOf(deps)); } catch { r = no(502, 'not written', 'まとめを本文に足せませんでした。'); }
     return r.status === 200 ? r : { status: 200, body: { ok: true, warn: `#${t.issue} を止めました。${r.body.message}` } };
@@ -143,8 +150,9 @@ async function goOn(ctx, body, deps = {}) {
     const epic = body && body.issue;
     const rec = (state.returns || {})[epic];
     const item = itemOf(state, epic);
-    if (!rec || rec.state === 'broken') return no(409, 'not returned', 'この EPIC は、設計に戻していません。いまの様子を見てください。');
+    if (!rec) return no(409, 'not returned', 'この EPIC は、設計に戻していません。いまの様子を見てください。');
     if (!R.canUndo(rec, { design: (state.designs || {})[epic], turn: item && item.turn })) return no(409, 'design started', 'もう設計の相談が始まっているので、取り消せません。相談で合意すると、続きが動きます。');
+    if (!undoable(state, rec, item)) return no(409, 'broken record', `止めた記録が壊れているので、自動では戻せません。${write.BROKEN_HOW}`);
     const going = state.returnGoing || (state.returnGoing = new Set());
     if (going.has(epic) || (state.talkMaking && state.talkMaking.has(rec.talk))) return no(409, 'already writing', 'いま GitHub に書いているところです。少し待ってください。');
     going.add(epic);

@@ -290,6 +290,8 @@ function normalizeProjectItem(i) {
         lookDate: typeof i['次に見る日'] === 'string' ? i['次に見る日'].slice(0, 10) : null,
         // だれが・何を待って設計しているか（#6126・D29）。人間とセッションの AI が書く文。gh の item-list は頭を小文字にして返す
         epicWait: [i['EPIC なに待ち'], i['ePIC なに待ち']].find((v) => typeof v === 'string') ?? null,
+        // 段階。設計に戻すのを取り消すときに、前の値へ戻す（#6276）
+        epicStage: typeof i['段階'] === 'string' ? i['段階'] : null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,

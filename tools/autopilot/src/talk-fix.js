@@ -100,6 +100,7 @@ const canGiveFix = (t) => wantsFix(t) && Boolean(t.fix) && !t.fix.add && !t.fix.
  */
 function settleFix(t, r, { issue, now, finished }) {
     if (!t.fix || t.fix.state !== 'given' || t.fix.to !== issue || T.ENDS.includes(t.state)) return t;
+    if (t.way === 'design') return require('./talk-summary').keepLate(t, r);
     if (!r) {
         const misses = t.fix.misses + (finished ? 1 : 0);
         return { ...t, fix: { ...t.fix, state: 'waiting', to: null, misses, error: misses >= MISSES_MAX ? '作っている AI から、返事がありませんでした' : null } };
@@ -139,7 +140,8 @@ function fixChild(t, { epic, base, words }) {
     return {
         title: `fix: ${what ? Array.from(what).slice(0, 80).join('') : `#${epic} の所で頼まれたことを直す`}`,
         body: [`${TALK_MARKER_PREFIX}${t.id} -->`, `autopilot-base: ${base}`, '', '## すること', '',
-            `#${epic} について、人間がモニターで頼んだことを直す。合意した内容（#${epic} の本文）の中に収まるものだけを直す。`, ...(what ? ['', `- ${what}`] : []), '',
+            `#${epic} について、人間がモニターで頼んだことを直す。合意した内容（#${epic} の本文）の中に収まるものだけを直す。`,
+            ...(t.redone ? ['', `#${epic} は設計しなおしたので、合意した内容が変わっている。いまある子と、できている所を確かめ、足りない所だけを作る。`] : []), ...(what ? ['', `- ${what}`] : []), '',
             '頼みの言葉は公開していない。着手する worker には、起動のときに別のファイルで渡る。', '', `Refs #${epic}`, ''].join('\n'),
     };
 }

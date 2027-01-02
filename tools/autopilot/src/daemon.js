@@ -1933,10 +1933,10 @@ async function dispatch(item, cfg, state, log) {
     if (isHostOnlyItem(known)) { log(`#${item.issue}: ホストで続ける Issue なので起こさない`); return undefined; }
     // モニターで設計中の EPIC を、どの入口からも一緒に動かさない（#6126）
     if (designIo.isDesignHeld(state, { ...(known || {}), ...item }, item.phase)) { log(`#${item.issue}: 設計中なので ${item.phase} を起こさない`); return undefined; }
-    // モニターで話したことが済むまで、確かめの段へ進めない（#6274）
-    if (talkFixIo.isHeld(state, item, item.phase)) { log(`#${item.issue}: モニターで話したことが済むのを待つので ${item.phase} を起こさない`); return undefined; }
     // 設計に戻した EPIC は、始まっている子も、合意しなおすまで動かさない（#6276）
     if (epicReturnIo.isReturned(state, item.issue)) { log(`#${item.issue}: 設計に戻した EPIC なので ${item.phase} を起こさない`); return undefined; }
+    // モニターで話したことが済むまで、確かめの段へ進めない（#6274）
+    if (talkFixIo.isHeld(state, item, item.phase)) { log(`#${item.issue}: モニターで話したことが済むのを待つので ${item.phase} を起こさない`); return undefined; }
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
 }
 
@@ -4173,7 +4173,7 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // develop を topic に取りこむ。子のマージが起きないので、tick の取りこみの確かめには入らない（#3341）。
     // 取りこみは worker を起こすので、一時停止中は始めない
     if (!state.paused) {
-        const boardItems = state.board ? state.board.items : [];
+        const boardItems = (state.board ? state.board.items : []).filter((it) => !epicReturnIo.isReturned(state, it.issue));
         const directives = state.directives instanceof Map ? state.directives : null;
         const baseOf = (n) => (directives && directives.get(n) ? directives.get(n).base : null);
         await applyEpicTopicConflictWatch(boardItems, cfg, state, log, {
@@ -5123,7 +5123,7 @@ async function main(opts = {}) {
             defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)), onTopicPr: rememberTopicPrOf(state, log),
         })
             // 起動時に競合を見つけたものは、取り込みの追跡に載せる（次の tick で取り込む・#2485）
-            .then(() => applyEpicTopicSync(bootSync, cfg, state, log, topicSyncDeps(cfg, state, log, [])))
+            .then(() => applyEpicTopicSync(bootSync.filter((t) => !epicReturnIo.isReturned(state, t.epic)), cfg, state, log, topicSyncDeps(cfg, state, log, [])))
             .catch((e) => log(`epic topic PR (boot) error: ${e.message}`));
     }
     /* eslint-disable no-constant-condition */

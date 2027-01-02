@@ -11,6 +11,7 @@ const { workTalks } = require('./monitor-work');
 const { talkSwap } = require('./talk-public');
 const { AUTOPILOT_LABEL, TRACKING_LABEL } = require('./phases');
 const F = require('./talk-fix');
+const M = require('./talk-summary');
 
 /** AI が返してよい種類。答えた・頼みを受け取った・作っている AI に聞かないと分からない・ここでは答えられない（ホストに貼る文にする） */
 const WORK_KINDS = Object.freeze(['answer', 'request', 'maker', 'host']);
@@ -69,6 +70,7 @@ function checkAnswerReply(raw) {
 /** 返事を受け取る。答えは付いたら終わり。頼みと、作っている AI に聞くことは、直すのを待つ（talk-fix.js）。受けない条件は talk.js と同じ */
 function takeWorkReply(t, r) {
     const next = T.takeReply(t, r);
+    if (next !== t && t.way === 'design') return M.startSummary(next, { now: r.now, waiting: 0, limits: r.limits || T.DEFAULT_TALK_LIMITS });
     return next === t ? next : r.reply.kind !== 'answer' ? F.adoptFix(next, r.now, r.limits || T.DEFAULT_TALK_LIMITS) : { ...T.endTalk(next, 'done', r.now), result: { kind: 'answer' } };
 }
 

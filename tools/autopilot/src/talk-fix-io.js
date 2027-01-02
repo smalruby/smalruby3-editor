@@ -10,6 +10,7 @@ const talkIo = require('./talk-io');
 const T = require('./talk');
 const F = require('./talk-fix');
 const { workHold, workHoldText } = require('./monitor-work');
+const { isReturned } = require('./epic-return-io');
 const { epicTopicBranch } = require('./release-merge');
 const { isEpicLike } = require('./epic-design-gate');
 const { AUTOPILOT_LABEL, HITL_LABEL } = require('./phases');
@@ -176,11 +177,16 @@ const holdOf = (state, issue) => (state.talkStore ? workHold(state.talkStore.lis
  * @param {string} phase
  */
 function isHeld(state, item, phase) {
+    if (phase === 'release-check' && isReturned(state, item.issue)) return true;
     if (!['release-check', 'verify'].includes(phase) || !holdOf(state, item.issue).length) return false;
     const known = itemsOf(state).find((x) => x.issue === item.issue) || item;
     return phase === 'release-check' || (!isEpicLike(known) && talkIo.placeOf(state, item.issue).issue === item.issue);
 }
 /** マージの前の確かめを断るわけ。待つものが無ければ空 */
-const mergeCheckHeld = (state, issue) => { const text = workHoldText(holdOf(state, issue)); return text && `${text}「聞く・頼む」の窓で様子を見られます。`; };
+const mergeCheckHeld = (state, issue) => {
+    if (isReturned(state, issue)) return `#${issue} は設計に戻したので、もう一度合意するまでマージに進めません。「聞く・頼む」の窓の［続きから動かす］で取り消せます。`;
+    const text = workHoldText(holdOf(state, issue));
+    return text && `${text}「聞く・頼む」の窓で様子を見られます。`;
+};
 
 module.exports = { routeTalks, giveFixes, takeReplies, applyTalkFixes, isHeld, mergeCheckHeld };
