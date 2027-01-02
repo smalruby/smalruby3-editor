@@ -38,7 +38,7 @@ function shotLoader() {
     });
 }
 // 16px より小さい欄を押すと、iPhone が画面を拡大してしまう
-const extra = '<style>textarea, input { font-size: 16px !important; }</style><script>(' + shotLoader + ')();<' + '/script>';
+const extra = '<style>textarea, input, select { font-size: 16px !important; }</style><script>(' + shotLoader + ')();<' + '/script>';
 const ask = () => window.parent.postMessage({ type: 'phone:frame' }, '*');
 const asking = setInterval(ask, 200);
 window.addEventListener('message', (e) => {

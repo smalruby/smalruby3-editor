@@ -216,7 +216,7 @@ try {
     await row(5786).getByRole('button', {name: '答える'}).tap();
     assert.equal(await phone.getByLabel('ひとこと（任意）').inputValue(), '残るほうが、次に書き直しやすい');
     await phone.getByRole('button', {name: '課題の画面に残る（AI のおすすめ）'}).tap();
-    for (const b of await phone.locator('#desk button').all()) await fits(b);
+    for (const b of await phone.locator('#desk button, #desk a').all()) await fits(b);
     await shot('ask-picked');
     const NOTE = '残るほうが、次に書き直しやすい';
     const note = () => phone.getByLabel('ひとこと（任意）');
@@ -395,6 +395,14 @@ try {
     await pics.first().waitFor();
     await (await inner()).waitForFunction(() => { const l = [...document.querySelectorAll('[data-testid="release-page-shot"] img')]; return l.length === 2 && l.every(i => i.naturalWidth === 1280); });
     await tall(view.locator('body'), '確認の画面');
+    await tall(phone.locator('body'), '確認の画面の枠の外（上の帯）');
+    // 16px より小さい欄を押すと、iPhone が画面を拡大する（選ぶ欄も同じ）
+    assert.deepEqual(await (await inner()).evaluate(() => ['textarea', 'input', 'select'].map(t => {
+        const e = document.body.appendChild(document.createElement(t));
+        const size = getComputedStyle(e).fontSize;
+        e.remove();
+        return size;
+    })), ['16px', '16px', '16px'], '枠の中の、書く欄と選ぶ欄の文字');
     await shot('look', false);
     const reach = await (await inner()).evaluate(async () => ({
         origin: self.origin,
