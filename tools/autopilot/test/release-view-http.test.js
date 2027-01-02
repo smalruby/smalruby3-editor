@@ -348,8 +348,6 @@ test('窓: 長すぎて断られた言葉だけを持ち続ける。ほかの保
     p.say({ type: 'autopilot:send', round: 5, seen: SEEN }); await tick6();
     const last = p.got.filter((m) => m.type === 'autopilot:sent').pop();
     assert.deepStrictEqual([last.ok, last.message, p.calls.some(([u]) => u.includes('review'))], [false, '送りませんでした。R2 が長すぎて保存できません。', false]);
-    p.say({ type: 'autopilot:notyet', round: 5, reason: 'y', version: 'a' }); await tick6();
-    assert.match(p.got.filter((m) => m.type === 'autopilot:notyet-sent').pop().message, /送りませんでした。R2 が長すぎ/);
     // 画面を読み直したら、持っている言葉を戻す
     p.say({ type: 'autopilot:ready', turn: { key: 'human', open: true } });
     assert.strictEqual(p.got.filter((m) => m.type === 'autopilot:pending').pop().patch.results.R2.note.length, MAX + 1);
@@ -373,4 +371,26 @@ test('窓: 断られても人間の番のまま（次の回になった・GitHub
         if (later) p.sync({ updatedAt: 300, items: [], running: [], finished: [later] });
         assert.deepStrictEqual([p.got.length, p.el('relviewframe').src], [0, 'x'], `${status} ${turn.key}`);
     }
+});
+test('窓: 「認める」では、直す欄の無い長すぎる言葉が［まだ出さない］を止めない。理由そのものが長すぎるときだけ止める（R10・D41）', async () => {
+    for (const [patch, sent] of [[{ round: 5, results: { R2: { verdict: 'ng', note: 'x' } } }, true], [{ round: 5, notYet: 'x' }, false]]) {
+        const long = patch.notYet ? ['notYet'] : ['R2'];
+        const p = answering((u) => (u.includes('draft') ? { status: 400, body: { code: 'too-long', long, message: '長すぎて保存できません。' } } : null));
+        p.say({ type: 'autopilot:draft', patch });
+        p.say({ type: 'autopilot:notyet', round: 5, reason: 'まだ早い', version: 'a' }); await tick6();
+        assert.strictEqual(p.calls.some(([u, b]) => u.includes('review') && b.notYet.reason === 'まだ早い'), sent, long[0]);
+        if (!sent) assert.match(p.got.filter((m) => m.type === 'autopilot:notyet-sent').pop().message, /送りませんでした。長すぎて/);
+    }
+});
+test('窓: 前の回の長すぎる言葉は、新しい回の画面が開いたら、いまの回を添えて渡し、移った言葉が見えるように 1 回だけ読み直す（R10）', async () => {
+    const p = answering((u, b) => (!u.includes('draft') || b.round === 6 ? null
+        : b.current === 6 ? { status: 409, body: { code: 'stale-round', message: '観点が新しくなりました。' } } : { status: 400, body: { code: 'too-long', long: ['R2'], message: '長すぎて保存できません。' } }));
+    p.say({ type: 'autopilot:draft', patch: { round: 5, results: { R2: { verdict: 'ng', note: 'x' } } } }); await p.flush(7);
+    const frame = p.el('relviewframe'); frame.src = 'x'; p.calls.length = 0;
+    const open6 = async () => { p.say({ type: 'autopilot:ready', round: 6, turn: { key: 'human', open: true } }); await tick(); p.say({ type: 'autopilot:draft', patch: { round: 6, event: 'open' } }); await tick6(); await p.flush(7); };
+    await open6();
+    assert.deepStrictEqual(p.calls.map(([, b]) => [b.round, b.current]), [[5, 6], [6, 6]]);
+    assert.match(frame.src, /issue=7/);
+    frame.src = 'x'; await open6();
+    assert.strictEqual(frame.src, 'x');
 });

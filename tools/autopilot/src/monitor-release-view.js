@@ -56,7 +56,7 @@ let relTimer = null;
 let relSaveError = '書きかけを保存できません。'; // 書きかけを保存できなかった訳（送らなかった理由に書く）
 let relPageTurn = null;  // 中の画面に出ている番
 let relSending = false;
-let relDraftRound = null; // 中の画面の回
+let relDraftRound = null; // 中の画面の回（開いたときに届く）
 let relCheckTimer = null; // 「認める」が押せないあいだの、次の確かめ（#6080）
 let relSig = null;       // 板で見た、マージ待ちの様子（番・確かめた版・PR の版）
 let relReply = null;     // 中の画面に出ている、AI の返事の様子（#6079）
@@ -84,7 +84,9 @@ async function saveReleaseDraft(issue) {
   if (!patch) return true;
   delete relDrafts[issue];
   let ok = false;
-  await runOp({ op: 'release-check/draft', issue, body: Object.assign({}, patch, { issue }), ok: () => '', err: () => null,
+  // 前の回の言葉が残っていることがあるので、いま開いている回も渡す（書きかけが無いと、受け口には回が変わったと分からない）
+  const current = relViewIssue === issue && relDraftRound ? { current: relDraftRound } : {};
+  await runOp({ op: 'release-check/draft', issue, body: Object.assign({}, patch, { issue }, current), ok: () => '', err: () => null,
     onOk: (j) => { ok = true; if (relViewIssue === issue) { if (!relDrafts[issue]) tellReleaseView({ type: 'autopilot:saved', ok: true }); if (j.turn && !j.turn.open) showReleaseTurn(j.turn); } },
     onErr: (e) => {
       // 回が変わった・板に無いものは、送り直しても通らない（回が変わった言葉は daemon が残している）。
@@ -93,6 +95,8 @@ async function saveReleaseDraft(issue) {
       const long = e && e.body && e.body.code === 'too-long' ? e.body.long || [] : null;
       const rest = long ? keepLong(patch, long) : patch;
       if (!giveUp) relDrafts[issue] = relDrafts[issue] ? mergeReleaseDraft(rest, relDrafts[issue]) : rest;
+      // 前の回の言葉が、気づきの欄に移った。もう新しい回の画面を開いているので、読み直して見せる（そのまま書くと、移った言葉を上書きする）
+      if (e && e.body && e.body.code === 'stale-round' && current.current && current.current !== patch.round) { if (relViewIssue === issue) loadReleaseView(issue); return; }
       relSaveError = e && e.status ? e.message : 'autopilot とつながりません。書いたものはこの画面に残っています。';
       if (relViewIssue === issue) tellReleaseView({ type: 'autopilot:saved', ok: false, message: relSaveError });
     } });
@@ -157,7 +161,8 @@ function tellApprove(issue, r, blocked) {
 }
 async function sendNotYet(issue, m) {
   const reply = (r) => { if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:notyet-sent' }, r)); } };
-  if (!(await flushReleaseDraft(issue))) { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
+  // 止めるのは、理由を保存できないときだけ。「認める」には観点の言葉を直す欄が無いので、そちらで止めると送る道が無くなる（D41）
+  if (!(await flushReleaseDraft(issue)) && (relDrafts[issue] || {}).notYet != null) { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
   let answered = false;
   await runOp({ op: 'release-check/review', issue, body: { issue, round: m.round, notYet: { reason: m.reason, version: m.version } },
     ok: () => '#' + issue + ' の理由が AI に届きました', err: () => null,
@@ -247,6 +252,7 @@ function releaseViewMessage(ev) {
   if (m.type === 'autopilot:close') closeReleaseView();
   else if (m.type === 'autopilot:ready') {
     relPageTurn = m.turn || null;
+    if (m.round) relDraftRound = m.round;
     // 前に保存できなかった書きかけを、画面に戻す
     if (relDrafts[issue]) { tellReleaseView({ type: 'autopilot:pending', patch: relDrafts[issue] }); flushReleaseDraft(issue); }
   } else if (m.type === 'autopilot:draft' && m.patch) {

@@ -338,3 +338,10 @@ test('書きかけ: 古い回の画面で書いた長すぎる言葉も、気づ
     assert.strictEqual(r.body.code, 'stale-round');
     assert.ok(loadDrafts({ env: w.env })[7].comment.includes('い'.repeat(20001)));
 });
+test('書きかけ: 書きかけが無い新しい回に、前の回の長すぎる言葉が届いても、気づきの欄に移し、いまの回の答えを受けられる（R10）', async () => {
+    const w = world(); w.comments.push({ id: 2, body: CHECK(6), user: bot });
+    const r = w.save({ current: 6, results: { R2: { verdict: 'ng', note: 'い'.repeat(20001), title: '音が鳴る' } } });
+    const d = loadDrafts({ env: w.env })[7];
+    assert.deepStrictEqual([r.body.code, d.round, d.comment.includes('い'.repeat(20001))], ['stale-round', 6, true]);
+    assert.strictEqual(w.save({ round: 6, current: 6, results: { R1: { verdict: 'ok', title: '1 行が出る' } } }).status, 200);
+});

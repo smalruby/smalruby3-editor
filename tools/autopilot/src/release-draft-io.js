@@ -73,7 +73,7 @@ function openDraft(ctx, issue, data, { answered, review }) {
 /**
  * `POST /release-check/draft` を 1 回受ける。
  * @param {object} ctx { state, log, now?, env? }
- * @param {object} body release-draft.js の cleanPatch
+ * @param {object} body release-draft.js の cleanPatch。`current` は窓がいま開いている回（前の回の言葉をあとから渡すとき、round より大きい）
  * @returns {{status:number, body:object}}
  */
 function draftOnce(ctx, body) {
@@ -81,7 +81,9 @@ function draftOnce(ctx, body) {
     const p = d.cleanPatch(body, now);
     if (!p.ok) return { status: 400, body: { error: p.error, message: '書きかけの形が正しくないので、保存できませんでした。' } };
     const turn = turnFor(ctx.state, p.issue);
-    const was = draftOf(ctx.state, p.issue);
+    // 書きかけが無いまま前の回の言葉を受けると、前の回の書きかけができて、いまの回の答えを断り続ける
+    const late = Number.isInteger(body.current) && body.current > p.round;
+    const was = draftOf(ctx.state, p.issue) || (late ? { round: body.current, results: {}, decisions: {}, comment: '', events: [] } : null);
     if (turn.key === 'closed' && !was && !((ctx.state.board || {}).items || []).some((x) => x && x.issue === p.issue)) {
         return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue: p.issue, message: `#${p.issue} は、モニターの一覧にありません。` } };
     }

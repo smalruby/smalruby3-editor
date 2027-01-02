@@ -447,7 +447,7 @@ function onParent(e) {
   if (m.type === 'autopilot:pending' && m.patch && HOSTED.approve && typeof m.patch.notYet === 'string') { HOSTED.approve.reason = m.patch.notYet; asking = Boolean(m.patch.notYet); render(); }
   if (m.type === 'autopilot:saved') { unsaved = m.ok ? '' : m.message || '書きかけを保存できませんでした'; setStatus(unsaved || '書きかけを保存しました', unsaved ? 'stop' : ''); updateSend(); }
   // 前の回の書きかけは、番号が別の観点を指すので重ねない（親が保存すると、気づきの欄に移る）
-  if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
+  if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { held = m.patch; Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
   if (m.type === 'autopilot:sent') {
     sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
     if (m.ok) takeAnswers({}); else if (m.answers) takeAnswers(m.answers);
@@ -500,7 +500,7 @@ function markNeedChip(n, need) {
 // 送れない理由を全部並べ、押すとその観点・決定待ちへ飛ぶ（#3909。1 件目だけでは、どこを直せばよいか分かっても辿り着けなかった）
 function renderWhy(why, pr) {
   why.textContent = '';
-  if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : unsaved ? '保存できるまで、送れません' : '1 回押すと、AI に届きます')); return; }
+  if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : unsaved ? '保存できるまで、送れません（押すと、もう一度保存します）' : '1 回押すと、AI に届きます')); return; }
   if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }
   why.append(el('span', null, HOSTED ? '残り ' + pr.length + ' つ。［気になる］には、印か言葉を付けてください。' : pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
   const ul = el('ul', 'why-list'); ul.dataset.testid = 'release-page-why';
@@ -1387,11 +1387,14 @@ function renderApprove(app) {
   app.append(c);
 }
 // 送っていない書きかけ（D29・D34）。AI には届かないので、写せるようにして見せる
+let held = {}; // daemon が保存できず、親の窓だけが持っている言葉
 function unsentWords() {
-  if (HOSTED.leftover) return HOSTED.leftover;
-  if (turn.key === 'approve' || turn.key === 'thinking') return '';
+  const approving = turn.key === 'approve' || turn.key === 'thinking';
   const of = (list, map, hidden, key) => list.map((x) => { const a = map[x.id] || {}; const w = [a.alternative, a.note].filter((s) => s && s.trim()).join('\n'); return w && a[key] !== hidden ? '「' + (x.title || x.id) + '」: ' + w : ''; });
-  return of(points(), ans.results, 'ok', 'verdict').concat(of(decisions(), ans.decisions, 'recommended', 'choice'), (ans.comment || '').trim(), ((HOSTED.approve || {}).reason || '').trim()).filter(Boolean).join('\n');
+  const words = (v) => of(points(), v.results || {}, 'ok', 'verdict').concat(of(decisions(), v.decisions || {}, 'recommended', 'choice'), (v.comment || '').trim());
+  // 理由の欄が出ている「認める」では、理由を重ねて出さない
+  const reason = approving ? '' : ((HOSTED.approve || {}).reason || '').trim();
+  return (HOSTED.leftover || approving ? [HOSTED.leftover].concat(words(held)) : words(ans)).concat(reason).filter(Boolean).join('\n');
 }
 function leftoverBox(app, over) {
   const words = unsentWords(); if (!words) return;
@@ -1513,7 +1516,7 @@ document.addEventListener('keydown', onViewerKey);
 document.addEventListener('visibilitychange', onVisibility);
 { const v = document.getElementById('viewer'); if (v) v.onclick = (e) => { if (e.target === v) closeViewer(); }; }
 (async () => {
-  if (HOSTED) { if (window.addEventListener) window.addEventListener('message', onParent); tell({ type: 'autopilot:ready', turn }); if (HOSTED.approve && turn.key === 'approve') tell({ type: 'autopilot:check' }); if (turn.open) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'open' } }); return; }
+  if (HOSTED) { if (window.addEventListener) window.addEventListener('message', onParent); tell({ type: 'autopilot:ready', turn, round: DATA.round }); if (HOSTED.approve && turn.key === 'approve') tell({ type: 'autopilot:check' }); if (turn.open) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'open' } }); return; }
   if (!window.claude || typeof window.claude.use !== 'function' || !DATA || !DATA.answerDoc) { dbState = 'none'; render(); return; }
   try { db = await window.claude.use('db'); } catch (e) { db = null; }
   if (!db) { dbState = 'none'; render(); return; }

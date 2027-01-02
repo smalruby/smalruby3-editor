@@ -1105,3 +1105,15 @@ test('認める: 理由を断られたあと、自動の確かめの結果が届
     p.hear({ type: 'autopilot:saved', ok: false, message: '理由が長すぎて保存できません' });
     assert.ok(p.text().includes('理由が長すぎて保存できません'));
 });
+test('認める: 書きかけが残っているときに閉じた・マージされたら、［まだ出さない］の理由もいっしょに写せる（R4・D34）', async () => {
+    for (const key of ['closed', 'waiting']) {
+        const p = await approving({ reason: 'まだ早い' }, APPROVE, { leftover: '「1 行が出る」: 色が濃い' });
+        p.hear({ type: 'autopilot:notyet-sent', ok: false, message: '送りませんでした。', turn: { key, label: 'x', tone: 'idle', note: 'x', open: false, boardAt: 1 } });
+        assert.equal(areas(p.box('release-page-leftover'))[0].value, '「1 行が出る」: 色が濃い\nまだ早い', key);
+    }
+});
+test('認める: 保存できずに窓が持っている言葉も、「書きかけがあります」に出る（R10・D29）', async () => {
+    const p = await approving({}, APPROVE, { leftover: '前の分' });
+    p.hear({ type: 'autopilot:pending', patch: { round: 3, results: { R2: { verdict: 'ng', note: '長い言葉' } } } });
+    assert.equal(areas(p.box('release-page-leftover'))[0].value, '前の分\n「音」: 長い言葉');
+});
