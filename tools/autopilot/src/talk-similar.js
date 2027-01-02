@@ -25,8 +25,8 @@ const isIdle = (it) => !it.status || ['New Item', 'Backlog', 'Icebox'].includes(
 function epicState(it) {
     if (isOver(it)) return { label: '済み', can: false, note: '済んでいるので、足せません。' };
     const stage = flowStage(it);
-    if (stage >= 2) return { label: '確かめる番', can: false, note: '作り終わって確かめているので、足せません。' };
-    if (stage === 1) return { label: '作っている途中', can: false, note: '合意ずみなので、まだ足せません。' };
+    if (stage >= 2) return { label: '確かめる番', can: false, send: true, note: '' };
+    if (stage === 1) return { label: '作っている途中', can: false, send: true, note: '' };
     if (it.agreed !== false) return { label: '設計待ち', can: false, note: '合意したかをまだ読めていないので、足せません。' };
     if (it.subIssues && it.subIssues.total > 0) return { label: '設計待ち', can: false, note: 'もう子ができているので、足せません。' };
     return { label: '設計待ち', can: true, note: '' };
@@ -41,8 +41,8 @@ function smallState(it) {
  * 似たものの一覧（画面に出す形）。作れる行き先（EPIC・小さなタスク・定期タスク）のときだけ（D75）。
  * @param {object} t 話したこと
  * @param {{items:object[], finished?:object[], talks:object[]}} o 板の item・マージしたもの・話したことの全部
- * @returns {{issue:(number|null), talk:(string|null), title:string, label:string, why:string, can:boolean, note:string}[]}
- *   can は「#N に足す」を出してよいか。note は足せないわけ
+ * @returns {{issue:(number|null), talk:(string|null), title:string, label:string, why:string, can:boolean, send:boolean, note:string}[]}
+ *   can は「#N に足す」（本文に足す）を出してよいか。send は、合意ずみなので、本文には足さずに頼みとして届けるもの（k10・D3）。note は足せないわけ
  */
 function similarRows(t, { items, finished = [], talks }) {
     const place = talkPlace(t);
@@ -50,7 +50,7 @@ function similarRows(t, { items, finished = [], talks }) {
     const list = [...((t.reply && t.reply.similar) || []), ...(t.similar || [])];
     const unique = list.filter((s, i) => list.findIndex((x) => (s.issue ? x.issue === s.issue : x.talk === s.talk)) === i);
     return unique.map((s) => {
-        const row = (x) => ({ issue: s.issue || null, talk: s.issue ? null : s.talk, why: s.why, can: false, note: '', ...x });
+        const row = (x) => ({ issue: s.issue || null, talk: s.issue ? null : s.talk, why: s.why, can: false, send: false, note: '', ...x });
         if (!s.issue) {
             const other = talks.find((x) => x.id === s.talk);
             // 消したものは無い。言い直して閉じたものは、いまの話の前の形、分けたものは、分けたそれぞれが代わりになるので、似たものに数えない
@@ -132,4 +132,4 @@ function afterWrite(revs, { base, own, marker }) {
     return String(revs[0].body).includes(marker) ? { state: 'ok' } : { state: 'redo', base: revs[0].body };
 }
 
-module.exports = { ADD_MARKER, epicState, similarRows, seenFacts, readSimilarCheck, addRefusal, appendBlock, afterWrite };
+module.exports = { ADD_MARKER, epicState, smallState, similarRows, seenFacts, readSimilarCheck, addRefusal, appendBlock, afterWrite };

@@ -41,20 +41,24 @@ function workTalks(talks, issue) {
     return { idea: talks.filter((t) => t.purpose !== 'work' && out(t)).sort(old), here: talks.filter((t) => t.purpose === 'work' && t.issue === issue).sort(old) };
 }
 
-/** 返事が付いて、まだ画面で見ていないか */
+/** 返事が付いて、まだ画面で見ていないか。「新しいアイデアを話す」で聞いたことの答えも同じ（#6275）。ホストに渡すことになったものは、人間の番として出る */
 function workUnseen(t) {
+    if (t.purpose !== 'work') return (t.picked || t.reply || {}).kind === 'answer' && Boolean(t.inquiry) && t.inquiry.state === 'read' && t.inquiry.reply.kind === 'answer' && !t.seenAt && ['done', 'stopped', 'closed'].indexOf(t.state) < 0;
     return t.purpose === 'work' && Boolean(t.reply) && !t.seenAt && ['stopped', 'closed'].indexOf(t.state) < 0;
 }
 
-/** 「新しい答え」のある所。新しい順。人間の番の数には入れない（D48） */
+/** 「新しい答え」のある所。アイデアの所で聞いたことは、1 つずつ（`issue` が null で、`talk` に id）。新しい順。人間の番の数には入れない（D48） */
 function workNews(talks) {
     const by = {};
     for (const t of talks || []) {
         // 人間の番として作業机に出ているものを、2 つめに出さない
         if (!workUnseen(t) || ['changes', 'add', 'late'].indexOf(t.phase) >= 0) continue;
-        const x = by[t.issue] || (by[t.issue] = { issue: t.issue, n: 0, at: 0, text: '' });
+        const work = t.purpose === 'work';
+        const key = work ? t.issue : t.id;
+        const at = work ? t.readAt : t.inquiry.readAt;
+        const x = by[key] || (by[key] = { issue: work ? t.issue : null, talk: work ? null : t.id, n: 0, at: 0, text: '' });
         x.n++;
-        if (t.readAt >= x.at) { x.at = t.readAt; x.text = String(t.text || '').trim().slice(0, 200) || '（画像だけ）'; }
+        if (at >= x.at) { x.at = at; x.text = String(t.text || '').trim().slice(0, 200) || '（画像だけ）'; }
     }
     return Object.keys(by).map((k) => by[k]).sort((a, b) => b.at - a.at);
 }

@@ -15,7 +15,7 @@ const outside = require('./outside-text-io');
 const { GATE_EXIT } = require('./outside-text');
 const { KINDS, checkReply } = require('./talk');
 const { checkProposal } = require('./talk-propose');
-const { WORK_KINDS, checkWorkReply } = require('./talk-work');
+const { WORK_KINDS, checkWorkReply, checkAnswerReply } = require('./talk-work');
 
 const VIEW_FIELDS = Object.freeze({
     issue: 'number,title,state,labels,body,comments',
@@ -67,7 +67,7 @@ function createTokenReader() {
 }
 
 /**
- * @param {object} env AUTOPILOT_REPO・AUTOPILOT_TALK_REPLY_FILE・AUTOPILOT_RESULT_FILE・AUTOPILOT_TALK_JOB（`propose` なら、作る前の案。`answer` なら、作業の所で聞いたことの答え）・AUTOPILOT_TALK_NOTE_FILE
+ * @param {object} env AUTOPILOT_REPO・AUTOPILOT_TALK_REPLY_FILE・AUTOPILOT_RESULT_FILE・AUTOPILOT_TALK_JOB（`propose` なら、作る前の案。`answer` なら、作業の所で聞いたことの答え。`question` なら、アイデアの所で聞かれたことの答え）・AUTOPILOT_TALK_NOTE_FILE
  * @param {object} [deps] { runGate, token }（テスト用）
  */
 function createTalkTools(env, deps = {}) {
@@ -75,7 +75,8 @@ function createTalkTools(env, deps = {}) {
     const token = deps.token || createTokenReader();
     const repo = env.AUTOPILOT_REPO;
     const propose = env.AUTOPILOT_TALK_JOB === 'propose';
-    const answer = env.AUTOPILOT_TALK_JOB === 'answer';
+    const question = env.AUTOPILOT_TALK_JOB === 'question';
+    const answer = question || env.AUTOPILOT_TALK_JOB === 'answer';
     const list = propose ? PROPOSE_TOOLS : answer ? ANSWER_TOOLS : TOOLS;
     /** 外の人の文に当たった番号。worker が書き忘れても、返事に入れる */
     const met = new Set();
@@ -119,7 +120,7 @@ function createTalkTools(env, deps = {}) {
         submit({ reply }) {
             // 外の人の文に当たったのに答えを書いたら、番号を足してから確かめて断る（D32）
             const given = answer && met.size && reply && typeof reply === 'object' ? { ...reply, outside: [...(Array.isArray(reply.outside) ? reply.outside : []), ...met].filter(Boolean) } : reply;
-            const r = (propose ? checkProposal : answer ? checkWorkReply : checkReply)(given);
+            const r = (propose ? checkProposal : question ? checkAnswerReply : answer ? checkWorkReply : checkReply)(given);
             if (r.errors.length) return say(`形が合いません。直して、もう一度 submit を呼んでください。\n${r.errors.join('\n')}`, true);
             const body = { ...r.reply, outside: [...new Set([...r.reply.outside, ...met])].filter(Boolean) };
             fs.writeFileSync(env.AUTOPILOT_TALK_REPLY_FILE, JSON.stringify(body));

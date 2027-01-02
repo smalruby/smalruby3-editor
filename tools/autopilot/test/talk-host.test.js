@@ -36,8 +36,9 @@ test('H14: 分からないこと・読めなかったことを隠さず、方針
     assert.match(t.paste, /外の人[^\n]*#7/);
 });
 
-test('I1・D71: 質問・返事の見立てが 1 行入る。候補は全部、無ければ分からないと書く', () => {
-    const ai = (r) => halves(read(r).paste)[1];
+test('D71: 質問・返事と見たものは、貼る文にならない。人間がホストに替えたときに、見立てが 1 行入る', () => {
+    for (const r of [{ kind: 'answer' }, { kind: 'send' }]) assert.ok(!read(r).paste, r.kind);
+    const ai = (r) => halves((r.kind === 'host' ? read(r) : T.pickPlace(read(r), 'host', 6)).paste)[1];
     assert.match(ai({ kind: 'answer' }), /\n見立て: 質問\n/);
     assert.match(ai({ kind: 'send', targets: [5, 7] }), /\n見立て: #5・#7 への返事\n/);
     assert.match(ai({ kind: 'send' }), /\n見立て: どの作業への返事か分かりません\n/);

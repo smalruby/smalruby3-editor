@@ -94,6 +94,9 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-talk-task-light.png` / `monitor-talk-task-dark.png` / `monitor-talk-task-phone.png` / `monitor-talk-task-opened.png` | 定期タスク。予定とだれがするか（1470×830・ダーク・スマホの幅）/ 作る画面を開いたあと |
 | `monitor-talk-host-light.png` / `monitor-talk-host-dark.png` / `monitor-talk-host-phone.png` | ホストの Claude に貼る文（1470×830・ダーク・スマホの幅） |
 | `monitor-task-last-light.png` / `monitor-task-last-dark.png` / `monitor-task-last-phone.png` | 用意ができたあと、最後に人間・ホストがすることの窓 |
+| `monitor-talk-answer-light.png` / `monitor-talk-answer-dark.png` | その場の答え。見た所と、確かめていないこと（1470×830・ダーク） |
+| `monitor-talk-send-light.png` / `monitor-talk-send-phone-dark.png` | いまの作業に送る。ボタンの上に「作業は止まりません」と止め方（1470×830・スマホの幅のダーク） |
+| `monitor-talk-reply-compare.png` | 合意した絵（左）と、答える・送る・ホストに貼る文の実装（右） |
 | `monitor-talk-hand-compare.png` | 合意した絵（左）と、定期タスク・最後が人間のもの・貼る文の実装（右） |
 | `monitor-talk-ask-light.png` | 種類は小さなタスクと分かっていて、「ここ」がどこかを先に聞く所 |
 | `monitor-talk-vague-light.png` / `monitor-talk-which-light.png` / `monitor-talk-split-light.png` / `monitor-talk-split-phone.png` / `monitor-talk-split-one.png` | 案から選ぶ / 何のことかを聞く / 頼みを分ける（スマホの幅も）/ 分けたあとの 1 つめ |

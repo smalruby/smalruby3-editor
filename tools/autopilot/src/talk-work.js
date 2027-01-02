@@ -60,6 +60,12 @@ function checkWorkReply(raw) {
     return { errors, reply: errors.length ? null : reply };
 }
 
+/** 「新しいアイデアを話す」で聞かれたことへの答え（#6275）。まだどの作業のことでもないので、頼みと、作っている AI に聞くことは受けない */
+function checkAnswerReply(raw) {
+    const r = checkWorkReply(raw);
+    return !r.reply || ['answer', 'host'].includes(r.reply.kind) ? r : { errors: ['kind は answer・host のどちらか（ここでは頼みを受けない）'], reply: null };
+}
+
 /** 返事を受け取る。答えは付いたら終わり。頼みと、作っている AI に聞くことは、直すのを待つ（talk-fix.js）。受けない条件は talk.js と同じ */
 function takeWorkReply(t, r) {
     const next = T.takeReply(t, r);
@@ -68,14 +74,14 @@ function takeWorkReply(t, r) {
 
 /** 画面で見た。2 つの画面・起動し直しのあとも同じになるよう、話と一緒に置く。返事が無ければ null */
 function markSeen(t, now) {
-    if (t.purpose !== 'work' || !t.reply) return null;
+    if (!(t.purpose === 'work' ? t.reply : t.inquiry && t.inquiry.reply)) return null;
     return t.seenAt ? t : { ...t, seenAt: now };
 }
 
 const WORK_OPS = Object.freeze(['again', 'handed', 'stop', 'close', 'remove', 'seen']);
 /** ここの話に使えない操作のわけ。使えるとき・ほかの話のときは null */
 function refuseWorkOp(t, op, body, now) {
-    if (t.purpose !== 'work') return op === 'seen' ? 'ここでは使えません。' : null;
+    if (t.purpose !== 'work') return op === 'seen' && !(t.inquiry && t.inquiry.reply) ? 'まだ答えが付いていません。' : null;
     const phase = T.talkPhase(t, now);
     // 設計待ちの EPIC の本文に足す文を見せているときだけ、#6013 の「足す」と、公開しない言葉・画像の選びを使う（D18・D53）
     if (['addTo', 'mark', 'images'].includes(op) && phase === 'add') return null;
@@ -104,11 +110,14 @@ const wordsOf = (t, text) => quote(talkSwap(text, t.marks).trim() || '（画像�
 /** 渡してよいか。まだ読んでいないもの・言い直した・やめたもの・公開しない言葉の印が残るものは渡さない（D83） */
 const canGive = (t) => Boolean(t.reply) && !['closed', 'stopped'].includes(t.state) && !T.openMarks(t).length;
 
+/** AI が聞いて、人間が答えたこと。言葉だけでは分からなかったことなので、いつも一緒に渡す */
+const askedLines = (t) => (t.answers || []).flatMap((a) => [`AI が聞いたこと: ${talkSwap(a.ask, t.marks)}`, '', '人間の答え:', '', wordsOf(t, a.text), '']);
+
 function oneTalk(t) {
     const r = t.reply;
     const head = `### ${t.purpose === 'work' ? (r.kind === 'request' ? '頼み' : '聞いたこと') : 'アイデアのとき'}${t.about ? `（#${t.about} のこと）` : ''}`;
     const out = [head, '', '人間:', '', wordsOf(t, t.text)];
-    for (const a of t.answers || []) out.push('', `AI が聞いたこと: ${talkSwap(a.ask, t.marks)}`, '', '人間の答え:', '', wordsOf(t, a.text));
+    if ((t.answers || []).length) out.push('', askedLines(t).slice(0, -1).join('\n'));
     if (t.purpose === 'work') {
         if (r.request) out.push('', `AI の読み取り（参考）: ${r.request}`);
         if (r.text) out.push('', 'AI の答え（参考）:', '', quote(r.text));
@@ -127,7 +136,7 @@ function fixLines(fixes) {
         '- 結果ファイルに `"talkReplies": [{"id": "…", "did": "fixed|answered|changes|not-fixed", "text": "…"}]` を、下の全部について書く。`text` は人間がモニターで読む（何をどう直したか・答え・合意の何が変わるか・直せないわけ。1〜3 文）。',
         '- `fixed` は、直して push まで済んだときだけ。',
         '- 人間の言葉をコミット・PR・Issue・コードに写さない。直したことを自分の言葉で書く。', '',
-        ...fixes.flatMap((t) => [`### id: ${t.id}${t.reply.kind === 'maker' ? '（聞かれたこと）' : '（頼み）'}${t.about ? ` #${t.about} のこと` : ''}`, '', wordsOf(t, t.text), '', `AI の読み取り: ${t.reply.request}`, '',
+        ...fixes.flatMap((t) => [`### id: ${t.id}${t.reply.kind === 'maker' ? '（聞かれたこと）' : '（頼み）'}${t.about ? ` #${t.about} のこと` : ''}`, '', wordsOf(t, t.text), '', ...askedLines(t), `AI の読み取り: ${t.reply.request}`, '',
             ...(T.openMarks(t).length ? [`公開しないほうがよい言葉（GitHub・コミット・コードに書かない）: ${T.openMarks(t).map((m) => `「${m.words}」`).join('')}`, ''] : [])])];
 }
 
@@ -152,4 +161,4 @@ function talksForWorker(talks, issue, not, fixes = []) {
         ...(here.length ? [`## #${issue} の所で話したこと`, '', here.map(oneTalk).join('\n\n'), ''] : [])].join('\n');
 }
 
-module.exports = { WORK_KINDS, checkWorkReply, takeWorkReply, markSeen, refuseWorkOp, githubPlace, talksForWorker };
+module.exports = { WORK_KINDS, checkWorkReply, checkAnswerReply, takeWorkReply, markSeen, refuseWorkOp, githubPlace, talksForWorker };

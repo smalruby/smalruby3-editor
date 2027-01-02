@@ -125,7 +125,7 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 ## 話したことを見分ける job（talk-sort）
 
 - `autopilot-talk-propose`（作る前の案）も同じ形の job。道具は同じで、`submit` の形だけが違う（`AUTOPILOT_TALK_JOB=propose`）。
-- `autopilot-talk-answer`（作業の所で聞かれたことに答える・#6273）も同じ形の job（`AUTOPILOT_TALK_JOB=answer`）。途中の「分かった所」を置く `note` が増える。作業を止める・直す手順を足さない。
+- `autopilot-talk-answer`（作業の所で聞かれたことに答える・#6273）も同じ形の job（`AUTOPILOT_TALK_JOB=answer`）。途中の「分かった所」を置く `note` が増える。「新しいアイデアを話す」で聞かれたこと（#6275）も同じ手順書で、`AUTOPILOT_TALK_JOB=question`（`place` が `null`・返せるのは `answer` と `host` だけ）。作業を止める・直す手順を足さない。
 - `autopilot-talk-sort` も Issue に属さない job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。Bash も書きこみも使えないので、結果のファイルは
   道具の `submit` が書く。手順書に、コマンドやファイルの書きこみが要る手順を足さない。
 - 見分けの決まりと手本は `prompts/parts/talk-sorting.md` だけに置く。直したら、本物の worker で手本を見分けさせて確かめる。全体は `docs/autopilot/talk.md`。

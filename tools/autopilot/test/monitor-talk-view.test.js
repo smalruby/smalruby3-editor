@@ -15,11 +15,11 @@ const ID = 't-20270102-aaaa';
 const talk = (o = {}) => ({ id: ID, at: NOW - 60000, text: '話した言葉', images: [], state: 'read', phase: 'read', etaAt: NOW + 60000, readAt: NOW, rev: 2, seq: 2, similar: [], reply: { kind: 'epic', fields: {}, similar: [] }, ...o });
 const board = (o = {}) => ({ updatedAt: NOW, items: [], running: [], monitorQuestions: [], aside: [], ...o });
 
-test('書く前に 6 つの行き先が見え、まだできない 2 つに札が付く（I1）', () => {
+test('書く前に 6 つの行き先が見え、「まだできない」の札は無い', () => {
     const p = page();
     p.open(null);
     assert.strictEqual(p.body().match(/<li>/g).length, 6);
-    assert.strictEqual(p.body().match(/>まだできない</g).length, 2);
+    assert.ok(!p.body().includes('まだできない'));
 });
 
 test('渡した直後に「読みました」とめやすが見え、過ぎると「もう一度頼む」が出る（I2・D9）', () => {
@@ -35,12 +35,12 @@ test('渡した直後に「読みました」とめやすが見え、過ぎる�
     assert.ok(!p.body().includes('<img src=x'));
 });
 
-test('替えるボタンに「答える」「いまの作業に送る」は無く、言葉は HTML にならない', () => {
+test('替えるボタンに「答える」「いまの作業に送る」があり、言葉は HTML にならない', () => {
     const p = page();
     p.set([talk({ text: EVIL, reply: { kind: 'epic', second: 'small', fields: { trouble: EVIL }, similar: [{ issue: 12, why: EVIL }], mismatch: EVIL } })]);
     p.open(ID);
     assert.ok(p.body().includes('data-act="tk-pick"'), '迷っているときは、はじめから開く（D41）');
-    assert.ok(!/data-to="(answer|send)"/.test(p.body()));
+    for (const to of ['answer', 'send']) assert.ok(p.body().includes(`data-to="${to}"`), to);
     assert.ok(!p.body().includes('<img src=x'));
 });
 

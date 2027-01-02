@@ -67,6 +67,8 @@ const MONITOR_OPERATIONS = [
     { op: 'tasks/last-done', label: 'タスクの最後にすることを済みにする', background: false },
     { op: 'talks', label: '話したことを AI に渡す', background: false },
     { op: 'talks/ask', label: '作業の所で聞く・頼む', background: false },
+    { op: 'talks/send', label: '話したことを、いまの作業に送る', background: false },
+    { op: 'talks/got', label: '答えを読んだことにする', background: false },
     { op: 'talks/seen', label: '答えを見たことにする', background: false },
     { op: 'talks/again', label: '読むのをもう一度頼む', background: false },
     { op: 'talks/pick', label: '話したことの種類を替える', background: false },

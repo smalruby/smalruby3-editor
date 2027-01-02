@@ -185,7 +185,7 @@ test('替えられない先・無い欄は 400 で理由が出る。終えたも
         const r = await s.call('POST', '/talks/pick', { id, rev, to: 'small' });
         assert.equal(r.status, 400);
         assert.match(r.json.message, /本番のデータは見られない/);
-        assert.equal((await s.call('POST', '/talks/pick', { id, rev, to: 'answer' })).status, 400);
+        assert.equal((await s.call('POST', '/talks/pick', { id, rev, to: 'nowhere' })).status, 400);
         assert.equal((await s.call('POST', '/talks/draft', { id, fields: { nope: 'x' } })).status, 400);
         assert.equal((await s.call('POST', '/talks/unknown', { id, rev, field: 'who' })).status, 400);
         await s.call('POST', '/talks/stop', { id, rev });
