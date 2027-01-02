@@ -34,13 +34,7 @@ import SeatColorLegend, {
 } from './seat-color-legend.jsx';
 import useEscapeLayer from './use-escape-layer.js';
 
-export const projectionMessages = defineMessages({
-    open: {
-        defaultMessage: 'Project',
-        description:
-            'Button right of the assignment detail tabs: shows the join code and the seats large for the projector',
-        id: 'gui.classroom.projection.open',
-    },
+const projectionMessages = defineMessages({
     title: {
         defaultMessage: 'Screen for the projector',
         description: 'Accessible name of the projector screen (join code, seats and counts)',

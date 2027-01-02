@@ -175,17 +175,21 @@ const SCENES = {
     // 課題の画面から。
     detail: async (t) => {
         await t.click('classroom-board-suggest-name');
+        // 授業日と［今日の課題にして配信する］は ⋮ の中（#6320）。
+        await t.click('classroom-detail-more-menu');
         await t.see('classroom-detail-make-today');
         t.check('［今日にする］と日付の欄は残る', (await t.has('classroom-detail-lesson-date-today')) && (await t.has('classroom-detail-lesson-date-input')));
         const fit = await t.fits('classroom-detail-make-today');
         t.check(`ボタンが 1300×600 に収まる（下端 ${fit.bottom}px）`, fit.bottom <= 600, JSON.stringify(fit));
         await t.shot('0278-detail-lesson-date-undecided.png');
         await t.click('classroom-detail-make-today');
+        await t.page.waitForSelector(tid('classroom-detail-post-notice'), { state: 'detached' });
+        await t.click('classroom-detail-more-menu');
         await t.see('classroom-today-post-posted');
         await t.shot('detail-posted.png');
         const now = await t.saved();
         t.check('A14 課題の画面からでも同じ結果', now.today === t.ids[0] && isToday(now.rows[0]) && !!now.rows[0].googleClassroomCourseWorkId);
-        t.check('参加コードの横のボタンが［で開く］に替わる', await t.has('classroom-view-assignment'));
+        t.check('⋮ の中に、Google Classroom で開くリンクが出る', await t.has('classroom-view-assignment'));
     },
     // English と、スマホ（横）。
     english: async (t) => {

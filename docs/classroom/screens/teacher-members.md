@@ -2,15 +2,15 @@
 
 - **前の画面**: [［授業］](teacher-classwork.md)の［課題を開く］。✕ で戻る
 - **次の画面**: [課題の説明](teacher-assignment-description.md)・[レッスンの進み具合](teacher-lesson-progress.md)・[映す画面](teacher-projection.md)・[Google Classroom に配信](teacher-post-assignment.md)
-- **部品**: `teacher-class-detail.jsx`・`teacher-member-detail.jsx`・`teacher-work-list.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
+- **部品**: `teacher-class-detail.jsx`・`teacher-assignment-name.jsx`（課題名）・`teacher-detail-notices.jsx`（下の 1 段）・`teacher-detail-menu.jsx`（⋮）・`teacher-member-detail.jsx`・`teacher-work-list.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-assignment-detail.mjs`・`verify-classroom-status-icons.mjs`（0205・0206）・
   `verify-classroom-undoable-actions.mjs`（0208・0223・0258）・`verify-classroom-return.mjs`（0404〜0406）・`verify-classroom-work-list.mjs`（0419・0420）・`verify-classroom-board-expiry.mjs`（0281）。0262 は、撮るスクリプトが無い
 
-1 つの課題（1 授業）の参加状況と提出を管理する画面。クラス名と課題名はヘッダーの「クラス管理 › {クラス名} › {課題名}」に出す（本文の上にクラス名の見出しは置かない）。本文のいちばん上は「✕ ＋ 課題名」の行（✕・課題名の欄・参加コード）で、✕ で［授業］へ戻る（[画面の組み立て](common-teacher.md#画面の組み立て)）。
+1 つの課題（1 授業）の参加状況と提出を管理する画面。クラス名と課題名はヘッダーの「クラス管理 › {クラス名} › {課題名}」に出す（本文の上にクラス名の見出しは置かない）。本文のいちばん上は 1 行（✕・課題名・タブ・参加コード・［⛶ 全画面で映す］・⋮）で、✕ で［授業］へ戻る（[画面の組み立て](common-teacher.md#画面の組み立て)）。
 
 ![課題詳細 — メンバータブ](../screenshots/0204-teacher-detail.png)
 
-課題詳細はタブ切替（「メンバー」がデフォルト = 出席・提出の座席グリッド、「説明」= 課題編集フォーム + 生徒視点プレビュー。新しく作った課題をはじめてひらいたときだけ「説明」が先）。共同管理者は**クラス設定（クラス一覧）**に移動した。タブ行の右端に ⋮（全作品ダウンロード・課題をアーカイブ）。
+課題詳細はタブ切替（「メンバー」がデフォルト = 出席・提出の座席グリッド、「説明」= 課題編集フォーム + 生徒視点プレビュー。新しく作った課題をはじめてひらいたときだけ「説明」が先）。共同管理者は**クラス設定（クラス一覧）**に移動した。まれな操作は、上の行の右端の ⋮。
 
 | 要素 | テキスト | 操作 |
 |------|---------|------|
@@ -19,20 +19,32 @@
 
 課題を切り替えるとメンバータブに戻る。
 
-## 上の行とタブの行
+## 上の 1 行と、要るときだけの 1 段
+
+- **上の 1 行**: 左から ✕・課題名・タブ・参加コード・［⛶ 全画面で映す］・⋮。どのタブでも同じ。［説明］のタブでは、⋮ の左に［課題を保存］も出て、いつも見える。
+  長い課題名は「…」で切れ、参加コードは切れない。1023px 以下では、タブと［課題を保存］を次の行に置く。
+- **下の 1 段**: いま先生に関係することだけを、次の順で出す。何も無ければ、段ごと出さない。
+  1. 保存期限（残り 7 日以内・切れたあと）
+  2. 配信の失敗（やり直す操作も。「できたか分からない」「ほかの画面で変わった」も）
+  3. ［課題を配信］（Google Classroom とつないだクラスで、まだ配信していないとき。配信の返事を待つあいだは出さない。配信できない理由と［自分も…先生です（確認する）］も）
+  4. みんなの課題に共有するおすすめ
+- 段は **2 段にしない**。前から入るだけ出し、残りは［ほか N 件］にまとめる（押すと下に開く。Esc で閉じて、ボタンへフォーカスを戻す）。
+  1 つめも入りきらないときは「…」で切り、［全部読む］を出す。段は閉じられない（直すと消える）。
+- **⋮**: 授業日（未定のとき）・［今日の課題にして配信する］・配信中と配信ずみの様子・［Google Classroom で確認する］・招待リンクと参加コードのコピー・ふだんの保存期限・
+  進み具合の CSV（［進み具合］のタブのとき）・全作品ダウンロード・アーカイブ。コピーの 2 つは、押しても ⋮ を閉じずに「✓ コピーしました」（できなければ「コピーできませんでした」）と 2 秒ほど出す。
+  ダウンロードの進み具合・アーカイブの確かめ・エラーの文は、⋮ が閉じても見える所に出す。
 
 | 要素 | テキスト例 | 操作 |
 |------|----------|------|
-| 課題名入力 | 「課題名: [ねこを動かそう]」 | 1 行の入力欄。欄から離れる（blur）か Enter で保存。カーソルがある間だけ、欄の下に灰色の小さな字で「Enter か欄の外をクリックで保存」。保存できたら欄の横に「✓ 保存しました」を 2 秒ほど、失敗したら赤で「保存できませんでした」（次に入力すると消える）。名前が変わっていないときは何も出さない |
-| 課題配信ボタン | 「課題を配信」 | → teacher-post-assignment。**未配信のとき**表示 |
+| 課題名 | 「ねこを動かそう」 | 見出しの形の入力欄（重ねる・押すと枠が出る）。欄から離れる（blur）か Enter で保存、Esc で元の名前に戻す。空のまま離れても元の名前に戻る。カーソルがある間だけ、欄の下に灰色の小さな字で「Enter か欄の外をクリックで保存」。保存できたら欄の横に「✓ 保存しました」を 2 秒ほど、失敗したら赤で「保存できませんでした」（次に入力すると消える）。名前が変わっていないときは何も出さない |
+| 課題配信ボタン | 「課題を配信」 | → teacher-post-assignment。つないだクラスで**未配信のとき**、下の 1 段に表示 |
 | 共有できない理由 | 「このクラスの Google Classroom は ◯◯ 先生が連携しています。…」 | 連携した先生以外に表示（配信ボタンは `disabled`） |
 | GC 教師の確認ボタン | 「自分もこの Google Classroom のクラスの先生です（確認する）」 | 上の理由表示の中。押すと同意を求めて判定し、GC 教師なら共有が解禁される |
-| 課題確認リンク | 「課題を確認」 | 配信済みのとき表示（新しいタブ） |
-| 参加コード表示 | 「参加コード: 3cexm5」 | 大きなフォントで中央表示 |
-| コード拡大ボタン | ⛶ アイコン + 「全画面」の文字（ツールチップ: 「全画面表示」） | ［⛶ 映す］と同じ [映す画面](teacher-projection.md) を開く |
-| 保存期限 | 「保存期限: 2026/4/6」 | 自動削除の期日（TTL）。ふだんは灰色の小さな 1 行。**残り 7 日以内**のときだけ右に赤い警告（`classroom-retention-banner`）と「全作品ダウンロード」が出る（R4・課題一覧の行と同じ扱い・下図）。**期限が切れた課題**は赤にせず、課題のボードの開いた中と同じ灰色の地（`$color-expired-background`）・文字（`$color-expired-text`）と砂時計の 1 行で「保存期限切れ（2026/4/6）。まもなく自動で削除されます。」と出す（末尾の「ダウンロードして保存してください。」は、残り 7 日以内の警告と同じく、枠の幅が 900px 以下では省く。1300 幅の課題詳細では省かれる。過ぎた日付を「期限を過ぎると」の未来の形で書かない。太字にしない）。［全作品ダウンロード］は残す（行が消えるまでは提出の一覧を読めるため）。ボタンの hover はボードの開いた中と同じ（近いときは淡い赤、切れたときは `$color-expired-background`）。日付は利用者の言葉の書式（`intl`）で出す |
-| ［⛶ 映す］ | ⛶ アイコン + 「映す」（文字のボタン） | タブ「説明 / メンバー」の右。[映す画面](teacher-projection.md) を開く。タブではないので tablist の外に置く |
-| ⋮ メニュー | ⋮ | タブの行の右端（tablist の外）。「全作品ダウンロード」「課題をアーカイブ」（まれな操作・R2）。ダウンロード中は ⋮ の左に進み具合「n/m」 |
+| Google Classroom で開くリンク | 「Google Classroom で確認する」 | 配信済みのとき ⋮ の中に表示（新しいタブ） |
+| 参加コード表示 | 「参加コード: 3cexm5」 | 上の 1 行に表示。コピーは ⋮ |
+| 保存期限 | 「保存期限: 2026/4/6」 | 自動削除の期日（TTL）。ふだんは ⋮ の中に小さく出す。**残り 7 日以内**のときだけ下の 1 段に赤い警告（`classroom-retention-banner`）と「全作品ダウンロード」が出る（R4・課題一覧の行と同じ扱い・下図）。**期限が切れた課題**は赤にせず、課題のボードの開いた中と同じ灰色の地（`$color-expired-background`）・文字（`$color-expired-text`）と砂時計の 1 行で「保存期限切れ（2026/4/6）。まもなく自動で削除されます。」と出す（末尾の「ダウンロードして保存してください。」は、残り 7 日以内の警告と同じく、枠の幅が 900px 以下では省く。1300 幅の課題詳細では省かれる。過ぎた日付を「期限を過ぎると」の未来の形で書かない。太字にしない）。［全作品ダウンロード］は残す（行が消えるまでは提出の一覧を読めるため）。ボタンの hover はボードの開いた中と同じ（近いときは淡い赤、切れたときは `$color-expired-background`）。日付は利用者の言葉の書式（`intl`）で出す |
+| ［⛶ 全画面で映す］ | ⛶ アイコン + 「全画面で映す」 | 参加コードの右。[映す画面](teacher-projection.md) を開く。閉じると、元のタブとこのボタンに戻る |
+| ⋮ メニュー | ⋮ | 上の 1 行の右端（tablist の外）。中身は上のとおり。ダウンロード中は ⋮ の左に進み具合「n/m」 |
 
 課題名の欄にカーソルがある間だけ、欄の下に保存のしかたを出します（「名前を変える」のような押せそうなラベルは置きません）。保存できたら欄の横に「✓ 保存しました」を 2 秒ほど出します。
 
@@ -49,22 +61,29 @@
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `classroom-detail-assignment-name` | input[type=text] | 課題名（1 行・blur / Enter で保存） |
-| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470）。保存期限の切れた課題には出ない（#4194） |
+| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」（⋮ の中・#3470）。保存期限の切れた課題には出ない（#4194） |
 | `classroom-detail-lesson-date-today` | button | ［今日にする］（1 回で今日を授業日にする） |
 | `classroom-detail-lesson-date-input` | input[type=date] | 「日付を選ぶ」の欄（選ぶとその日を授業日にする） |
-| `classroom-detail-make-today` | button | ［今日の課題にして配信する］（配信しないときは［今日の課題にする］）。確かめずに、[ストリームと同じこと](teacher-class-stream.md#決めると起きること)を行い、下に[配信の様子](teacher-class-stream.md#配信の様子)を出す。［今日にする］と日付の欄は、授業日だけを変える。もう今日の課題で授業日も今日のとき・保存期限の切れた課題・［進み具合］のタブでは出さない |
+| `classroom-detail-make-today` | button | ［今日の課題にして配信する］（配信しないときは［今日の課題にする］）。確かめずに、[ストリームと同じこと](teacher-class-stream.md#決めると起きること)を行い、[配信の様子](teacher-class-stream.md#配信の様子)は ⋮ の中に出す（失敗は下の 1 段）。［今日にする］と日付の欄は、授業日だけを変える。もう今日の課題で授業日も今日のとき・保存期限の切れた課題・［進み具合］のタブでは出さない |
 | `classroom-detail-assignment-name-save-hint` | div | 課題名の欄の下の「Enter か欄の外をクリックで保存」（欄にカーソルがある間だけ） |
 | `classroom-detail-assignment-name-saved` | span | 課題名の欄の横の「✓ 保存しました」（`role="status"`・保存後 2 秒ほど） |
 | `classroom-detail-assignment-name-save-error` | span | 課題名の欄の横の赤い「保存できませんでした」（`role="alert"`・保存に失敗したとき） |
 | `classroom-detail-two-pane` | div | 課題詳細の「✕ ＋ 課題名」の行より下（左の列と右の列）。［説明］のタブではこの枠 1 本だけがスクロールする（#3434） |
-| `classroom-detail-expires-at` | div | 保存期限（ふだんは灰色。残り 7 日以内は `classroom-retention-banner` を含む。`data-expiry="near"`（残り 7 日以内）/ `"expired"`（期限切れ）） |
-| `classroom-detail-project` | button | タブの行の右の［⛶ 映す］（tablist の外）。`classroom-projection` を開く |
-| `classroom-detail-more-menu` | button | タブの行の右端の⋮（tablist の外。一覧は `classroom-detail-more-menu-list`） |
+| `classroom-detail-expires-at` | div | 保存期限（ふだんは ⋮ の中。残り 7 日以内と期限切れは下の 1 段に出し、`classroom-retention-banner` を含む。`data-expiry="near"`（残り 7 日以内）/ `"expired"`（期限切れ）） |
+| `classroom-detail-notices` | div | 下の 1 段。知らせが無ければ出ない。1 件ずつの枠は `data-notice`（`retention` / `postProblem` / `post` / `share`） |
+| `classroom-detail-notices-row` | div | 段の中で、知らせを並べる行 |
+| `classroom-detail-notices-more` | button | ［ほか N 件］（1 つめが切れているときは［全部読む］） |
+| `classroom-detail-notices-panel` | div | ［ほか N 件］で開く、残りの知らせ |
+| `classroom-detail-notices-full` | div | 開いた中の、切れていた 1 つめの全文 |
+| `classroom-detail-post-notice` | div | 下の 1 段の［課題を配信］の知らせ |
+| `classroom-detail-copy-link` | button (menuitem) | ⋮ の「招待リンクをコピー」 |
+| `classroom-detail-copy-code` | button (menuitem) | ⋮ の「参加コードをコピー」 |
+| `classroom-detail-project` | button | 参加コードの右の［⛶ 全画面で映す］（tablist の外）。`classroom-projection` を開く |
+| `classroom-detail-more-menu` | button | 上の 1 行の右端の⋮（tablist の外。一覧は `classroom-detail-more-menu-list`） |
 | `classroom-download-progress` | span | ⋮の左の全作品ダウンロードの進み具合（`n/m`・ダウンロード中のみ） |
 | `classroom-tab-members` | button | 「メンバー」タブ（凡例 + 人数 + 更新 + 座席グリッド） |
-| `classroom-view-assignment` | a | 「課題を確認」（配信済みのとき・新しいタブ。生徒のステータス画面にもある） |
+| `classroom-view-assignment` | a | ⋮ の中の、配信した課題を Google Classroom で開くリンク（配信済みのとき・新しいタブ。生徒のステータス画面にもある） |
 | `classroom-detail-join-code` | div | 参加コード |
-| `classroom-detail-expand-code` | button | 参加コードの横の［⛶ 全画面］。［⛶ 映す］と同じ `classroom-projection` を開く |
 | `classroom-detail-footer` | div | 左の列の下の帯の枠（アーカイブの確認・エラー）。確認を出すと、この枠を見えるところまでスクロールする（中の確認の箱は伸びるアニメーションをするので、箱ではなく枠に合わせる・#3465） |
 | `classroom-download-all` | button (menuitem) | ⋮の「全作品ダウンロード」 |
 | `classroom-view-assignment-button` | button | 小さなリンク「課題を見る」（hasAssignment 時のみ） |

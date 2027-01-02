@@ -374,6 +374,7 @@ try {
 
     // The assignment screen of the first session: ［今日にする］ decides the lesson date in one click (#3470).
     await page.locator(tid('classroom-board-open-s1')).click();
+    await page.locator(tid('classroom-detail-more-menu')).click(); // 授業日は ⋮ の中（#6320）
     await page.waitForSelector(tid('classroom-detail-lesson-date-undecided'), { timeout: 20000 });
     await page.waitForTimeout(500);
     const d = await page.evaluate(() => {
@@ -393,6 +394,7 @@ try {
     await shot('detail-lesson-date-undecided', '0278-detail-lesson-date-undecided.png');
     await page.locator(tid('classroom-detail-lesson-date-today')).click();
     await page.waitForTimeout(500);
+    await page.locator(tid('classroom-detail-more-menu')).click(); // 直ったあとの ⋮ の中も見る
     const p0 = patched[patched.length - 1] || {};
     record(
         '［今日にする］ saves today and clears undecided',
@@ -400,6 +402,7 @@ try {
             !(await page.$(tid('classroom-detail-lesson-date-undecided'))),
         JSON.stringify(p0),
     );
+    await page.keyboard.press('Escape');
 
     // 途中で失敗したとき（D10）: できた分は残り、失敗を伝え、できた中のいちばん前の行が開く。
     await page.locator(tid('classroom-close-row-close')).click();

@@ -401,84 +401,6 @@ $teacher-list-width: 27.5rem;
     gap: 0.25rem 0.75rem;
 }
 
-.assignment-name-row {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    margin-bottom: 0.3rem;
-    font-size: 1.1rem;
-    font-weight: bold;
-    color: #575e75;
-}
-
-.assignment-name-input {
-    flex: 1;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    padding: 0.2rem 0.4rem;
-    font-size: 1rem;
-    font-weight: bold;
-    color: #575e75;
-}
-
-.assignment-name-input:focus {
-    border-color: $color-action;
-    box-shadow: 0 0 0 0.25rem $ui-alert-overlay;
-    outline: 2px solid transparent;
-}
-
-/* 課題名: ラベル・1 行の入力欄・保存結果を横並び（#1303 D3 / #1388）。 */
-.name-col {
-    flex: 1 1 340px;
-    min-width: 0;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.3rem;
-}
-
-.name-col .assignment-name-label {
-    flex: 0 0 auto;
-    align-self: center;
-    white-space: nowrap;
-}
-
-/* 課題名は 1 行の入力欄（編集できる欄だと分かる見た目・#1303 D3）。 */
-.name-col .assignment-name-input {
-    flex: 1 1 auto;
-    min-width: 0;
-    box-sizing: border-box;
-    padding: 0.35rem 0.5rem;
-    font-family: inherit;
-}
-
-/* 入力欄と、その下の保存のしかた（カーソルがある間だけ・#1388）。 */
-.assignment-name-field {
-    position: relative;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.name-col .assignment-name-field .assignment-name-input {
-    width: 100%;
-}
-
-/* 欄の下に重ねて出す（流れに入れると、フォーカスのたびに下のタブが動く）。 */
-.assignment-name-save-hint {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    margin-top: 0.15rem;
-    line-height: 1.2;
-    font-size: 0.75rem;
-    font-weight: normal;
-    color: #8c8c8c;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .assignment-name-saved,
 .assignment-name-save-error {
     flex: 0 0 auto;
@@ -493,83 +415,6 @@ $teacher-list-width: 27.5rem;
 /* 赤は保存に失敗して対処が要るときだけ（R4）。 */
 .assignment-name-save-error {
     color: $color-error;
-}
-
-/* 参加コードカード (redesign): 右カラム。コードと 3 つのボタンを 1 つの
-   flex flow に並べ、同じ行から始めることで（幅が足りなくても）2 行に収める。 */
-.join-code-card {
-    flex: 1 1 340px;
-    min-width: 0;
-    container-type: inline-size;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem 0.4rem;
-    background-color: #f2f2f2;
-    border: 2px dashed #d9d9d9;
-    border-radius: 8px;
-    padding: 0.4rem 0.5rem;
-}
-
-/* 参加コード（ラベル + 値）は折り返さず 1 単位として先頭に置く。 */
-.join-code-codepart {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.2rem;
-    white-space: nowrap;
-}
-
-.join-code-action {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid #c8cdd8;
-    border-radius: 6px;
-    background-color: #fff;
-    color: #575e75;
-    font-size: 0.85rem;
-    line-height: 1.2;
-    cursor: pointer;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.join-code-action:hover {
-    background-color: #f6f7fa;
-}
-
-/* Google Classroom への共有は主要導線として強調 */
-.join-code-action-gc {
-    border-color: #4c97ff;
-    background-color: #e5f0ff;
-    color: $color-action;
-    font-weight: bold;
-}
-
-.join-code-action-gc:hover {
-    background-color: #d6e7ff;
-}
-
-/* GC コースの教師ではないため共有できないときのボタン表示 (#1184)。
-   強調色をやめ、押せないことが見て分かるようにする。 */
-.join-code-action-gc:disabled {
-    border-color: #c8cdd8;
-    background-color: #f2f3f7;
-    color: #9aa0b0;
-    cursor: not-allowed;
-}
-
-/* 共有できない理由。参加コードカードの中で 1 行占有して折り返す。 */
-.join-code-gc-blocked-note {
-    flex: 0 0 100%;
-    margin-top: 0.3rem;
-    color: #575e75;
-    font-size: 0.8rem;
-    line-height: 1.4;
 }
 
 /* 「自分も Google Classroom の先生です（確認する）」— ブロック表示の中の
@@ -589,85 +434,6 @@ $teacher-list-width: 27.5rem;
 .join-code-gc-verify-button:disabled {
     color: #9aa0ad;
     cursor: default;
-}
-
-/* コピー完了のリアクション: アイコンがチェックに変わり緑で強調 */
-.join-code-action-copied {
-    border-color: #4caf50;
-    background-color: #eafaea;
-    color: #4caf50;
-}
-
-.join-code-action-copied:hover {
-    background-color: #d9f5d9;
-}
-
-.join-code-icon {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-}
-
-/* 値・ラベルは課題名ラベル (1rem) と同サイズ（値はボールド・色を維持）。 */
-.join-code-value {
-    font-size: 1rem;
-    font-weight: bold;
-    font-family: monospace;
-    letter-spacing: 0.15em;
-    color: $color-action;
-    user-select: text;
-    cursor: text;
-}
-
-.join-code-label {
-    font-size: 1rem;
-    color: #575e75;
-}
-
-/* 全画面表示・招待リンクコピーは幅に関わらずアイコンのみ、Google Classroom
-   共有は "[アイコン]に共有" の短縮表示で固定。ラベル切り替えの container query
-   は廃止し、常にコンパクトにしてレイアウト崩れを防ぐ。 */
-.join-code-gc-label {
-    font-size: 0.85rem;
-}
-
-/* 授業日が未定の課題（#3470）: 「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の 1 行。 */
-.detail-lesson-date {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.25rem 0 0.5rem;
-}
-
-/* 保存期限 + 期限警告を1行に。狭い幅では末尾ヒントを省く container query。 */
-.expires-at-text {
-    container-type: inline-size;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-    color: #999;
-    margin: 0.25rem 0 0.5rem;
-}
-
-.expires-at-date {
-    flex: 0 0 auto;
-}
-
-/* 残り 7 日以内の警告メッセージ（保存期限の右側にインライン表示・R4）。 */
-.expires-at-alert {
-    display: inline-flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0.15rem 0.3rem;
-    font-weight: bold;
-    color: hsla(30, 70%, 35%, 1);
-}
-
-.expires-at-warning .expires-at-alert {
-    color: hsla(10, 80%, 42%, 1);
 }
 
 .expires-at-download {
@@ -690,45 +456,15 @@ $teacher-list-width: 27.5rem;
     cursor: default;
 }
 
-/* 保存期限の切れた課題（#4059）。もう対処できないので赤にせず、ボードの開いた中
-   （.board-row-retention-expired・#4043）と同じ灰色の地と砂時計の 1 行にする（R4）。太字にしない。 */
-.expires-at-expired {
-    padding: 0.2rem 0.5rem;
-    border-radius: 0.4rem;
-    background: $color-expired-background;
-    color: $color-expired-text;
-}
-
-.expires-at-expired .expires-at-alert {
-    font-weight: normal;
-    color: $color-expired-text;
-}
-
-.expires-at-expired .expires-at-download {
+.detail-notice-expired .expires-at-download {
     border-color: $color-expired-text;
     color: $color-expired-text;
 }
 
 /* hover の地は札と同じ灰色（白に約 1.16:1。期限が近いボタンの hover と同じくらいの差・#4137）。
    $color-expired-row-background（#fafbfc）は白に約 1.04:1 で見分けられなかった。 */
-.expires-at-expired .expires-at-download:hover:not(:disabled) {
+.detail-notice-expired .expires-at-download:hover:not(:disabled) {
     background: $color-expired-background;
-}
-
-/* 幅が狭ければ「ダウンロードして保存してください」を省いて、保存期限と警告を 1 行に収める。
-   2 行に折り返すと説明タブの本文が縦に伸び、1300×600 で本文がスクロールする（R6・#1774）。
-   1300 幅の課題詳細（左の列 約 800px）では省く。 */
-@container (max-width: 900px) {
-    .expires-at-hint {
-        display: none;
-    }
-}
-
-.assignment-name-label {
-    font-size: inherit;
-    font-weight: normal;
-    color: #575e75;
-    white-space: nowrap;
 }
 
 /* Dashboard: fixed header, scrollable list, fixed footer */
@@ -5582,25 +5318,7 @@ $seat-tile-min: 36px;
     gap: $space-small;
 }
 
-/* 共有推奨バナー (#1106): 課題詳細の上部。運営のおすすめ→共有フォーム誘導。 */
-.share-suggestion-banner {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin: 0.75rem 0;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid hsla(40, 90%, 55%, 0.5);
-    border-radius: 0.5rem;
-    background: hsla(40, 90%, 55%, 0.12);
-    color: hsla(30, 80%, 30%, 1);
-}
-
-.share-suggestion-text {
-    flex: 1;
-    font-size: 0.9rem;
-    line-height: 1.4;
-}
-
+/* 共有推奨 (#1106): 運営のおすすめ→共有フォーム誘導。 */
 .share-suggestion-button {
     flex: none;
     padding: 0.4rem 1rem;
@@ -6744,11 +6462,6 @@ $seat-tile-min: 36px;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-}
-
-/* The right end of the assignment detail's tab row:［⛶ 映す］, the download progress and ⋮. */
-.detail-tabs-more {
-    gap: 0.4rem;
 }
 
 .detail-download-progress {
@@ -8736,30 +8449,8 @@ $seat-tile-min: 36px;
     font-size: $font-size-medium;
 }
 
-/* 課題詳細の「✕ ＋ 課題名」の行（#2089）: 課題名の欄は残りの幅を取り、参加コードのカードと
-   ［課題を保存］は中身の幅で 1 行に並べる（カードの中で折り返して行が高くならないように）。 */
-.close-row-heading .name-col {
-    flex: 1 1 auto;
-}
-
 .close-row .close-row-end {
     flex: 0 0 auto;
-}
-
-.close-row .join-code-card {
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    /* 幅を中身から決める（inline-size の containment だと幅が 0 になる）。 */
-    container-type: normal;
-    padding: 0.2rem 0.5rem;
-    white-space: nowrap;
-}
-
-/* 共有できない理由（まれ）は、行の中ではボタンの右に幅を決めて折り返す。 */
-.close-row .join-code-gc-blocked-note {
-    flex: 0 1 14rem;
-    margin-top: 0;
-    white-space: normal;
 }
 
 /* 狭い画面（スマホの横など）では、確認を見出しの下の行に出す。1 行に並べると課題名の欄に重なり、
@@ -8788,6 +8479,415 @@ $seat-tile-min: 36px;
     .close-row-asking .close-row-question {
         flex: 1 1 100%;
         justify-content: flex-end;
+    }
+}
+
+/* ---- 課題の画面の上の 1 行と、要るときだけの 1 段（#6320・EPIC #5787） ---- */
+
+/* ✕・課題名・タブ・参加コード・［全画面で映す］・［課題を保存］・⋮ の 1 行。縮むのは課題名だけ。 */
+.detail-layout > .close-row .close-row-heading {
+    flex: 0 1 clamp(14rem, 26vw, 34rem);
+    min-width: 5rem;
+}
+
+.detail-layout > .close-row .close-row-end {
+    flex: 1 0 auto;
+}
+
+/* 見出しの形の入力欄。重ねる・押すと枠が出て、直せると分かる。 */
+.detail-name {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.detail-name-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: $size-button-height;
+    padding: 0 0.375rem;
+    border: 1px solid transparent;
+    border-radius: $radius-small;
+    background: transparent;
+    color: $color-text;
+    font-family: inherit;
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
+    text-overflow: ellipsis;
+    cursor: text;
+}
+
+.detail-name-input:hover {
+    border-color: $color-border;
+}
+
+.detail-name-input:focus {
+    border-color: $color-action;
+    background: $color-surface;
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 1px $color-action;
+}
+
+/* 欄と下の段のあいだ（13px）に収めて重ねる（行の高さも、下の段の場所も変わらず、下の文字を隠さない）。 */
+.detail-name-note {
+    pointer-events: none; /* 狭い画面で下のタブに重なっても、押すじゃまをしない */
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 0;
+    z-index: 2;
+    display: flex;
+    gap: $space-small;
+    padding: 0 0.375rem;
+    background: $color-surface;
+    font-size: $font-size-small;
+    line-height: 0.75rem;
+    white-space: nowrap;
+}
+
+.detail-name-note .assignment-name-saved,
+.detail-name-note .assignment-name-save-error {
+    font-size: inherit;
+}
+
+.detail-name-hint {
+    color: $color-text-muted;
+}
+
+/* 選ばれたタブの線を、行の下の線に重ねる。 */
+.detail-tabs {
+    display: flex;
+    flex: 0 0 auto;
+    align-self: stretch;
+    margin-bottom: calc(-1 * ($space-small + 1px));
+}
+
+.detail-tabs .tab-list {
+    align-items: stretch;
+    margin-bottom: 0;
+    border-bottom: none;
+}
+
+.detail-tabs .tab {
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+.detail-join-code {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: baseline;
+    gap: $space-small;
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.detail-join-code-label {
+    color: $color-text-muted;
+    font-size: $font-size-medium;
+}
+
+.detail-join-code-value {
+    color: $color-text;
+    font-family: monospace;
+    font-size: $font-size-heading-medium;
+    font-weight: $font-weight-bold;
+    letter-spacing: 0.1em;
+    user-select: text;
+    cursor: text;
+}
+
+.detail-row-button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.detail-menu {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: $space-small;
+}
+
+/* 項目が多いので、低い画面では ⋮ の中を送る。 */
+.detail-menu .board-menu-list-right {
+    max-height: calc(100vh - 7.5rem);
+    overflow-y: auto;
+}
+
+.detail-menu .board-menu-item {
+    flex: 0 0 auto;
+    text-decoration: none;
+}
+
+.detail-menu .board-menu-separator {
+    flex: 0 0 auto;
+    width: 100%;
+}
+
+/* ⋮ の中の、押すものではない行（授業日・配信の様子・ふだんの保存期限）。 */
+.detail-menu-note {
+    flex: 0 0 auto;
+    padding: 0.375rem 1rem;
+    color: $color-text;
+    font-size: $font-size-medium;
+    white-space: nowrap;
+}
+
+/* 要るときだけの 1 段。2 段にしない。入らない知らせは「ほか N 件」の中（teacher-detail-notices.jsx）。 */
+.detail-notices {
+    flex: 0 0 auto;
+    margin-bottom: $space-small;
+}
+
+.detail-notices-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: $size-button-height-small;
+    font-size: $font-size-medium;
+}
+
+.detail-notice {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+/* 幅を測るあいだは、切らずに並べる（描く前に終わる）。 */
+.detail-notices-measuring {
+    overflow: hidden;
+}
+
+.detail-notices-measuring .detail-notice {
+    flex-shrink: 0;
+}
+
+.detail-notice-body,
+.detail-notice-near,
+.detail-notice-expired,
+.detail-notice-share {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    min-width: 0;
+}
+
+.detail-notice-fixed,
+.detail-notice-hint {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.detail-notice-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 残り 7 日以内は、いま対処が要るので赤（R4）。 */
+.detail-notice-near {
+    color: hsla(10, 80%, 42%, 1);
+    font-weight: $font-weight-bold;
+}
+
+/* 切れた課題は、もう対処できないので赤にせず、ボードの開いた中と同じ灰色の地（#4059）。太字にしない。 */
+.detail-notice-expired {
+    padding: 0.125rem $space-small;
+    border-radius: $radius-small;
+    background: $color-expired-background;
+    color: $color-expired-text;
+}
+
+.detail-notice-share {
+    padding: 0.125rem 0.125rem 0.125rem $space-small;
+    border-radius: $radius-small;
+    background: hsla(40, 90%, 55%, 0.12);
+    color: hsla(30, 80%, 30%, 1);
+}
+
+.detail-notice-button,
+.detail-notices-row .share-suggestion-button,
+.detail-notices-row .expires-at-download,
+.detail-notices-row .stream-card-button {
+    flex: 0 0 auto;
+    min-height: 1.625rem;
+    height: auto;
+    margin-left: 0;
+    padding: 0 0.625rem;
+    font-size: $font-size-dialog;
+    white-space: nowrap;
+}
+
+.detail-notice-button {
+    border: 1px solid $color-action;
+    border-radius: $radius-small;
+    background: $color-surface;
+    color: $color-action;
+    font-family: inherit;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.detail-notice-button:hover:not(:disabled) {
+    background: $color-background;
+}
+
+.detail-notice-button:disabled {
+    border-color: $color-border;
+    color: $color-disabled-text;
+    cursor: not-allowed;
+}
+
+/* 1400px より狭いと「ダウンロードして保存してください」を省く（ボタンで分かる）。「ほか N 件」の中では出す。 */
+@media (max-width: 1399px) {
+    .detail-notices-row > .detail-notice .detail-notice-hint {
+        display: none;
+    }
+}
+
+/* 配信で困っていること: 上の線を外し、理由まで 1 行に並べる。⋮ の中でも線を外す。 */
+.today-post-brief {
+    flex-direction: row;
+    align-items: center;
+    gap: $space-small;
+    padding-top: 0;
+    border-top: none;
+}
+
+.today-post-brief > div {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+
+.today-post-brief > p {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.detail-notices-more {
+    position: relative;
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+.detail-notices-more-button {
+    min-height: 1.625rem;
+    padding: 0 0.5rem;
+    border: none;
+    border-radius: $radius-small;
+    background: transparent;
+    color: $color-action;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.detail-notices-more-button:hover {
+    background: $color-background;
+}
+
+.detail-notices-more-button:focus-visible,
+.detail-notice-button:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 1px;
+}
+
+.detail-notices-panel {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(44rem, calc(100vw - 7rem));
+    max-height: calc(100vh - 10rem);
+    padding: 0.75rem 1rem;
+    overflow-y: auto;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
+    box-shadow: 0 4px 12px hsla(0, 0%, 0%, 0.15);
+}
+
+.detail-notices-full {
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* 中では、文を切らずに折り返して全部見せる。 */
+.detail-notices-panel .detail-notice-body,
+.detail-notices-panel .detail-notice-share,
+.detail-notices-panel .today-post-brief {
+    flex-wrap: wrap;
+}
+
+.detail-notices-panel .detail-notice-text,
+.detail-notices-panel .today-post-brief > p {
+    overflow: visible;
+    line-height: 1.5;
+    white-space: normal;
+}
+
+/* 1024〜1199px（iPad の横）: 1 行に入るように、すき間とタブの余白を詰める。 */
+@media (max-width: 1199px) {
+    .detail-layout > .close-row,
+    .detail-layout > .close-row .close-row-end {
+        gap: $space-small;
+    }
+
+    .detail-tabs .tab-list {
+        gap: 0;
+    }
+
+    .detail-tabs .tab {
+        min-width: 0;
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
+    }
+
+    .detail-row-button {
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
+    }
+}
+
+/* 1023px 以下は 1 行に入らないので、タブ（と［課題を保存］）を次の行に置く。 */
+@media (max-width: 1023px) {
+    .detail-layout > .close-row:not(.close-row-asking) {
+        flex-wrap: wrap;
+        row-gap: 0.25rem;
+    }
+
+    .detail-menu .board-menu-list-right {
+        max-height: calc(100vh - 11rem);
+    }
+
+    .detail-layout > .close-row:not(.close-row-asking) .close-row-end {
+        display: contents;
+    }
+
+    .detail-layout > .close-row .close-row-heading {
+        flex: 1 1 8rem;
+    }
+
+    .detail-layout > .close-row:not(.close-row-asking) .detail-tabs {
+        flex: 1 1 60%;
+        order: 1;
+    }
+
+    .detail-layout > .close-row .detail-tabs ~ button.primary-button {
+        order: 2;
     }
 }
 

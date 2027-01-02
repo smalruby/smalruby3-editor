@@ -70,4 +70,27 @@ describe('useTeacherClassrooms — handleUpdateAssignmentName (#1388)', () => {
         expect(ok).toBe(false);
         expect(deps.handleTeacher401).toHaveBeenCalled();
     });
+
+    test.each([
+        ['ほかの課題を開いた', { classroomId: 'c2', assignmentName: '別の課題' }],
+        ['課題の画面を離れた', null],
+    ])('返事を待つあいだに%sら、いま開いているものの名前は変えない (#6320)', async (_, next) => {
+        let resolveSave;
+        mockUpdateClassroom.mockReturnValue(
+            new Promise((resolve) => {
+                resolveSave = resolve;
+            }),
+        );
+        const { hook } = setup();
+        let saving;
+        act(() => {
+            saving = hook.result.current.handleUpdateAssignmentName('課題2');
+        });
+        act(() => hook.result.current.setSelectedClassroom(next));
+        await act(async () => {
+            resolveSave({});
+            await saving;
+        });
+        expect(hook.result.current.selectedClassroom).toEqual(next);
+    });
 });

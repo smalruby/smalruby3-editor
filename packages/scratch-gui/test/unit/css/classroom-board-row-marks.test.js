@@ -173,7 +173,10 @@ describe('classroom-modal.css — the retention notice (#6047)', () => {
     test('the mark stays beside the first line of the text when the notice is narrow', () => {
         // 折り返すのは外の箱（まとまりとボタン）だけ。印と文のまとまりの中は折り返さず、文が縮む。
         expect(declsOf('.board-row-retention-warning')['flex-wrap']).toBe('wrap');
-        expect(declsOf('.expires-at-alert')['flex-wrap']).toBe('wrap');
+        // 課題の画面の保存期限は、2 段にしない 1 段の中（#6320）。折り返さず、入らない文は「…」で切る。
+        expect(declsOf('.detail-notices-row')['flex-wrap']).toBeUndefined();
+        expect(declsOf('.detail-notice-text')['white-space']).toBe('nowrap');
+        expect(declsOf('.detail-notice-text')['text-overflow']).toBe('ellipsis');
         const lead = declsOf('.retention-lead');
         expect(lead.display).toBe('flex');
         expect(lead['flex-wrap']).toBeUndefined();

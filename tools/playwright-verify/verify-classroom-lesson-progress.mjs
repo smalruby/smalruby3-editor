@@ -221,7 +221,7 @@ try {
     });
     record('12+ seat rows visible at 1300x600', visibleRows >= 12, `visible rows=${visibleRows}`);
     record(
-        'retention line folds away; name and join code are in the ✕ row (#2089)',
+        'no retention line above the table; name and join code are in the ✕ row (#2089)',
         !(await page.$(tid('classroom-detail-expires-at'))) &&
             (await page.$$eval(
                 '[data-testid="classroom-close-row"] [data-testid="classroom-detail-join-code"]',

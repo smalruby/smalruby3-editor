@@ -440,7 +440,6 @@ export default {
     'gui.classroom.submitDone.backToToday': 'きょうの かだいに もどる',
     'gui.classroom.submitDone.backToTodayNote': '『{name}』',
     'gui.classroom.refresh': 'よみこみなおす',
-    'gui.classroom.joinCode.fullscreenShort': 'ぜんがめん',
     'gui.classroom.error.networkUnreachableStudent':
         'サーバーにつながりませんでした。インターネットにつながっているかたしかめて、なおらなければせんせいにつたえてください。',
     'gui.classroom.error.uploadFailedSubmit':

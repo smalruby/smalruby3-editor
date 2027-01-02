@@ -38,7 +38,8 @@ const classroomSummary = {
     googleClassroomCourseId: null,
     googleClassroomAlternateLink: null,
     createdAt: '2026-07-10T00:00:00.000Z',
-    expiresAt: '2026-10-10T00:00:00.000Z',
+    // 保存期限が近い・切れた課題では、おすすめは「ほか N 件」の中に入る（#6320）。ここでは、いつも先の日付にする。
+    expiresAt: new Date(Date.now() + 80 * 24 * 60 * 60 * 1000).toISOString(),
     coTeacherEmails: [],
     groupId: 'g1',
     topic: null,
@@ -107,7 +108,10 @@ await page.screenshot({ path: resolve(REPO_ROOT, 'tmp', 'share-suggestion-share-
 // 4. ボード行のマーク（共有ステップを閉じてボードへ）。
 await page.locator('[data-testid="classroom-breadcrumb-assignments"]').click();
 await page.waitForTimeout(1000);
-check('board row mark', await page.locator('[data-testid="classroom-board-share-suggested-c1"]').isVisible().catch(() => false));
+await page.locator('[data-testid="classroom-board-tab-classwork"]').click();
+await page.waitForTimeout(500);
+// 選んでいる課題の印は、行ではなく右の題の横に出る。
+check('board mark', await page.locator('[data-testid="classroom-board-share-suggested-c1"]:visible, [data-testid="classroom-board-pane-share-suggested"]:visible').first().isVisible().catch(() => false));
 
 // 5. 未グループ (レガシー) の課題: 通知ジャンプではグループが選ばれず、
 // CTA のフォールバック (#1106 レビュー Must 1 対応) が効くことを確認。

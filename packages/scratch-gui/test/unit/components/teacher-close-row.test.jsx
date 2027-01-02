@@ -188,7 +188,7 @@ describe('TeacherClassDetail — ✕ の行 (#2089)', () => {
         const props = { onClose: jest.fn() };
         const question = { id: 1, onCancel: jest.fn(), onDiscard: jest.fn() };
         const { rerender } = renderDetail(props);
-        fireEvent.click(byTestId('classroom-detail-expand-code'));
+        fireEvent.click(byTestId('classroom-detail-project'));
         expect(byTestId('classroom-projection')).toBeInTheDocument();
         rerender(detailNode({ ...props, discardQuestion: question }));
         expect(byTestId('classroom-projection')).not.toBeInTheDocument();

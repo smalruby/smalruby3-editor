@@ -3,6 +3,7 @@
  * ストリームのカード・［授業］の 📌・課題の画面で同じ部品を使う。処理は containers/use-today-assignment.js、
  * 何を出すかは lib/classroom-today-post.js。画面の決まりは docs/classroom/screens/teacher-class-stream.md の「配信の様子」。
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -33,6 +34,23 @@ const messages = defineMessages({
         defaultMessage: "Make it today's assignment",
         description: "Accessible name of the 📌 button on an assignment row that makes it today's assignment",
         id: 'gui.classroom.board.pin',
+    },
+    unposted: {
+        defaultMessage: 'Not posted to Google Classroom yet',
+        description: "Red line: today's assignment is not on Google Classroom, so students do not see it there",
+        id: 'gui.classroom.todayPost.unposted',
+    },
+    unknown: {
+        defaultMessage: 'Could not check whether it was posted to Google Classroom',
+        description: "The answer to posting today's assignment was lost, and nobody can tell whether it was posted",
+        id: 'gui.classroom.todayPost.unknown',
+    },
+    stale: {
+        defaultMessage:
+            "Today's assignment had been changed on another screen, so nothing was posted. This is the current one.",
+        description:
+            "An old tab tried to post an assignment that is not today's any more; the screen was renewed instead",
+        id: 'gui.classroom.todayPost.stale',
     },
 });
 
@@ -105,7 +123,53 @@ const showsPostButton = (today, group, classroom, previousDate) =>
     viewOf(today, group, classroom, previousDate) === TODAY_POST_VIEW.UNPOSTED &&
     !isGoogleShareBlocked(today.googleCourseAccess, group);
 
-const TodayPostStatus = ({ classroom, disabled = false, group, previousDate = null, primary = false, today }) => {
+/**
+ * 課題の画面で、配信の様子をどこに出すか（#6320）。困っているもの（配信できなかった・できたか分からない・
+ * ほかの画面で替わっていた）は下の 1 段、配信中と済んだものは ⋮ の中。
+ * @param {object} today - `today`（`todayShape`）
+ * @param {?object} group - クラス
+ * @param {object} classroom - 今日の課題
+ * @returns {?string} 'notice' | 'menu'。出すものが無ければ null
+ */
+const todayPostPlace = (today, group, classroom) => {
+    const entry = today.posts[classroom.classroomId];
+    if (!entry) return null;
+    const view = viewOf(today, group, classroom, null);
+    const isProblem = view === TODAY_POST_VIEW.UNPOSTED || view === TODAY_POST_VIEW.UNKNOWN;
+    if (isProblem || entry.status === TODAY_POST.STALE) return 'notice';
+    return view ? 'menu' : null;
+};
+
+/**
+ * 下の 1 段に出す、配信で困っていることの文（1 段で切れたときに、全部を読むため）。
+ * @param {object} intl - react-intl の intl
+ * @param {object} today - `today`（`todayShape`）
+ * @param {?object} group - クラス
+ * @param {object} classroom - 今日の課題
+ * @returns {string} 文
+ */
+const todayPostProblemText = (intl, today, group, classroom) => {
+    const entry = today.posts[classroom.classroomId];
+    const view = viewOf(today, group, classroom, null);
+    return [
+        view === TODAY_POST_VIEW.UNKNOWN && intl.formatMessage(messages.unknown),
+        view === TODAY_POST_VIEW.UNPOSTED && intl.formatMessage(messages.unposted),
+        view === TODAY_POST_VIEW.UNPOSTED && entry.message,
+        entry.status === TODAY_POST.STALE && intl.formatMessage(messages.stale),
+    ]
+        .filter(Boolean)
+        .join(' ');
+};
+
+const TodayPostStatus = ({
+    brief = false,
+    classroom,
+    disabled = false,
+    group,
+    previousDate = null,
+    primary = false,
+    today,
+}) => {
     const intl = useIntl();
     const { onPostToday, onVerifyAccess, googleCourseAccess, isVerifying } = today;
     const handlePost = useCallback(() => onPostToday(classroom), [onPostToday, classroom]);
@@ -117,7 +181,10 @@ const TodayPostStatus = ({ classroom, disabled = false, group, previousDate = nu
     const blocked = view === TODAY_POST_VIEW.UNPOSTED && isGoogleShareBlocked(googleCourseAccess, group);
     const verdict = googleShareVerdict(googleCourseAccess, group);
     return (
-        <div className={styles.todayPost} data-testid="classroom-today-post">
+        <div
+            className={classNames(styles.todayPost, brief && styles.todayPostBrief)}
+            data-testid="classroom-today-post"
+        >
             <div aria-live="polite" className={styles.streamCardRow}>
                 {view === TODAY_POST_VIEW.POSTING ? (
                     <span data-testid="classroom-today-post-posting">
@@ -138,7 +205,7 @@ const TodayPostStatus = ({ classroom, disabled = false, group, previousDate = nu
                                 id="gui.classroom.todayPost.posted"
                             />
                         </span>
-                        {classroom.googleClassroomAlternateLink ? (
+                        {classroom.googleClassroomAlternateLink && !brief ? (
                             <a
                                 className={styles.todayPostOpen}
                                 data-testid="classroom-today-post-open"
@@ -169,11 +236,7 @@ const TodayPostStatus = ({ classroom, disabled = false, group, previousDate = nu
                 {view === TODAY_POST_VIEW.UNKNOWN ? (
                     <React.Fragment>
                         <span data-testid="classroom-today-post-unknown">
-                            <FormattedMessage
-                                defaultMessage="Could not check whether it was posted to Google Classroom"
-                                description="The answer to posting today's assignment was lost, and nobody can tell whether it was posted"
-                                id="gui.classroom.todayPost.unknown"
-                            />
+                            <FormattedMessage {...messages.unknown} />
                         </span>
                         <ClassroomButton
                             className={styles.streamCardButton}
@@ -193,11 +256,7 @@ const TodayPostStatus = ({ classroom, disabled = false, group, previousDate = nu
                 {view === TODAY_POST_VIEW.UNPOSTED ? (
                     <React.Fragment>
                         <span className={styles.todayPostAlert} data-testid="classroom-today-post-unposted">
-                            <FormattedMessage
-                                defaultMessage="Not posted to Google Classroom yet"
-                                description="Red line: today's assignment is not on Google Classroom, so students do not see it there"
-                                id="gui.classroom.todayPost.unposted"
-                            />
+                            <FormattedMessage {...messages.unposted} />
                         </span>
                         <ClassroomButton
                             className={styles.streamCardButton}
@@ -222,15 +281,11 @@ const TodayPostStatus = ({ classroom, disabled = false, group, previousDate = nu
             ) : null}
             {stale ? (
                 <p className={styles.streamCardMuted} data-testid="classroom-today-post-stale">
-                    <FormattedMessage
-                        defaultMessage="Today's assignment had been changed on another screen, so nothing was posted. This is the current one."
-                        description="An old tab tried to post an assignment that is not today's any more; the screen was renewed instead"
-                        id="gui.classroom.todayPost.stale"
-                    />
+                    <FormattedMessage {...messages.stale} />
                 </p>
             ) : null}
             {/* 共有できるかの決まりは、課題の画面の classroom-post-assignment-blocked と同じ（#1184）。 */}
-            {blocked ? (
+            {blocked && !brief ? (
                 <p className={styles.streamCardMuted} data-testid="classroom-today-post-blocked">
                     {googleShareBlockedMessage(
                         intl,
@@ -289,6 +344,8 @@ MakeTodayButton.propTypes = {
 };
 
 TodayPostStatus.propTypes = {
+    /** 課題の画面（#6320）: Classroom を開くリンクと共有できない理由は、同じ画面の別の所にあるので出さない。 */
+    brief: PropTypes.bool,
     classroom: PropTypes.object.isRequired,
     disabled: PropTypes.bool,
     group: PropTypes.object,
@@ -298,5 +355,14 @@ TodayPostStatus.propTypes = {
     today: todayShape.isRequired,
 };
 
-export { MakeTodayButton, NO_TODAY, makeTodayMessage, postsWithToday, showsPostButton, todayShape };
+export {
+    MakeTodayButton,
+    NO_TODAY,
+    makeTodayMessage,
+    postsWithToday,
+    showsPostButton,
+    todayPostPlace,
+    todayPostProblemText,
+    todayShape,
+};
 export default TodayPostStatus;

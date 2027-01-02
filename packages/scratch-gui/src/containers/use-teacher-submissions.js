@@ -292,13 +292,17 @@ const useTeacherSubmissions = ({
 
     // --- Invite link ---
 
-    const handleCopyInviteLink = useCallback((classroom) => {
+    // Resolves whether the link was copied, so ⋮ can show the result (#6320).
+    const handleCopyInviteLink = useCallback(async (classroom) => {
         const url = new URL(window.location.href);
         url.searchParams.set('classcode', classroom.joinCode.toLowerCase());
         url.searchParams.delete('features');
-        navigator.clipboard.writeText(url.toString()).catch(() => {
-            // Clipboard API failed, ignore silently
-        });
+        try {
+            await navigator.clipboard.writeText(url.toString());
+            return true;
+        } catch {
+            return false;
+        }
     }, []);
 
     // --- Return submission ---
