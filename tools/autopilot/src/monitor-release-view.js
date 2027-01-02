@@ -157,13 +157,17 @@ function approveSig(d, issue) {
   const run = ((d && d.running) || []).find((r) => r.issue === issue);
   const turn = answerTurn(it, { running: run ? run.phase : null, finished: ((d && d.finished) || []).find((f) => f.issue === issue) || null });
   const pr = it && it.releaseMerge ? (it.prs || []).find((p) => p && p.number === it.releaseMerge.pr) || {} : {};
-  return JSON.stringify([turn.key, it && it.releaseMerge ? [it.releaseMerge.head, pr.head, pr.state, pr.mergeable] : null]);
+  return JSON.stringify([turn.key, it && it.releaseMerge ? [it.releaseMerge.head, pr.head, pr.state] : null, pr.mergeable || null]);
 }
 // 「認める」・案を考えている・マージのあとは、画面ごと作り直す（案・書きかけ・3 つの文が変わる）。板の様子が変わったときに 1 回だけ
 function reloadForApprove(d, turn) {
   const sig = approveSig(d, relViewIssue);
   if (sig === relSig) return false;
+  const same = (x) => JSON.stringify(JSON.parse(x || '[]').slice(0, 2));
+  const onlyMergeable = same(sig) === same(relSig);
   relSig = sig;
+  // コンフリクトの様子は develop が進むたびに変わる。作り直すと、打っている理由からフォーカスが外れるので、確かめ直すだけにする
+  if (onlyMergeable && turn.key === 'approve') { checkReleaseApprove(relViewIssue); return false; }
   if (['approve', 'thinking', 'waiting', 'done', 'closed'].indexOf(turn.key) < 0) return false;
   const issue = relViewIssue;
   flushReleaseDraft(issue).then((ok) => { if (relViewIssue !== issue) return; if (ok) loadReleaseView(issue); else showReleaseTurn(turn); });

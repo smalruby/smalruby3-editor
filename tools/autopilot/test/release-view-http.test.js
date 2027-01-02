@@ -244,6 +244,24 @@ test('AI の番のあいだに返事が増えたら、開いたままの画面�
     assert.strictEqual(ctx.loads.length, 0);
 });
 
+test('「認める」のあいだにコンフリクトの様子だけが変わったら、画面を作り直さずに確かめ直す（打っている理由のフォーカスを取らない）。版が変わったら読み直す', async () => {
+    const src = scriptOf(MONITOR_HTML);
+    const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
+    const ctx = vm.createContext({ loads: [], checks: [] });
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('answerTurn'), cut('approveSig'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'),
+        'function loadReleaseView(n) { loads.push(n); } function checkReleaseApprove(n) { checks.push(n); } function showReleaseTurn(t) { relPageTurn = t; } function flushReleaseDraft() { return Promise.resolve(true); }',
+        'this.start = (it) => { const d = { items: [it], running: [] }; relPageTurn = answerTurn(it, {}); relReply = replySeen(d, 7); relSig = approveSig(d, 7); }; this.sync = (it) => syncReleaseView({ items: [it], running: [] });'].join('\n'), ctx);
+    const wait = (head, mergeable) => item({ releaseMerge: { round: 5, pr: 9, head: 'a' }, prs: [{ number: 9, state: 'OPEN', head, mergeable }] });
+    ctx.start(wait('a', 'MERGEABLE'));
+    ctx.sync(wait('a', 'UNKNOWN'));
+    ctx.sync(wait('a', 'UNKNOWN'));
+    await new Promise(setImmediate);
+    assert.deepStrictEqual([ctx.loads.length, ctx.checks.length], [0, 1]);
+    ctx.sync(wait('b', 'UNKNOWN'));
+    await new Promise(setImmediate);
+    assert.deepStrictEqual([ctx.loads.length, ctx.checks.length], [1, 1]);
+});
+
 // ---- 認める（#6080）: 確かめてから GitHub を開く。画面と作業机の行が同じ道を通る ----
 function mergeWindow(answer) {
     const src = scriptOf(MONITOR_HTML);
