@@ -2,6 +2,7 @@
 /** スマホの入口を、いつ開けて、いつ閉じるか（#6125・J11・J13・D40〜D49）。決まりと、本物の https での動き。 */
 const test = require('node:test');
 const assert = require('node:assert/strict'); // 緩い deepEqual は、物と null を同じとみなすことがある
+const fs = require('node:fs');
 const http = require('node:http');
 const r = require('../phone-gate/rules');
 const { MIN, DAY, freePort, setup } = require('./helpers/phone-gate');
@@ -192,6 +193,37 @@ test('忘れさせる: その iPhone だけが、すぐ使えなくなる。書�
     env.now += 180 * DAY;
     await env.newCode();
     assert.deepEqual((await a.open()).json, { state: 'unknown' }, '期限が切れただけなら、書きかけを残す（D31）');
+});
+
+test('忘れさせる: Mac に書けなくても、いますぐ使えなくする。書けるようになったら、自分で書く（J11）', async (t) => {
+    const env = await setup(t);
+    const [lost, mine] = [await env.phone(), await env.phone()];
+    await env.learn(lost);
+    await env.learn(mine);
+    const { devices } = await env.state();
+    const write = t.mock.method(fs, 'writeFileSync', () => { throw Object.assign(new Error('full'), { code: 'ENOSPC' }); });
+    const r = await env.admin('/api/device/forget', { id: devices[0].id });
+    assert.deepEqual([r.status, r.json.notice, r.json.devices.length], [200, 'not-saved', 1]);
+    assert.deepEqual((await lost.open('auto')).json, { state: 'unknown', wipe: true });
+    assert.equal((await mine.open('auto')).json.state, 'known');
+    write.mock.restore();
+    assert.equal((await env.state()).notice, '', '書けたら、知らせを消す');
+    await env.stop();
+    const again = await setup(t, { dir: env.home });
+    assert.deepEqual((await again.state()).devices.map((d) => d.id), [devices[1].id], '起動し直しても、忘れたまま');
+});
+
+test('閉じる: Mac に書けなくても閉じ、書けるようになったら、自分で書く（J11・D41）', async (t) => {
+    const env = await setup(t);
+    await env.learn(await env.phone());
+    const write = t.mock.method(fs, 'writeFileSync', () => { throw Object.assign(new Error('full'), { code: 'ENOSPC' }); });
+    const r = await env.admin('/api/door/shut');
+    assert.deepEqual([r.json.open, r.json.reason, r.json.notice], [false, 'human', 'not-saved']);
+    write.mock.restore();
+    await env.state();
+    await env.stop();
+    const again = await setup(t, { dir: env.home });
+    assert.equal((await again.state()).reason, 'human');
 });
 
 test('忘れさせる・閉じる: モニターの返事を待っている途中でも、その iPhone に渡さない（J11）', async (t) => {

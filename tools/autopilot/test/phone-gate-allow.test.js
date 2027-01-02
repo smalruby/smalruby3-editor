@@ -112,6 +112,8 @@ test('ホストの作業の頼みには、iPhone から答えられない（J6�
     assert.ok(!monitor.sent().includes('POST /answer'));
     for (const issue of [8, 9]) assert.equal((await phone.monitor('POST /answer', { use: 'act', data: { issue, answers: [], proceed: true } })).status, 200);
     assert.equal(monitor.sent().filter((c) => c === 'POST /answer').length, 2);
+    monitor.board = { error: 'x' }; // 質問の一覧が無い返事。頼みでないとは言えない
+    assert.equal((await phone.monitor('POST /answer', { use: 'act', data: { issue: 7, answers: [], proceed: true } })).status, 502);
     monitor.board = null; // 頼みかどうかを確かめられない
     assert.equal((await phone.monitor('POST /answer', { use: 'act', data: { issue: 9, answers: [], proceed: true } })).status, 502);
     assert.equal(monitor.sent().filter((c) => c === 'POST /answer').length, 2);

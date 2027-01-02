@@ -108,6 +108,8 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
     const plan = () => rules.certPlan({ name: macName(), root: certs.root, leaf: certs.leaf, now: now(), limits });
     const gatePlan = () => rules.gatePlan({ devices, pairing, cert: plan(), address: address(), router: router(), door });
     const network = () => `${address()} ${router()}`;
+    const SAVES = { 'door.json': () => store.saveDoor(door), 'devices.json': () => store.saveDevices(secret, devices, past) };
+    const unsaved = new Set();
     const setDevices = (next) => {
         store.saveDevices(secret, next, past); // 書けなければ、覚えたことにしない
         devices = next;
@@ -118,15 +120,27 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
         store.saveDevices(secret, devices, next);
         past = next;
     };
-    /** 閉じる・開く・家を変える。書けなくても、いまの中継では効かせて、書けなかったことを Mac に出す */
+    /** 守りの側に動かす変更は、書けなくても、いまの中継では効かせる。書けなかったことを Mac に出し、書けるまで settleNow がやり直す */
+    const saveLater = (name) => {
+        try {
+            SAVES[name]();
+            unsaved.delete(name);
+        } catch (e) {
+            if (!unsaved.has(name)) log(`${name} を書けなかった（${e.code || e.name}）`);
+            unsaved.add(name);
+            notice = 'not-saved';
+        }
+    };
+    /** 閉じる・開く・家を変える */
     const setDoor = (change) => {
         door = { ...door, ...change };
-        try {
-            store.saveDoor(door);
-        } catch (e) {
-            notice = 'not-saved';
-            log(`入口の様子を書けなかった（${e.code || e.name}）`);
-        }
+        saveLater('door.json');
+    };
+    /** 忘れさせる・期限が切れた */
+    const dropDevices = (next, nextPast = past) => {
+        devices = next;
+        past = nextPast;
+        saveLater('devices.json');
     };
     const addHome = () => {
         if (!rules.isHome(door, router())) setDoor({ homes: [...door.homes, { id: crypto.randomUUID(), router: router(), addedAt: now() }] });
@@ -187,7 +201,11 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
         if (pairing && !rules.currentPairing(pairing, now(), limits)) dropPairing(pairing.claim ? 'claim-expired' : 'qr-expired');
         if (notice === 'learned' && now() - learnedAt >= 60000) notice = '';
         const live = rules.liveDevices(devices, now(), limits);
-        if (live.length !== devices.length) setDevices(live);
+        if (live.length !== devices.length) dropDevices(live);
+        if (unsaved.size) {
+            for (const name of [...unsaved]) saveLater(name);
+            if (!unsaved.size && notice === 'not-saved') notice = '';
+        }
         if (plan().root === 'missing') {
             setCerts({ root: createRoot({ name: macName(), now: now(), days: limits.rootDays }), leaf: null });
             log('もとの証明書を作った');
@@ -273,11 +291,10 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
         },
         '/api/device/forget': (body) => {
             if (!devices.some((d) => d.keyId === body.id)) return [409];
-            setDevices(devices.filter((d) => d.keyId !== body.id));
-            if (open) for (const s of open.sockets) s.destroy(); // 返事を待っている途中でも渡さない
             notice = 'forgotten';
+            dropDevices(devices.filter((d) => d.keyId !== body.id), rules.rememberPast(past, body.id, true));
+            if (open) for (const s of open.sockets) s.destroy(); // 返事を待っている途中でも渡さない
             log('iPhone を忘れた');
-            setPast(body.id, true);
             return [200];
         },
         '/api/door/shut': async () => {

@@ -75,8 +75,9 @@ function planDoor({ door, query, data }) {
     return { ok: true, door, method, path: to + tail, data: d.data ? data : undefined, notHost: Boolean(d.notHost) };
 }
 
-/** この Issue の、いまの問いが、ホストの作業の頼みか（答えは Mac の前で書く） */
+/** この Issue の、いまの問いが、ホストの作業の頼みか（答えは Mac の前で書く）。質問の一覧が無ければ、頼みでないとは言えないので投げる */
 function isHostAsk(board, issue) {
+    if (!isMap(board) || !Array.isArray(board.monitorQuestions)) throw new Error('no questions');
     return rows(board.monitorQuestions, ['issue', 'assist']).some((q) => q.issue === Number(issue) && Boolean(q.assist) && q.assist.kind === 'host');
 }
 
