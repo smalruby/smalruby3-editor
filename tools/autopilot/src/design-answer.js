@@ -111,6 +111,37 @@ const DESIGN_ANSWER_CLIENT_FNS = [designRows, designLacks, answerNext, cleanDesi
 
 // ---- ここから、daemon だけで使う関数 ----
 
+/** 欄ごとに、書いてから何ミリ秒たったか（iPhone があとから届けるとき）。形が違えば null */
+function cleanAges(v) {
+    if (v === undefined) return {};
+    const ok = v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 300
+        && Object.entries(v).every(([id, ms]) => /^([A-Za-z]\d{1,3}|free|next)$/.test(id) && Number.isFinite(ms) && ms >= 0);
+    return ok ? { ...v } : null;
+}
+
+/**
+ * 切れているあいだに書いた言葉が、あとから Mac で書いた新しい言葉を消さないように、古い欄を外す（#6297・#6007 の D27）。
+ * 比べる相手は、じかに届いたもの（ages の無いもの）だけ。あとから届けたものどうしは、届いた順にする（通信の遅れで前後が逆に見えるため）。
+ * @param {object} patch cleanDesignPatch の形
+ * @param {object} ages 欄 → 書いてからのミリ秒。無い欄は、いま書いたもの
+ * @param {object} direct 欄 → Mac で最後に書いた時刻
+ * @param {number} at いま
+ * @returns {{patch:object, direct:object}}
+ */
+function newerPatch(patch, ages, direct, at) {
+    const out = { ...patch };
+    const last = { ...direct };
+    const keep = (id) => {
+        if (ages[id] === undefined) { last[id] = at; return true; }
+        if (last[id] > at - ages[id]) return false;
+        delete last[id];
+        return true;
+    };
+    for (const name of ['rows', 'choices']) if (patch[name]) out[name] = Object.fromEntries(Object.entries(patch[name]).filter(([id]) => keep(id)));
+    for (const name of ['free', 'next']) if (patch[name] !== undefined && !keep(name)) delete out[name];
+    return { patch: out, direct: last };
+}
+
 /** 送る中身。閉じた「違う」の言葉と、選んでいない「どれでもない」の言葉は、画面に見えていないので入れない */
 function sentForm(page, form) {
     const rows = {};
@@ -205,5 +236,5 @@ function answersForWorker(answers) {
 
 module.exports = {
     DESIGN_ANSWER_CLIENT_FNS, emptyForm, designRows, designLacks, answerNext, cleanDesignPatch, mergeDesignPatch, cleanDesignMessage,
-    sentForm, sameForm, formWords, carryForm, answerLines, answersForWorker,
+    cleanAges, newerPatch, sentForm, sameForm, formWords, carryForm, answerLines, answersForWorker,
 };

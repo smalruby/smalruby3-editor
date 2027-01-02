@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
+const { DEFAULT_KEEP_DELIVERED_DAYS } = require('./answer-draft');
 const { DEFAULT_TALK_LIMITS } = require('./talk');
 const { memorySettings } = require('./worker-memory');
 const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
@@ -75,6 +76,13 @@ const DEFAULT_SETTINGS = {
     /** 話したことを AI が読み終わるめやすの分と、同時に読む数（#6130・talk.js の talkLimits）。部分指定は既定とマージされる */
     talk: { ...DEFAULT_TALK_LIMITS },
     /**
+     * 席を離れているときの知らせ（#6122・EPIC #6007 の J1〜J3・J10）。
+     * - idleMinutes: モニターを何分さわっていなければ、スマホに知らせるか / gatherMinutes: 続けて来た番を 1 つにまとめる分
+     * - lateAnswerHours: 先の答えのあとに GitHub に書いた答えへ、何時間のあいだ返事をするか
+     * - login: 知らせる相手（GitHub の名前）。null なら daemon の担当（--assignee）
+     */
+    away: { idleMinutes: 5, gatherMinutes: 10, lateAnswerHours: 24, login: null },
+    /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }
      */
@@ -125,6 +133,8 @@ const DEFAULT_SETTINGS = {
      * モニターから一時的に変えた値は再起動で消える（ずっと変えるならここを書く）。
      */
     scheduler: { ...DEFAULT_SCHEDULER_LIMITS },
+    /** 届いた答えの番号を覚えておく日数（同じ答えを 2 度届けない・#6129）。解釈は answer-draft.js の keepDeliveredMs */
+    answers: { keepDeliveredDays: DEFAULT_KEEP_DELIVERED_DAYS },
 };
 
 /**
@@ -170,6 +180,9 @@ function mergeSettings(base, override) {
     }
     if (base.scheduler || (override && override.scheduler)) {
         out.scheduler = { ...(base.scheduler || {}), ...((override && override.scheduler) || {}) };
+    }
+    if (base.answers || (override && override.answers)) {
+        out.answers = { ...(base.answers || {}), ...((override && override.answers) || {}) };
     }
     if (base.talk || (override && override.talk)) {
         out.talk = { ...(base.talk || {}), ...((override && override.talk) || {}) };

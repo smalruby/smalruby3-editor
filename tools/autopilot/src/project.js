@@ -1195,7 +1195,31 @@ async function searchIssuesByTitle(repo, phrase, token, deps = {}) {
  * @param {string} body コメント本文
  */
 async function postIssueComment(repo, number, body, token) {
-    await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token, caller: 'postIssueComment' });
+    const out = await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token, caller: 'postIssueComment' });
+    // 書いたコメントの id（あとで書き直す・消すため・#6122）。読めなければ null
+    try { return String(JSON.parse(out).id); } catch { return null; }
+}
+
+/**
+ * リポジトリの Issue・PR のコメントのうち、ある時刻よりあとに書かれた（直された）もの（#6122）。
+ * Issue ごとに読むと件数だけ呼び出しが増えるので、1 回の一覧で見る。信用する書き手のものだけを返す。
+ * @param {string} repo `owner/name`
+ * @param {string} since ISO 8601
+ * @param {string} token
+ * @param {{gh?:Function, resolvePermissions?:Function}} [deps] テスト用
+ * @returns {Promise<Array<{id:string, issue:number, body:string, user:object, createdAt:string}>>}
+ */
+async function listRepoCommentsSince(repo, since, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const out = String(await ghFn(
+        ['api', '--paginate', `repos/${repo}/issues/comments?since=${encodeURIComponent(since)}&per_page=100`,
+            '--jq', '.[] | {id: (.id | tostring), issue: (.issue_url | split("/") | last | tonumber), body, createdAt: .created_at, '
+                + 'user: (.user | {login, type, id})} | tojson'],
+        { token, caller: 'listRepoCommentsSince' },
+    )).trim();
+    const comments = out ? out.split('\n').map((l) => JSON.parse(l)) : [];
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, comments.map((c) => c.user), token, deps);
+    return screenComments(comments, permissions).kept;
 }
 
 /**
@@ -1957,7 +1981,7 @@ module.exports = {
     clearAiStatus,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
+    postIssueComment, listRepoCommentsSince, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

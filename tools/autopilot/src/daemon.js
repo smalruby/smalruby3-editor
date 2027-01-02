@@ -179,6 +179,7 @@ const talkSortJob = require('./talk-sort-job');
 const talkIo = require('./talk-io');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
+const { keepDeliveredMs } = require('./answer-draft');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
 const { attachReply } = require('./release-reply-io');
@@ -195,6 +196,8 @@ const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
 const releaseApproveIo = require('./release-approve-io');
 const asideIo = require('./aside-io');
+const awayIo = require('./away-io');
+const githubAnswersIo = require('./github-answers-io');
 const designOrderIo = require('./design-order-io');
 const designIo = require('./design-io');
 const { publicFinished } = require('./finished');
@@ -1943,6 +1946,7 @@ async function dispatchInScope(item, cfg, state, log) {
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session, since: startedAt });
     asideIo.forgetAside(state, item.issue, log);
+    awayIo.forgetTurn({ cfg, state, log }, item.issue);
     // 着手は人間が再開した（🙋 を外した・/inject）か、ゲートを通った結果。前に止めた印は役目を終える（#3500）
     if (state.stopRequests instanceof Set) state.stopRequests.delete(item.issue);
     // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
@@ -2100,6 +2104,8 @@ async function dispatchInScope(item, cfg, state, log) {
         // リリース確認の確認ページ（#2474）: 同じ URL を更新させる（空なら初回）
         if (phase === 'release-check') Object.assign(env, releaseCheckHttp.releasePageEnv(state, item.issue, cfg));
         // モニターで人間が答えた質問があれば、答えのファイルを置いてプロンプトで読ませる（U2）
+        // モニターを開けずに GitHub で答えたものも、同じ道で渡す（#6122・D19）
+        await githubAnswersIo.receiveBeforeStart(item.issue, { cfg, state, log });
         const answersFile = monitorAnswers.deliverMonitorAnswers(item.issue, cwd, state);
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
         if (answersFile) log(`#${item.issue}: monitor answers -> ${answersFile}`);
@@ -3450,6 +3456,8 @@ async function tickInScope(cfg, state, log) {
         markAutoMergeContexts(await collectGateContexts(cfg, items, running, state, log), DEFAULT_BASE_BRANCH),
         state.monitorReleases,
     );
+    // 止まった Issue の質問に GitHub で答えていたら、モニターで答えたときと同じ段へ戻す（#6122・J10）
+    await githubAnswersIo.resumeAnswered(openItems, contexts, { cfg, state, log });
     // 協調的チェックポイント（EPIC #906・#912）: Awaiting Continuation の item は continuation
     // ファイル（worktree 内）から元フェーズ・反復回数を読み、phaseForItem が implement 固定
     // フォールバックに頼らず正しいフェーズ（例 address-review）へ再開できるようにする。
@@ -4114,6 +4122,8 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // dispatch の意図（NG から子を作って EPIC Decomposed に戻した）だけが当たり、子の数が古いままなので、
     // 作った子が済む前に次の round へ入ってしまう
     if (!state.board || state.board === boardBefore) return;
+    // GitHub に書いた答えを先に受け取ってから、済んだ用を片づける（#6122・D16）
+    await apiLedgerIo.withApiScope('githubAnswers', () => githubAnswersIo.receiveGithubAnswers({ cfg, state, log }, deps.githubAnswers));
     asideIo.reconcileAside({ cfg, state, log });
     const entered = await releaseCheckHttp.applyReleaseCheckEntries(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseCheck || {}) },
@@ -4171,7 +4181,8 @@ function maybeRefreshBoardPeriodic(cfg, state, log, deps = {}) {
         watchTtlMs: cfg.boardWatchTtlMs || BOARD_WATCH_TTL_MS,
         upkeepMs: cfg.boardUpkeepMs || BOARD_UPKEEP_MS,
     });
-    if (run) refreshBoardAndProjectTrackers(cfg, state, log, deps);
+    // だれも見ていなくても、番が来た・済んだことは、スマホに知らせるために板へ写す（#6122）
+    if (run || awayIo.wantsFreshBoard(cfg, state)) refreshBoardAndProjectTrackers(cfg, state, log, deps);
 }
 
 /**
@@ -4284,11 +4295,16 @@ function boardResponse(cfg, state) {
         finished: publicFinished(state.finished),
         // 作業机の「いまはやらない」に外したものと、いまの用（#6033）
         ...asideIo.asideView(cfg, state),
+        // 席を離れているときの知らせの入切と、番が来た時刻（#6122）
+        away: awayIo.awayView(cfg, state),
+        desk: awayIo.deskInputs(cfg, state), // iPhone の番の一覧の材料（#6127）
         // EPIC ごとのまとめと現在地（#2388）
         epicGroups: groupItemsByEpic(state.board ? state.board.items : [], statusMaterialCtx(cfg, state)),
         currentStatus: state.currentStatus || null,
         // モニターで答える質問（答え待ちと、答えて worker を待っているもの）
         monitorQuestions: state.answerStore ? state.answerStore.list() : [],
+        // 届いた答えの番号。画面が、残した書きかけを消してよいかを決める（#6129）
+        deliveredAnswers: state.answerStore ? state.answerStore.deliveredView() : [],
         // 「作業机」の人間待ち（🙋）と「AI に任せる」が押せるか（#2404）
         humanWait: humanWaitRows(state.board ? state.board.items : [], {
             running: state.running.keys(),
@@ -4393,6 +4409,8 @@ function answerHttpContext(cfg, state, log) {
         store: state.answerStore,
         now: cfg.now,
         onProceed: async (issue, entry, plan) => {
+            const first = await githubAnswersIo.githubCameFirst(issue, { cfg, state, log });
+            if (first) return first;
             const r = await monitorAnswers.proceedMonitorAnswer(issue, entry, plan, { cfg, state, log, now: cfg.now });
             if (r.status === 200 && !state.paused) {
                 runTickOnce(cfg, state, log).catch((e) => log(`tick after answer error: ${e.message}`));
@@ -4400,7 +4418,10 @@ function answerHttpContext(cfg, state, log) {
             return r;
         },
         // おすすめと違う答えを下書きの学びとしてためる（#4512 の 3・4）
-        onAnswered: (issue, entry, records) => learnTasks.recordMonitorAnswerDrafts(cfg.repoRoot, issue, entry, records, cfg.now(), log),
+        onAnswered: (issue, entry, records) => {
+            githubAnswersIo.settle({ cfg, state, log }, issue, { round: entry.round, via: 'monitor' });
+            learnTasks.recordMonitorAnswerDrafts(cfg.repoRoot, issue, entry, records, cfg.now(), log);
+        },
     };
 }
 
@@ -4551,6 +4572,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
+        // モニターをさわった・知らせの入切（POST /away・#6122）
+        if (awayIo.handleAwayHttp(req, res, url, { cfg, state, log })) return;
         // 人間が話したこと（GET・POST /talks*・#6130）
         if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
         // 設計の順番の［同期］（POST /design-order/sync・#6124）
@@ -4997,7 +5020,7 @@ async function main(opts = {}) {
     configureRunner(cfg.settings, log);
     // モニターで答える質問の置き場（再起動をまたいで残す）と、モニターで外した 🙋 の覚え（メモリだけ）
     state.answerStore = monitorAnswers.createAnswerStore({
-        file: path.join(currentStatusJob.stateDir(), 'monitor-answers.json'), now: cfg.now, log,
+        file: path.join(currentStatusJob.stateDir(), 'monitor-answers.json'), now: cfg.now, log, keepMs: keepDeliveredMs(cfg.settings && cfg.settings.answers),
     });
     state.monitorReleases = {};
     // 読み取りのトークンが上限に当たったら Bot へ切りかえた、を state と見張りの計画へ写す（#2690）
@@ -5017,6 +5040,9 @@ async function main(opts = {}) {
     state.finished = finishedIo.loadFinished();
     // 人間が「いまはやらない」に外したもの（#6033）
     state.aside = asideIo.loadAside();
+    // 席を離れているときの知らせと、先に届いた答えの覚え（#6122）
+    state.away = awayIo.loadAway(cfg);
+    state.settledAnswers = githubAnswersIo.loadSettled();
     state.designs = designIo.loadDesigns({ now: cfg.now(), log });
     // 確認の画面の書きかけ（#6076）
     state.releaseDrafts = releaseDraftIo.loadDrafts();
@@ -5096,6 +5122,9 @@ async function main(opts = {}) {
             .then(() => applyEpicTopicSync(bootSync, cfg, state, log, topicSyncDeps(cfg, state, log, [])))
             .catch((e) => log(`epic topic PR (boot) error: ${e.message}`));
     }
+    if (!opts.once) {
+        awayIo.startAway({ cfg, state, log }, { refresh: () => refreshBoardAndProjectTrackers(cfg, state, log, { forceFetch: true }) });
+    }
     /* eslint-disable no-constant-condition */
     while (!opts.once) {
         // 認証ヘルスチェック（失効 → auto-pause / 回復 → auto-resume）を tick の前に行う。
@@ -5103,6 +5132,7 @@ async function main(opts = {}) {
         await checkAuthHealth(cfg, state, log);
         // runTickOnce 経由にして、定期 tick と手動 POST /tick が重ならないようにする（再入防止）
         await runTickOnce(cfg, state, log);
+        await apiLedgerIo.withApiScope('lateAnswers', () => githubAnswersIo.replyLateAnswers({ cfg, state, log }));
         // tick で Project が動いた直後はボードも追従させる（fire-and-forget）。ただし誰も
         // モニタを見ていない間は board の read を撃たない（D・トラッカー維持のアップキープ間隔は除く）。
         maybeRefreshBoardPeriodic(cfg, state, log);

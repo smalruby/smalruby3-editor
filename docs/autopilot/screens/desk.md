@@ -2,7 +2,7 @@
 
 人間がすることを 1 列に集めた左の欄。いちばん上に「次の 1 件」を 1 つだけ大きく出し、残りを「そのあと」に並べる。
 
-- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-design-view.js`（設計中の枠）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`monitor-design-queue.js`・`monitor-design-queue-view.js`・`design-order-io.js`（次に設計する EPIC）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
+- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-design-view.js`（設計中の枠）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`monitor-away.js`・`away.js`・`away-io.js`（席を離れているときの知らせ）・`monitor-design-queue.js`・`monitor-design-queue-view.js`・`design-order-io.js`（次に設計する EPIC）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は次の 1 件とそのあとの 1 列にする」
 - **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[ホストですること](host-guide.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
@@ -12,6 +12,8 @@
 |---|---|---|
 | 見出しの「いま動けるもの N」 | 次の 1 件 + そのあと + 止まっている worker。探す欄で絞ると「当たったもの N」 | `desk-count` |
 | いつの時点か | 板を読めないとき（下の「[読めないとき](#読めないとき)」） | `desk-note` |
+| ［お知らせ］ | 見出しの札。押すと窓が開き、Mac の通知とスマホへの知らせを切りかえる（下の「[席を離れているときの知らせ](#席を離れているときの知らせ)」）。`Esc` で閉じる | `away`・`away-mac`・`away-phone`・`away-note` |
+| ブラウザのタブの題 | 人間の番があるあいだ「(3) 人間の番 — autopilot」。数は「いま動けるもの」と同じ | — |
 | 止まっている worker | worker が入力を待っているとき。「次の 1 件」より上 | `blocked-panel` |
 | 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
@@ -132,6 +134,39 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 - 押す直前に新しい用が来ていたら、隠さずに断る（画面で見ていた用を `needs` で送り、daemon がいまの用と比べる）。
 - 設計を待つ並びの EPIC も、［あとで］でここに外せる（設計中なら、止めてから外す）。もともと人間の番ではないので、外しても右の流れは「待ち」のまま。Icebox の EPIC も外せる。設計を頼むと、外した記録は消える。
 - `💤 later`（[あとでやる](issues.md)）とは別のもの。later は、順番を決めずに置く Issue を Issues の表から隠すラベルで、作業机には効かない。
+
+## 席を離れているときの知らせ
+
+（`away.js`・`away-io.js`・`monitor-away.js`）
+
+ほかの仕事をしていても、人間の番が来たと気づけるようにする。数えるのは作業机の「いま動けるもの」と同じ行で、別に数えない。
+
+| 道 | いつ | 切りかえ |
+|---|---|---|
+| タブの題の件数 | いつも（モニターを開いているあいだ） | なし |
+| Mac の通知 | 新しい番が来て、モニターのタブが前に出ていないとき。ブラウザが出す | ［Mac の通知を出す］。ブラウザの許可が出るまでは「切」に見える |
+| スマホへの知らせ | モニターを 5 分さわっていないとき | ［席を離れたら、スマホに知らせる］ |
+
+**スマホへの知らせ**は、Issue のコメントで本人にメンションし、GitHub のアプリの通知で受ける。
+
+- 相手は、設定の `away.login`、無ければ daemon の担当（`--assignee`）。どちらも無ければ出さない。
+- 「さわった」は、押す・打つ・スクロールのこと。マウスが動いただけ・画面を開いてあるだけでは、さわったことにしない。
+- 同じ番は 1 回だけ。質問が替わったら新しい番。続けて来たものは 10 分まとめ、知らせは 10 分に 1 つまで。
+- 書くのは番号と件数だけ。質問の中身と、モニターへのリンクは書かない（にせの画面へ連れていかれないため）。
+- 書く先は、いちばん先に来た番の Issue。EPIC の子の番は子に書き、「EPIC #N の子」と添える（EPIC に書くと、そこへの答えを受け取れない）。
+- 番が済んだら、daemon が残りの番だけに書き直し、全部済んだら消す。書き直した文にはメンションを入れないので、もう一度は鳴らない。
+- 書く直前に、板が 60 秒より古ければ読み直す（Mac が寝ていたあいだに GitHub で済んだ番を知らせない）。
+- 学びと話したことの行は Issue が無いので、スマホには知らせない（タブの件数と Mac の通知だけ。iPhone の番の一覧には出る）。
+
+記録は daemon の `tmp/autopilot-state/away.json`。起動し直しても、同じ番をもう一度知らせない。時間は設定で変えられる（[`worker.md`](../worker.md)の `away`）。
+
+窓の下の**［スマホの入口］**（`monitor-phone.js`・`data-testid="phone-door"`）を押すと、Mac で動く中継のページ（`http://localhost:8790/`）が別のタブで開く。
+モニターはコンテナから来るので、iPhone を覚えさせる・忘れさせる・入口を閉じる操作は、モニターには置かない（[`phone-gate.md`](../phone-gate.md)）。
+その下の「スマホをなくしたとき・スマホで開くとき」（`phone-help`）に、手順と、スマホの画面では秘密の値を聞かないことを書く。
+
+![お知らせの窓（ライト）](../screenshots/monitor-away-light.png)
+![お知らせの窓（ダーク）](../screenshots/monitor-away-dark.png)
+![お知らせの窓（スマホの幅）](../screenshots/monitor-away-phone.png)
 
 ## 次に設計する EPIC
 

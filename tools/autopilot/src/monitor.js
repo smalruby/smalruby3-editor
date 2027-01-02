@@ -63,6 +63,8 @@ const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
+const { PHONE_CSS } = require('./monitor-phone');
+const { AWAY_CLIENT_FNS, AWAY_CSS, AWAY_HTML, AWAY_SCRIPT, AWAY_EVENTS } = require('./monitor-away');
 // 新しいアイデアを話す（#6133）
 const { TALK_CLIENT_FNS } = require('./monitor-talk');
 const { TALK_PUBLIC_CLIENT_FNS } = require('./talk-public');
@@ -71,6 +73,9 @@ const { TASK_LAST_CLIENT_FNS } = require('./monitor-task-last');
 const { TASK_LAST_CSS, TASK_LAST_MODAL_HTML, TASK_LAST_SCRIPT, TASK_LAST_EVENTS } = require('./monitor-task-last-view');
 const { TALK_CSS, TALK_OPEN_HTML, TALK_MODAL_HTML, TALK_SCRIPT, TALK_EVENTS } = require('./monitor-talk-view');
 const { TURN_CLIENT_FNS } = require('./release-turn');
+// 質問の書きかけと送り方（iPhone と同じ判断・#6129）
+const { ANSWER_CLIENT_FNS } = require('./answer-draft');
+const { ANSWER_VIEW_SCRIPT } = require('./monitor-answer-view');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
 // 確かめが通ったマージの行の注意の印（#4529）
 const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
@@ -80,7 +85,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS, ...AWAY_CLIENT_FNS, ...ANSWER_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -760,7 +765,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${TASK_LAST_CSS}${TALK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${AWAY_CSS}${PHONE_CSS}${HOST_CSS}${TASK_LAST_CSS}${TALK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -809,7 +814,7 @@ ${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${TASK_LAST_CSS}${TALK_CSS
     <div class="panel-h"><button type="button" class="ibtn icon paneltoggle" id="inboxtoggle" aria-expanded="true" aria-controls="inbox-body"
             title="作業机を閉じる ([)" aria-label="作業机を閉じる" data-testid="inbox-toggle">${ICON_SIDEBAR}</button>
       <h2>${ICON_DESK}作業机</h2><span class="small dk-count" id="inboxcount"></span><span class="sp"></span>
-      <span class="fresh" id="deskfresh" data-testid="desk-fresh"></span><kbd>1</kbd></div>
+      <span class="fresh" id="deskfresh" data-testid="desk-fresh"></span>${AWAY_HTML}<kbd>1</kbd></div>
     <div id="desknote" class="dk-note" role="status" data-testid="desk-note" hidden></div>
     ${BLOCKED_PANEL_HTML}
     <div id="inbox-wait" data-testid="inbox-waits"></div>
@@ -1393,8 +1398,6 @@ try { const m = localStorage.getItem(NOW_MODE_KEY); if (NOW_MODES.some((x) => x[
 // Issues の表で開いているまとまり（key）。EPIC に属さない Issue は優先度ごとのまとまり（solo-P0〜P3・#2411）で、最初から開く
 const openGroups = new Set(['solo-P0', 'solo-P1', 'solo-P2', 'solo-P3']);
 let view = 'inbox';                     // 900px 未満のタブ
-const qPick = {};                       // 質問の答え: issue → { 質問 id → key }
-const qNote = {};                       // 質問のメモ: issue → { 質問 id → 文 }
 const findItem = (issue) => ((lastBoard && lastBoard.items) || []).find((x) => x.issue === issue) || null;
 const runningIssues = () => ((lastBoard && lastBoard.running) || []).map((r) => r.issue);
 
@@ -1775,15 +1778,7 @@ function renderCurrentStatus(d) {
 }
 
 // ---- 作業机 ----
-function seedAnswers(entry) {
-  if (qPick[entry.issue]) return;
-  qPick[entry.issue] = {};
-  qNote[entry.issue] = {};
-  for (const a of entry.answers || []) {
-    if (a.key) qPick[entry.issue][a.q] = a.key;
-    if (a.note) qNote[entry.issue][a.q] = a.note;
-  }
-}
+${ANSWER_VIEW_SCRIPT}
 // ---- 作業机・Issues の表のタイトルのツールチップ（#2416 / #2819）。開け閉めの判定は titleTipNext（monitor-inbox.js） ----
 // key の頭: i: / q: = 作業机、b: = Issues の表（作業机を閉じていても出す・titleTipDisabled）
 let tipState = { open: null, via: null };
@@ -1844,7 +1839,8 @@ function questionCard(entry) {
   // key は画面に出さない（長い key が文に重なった・#2808）。推奨は印とラベルの頭で言う
   const recSay = recommendedSummary(entry);
   const meta = [entry.phase, entry.reason].filter(Boolean).join(' · ');
-  const head = meta ? '<div class="small">' + esc(meta) + '</div>' : '';
+  const head = (renewedQ(issue) ? '<div class="small" role="status" data-testid="inbox-question-renewed">質問が新しくなりました。前の答えは送っていません。書いた言葉は残してあります</div>' : '')
+    + (meta ? '<div class="small">' + esc(meta) + '</div>' : '');
   const qs = entry.questions.map((q) => '<div class="qq"><div class="why">' + esc(q.text) + '</div>'
     // 前の決めを見ずに答えて、逆の答えになるのを防ぐ
     + (q.evaluation && q.evaluation.earlier ? '<div class="small" data-testid="inbox-question-earlier">前の決め: ' + esc(String(q.evaluation.earlier).replace(/^前の決め[ ]*[:：][ ]*/, '')) + '</div>' : '')
@@ -1935,13 +1931,14 @@ async function assistAction(act, issue, t) {
     asHandoff = null;
   } else if (act === 'as-do') {
     asConfirm = null;
-    sendAnswer(issue, [{ q: 'assist', key: t.dataset.k === 'fallback' ? 'fallback' : 'done' }], true, t);
+    sendAnswer(issue, [{ q: 'assist', key: t.dataset.k === 'fallback' ? 'fallback' : 'done' }], true, t, true);
     return;
   }
   lastQuestionsHtml = '';
   rerender();
 }
 ${DESK_SCRIPT}
+${AWAY_SCRIPT}
 ${HOST_SCRIPT}
 ${TASK_LAST_SCRIPT}
 ${TALK_SCRIPT}
@@ -2392,7 +2389,7 @@ function openRowMenu(anchor, issue) {
   // 人間の番なら、claude.ai のページを作れなかった確認でも、画面は見られる
   const checking = Boolean(wait && wait.release) || Boolean(it.aiStatus === 'Release Check' && it.releasePageUrl);
   if (checking) entries.push({ label: '🖼 確認の画面を開く', act: () => openReleaseView(issue) });
-  if (checking && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
+  if (checking && claudeHref(it.releasePageUrl) !== '#') entries.push({ label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
   // 分解案の確認待ちの EPIC（#2768）は、分解案のコメントのある Issue を開けるようにする
   const fyw = findForYou(issue);
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
@@ -2782,19 +2779,6 @@ async function sendRelease() {
     onOk: () => closeRelease(), onErr: () => updateRelSend() });
   refresh();
 }
-// 質問に答える（POST /answer）。proceed=false は「メモだけ保存」（GitHub に書かない・🙋 も外さない）
-// 答えて先へ進めるのは GitHub に何度も書くので後ろで続ける。メモだけの保存は daemon の手元に書くだけなので待つ
-async function sendAnswer(issue, answers, proceed, btn) {
-  // 設計がまだの EPIC（#6029）は、答えを書いただけで始めない。daemon の文をそのまま出す
-  const answered = (j) => j && j.held ? '#' + issue + ': ' + j.message : '#' + issue + ' に答えて先へ進めました';
-  await runOp({ op: 'answer', issue, btn, background: proceed, body: { issue, answers, proceed },
-    accepted: '#' + issue + ' の答えを受け付けました',
-    ok: (j) => (proceed ? answered(j) : '#' + issue + ' のメモを保存しました'), done: answered,
-    err: (m) => '#' + issue + ' に答えられませんでした: ' + m,
-    onOk: () => { if (proceed) { delete qPick[issue]; delete qNote[issue]; } } });
-  lastQuestionsHtml = '';
-  refresh();
-}
 function questionEntry(issue) { return lastInbox.questions.find((q) => q.issue === issue) || null; }
 function answerAction(act, issue, btn) {
   const entry = questionEntry(issue);
@@ -2916,6 +2900,7 @@ async function refresh() {
     // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
     settleJobs(d, askedAt);
     settleAside(askedAt);
+    settleQuestions(d);
     // ボードが目標状態に追いついた保留だけ解除（古いキャッシュで楽観的に動かした行を戻さない）
     laterPending = laterPendingReducer(laterPending, { type: 'board', items: d.items || [] });
     // 変えた優先度も、ボードが追いつくまで見た目に当てる（古いキャッシュで帯を戻さない・#3025）
@@ -3155,6 +3140,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   const act = t.dataset.act;
+  if (!act) return; // data-act の無いボタン・リンクは、それぞれの受け口（data-away・onclick・id）で動く（#6295）
   if (act.startsWith('tk-')) { if (act !== 'tk-field') talkAction(act, t); return; }
   const issue = Number(t.dataset.issue);
   if (act === 'rowmenu') { ev.stopPropagation(); openRowMenu(t, issue); return; }
@@ -3200,12 +3186,11 @@ document.addEventListener('click', (ev) => {
     if (fold) { fold.scrollIntoView({ block: 'nearest' }); fold.querySelector('summary').focus(); }
     return;
   }
-  if (act && act.indexOf('tl-') === 0) { taskLastAction(act, issue, t); return; }
-  if (act && act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
-  if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
+  if (act.indexOf('tl-') === 0) { taskLastAction(act, issue, t); return; }
+  if (act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
+  if (act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
-    const picks = qPick[issue] || (qPick[issue] = {});
-    picks[t.dataset.q] = t.dataset.k;
+    writeQ(issue, t.dataset.q, { key: t.dataset.k });
     lastQuestionsHtml = '';
     rerender();
     return;
@@ -3219,7 +3204,7 @@ document.addEventListener('input', (ev) => {
   const t = ev.target;
   if (t.dataset && t.dataset.act === 'note') {
     const issue = Number(t.dataset.issue);
-    (qNote[issue] || (qNote[issue] = {}))[t.dataset.q] = t.value;
+    writeQ(issue, t.dataset.q, { note: t.value });
   }
 });
 document.getElementById('q').addEventListener('input', () => { if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); } });
@@ -3249,6 +3234,7 @@ function findFromHash() {
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 ${HOST_EVENTS}
+${AWAY_EVENTS}
 ${TASK_LAST_EVENTS}
 ${TALK_EVENTS}
 ${RELEASE_VIEW_EVENTS}

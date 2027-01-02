@@ -1010,6 +1010,18 @@ test('認める: 3 つの文と、GitHub を開く口が 1 つだけ。開いた
     p.hear({ type: 'autopilot:approve', blocked: true, result: { ok: true, notes: [], words: WORDS, version: 'abcdef1' } });
     assert.match(p.text(), /ポップアップを許して/);
 });
+test('認める（スマホの入口）: ボタンでなく、GitHub の PR へのリンクになる。リンクが https でなければボタンのまま（#6127・J6）', async () => {
+    const p = await approving();
+    const href = 'https://github.com/o/r/pull/9';
+    const tell = (link) => p.hear({ type: 'autopilot:approve', result: { ok: true, link, notes: [{ code: 'phone', text: 'CI を確かめていません' }] } });
+    tell(href);
+    const go = () => p.box('release-page-github');
+    assert.deepEqual([go().tagName, go().href, linksTo(p, href)], ['A', href, 1]);
+    assert.ok(p.text().includes('CI を確かめていません'));
+    assert.ok(WORDS.every((w) => p.text().includes(w.v)), '3 つの文は残る');
+    tell('javascript:alert(1)');
+    assert.equal(go().tagName, 'BUTTON');
+});
 test('認める: 押す直前に版が変わっていたら、押せなくなり、前の案は消える（B10・D24）', async () => {
     const p = await approving({ asks: [{ n: 1, reason: '早い', plan: { text: '来週に出す', issues: [] } }] });
     assert.match(p.box('release-page-plan').textContent, /人間早い.*AI来週に出す/);
@@ -1326,6 +1338,18 @@ test('「撮った版」は、絵があるときだけ出す。訳だけのと�
     }
     const gone = await open({ shots: [], version: null, why }, { shots: [], version: 'a1b2c3d', why: '答えたときの画面は、残っていません' });
     assert.ok(!gone.card('R1').textContent.includes('撮った版'), '直す前の絵が無いときも同じ');
+});
+
+// ---- iPhone の枠の中で、押すものの高さ（#6201・#6236・J5）。本当の高さは tools/playwright-verify/verify-release-page-touch.mjs で測る ----
+test('テンプレート（モニターの中）: 700px 以下と、指で押す画面だけ、押すものの高さを 44px にする。Mac の広い幅と claude.ai のページは変えない', () => {
+    const css = TPL.slice(TPL.indexOf('<style>'), TPL.indexOf('</style>'));
+    const at = css.indexOf('.hosted { --ap-row-comfy: 44px; }');
+    assert.ok(at > 0, '狭い幅の高さがある');
+    assert.equal(css.slice(css.lastIndexOf('@media', at), at).trim(), '@media (max-width: 700px), (pointer: coarse) {', '横にした iPhone は 700px より広い');
+    const block = css.slice(at, css.indexOf('\n}', at));
+    for (const s of ['.linkish', '.mini', '.bulk', 'select', 'summary', '.links a']) assert.ok(block.includes(s), s);
+    for (const line of block.split('\n')) for (const s of line.split('{')[0].split(',')) if (s.trim()) assert.match(s.trim(), /^\.hosted\b/, 'モニターと iPhone の枠の中だけ');
+    assert.match(css, /--ap-row-comfy: 40px;/, '広い幅の高さは、そのまま');
 });
 
 // ---- 小さな PR（#6119） ----

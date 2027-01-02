@@ -41,6 +41,9 @@
 #   bin/devc stop   [--workspace ...]             止める（トンネルも止める）
 #   bin/devc down   [--workspace ...]             コンテナとネットワークを消す（external の volume は残る）
 #   bin/devc tunnel [--workspace ...]             ポートのトンネルだけを起動し直す
+#   bin/devc phone  [--workspace ...]             「スマホの入口」の中継だけを起動し直す（コンテナが無くても動く）
+#       up・enter のときも一緒に起動し、stop・down で止まる。起動できなくても、警告だけ出して先へ進む。
+#       使わないときは DEVC_PHONE=off。使い方は docs/autopilot/phone-gate.md。
 #
 #   既定の workspace: このホスト用の clone と同じ親ディレクトリの smalruby3-editor
 #   ポート: DEVC_FORWARD（既定 "8601 8787"）を、ホストの 127.0.0.1 からコンテナの 127.0.0.1 へ転送する。
@@ -109,6 +112,7 @@ TUNNEL_PID="${STATE_DIR}/devc-tunnel-${PROJECT}.pid"
 # （up -d --no-recreate）ので、設定が変わったら --rebuild を求める。
 STAMP_FILE="${STATE_DIR}/${PROJECT}.config-sha256"
 TUNNEL_LOG="${STATE_DIR}/devc-tunnel-${PROJECT}.log"
+PHONE_LOG="${STATE_DIR}/devc-phone-${PROJECT}.log"
 
 # SSH のエージェントをコンテナへ渡さない（devcontainer CLI は渡さないが、守りを重ねる）。
 unset SSH_AUTH_SOCK
@@ -183,6 +187,45 @@ start_tunnel() { # $1: soft なら、起動しなくても止まらずに警告�
         fail "トンネルが起動しなかった（${TUNNEL_LOG} を見る。ポートが使われていないか）"
     fi
     echo "devc: トンネル: ${FORWARD_PORTS}（ホストの 127.0.0.1 → コンテナ。ログ ${TUNNEL_LOG}）"
+}
+
+# 「スマホの入口」の中継（tools/autopilot/phone-gate）。このホスト用の clone のコードだけを動かす。
+# 共有の checkout の同じファイルは、コンテナから書きかえられるので使わない。pid のファイルは持たず、
+# コマンド行（このホスト用の clone の main.js と workspace）で自分のものを見分ける。
+phone_pids() {
+    local p a
+    while read -r p a; do
+        [[ "${a}" != *"${HOST_CLONE}/tools/autopilot/phone-gate/main.js --workspace-folder ${WS_REAL}" ]] || echo "${p}"
+    done < <(ps -ww -eo pid=,args= 2>/dev/null) # -ww: Mac の ps は、端末の幅でコマンド行を切ることがある
+}
+
+stop_phone() {
+    local pid
+    for pid in $(phone_pids); do
+        kill "${pid}" 2>/dev/null || true
+        for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "${pid}" 2>/dev/null || break; sleep 0.2; done
+        if kill -0 "${pid}" 2>/dev/null; then
+            echo "devc: 警告: スマホの入口の中継（pid ${pid}）が止まらない" >&2
+        else
+            echo "devc: スマホの入口の中継を止めた"
+        fi
+    done
+}
+
+# 起動しなくても、開発のコンテナは使えるので止まらない（警告だけ）。
+start_phone() {
+    [[ "${DEVC_PHONE:-on}" != off ]] || return 0
+    stop_phone
+    mkdir -p "${STATE_DIR}"
+    # up は GH_TOKEN を export しているので、要らない中継には渡さない
+    nohup env -u GH_TOKEN node "${HOST_CLONE}/tools/autopilot/phone-gate/main.js" --workspace-folder "${WS_REAL}" \
+        >"${PHONE_LOG}" 2>&1 </dev/null &
+    sleep 1
+    if [[ -z "$(phone_pids)" ]]; then
+        echo "devc: 警告: スマホの入口の中継が起動しなかった（${PHONE_LOG} を見る）。無しで続ける" >&2
+        return 0
+    fi
+    echo "devc: $(grep -o '「スマホの入口」.*' "${PHONE_LOG}" | head -1 || true)（ログ ${PHONE_LOG}）"
 }
 
 # コンテナの Claude の管理用の設定を、控えのディレクトリに置く（compose.yml が /etc/claude-code に読むだけで渡す）。
@@ -507,11 +550,13 @@ cmd_up() {
         fail "確かめに外れたので ${PROJECT} を止めた（上の NG の行を見る）"
     fi
     start_tunnel
+    start_phone # up は、新しくした中継のコードで起動し直す
     [[ -z "${ENTER}" ]] || enter_workspace "${ENTER}"
 }
 
 start_tunnel_if_needed() { # $1: soft（start_tunnel と同じ）
     tunnel_running || start_tunnel "${1:-}"
+    [[ -n "$(phone_pids)" ]] || start_phone
 }
 
 case "${CMD}" in
@@ -534,19 +579,23 @@ case "${CMD}" in
     status)
         docker compose -p "${PROJECT}" ps -a --format '{{.Service}}\t{{.State}}\t{{.Status}}'
         if pid=$(tunnel_pid); then echo "tunnel	running	pid ${pid}"; else echo "tunnel	stopped"; fi
+        if [[ -n "$(phone_pids)" ]]; then echo "phone	running"; else echo "phone	stopped"; fi
         ;;
     stop)
         stop_tunnel
+        stop_phone
         docker compose -p "${PROJECT}" stop
         ;;
     down)
         stop_tunnel
+        stop_phone
         docker compose -p "${PROJECT}" down
         ;;
     tunnel)
         [[ -n "$(app_container)" ]] || fail "コンテナが動いていない（bin/devc up）"
         start_tunnel
         ;;
+    phone) start_phone ;;
     *)
         sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed -n '/^# Usage:/,$p' | sed 's/^# \{0,1\}//'
         exit 2

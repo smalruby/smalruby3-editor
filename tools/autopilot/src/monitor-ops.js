@@ -43,6 +43,7 @@ const MONITOR_OPERATIONS = [
     { op: 'host-turn/check', label: 'GitHub を見直す', background: false },
     { op: 'finished/seen', label: '済みを見たと覚える', background: false },
     { op: 'aside', label: '「いまはやらない」に移す・戻す', background: false },
+    { op: 'away', label: 'お知らせの入・切', background: false },
     { op: 'design/ask', label: '設計を頼む', background: false },
     { op: 'design/draft', label: '相談の書きかけを保存する', background: false },
     { op: 'design/answer', label: '相談の答えを送る', background: false },

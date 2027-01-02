@@ -48,6 +48,24 @@ function screenRequest(b) {
     return Number.isInteger(b.issue) && b.issue > 0 && Number.isInteger(b.round) && b.round > 0 ? { ok: true, issue: b.issue, round: b.round } : { ok: false, error: 'issue and round (positive integers) required' };
 }
 
+/** 自動の送り直しで届いた、時間のたった答え。回・番・版が合うと分かってから断り、送ってよいかを画面で聞く（#6129・D22・D25） */
+const LATE = { code: 'late', message: '時間がたった答えなので、まだ送っていません。よければ、もう一度押してください。' };
+
+/**
+ * 1 回の送信を受ける。画面が付けた番号（`id`）を覚え、返事だけが戻らずに送り直した答えは、もう届いていると返す（#6129・D26）。
+ * 中身は {@link receive}。
+ */
+async function releaseReviewOnce(ctx, body, deps = {}) {
+    const store = ctx.state.answerStore;
+    const b = body && typeof body === 'object' ? body : {};
+    const id = store && typeof b.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(b.id) ? b.id : null;
+    if (id && store.delivered(b.issue, id)) return { status: 200, body: { ok: true, delivered: true, issue: b.issue, round: b.round, turn: turnFor(ctx.state, b.issue) } };
+    const r = await receive(ctx, body, deps);
+    // 質問の回と取りちがえないように、名前を付けて覚える
+    if (id && r.status === 200 && r.body.ok) store.markDelivered(b.issue, `look:${b.round}`, id);
+    return r;
+}
+
 /**
  * 1 回の送信を受ける。🙋 待ちの Release Check のトラッカーで、round がいまの観点と同じときだけ受ける。
  * @param {object} ctx { cfg, state, log, now?, env?, afterRelease() }
@@ -55,7 +73,7 @@ function screenRequest(b) {
  * @param {object} [deps] I/O の差し替え（releaseHumanGate も）
  * @returns {Promise<{status:number, body:object}>} 断るときは code・message（人間向け）・turn（いまの番）を返す
  */
-async function releaseReviewOnce(ctx, body, deps = {}) {
+async function receive(ctx, body, deps = {}) {
     // 全部［よい］のあとの［まだ出さない］（#6080）
     // EPIC を作らない小さな PR は、会話が PR にある（#6119・#6120）
     const small = Boolean(body && Number.isInteger(body.issue) && require('./screen-check-io').isSmall(ctx.state, body.issue));
@@ -171,6 +189,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
         }
         const draft = draftOf(state, issue);
         if (!before) {
+            if (body.late === true) return refuse(LATE.code, LATE.message);
             const lost = lostMarks(ctx, issue, n.results);
             if (lost.length) return refuse('unknown-picture', `送りませんでした。${lost.join('・')} は、絵が置き場にありません（撮り直したときなど）。その印を取り消すか、いまの絵に付け直してください。`);
             try {

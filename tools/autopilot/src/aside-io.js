@@ -44,7 +44,7 @@ function talkNeedFacts(t, now) {
     return { id: t.id, try: t.try, readAt: t.readAt, phase: talkPhase(t, now), proposal: p ? { phase: talkPhase(p, now), try: p.try, readAt: p.readAt } : null };
 }
 
-/** いまの板（GET /board と同じ値）と、用 */
+/** いまの板（GET /board と同じ値）と、用。away-io.js も同じ材料で番を数える（deskMaterial） */
 function current(cfg, state) {
     const questions = state.answerStore ? state.answerStore.list() : [];
     const items = state.board ? state.board.items : [];
@@ -125,4 +125,4 @@ function handleAsideHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { talkNeedFacts, loadAside, asideView, asideOnce, shelveDesign, reconcileAside, forgetAside, handleAsideHttp };
+module.exports = { deskMaterial: current, talkNeedFacts, loadAside, asideView, asideOnce, shelveDesign, reconcileAside, forgetAside, handleAsideHttp };

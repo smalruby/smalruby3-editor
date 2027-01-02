@@ -2,7 +2,8 @@
 
 worker やセッションの AI が選択肢を出し、人間が作業机の行で選ぶ。質問がどこから来て、答えがどこへ行くかもここに書く。
 
-- **部品**: `src/monitor.js`・`src/monitor-inbox.js`・`src/monitor-answers.js`・`src/ask.js`（`tools/autopilot/`）
+- **部品**: `src/monitor.js`・`src/monitor-inbox.js`・`src/monitor-answers.js`・`src/ask.js`・
+  `src/answer-draft.js`（書きかけと送り方の判断。iPhone と同じ）・`src/monitor-answer-view.js`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)
 
 ## 出るもの
@@ -16,6 +17,10 @@ worker やセッションの AI が選択肢を出し、人間が作業机の行
 | AI に任せる（推奨 … で進める） | 全部の問いに推奨があるとき。推奨の選択肢を送って 🙋 を外す | `inbox-answer-recommended` |
 | 選んだ答えで進める | 選んだ答えを送って 🙋 を外す | `inbox-answer-chosen` |
 | メモだけ保存 | 手元に置くだけ。GitHub に書かず、🙋 も外さない | `inbox-answer-save` |
+| 質問が新しくなりました | 書いているあいだに質問が替わったとき。前の答えは送らず、言葉だけを残す | `inbox-question-renewed` |
+
+選ぶ・書くと、少し待って自動で置き場に写る（押さなくても、iPhone に同じ書きかけが出る）。送る直前に iPhone で書き直されていたら、
+送らずに、新しいほうを見せる。決まりは [iPhone の番の画面](phone.md) の「答えが届くまで」と同じ（10 分の確かめは、自動で送り直す iPhone だけ）。
 
 ![質問に答える欄](../screenshots/monitor-question-marks-wide.png)
 
@@ -32,10 +37,11 @@ daemon が覚えるもの（モニターの質問・確認ページの URL・人
 質問があるとき、daemon は:
 
 1. 質問を Issue にマーカー付きで書く（`<!-- autopilot-monitor-questions issue=N round=R -->`。同じ質問なら書き直さない。
-   新しい質問なら round を 1 つ進める）。worker の文字列は `sanitizeForSurface` を通す。
+   新しい質問なら round を 1 つ進める。同じ文でも、もう片づいた質問の聞き直しなら進める）。worker の文字列は `sanitizeForSurface` を通す。
 2. 質問をローカルの置き場（`tmp/autopilot-state/monitor-answers.json`。`AUTOPILOT_STATE_DIR` で変更可）に置き、
    `GET /board`・`GET /status` の `monitorQuestions` に載せる（`answered / total` と、答えた内容・時刻）。
 3. 人間がモニターで答える（`POST /answer`）:
+   - どちらも、見ていた質問の回（`round`）が替わっていれば、受けずに 409 を返す。
    - **メモだけ保存**（`proceed:false`）: 置き場に置くだけ。GitHub に書かない・🙋 も外さない。
    - **答えて先へ進める**（`proceed:true`）: 質問ごとに答えを Issue に書き（`<!-- autopilot-monitor-answer issue=N round=R q=<id> -->`。
      同じ答えは書き直さない）、Issue / PR の 🙋 を外し、すぐ 1 tick 回す。ゲートは `state-machine.md` の
@@ -91,6 +97,21 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
   「この EPIC を AI に任せる」には質問のある子を入れず、同じ一文で子を指す）。
 - 答えると、いまと同じく答えを記録して 🙋 を外す。Sprint Backlog の Issue は implement に進み、答えのファイル
   （`tmp/autopilot-answers-<issue>.md`）を受け取る。
+
+## モニターを開けないとき（GitHub で答える）
+
+（`github-answers.js`・`github-answers-io.js`）
+
+質問の Issue に**コメントで答えを書いてから 🙋 を外す**と、モニターで答えたのと同じに扱う。コメントだけでは動かさない。
+
+- 答えとして読むのは、いちばん新しい質問のコメントよりあとに、人間（書きこみの権限がある人）が書いたものだけ。前の質問への答えは当てない。
+- 止まった Issue でも、質問した段（implement など）から続ける。答えずに 🙋 だけを外すと、triage か address-review から始まる。
+- daemon は板を読み直したとき・着手を選ぶ前・worker を起こす直前に確かめ、worker に `AUTOPILOT_ANSWERS_FILE` で渡す。Mac が寝ていたあいだの答えは、起きてから受け取る。
+- **先に届いた答えを使う**。
+  - GitHub が先なら、モニターで答えを送っても断り、先の答えで進めていると伝える。
+  - モニターが先なら、あとから GitHub に書いたコメントに「先の答えで進めています。」と 1 つの質問に 1 回だけ返す（24 時間まで）。
+    別の用で 🙋 が付いているあいだは、その用への返事かもしれないので返さない。済んだ Issue にも返さない。
+- 先に届いた答えの覚えは `tmp/autopilot-state/settled-answers.json`。
 
 ## License
 

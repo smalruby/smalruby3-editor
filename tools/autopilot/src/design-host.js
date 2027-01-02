@@ -159,15 +159,16 @@ function cleanHostMarks(v) {
  * @param {object[]} hosts hostsForPage の形
  * @param {Function} esc HTML のエスケープ
  * @param {boolean} only 頼みだけのページか
+ * @param {boolean} [phone] iPhone か。手順を見る・取り下げるのは Mac の前で行うので、ボタンを出さない（#6297）
  * @returns {string}
  */
-function hostAsksHtml(hosts, esc, only) {
+function hostAsksHtml(hosts, esc, only, phone) {
     if (!hosts.length) return '';
     const head = { waiting: '結果を待っています', done: '結果が戻りました', refused: '断られました', withdrawn: '取り下げました' };
     const row = (h) => '<div class="ask" data-testid="design-host-ask" data-state="' + h.state + '"><strong><span class="id">頼み ' + h.n + '</span>' + esc(h.what) + '</strong>'
         + '<dl><dt>なぜ</dt><dd>' + esc(h.why) + '</dd><dt>どう確かめるか</dt><dd>' + esc(h.check) + '</dd></dl><p class="st">' + head[h.state] + '</p>'
         + (h.state === 'done' || h.state === 'refused' ? '<div class="res">' + esc(h.text || '（中身は書かれていません）') + '</div><p class="small">共有のフォルダから読んだ文です。ホストの Claude の報告と同じかを確かめてから、送ってください。</p>' : '')
-        + (h.state === 'waiting' ? '<button type="button" class="btn" data-host="' + h.n + '" data-testid="design-host-open">手順を見る</button>' : '') + '</div>';
+        + (h.state === 'waiting' ? phone ? '<p class="on-mac">手順を見る・取り下げるのは、Mac でします</p>' : '<button type="button" class="btn" data-host="' + h.n + '" data-testid="design-host-open">手順を見る</button>' : '') + '</div>';
     const waiting = hosts.some((h) => h.state === 'waiting');
     const lead = !waiting ? '' : only ? '全部の結果が戻るか、要らない頼みを取り下げると、送れます。言葉を書けば、待たずに送れます。'
         : '結果を待つあいだも、答えは送れます。全部戻るまで、autopilot には渡しません。';

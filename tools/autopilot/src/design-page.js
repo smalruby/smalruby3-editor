@@ -69,6 +69,21 @@ label.opt { display: flex; gap: 8px; align-items: center; min-height: 40px; curs
 .cap { margin-top: 10px; font-size: 13px; font-weight: 700; }
 .sample { display: block; width: 100%; height: 480px; margin-top: 8px; border: 1px solid var(--ap-line-strong); border-radius: 6px; background: #fff; resize: vertical; overflow: auto; }
 [hidden] { display: none !important; }
+/* iPhone（#6297）。押すものは 44px 以上。Mac の枠には data-phone が付かないので、大きさも位置も変わらない */
+[data-phone] .btn, [data-phone] label.opt { min-height: 44px; }
+.stages { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 13px; }
+.stages li { padding: 4px 10px; border: 1px solid var(--ap-line); border-radius: 6px; background: var(--ap-surface); color: var(--ap-muted); }
+.stages li[aria-current] { border-color: var(--ap-human); background: var(--ap-human-wash); color: var(--ap-human); font-weight: 700; }
+.redo { margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: var(--ap-human-wash); color: var(--ap-human); font-size: 13px; }
+.on-mac { margin-top: 8px; font-size: 13px; color: var(--ap-muted); }
+.hist { margin-top: 16px; border-top: 1px solid var(--ap-line); padding-top: 10px; font-size: 13px; }
+.hist h2 { font-size: 14px; margin: 0 0 2px; }
+.hist ul { margin: 0; padding-left: 20px; }
+/* ［大きくする］: 画面いっぱいに、パソコンの幅で出す。横に動かして見る */
+.pic.big { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--ap-surface-2); }
+.pic.big .btn { align-self: flex-start; margin: 0; }
+.pic.big .pan { flex: 1 1 auto; min-height: 0; overflow: auto hidden; -webkit-overflow-scrolling: touch; }
+.pic.big .sample { width: max(100%, 1024px); height: 100%; margin: 0; resize: none; }
 `;
 
 /** ページのスクリプト。モニターとは postMessage だけで話す */
@@ -134,13 +149,20 @@ el('send').onclick = () => {
 };
 // ホストへの頼み。案内はモニターの側で開く（このページから送れるのは答えだけ）
 el('hosts').addEventListener('click', (e) => { const b = e.target.closest('[data-host]'); if (b) tell({ type: 'design:host', n: Number(b.dataset.host) }); });
+// 見本を大きくする（iPhone だけ）。枠を作り直さないので、見本の動きは消えない
+all('button[data-big]').forEach((b) => { b.onclick = () => {
+  const on = b.parentNode.classList.toggle('big');
+  b.textContent = on ? '元の大きさに戻す' : '大きくする';
+  b.setAttribute('aria-label', b.dataset.big + 'を' + b.textContent);
+  document.body.style.overflow = on ? 'hidden' : '';
+}; });
 // 結果が戻ったら、ここだけを描き直す。書いている途中の言葉とカーソルは、そのまま
 function showHosts(next) {
   if (JSON.stringify(next) === JSON.stringify(hosts)) return;
   const was = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.host : null;
   const back = next.some((h) => ['done', 'refused'].includes(h.state) && !hosts.some((x) => x.n === h.n && x.state === h.state));
   hosts = next;
-  el('hosts').innerHTML = hostAsksHtml(hosts, escapeHtml, page.kind === 'host');
+  el('hosts').innerHTML = hostAsksHtml(hosts, escapeHtml, page.kind === 'host', DATA.phone);
   const b = was && document.querySelector('[data-host="' + was + '"]');
   if (b) b.focus();
   if (back) say('ホストの結果が戻りました。「ホストに頼むこと」を見てください');
@@ -176,10 +198,10 @@ function textHtml(s, repo) {
 
 /**
  * 相談のページを作る。
- * @param {{page:object, form:object, hosts?:object[], theme?:string, repo:string, epic?:{issue:number, title:string}}} o epic は、ページが 2 つ出ているときに、どちらに答えているかを見せるため（D33）。page は検査を通った案（design.js の designDraftProblems）、form はいまの書きかけ、hosts はホストへの頼み
+ * @param {{page:object, form:object, hosts?:object[], theme?:string, repo:string, epic?:{issue:number, title:string}, phone?:{stages:object[], history:object[], redo:boolean}}} o phone は、iPhone で開くときだけ（モニターでは枠の外に出る、段・ここまでの答えを、ページの中に出す）。epic は、ページが 2 つ出ているときに、どちらに答えているかを見せるため（D33）。page は検査を通った案（design.js の designDraftProblems）、form はいまの書きかけ、hosts はホストへの頼み
  * @returns {string} HTML
  */
-function renderDesignPage({ page, form, hosts, theme, repo, epic }) {
+function renderDesignPage({ page, form, hosts, theme, repo, epic, phone }) {
     const asks = hostsForPage(hosts);
     const t = (s) => textHtml(s, repo);
     const title = (x) => `<strong id="t-${x.id}"><span class="id">${x.id}</span>${t(x.text)}</strong>`;
@@ -187,7 +209,8 @@ function renderDesignPage({ page, form, hosts, theme, repo, epic }) {
     const row = (x, more) => `<section class="it" data-testid="design-item" data-id="${x.id}">${title(x)}${more}`
         + `<button type="button" class="btn" data-wrong="${x.id}" aria-pressed="false" aria-controls="w-${x.id}" aria-describedby="t-${x.id}" data-testid="design-wrong">違う</button>`
         + `<textarea id="w-${x.id}" data-row="${x.id}" aria-label="${x.id} は、どう違うか" placeholder="どう違うか・こうしたい" hidden></textarea></section>`;
-    const frame = (name, source) => `<iframe class="sample" title="${name}" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${escapeHtml(source)}"></iframe>`;
+    const sampleFrame = (name, source) => `<iframe class="sample" title="${name}" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${escapeHtml(source)}"></iframe>`;
+    const frame = (name, source) => (phone ? `<div class="pic"><button type="button" class="btn" data-big="${name}" aria-label="${name}を大きくする" data-testid="design-big">大きくする</button><div class="pan">${sampleFrame(name, source)}</div></div>` : sampleFrame(name, source));
     const sample = (x) => row(x, frame(`見本 ${x.id}`, x.html));
     // 検証で変わる所（#6131）。どこが変わったかが、前と後で分かるようにする
     const pair = (name, before, after) => `<dt>${name[0]}</dt><dd>${t(before)}</dd><dt>${name[1]}</dt><dd><b>${after}</b></dd>`;
@@ -205,23 +228,26 @@ function renderDesignPage({ page, form, hosts, theme, repo, epic }) {
         + q.options.map((o, i) => option(q, i, `${t(o)}${i === q.recommend ? ' <span class="rec">おすすめ</span>' : ''}`)).join('')
         + option(q, 'other', 'どれでもない（言葉で書く）')
         + `<textarea data-other="${q.id}" aria-label="${q.id} は、どうしたいか" placeholder="どうしたいか" hidden></textarea></fieldset>`;
-    const body = `${epic ? `<p class="small" data-testid="design-page-epic">#${epic.issue} ${escapeHtml(epic.title || '')}</p>` : ''}<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' || page.kind === 'host' ? '' : `<p class="small">${page.kind === 'private' ? '言葉ごとに選んでください。' : '違うものだけ押し、言葉で足してください。'}</p>`}<p class="sum">${t(page.summary)}</p>`
+    const stages = phone ? `<ol class="stages" aria-label="設計の段">${phone.stages.map((s) => `<li${s.state === 'now' ? ' aria-current="step"' : ''}>${s.state === 'done' ? '✓ ' : ''}${escapeHtml(s.label)}</li>`).join('')}</ol>`
+        + (phone.redo ? '<p class="redo">答えを取り消して、ページを出し直しました。前に送った中身が入っています。直して、もう一度送ってください。</p>' : '') : '';
+    const history = phone && phone.history.length ? `<section class="hist" data-testid="design-page-history"><h2>ここまでの答え</h2>${phone.history.map((h) => `<p>${escapeHtml(h.label)}</p><ul>${h.lines.map((l) => `<li>${t(l)}</li>`).join('')}</ul>`).join('')}</section>` : '';
+    const body = `${stages}${epic ? `<p class="small" data-testid="design-page-epic">#${epic.issue} ${escapeHtml(epic.title || '')}</p>` : ''}<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' || page.kind === 'host' ? '' : `<p class="small">${page.kind === 'private' ? '言葉ごとに選んでください。' : '違うものだけ押し、言葉で足してください。'}</p>`}<p class="sum">${t(page.summary)}</p>`
         + (page.failed ? `<ul class="fails">${page.failed.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : '')
         + (page.noSample && !(page.samples || []).length ? `<p class="small sum">見本は無し: ${t(page.noSample)}</p>` : '')
         + (page.samples || []).map(sample).join('') + page.items.map((x) => row(x, detail(x))).join('') + (page.decided || []).map((x) => row(x, `<p class="small">AI が決めたこと</p>${earlier(x)}`)).join('')
         + (page.questions || []).map(question).join('')
-        + `<section id="hosts" data-testid="design-page-hosts">${hostAsksHtml(asks, escapeHtml, page.kind === 'host')}</section>`
+        + `<section id="hosts" data-testid="design-page-hosts">${hostAsksHtml(asks, escapeHtml, page.kind === 'host', Boolean(phone))}</section>`
         + '<label class="free">ほかに伝えたいこと<textarea id="free" data-testid="design-free"></textarea></label>'
         + '<fieldset class="it" id="next" data-testid="design-next" hidden><legend class="small">「違う」は無く、言葉だけがあります。どちらにしますか</legend>'
         + '<label class="opt"><input type="radio" name="next" value="again"><span>この段でもう一度見る</span></label>'
         + '<label class="opt"><input type="radio" name="next" value="agree"><span>合意して、次で考えてもらう</span></label></fieldset>'
         + '<p class="why" id="why" role="status" data-testid="design-why"></p>'
         + '<div class="act"><button type="button" class="btn main" id="send" aria-describedby="why" data-testid="design-send" disabled>答えを送る</button><span class="small">1 回押すと、AI が' + (epic ? ` #${epic.issue} の` : '') + '続きを始めます</span></div>'
-        + '<p class="small" id="say" role="status" data-testid="design-say"></p>';
+        + '<p class="small" id="say" role="status" data-testid="design-say"></p>' + history;
     // 判断に要るものだけを渡す（文と見本は、上の HTML にある）
     const ids = (list) => (list || []).map((x) => ({ id: x.id }));
-    const data = { page: { kind: page.kind, samples: ids(page.samples), items: ids(page.items), decided: ids(page.decided), questions: (page.questions || []).map((q) => ({ id: q.id, options: q.options.map(() => '') })) }, form, hosts: asks };
-    return `<!doctype html><html lang="ja"${['light', 'dark'].includes(theme) ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
+    const data = { page: { kind: page.kind, samples: ids(page.samples), items: ids(page.items), decided: ids(page.decided), questions: (page.questions || []).map((q) => ({ id: q.id, options: q.options.map(() => '') })) }, form, hosts: asks, phone: Boolean(phone) };
+    return `<!doctype html><html lang="ja"${['light', 'dark'].includes(theme) ? ` data-theme="${theme}"` : ''}${phone ? ' data-phone' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
         + `<title>相談のページ</title><style>${CSS}</style></head><body>${body}<script>${embedTemplateData(SCRIPT, DATA_TOKEN, data)}</script></body></html>`;
 }
 

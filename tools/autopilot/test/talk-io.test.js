@@ -239,3 +239,47 @@ test('印を片づける・画像を選ぶ・作る、の受け口。選ぶま�
         assert.deepEqual([r.status, r.json.notNow, r.json.talk.id], [409, true, id]);
     } finally { s.close(); }
 });
+
+test('GET /talks/one は 1 件だけを返す。終えたものも返し、無ければ 404（#6298）', async () => {
+    const s = await setup();
+    try {
+        const { id } = (await s.call('POST', '/talks', { text: 'あ' })).json.talk;
+        await s.call('POST', '/talks', { text: 'ほかの話' });
+        await s.call('POST', '/talks/stop', { id });
+        const r = await s.call('GET', `/talks/one?id=${id}`);
+        assert.deepEqual([r.status, Object.keys(r.json), r.json.talk.id, r.json.talk.state], [200, ['talk'], id, 'stopped']);
+        assert.ok(!r.raw.toString().includes('ほかの話'));
+        assert.equal((await s.call('GET', '/talks/one?id=t-none')).status, 404);
+    } finally { s.close(); }
+});
+
+test('同じ番号（key）の 2 回めは、新しく作らず、前の話を返す。答えも 1 回だけ（#6298）', async () => {
+    const s = await setup();
+    try {
+        const a = await s.call('POST', '/talks', { text: 'あ', key: 'k-1' });
+        const b = await s.call('POST', '/talks', { text: 'あ', key: 'k-1' });
+        assert.deepEqual([b.status, b.json.talk.id, s.state.talkStore.list().length], [200, a.json.talk.id, 1]);
+        assert.equal((await s.call('POST', '/talks', { text: 'あ', key: { x: 1 } })).status, 400);
+        const t = s.state.talkStore.get(a.json.talk.id);
+        s.state.talkStore.put({ ...t, state: 'read', reply: { kind: 'which', ask: 'どれ', similar: [], outside: [] } });
+        const body = { id: t.id, rev: t.rev, text: '答え', key: 'k-2' };
+        assert.equal((await s.call('POST', '/talks/answer', body)).status, 200);
+        const again = await s.call('POST', '/talks/answer', body);
+        assert.deepEqual([again.status, again.json.talk.answers.length], [200, 1], '返事だけが届かなかったときの送り直し');
+        await s.call('POST', '/talks/stop', { id: t.id });
+        assert.equal((await s.call('POST', '/talks/answer', body)).status, 200, '終えたあとでも、届いていたと分かる');
+    } finally { s.close(); }
+});
+
+test('書きかけに、書いてからの時間（ages）が付いていれば、あとから書いた新しい欄を古いもので消さない（#6298）', async () => {
+    const s = await setup();
+    try {
+        const { id } = (await s.call('POST', '/talks', { text: 'あ' })).json.talk;
+        await s.call('POST', '/talks/draft', { id, fields: { who: 'Mac' } });
+        s.clock.now += 1000;
+        const r = await s.call('POST', '/talks/draft', { id, fields: { who: '古い', what: '新' }, ages: { who: 5000, what: 5000 } });
+        assert.deepEqual([r.json.talk.fields.who, r.json.talk.fields.what], ['Mac', '新']);
+        assert.equal((await s.call('POST', '/talks/draft', { id, fields: { who: 'x' }, ages: 'bad' })).status, 400);
+        assert.equal((await s.call('POST', '/talks/draft', { id, fields: { who: 'あと' }, ages: { who: 10 } })).json.talk.fields.who, 'あと');
+    } finally { s.close(); }
+});

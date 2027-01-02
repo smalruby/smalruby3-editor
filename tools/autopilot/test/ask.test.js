@@ -260,3 +260,24 @@ test('答えると 🙋 が外れ、Sprint Backlog の Issue は implement で�
     assert.match(prompt, /AUTOPILOT_ANSWERS_FILE/);
     fs.rmSync(cwd, { recursive: true, force: true });
 });
+
+test('GitHub で答えたあとに同じ文で聞き直したら、新しい回にする。書いただけで載っていないものは、同じ回で載せる（#6129・D20）', async () => {
+    const store = createAnswerStore({});
+    const comments = [];
+    let up = false;
+    const deps = {
+        botToken: async () => 'b', readToken: async () => 'r', readFile: () => JSON.stringify({ questions: QUESTIONS }),
+        applyCommentPlans: async (_r, _n, plan) => { for (const p of plan(comments)) comments.push({ id: comments.length + 1, body: p.body, user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } }); },
+        postToDaemon: async (_port, b) => { if (!up) throw new Error('down'); return registerQuestionsOnce({ store, state: { running: new Map() } }, b); },
+    };
+    const run = () => ask({ issue: 5, file: 'x', repo: 'o/r', port: 1 }, deps);
+    assert.strictEqual((await run()).code, 2);
+    up = true;
+    assert.strictEqual((await run()).code, 0);
+    assert.deepStrictEqual([comments.length, store.get(5).round], [1, 1]);
+    store.markGithubAnswered(5, 1, [{ id: '9', body: 'A で' }]);
+    store.take(5);
+    const r = await run();
+    assert.strictEqual(r.code, 0, r.lines.join());
+    assert.deepStrictEqual([comments.length, store.get(5).round], [2, 2]);
+});

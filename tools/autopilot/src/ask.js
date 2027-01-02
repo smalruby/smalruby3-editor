@@ -128,18 +128,31 @@ async function ask(args, deps = {}) {
     // 個人のトークンで書かない（名義が混ざる）。Bot が取れなければ何も書かずに止まる
     if (!token) return { code: 1, lines: ['autopilot-ask: cannot get the Bot token (bin/bot-token). Nothing was written.'] };
     let plan;
+    const write = async (minRound) => { plan = await writeQuestionsComment(args.repo, args.issue, n.questions, { phase: n.phase, reason: n.reason, minRound }, io, token); };
     try {
-        plan = await writeQuestionsComment(args.repo, args.issue, n.questions, { phase: n.phase, reason: n.reason }, io, token);
+        await write();
     } catch (e) {
         return { code: 1, lines: [`autopilot-ask: writing the questions comment failed: ${sanitizeForSurface(e.message)}`] };
     }
-    const lines = [`#${args.issue}: questions comment ${plan.action === 'post' ? 'written' : 'already there (not written again)'} (round ${plan.round})`];
-    let r;
-    try {
+    const wrote = () => `#${args.issue}: questions comment ${plan.action === 'post' ? 'written' : 'already there (not written again)'} (round ${plan.round})`;
+    const lines = [wrote()];
+    const post = () => {
         const body = { issue: args.issue, round: plan.round, questions: n.questions, phase: n.phase, reason: n.reason };
         // 既定は送らない（答え済みの質問を置き換えないのが既定・#2568）
         if (args.replace) body.replace = true;
-        r = await io.postToDaemon(args.port, body);
+        return io.postToDaemon(args.port, body);
+    };
+    let r;
+    try {
+        r = await post();
+        // 同じ文の質問が前にあり、もう片づいている。聞き直しなので、新しい round で書き直す（#6129・D20）
+        if (r.status === 409 && r.body && Number.isInteger(r.body.minRound)) {
+            try { await write(r.body.minRound); } catch (e) {
+                return { code: 1, lines: [...lines, `autopilot-ask: writing the questions comment failed: ${sanitizeForSurface(e.message)}`] };
+            }
+            lines.push(wrote());
+            r = await post();
+        }
     } catch (e) {
         lines.push(`autopilot-ask: daemon (port ${args.port}) not reachable: ${e.message}. Run this again after the daemon starts`
             + ' (the comment is not written twice).');

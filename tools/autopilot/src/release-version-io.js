@@ -101,7 +101,7 @@ async function settleVersion(ctx, { issue, round, points, head }, deps = {}) {
     if (!rec || v.sameVersion(rec.version, head)) {
         // 新しい回になったら、前の回の知らせは消す
         const keep = rec && (rec.round === round || rec.round == null);
-        putVersion(ctx, issue, { round, version: head, ...(keep && rec.note ? { note: rec.note } : {}), ...(keep && rec.recheck ? { recheck: rec.recheck } : {}) });
+        putVersion(ctx, issue, { round, version: head, ...(keep && rec.note ? { note: rec.note } : {}), ...(keep && rec.recheck ? { recheck: rec.recheck } : {}), ...(keep && rec.moved ? { moved: rec.moved } : {}) });
         return null;
     }
     const between = deps.changeBetween || changeBetween;
@@ -119,7 +119,10 @@ async function settleVersion(ctx, { issue, round, points, head }, deps = {}) {
     const need = sameRound && !rec.ai && ids.length ? join(rec.recheck) : sameRound && !rec.ai && rec.recheck ? { ...rec.recheck, to: change.to } : null;
     const both = (old) => ({ ...join(old), ...Object.fromEntries(['reset', 'words'].map((k) => [k, [...new Set([...((old && old[k]) || []), ...had[k]])]])) });
     const note = sameRound ? (ids.length || !rec.note ? both(rec.note) : { ...rec.note, to: change.to }) : null;
-    putVersion(ctx, issue, { round, version: head, ...(note ? { note } : {}), ...(need ? { recheck: need } : {}) });
+    // 見直しになった時刻。スマホに残っていた前の答えが、あとから届いたときに使う（release-draft.js の beforeMove・#6129）
+    const now = (ctx.now || Date.now)();
+    const moved = { ...(sameRound && rec.moved), ...Object.fromEntries(ids.map((id) => [id, now])) };
+    putVersion(ctx, issue, { round, version: head, ...(note ? { note } : {}), ...(need ? { recheck: need } : {}), ...(Object.keys(moved).length ? { moved } : {}) });
     ctx.log(`#${issue}: release check version ${change.from} -> ${change.to}: ${ids.length ? ids.join(',') : 'no point touched'}`);
     return change;
 }
