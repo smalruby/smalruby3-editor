@@ -836,3 +836,20 @@ test('確認の画面の答えが自動で届いたあとも、届いたあと�
     const doors = mon.doors.map((d) => d[0]);
     assert.ok(doors.lastIndexOf('GET /board') > doors.indexOf('POST /release-check/review'), doors.join());
 });
+
+for (const [how, words] of [['ほかで答えずみ', /ほかで答えずみです。この答えは送っていません。/], ['質問が替わった', /質問が新しくなりました。前の答えは送っていません。/]]) {
+    test(`10 秒ごとの読み直しの途中で、じかに送って「${how}」だったら、そう分かったあとの板で出す`, async () => {
+        const { mon, p } = await turns(3);
+        const free = hold(mon, 'GET /board');
+        await p.run('refresh(); 0');
+        if (how === 'ほかで答えずみ') await mon.post({ issue: 5, round: 1, id: 'mac', proceed: true, answers: [{ q: 'q1', key: 'b', note: 'Mac で答えた' }] });
+        else {
+            mon.store.take(5);
+            mon.ask(2);
+        }
+        await p.press('答えて、先へ進める');
+        await p.run('0', free());
+        assert.match(p.text(), words);
+        assert.equal(how === '質問が替わった' ? p.area() : p.find('p', '急がない').textContent, '急がない', '書いた言葉は残る');
+    });
+}
