@@ -142,10 +142,13 @@ function takeReply(t, { no, reply, now, searched, eta }) {
     return withPaste(t.purpose === 'work' ? next : settleInquiry(next, now, eta));
 }
 
-/** 答える前に人間が選んでいた行き先に戻す（D6）。読み直した AI が autopilot にはできないと見て、もう選べない行き先なら、AI の見立てにする */
+/**
+ * 答える前に人間が選んでいた行き先に戻す（D6）。読み直した AI が autopilot にはできないと見て、もう選べない行き先なら、AI の見立てにする。
+ * 作業に送ったもの（talk-send.js）では戻さない。行き先はもう決まっていて、`picked` が付くと、頼みを直す人がいなくなる。
+ */
 function keepPick(t) {
     const { picked } = (t.answers || []).at(-1) || {};
-    if (!picked) return t;
+    if (!picked || t.purpose === 'work') return t;
     const key = talkPlaceKey(picked);
     return talkPlaceKey(talkPlace(t)) === key || talkChoices(t).some((c) => c.key === key && c.ok) ? { ...t, picked } : t;
 }

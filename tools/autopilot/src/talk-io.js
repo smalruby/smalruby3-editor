@@ -93,11 +93,11 @@ const nearOf = (t, state) => similarRows(t, { items: (state.board && state.board
 /** いまの作業に送るときの候補（#6275）。ほかの種類のときは付けない。GitHub は読まない */
 const sendOf = (t, state) => sendRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list(), placeOf: (n) => placeOf(state, n) });
 /** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文、family・after… は、いっしょに分けたもの */
-const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
+const talkView = (t, cfg, making, state, sendTo = sendOf(t, state)) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
     // 設計待ちの EPIC の本文に足す文。画面が見せ、押したときに同じ文かを確かめる（D18）
     ...(T.talkPhase(t, cfg.now()) === 'add' ? { addText: additionOf(t, cfg).body } : {}),
     ...(t.proposal ? { proposal: { ...t.proposal, phase: T.talkPhase(t.proposal, cfg.now()) } } : {}), ...(t.inquiry ? { inquiry: { ...t.inquiry, phase: T.talkPhase(t.inquiry, cfg.now()) } } : {}),
-    ...(sendOf(t, state) ? { sendTo: sendOf(t, state) } : {}) });
+    ...(sendTo ? { sendTo } : {}) });
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
 const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });
 const additionOf = (t, cfg) => P.talkAddition({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });

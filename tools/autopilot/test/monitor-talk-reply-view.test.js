@@ -46,6 +46,32 @@ test('答え・見た所・確かめていないことと、3 つのボタンが
     assert.ok(c.sent.some((x) => x[0].includes('talks/got')));
 });
 
+test('一度見た答えを聞き直したら、次の答えも、見ると「新しい答え」が消える（D48）', async () => {
+    const c = capture({ ok: true, talk: talk({ seq: 9, seenAt: NOW, inquiry: q() }) });
+    const p = page(c);
+    const mark = { dataset: { wkEnd: ID }, getBoundingClientRect: () => ({ top: 10, bottom: 10 }) };
+    p.el('talkscroll').getBoundingClientRect = () => ({ top: 0, bottom: 100 });
+    p.ctx.document.querySelectorAll = (s) => (s === '#talkbody [data-wk-end]' ? [mark] : []);
+    let now = NOW;
+    p.ctx.Date = class extends Date { static now() { return now; } };
+    const look = async () => { for (let i = 0; i < 2; i++) { p.ctx.lookAtAnswers('talkscroll', '#talkbody'); now += 1100; await new Promise((r) => setImmediate(r)); } };
+    const seen = () => c.sent.filter((x) => x[0].includes('talks/seen')).length;
+    p.set([talk({ inquiry: q() })]);
+    p.open(ID);
+    await look();
+    assert.strictEqual(seen(), 1);
+    p.set([talk({ seq: 12, inquiry: q({ try: 2 }) })]);
+    await look();
+    assert.strictEqual(seen(), 2);
+});
+
+test('autopilot ではできない見こみのときは、［ここから、作ってもらう］で、選べる EPIC に進む', () => {
+    const p = page();
+    p.set([talk({ picked: { kind: 'answer', form: null }, reply: { kind: 'epic', cannot: '本番の操作が要る', fields: {}, similar: [] }, inquiry: q() })]);
+    p.open(ID);
+    assert.match(p.body(), /data-to="epic"[^>]*>ここから、作ってもらう</);
+});
+
 test('ホストに渡すとなった質問は、分かった所の入った貼る文が 1 つだけ見える', () => {
     const p = page();
     p.set([talk({ paste: '分かったこと: b', inquiry: q({ reply: { kind: 'host', text: '', saw: ['a'], unsure: [], found: ['b'], plan: ['c'], outside: [] } }) })]);

@@ -40,7 +40,8 @@ function tkInquiryButtons(t) {
   const q = t.inquiry || {};
   if (q.phase === 'late') return tkBtn('tk-again', 'もう一度頼む', { id: t.id, op: true, cls: 'vbtn a-check tk-main' }) + tkBtn('tk-pick', 'ホストに貼る文にする', { id: t.id, to: 'host', op: true }) + tkEnd(t);
   if (q.phase !== 'read') return tkEnd(t);
-  return tkBtn('tk-got', '分かった', { id: t.id, op: true, cls: 'vbtn a-check tk-main' }) + tkBtn('tk-pick', 'ここから、作ってもらう', { id: t.id, to: 'small', op: true })
+  const make = talkChoices(t).some((c) => c.key === 'small' && c.ok) ? 'small' : 'epic'; // autopilot ではできない見こみなら、小さなタスクは選べない
+  return tkBtn('tk-got', '分かった', { id: t.id, op: true, cls: 'vbtn a-check tk-main' }) + tkBtn('tk-pick', 'ここから、作ってもらう', { id: t.id, to: make, op: true })
     + tkBtn('tk-pick', 'もっとくわしく、ホストで調べる', { id: t.id, to: 'host', op: true }) + tkBtn('tk-redo', '言い直す', { id: t.id, op: true });
 }
 
@@ -61,7 +62,7 @@ const tkSendButtons = (t) => tkBtn('tk-pick', '新しいアイデアとして話
 // 似ている EPIC が合意ずみのとき（k10）。本文に足すのとは違い、頼みとして届く
 const tkNearSendHtml = (t, s) => (s.send ? '<p class="tk-sub">合意ずみなので、本文には足さず、作っている AI に頼みとして届きます。新しく作ることもできます。</p>' + TK_STOP_NOTE + tkBtn('tk-sendto', '#' + s.issue + ' に足す', { id: t.id, to: String(Number(s.issue)), op: true, attr: ' data-testid="talk-near-send"' }) : '');
 // 送ったあと。話は、その作業の所に移っている
-const tkSentHtml = (t) => '<p class="tk-note ai" data-testid="talk-sent">' + lr('#' + t.issue) + ' に送りました。その作業の所に、返事が付きます。作業は止まっていません。</p><div class="tk-acts">' + tkBtn('tk-show', '#' + t.issue + ' の所を開く', { id: t.id, cls: 'vbtn a-check' }) + '</div>';
+const tkSentHtml = (t) => '<p class="tk-note ai" data-testid="talk-sent">' + lr('#' + t.issue) + ' に送りました。その作業の所に、返事が付きます。作業は止めていません。</p><div class="tk-acts">' + tkBtn('tk-show', '#' + t.issue + ' の所を開く', { id: t.id, cls: 'vbtn a-check' }) + '</div>';
 function paintTalkSend(t) {
   const el = tkEl('tkother');
   if (el && tkOther && tkOther.id === t.id && el.value !== tkOther.to) el.value = tkOther.to;

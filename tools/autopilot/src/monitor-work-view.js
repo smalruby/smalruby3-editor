@@ -233,7 +233,7 @@ function lookAtAnswers(scroll, body) {
     if (!wkSeen[id]) wkSeen[id] = now;
     if (!workShown(rect, box, now - wkSeen[id])) continue;
     wkSeen[id] = true;
-    runOp({ op: 'talks/seen', key: opKey('talks/seen', id), body: { id }, ok: () => '', err: () => null, onOk: (j) => { putTalk(j.talk); rerender(); renderTalk(); },
+    runOp({ op: 'talks/seen', key: opKey('talks/seen', id), body: { id }, ok: () => '', err: () => null, onOk: (j) => { putTalk(j.talk); delete wkSeen[id]; rerender(); renderTalk(); }, // 聞き直すと、同じ話に次の答えが付く
       onErr: () => setTimeout(() => { if (wkSeen[id] === true) delete wkSeen[id]; }, 60000) });
   }
 }

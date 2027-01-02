@@ -12,6 +12,7 @@ const IO = require('../src/talk-io');
 const W = require('../src/talk-work');
 const F = require('../src/talk-fix');
 const H = require('../src/talk-host');
+const { workHold } = require('../src/monitor-work');
 const { sendTalk } = require('../src/talk-work-io');
 
 const MIN = 60_000;
@@ -183,4 +184,17 @@ test('保存できなければ、送る前のまま残る', async () => {
     assert.equal((await s.send(id, 10)).status, 500);
     s.state.talkStore.put = put;
     assert.equal(s.get(id).purpose, 'idea');
+});
+
+test('聞かれて答える前に種類を替えていても、送ったあとの頼みは失われない（答える前の種類に戻さない）', async () => {
+    const s = setup();
+    const id = s.say({ kind: 'epic', title: '題', fields: STORY, ask: 'どの画面ですか' }, 'ここを直して');
+    s.press('pick', id, { to: 'small' });
+    s.press('answer', id, { text: '一覧の画面' });
+    s.state.talkStore.put(T.takeReply(s.get(id), { no: 2, reply: T.checkReply({ kind: 'epic', title: '題', fields: STORY }).reply, now: 1 }));
+    assert.equal(s.get(id).picked.kind, 'small', '送る前は、人間が選んだ種類に戻る（D6）');
+    s.press('pick', id, { to: 'send' });
+    await s.send(id, 10);
+    const got = W.takeWorkReply(s.get(id), { no: 3, reply: W.checkWorkReply({ kind: 'request', request: '直す', fits: true }).reply, now: 1 });
+    assert.deepEqual([got.picked, F.wantsFix(got), Boolean(got.fix), workHold([got], 10, ITEMS).length], [null, true, true, 1]);
 });

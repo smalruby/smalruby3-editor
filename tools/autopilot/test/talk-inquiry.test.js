@@ -12,6 +12,7 @@ const MW = require('../src/monitor-work');
 const P = require('../src/talk-public');
 const IO = require('../src/talk-io');
 const job = require('../src/talk-sort-job');
+const { splitTalks } = require('../src/talk-split');
 const { boardNeeds } = require('../src/aside');
 const { createTalkTools } = require('../src/talk-tools');
 const { DEFAULT_SETTINGS } = require('../src/settings');
@@ -219,4 +220,12 @@ test('アイデアの答えの道具は、答えかホストだけを受け、�
     assert.equal(tools.call('submit', { reply: { kind: 'request', request: '直す', fits: true } }).isError, true);
     assert.equal(tools.call('submit', { reply: { kind: 'maker', request: '聞く' } }).isError, true);
     assert.equal(tools.call('submit', { reply: ANSWER }).isError, false);
+});
+
+test('D15・D47: 分けた質問のめやすは、待っている質問の数と設定から出す。質問でない分は数えない', () => {
+    const limits = { ...T.DEFAULT_TALK_LIMITS, baseMinutes: 20 };
+    const t = T.takeReply(T.newTalk({ id: 't-1', text: 'x' }, { now: 0, waiting: 0, limits }), { no: 1, now: 1, reply: T.checkReply({ kind: 'split', parts: [
+        { text: '直して', title: 'a', kind: 'small', fields: STORY }, { text: '何ページ', title: 'b', kind: 'answer' }, { text: 'どこにある', title: 'c', kind: 'answer' }] }).reply });
+    const { children } = splitTalks(t, 1000, { waiting: 2, limits });
+    assert.deepEqual(children.map((c) => c.inquiry && (c.inquiry.etaAt - 1000) / MIN), [undefined, 30, 35]);
 });
