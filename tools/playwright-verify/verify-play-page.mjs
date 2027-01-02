@@ -403,24 +403,28 @@ try {
             headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
             json: { data: { listGroupsByDomain: [] } },
         }));
-        await tab.goto(`${BASE_URL}/play/#${share.shareId}`);
-        await tab.getByTestId('play-start').tap({ timeout: 30000 });
-        await tab.getByTestId('play-restart').waitFor({ timeout: 30000 });
-        const text = await tab.getByTestId('play-mesh-state').innerText();
-        check('生徒がまだなら、頼むことが出る', text.startsWith('作った人の画面で'), text);
-        for (const [width, height] of [[667, 320], [844, 390], [1024, 768]]) {
-            await tab.setViewportSize({ width, height });
-            await tab.waitForTimeout(500);
-            const hits = await tab.evaluate(() => {
-                const shown = ['play-mesh-state', 'play-mesh-connect', 'play-key-up-arrow', 'play-key-left-arrow', 'play-key-down-arrow', 'play-restart']
-                    .map((id) => document.querySelector(`[data-testid="${id}"]`));
-                const boxes = [...shown, document.querySelector('canvas')].map((element) => element.getBoundingClientRect());
-                return boxes.flatMap((a, i) => boxes.slice(i + 1).map((b, j) => [i, i + 1 + j, a, b]))
-                    .filter(([, , a, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
-                    .map(([i, j]) => `${i}-${j}`);
-            });
-            check(`メッシュの表示が、キーのボタンとステージに重ならない（${width}×${height}）`, hits.length === 0, hits.join());
-            await tab.screenshot({ path: resolve(SHOT_DIR, `play-mesh-keys-${width}.png`) });
+        for (const [locale, asks] of [['ja', '作った人の画面で'], ['en', 'Ask the maker']]) {
+            await tab.goto('about:blank');
+            await tab.setViewportSize({ width: 667, height: 320 });
+            await tab.goto(`${BASE_URL}/play/?locale=${locale}#${share.shareId}`);
+            await tab.getByTestId('play-start').tap({ timeout: 30000 });
+            await tab.getByTestId('play-restart').waitFor({ timeout: 30000 });
+            const text = await tab.getByTestId('play-mesh-state').innerText();
+            check(`生徒がまだなら、頼むことが出る（${locale}）`, text.startsWith(asks), text);
+            for (const [width, height] of [[667, 320], [844, 390], [1024, 768]]) {
+                await tab.setViewportSize({ width, height });
+                await tab.waitForTimeout(500);
+                const hits = await tab.evaluate(() => {
+                    const shown = ['play-mesh-state', 'play-mesh-connect', 'play-key-up-arrow', 'play-key-left-arrow', 'play-key-down-arrow', 'play-restart']
+                        .map((id) => document.querySelector(`[data-testid="${id}"]`));
+                    const boxes = [...shown, document.querySelector('canvas')].map((element) => element.getBoundingClientRect());
+                    return boxes.flatMap((a, i) => boxes.slice(i + 1).map((b, j) => [i, i + 1 + j, a, b]))
+                        .filter(([, , a, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+                        .map(([i, j]) => `${i}-${j}`);
+                });
+                check(`メッシュの表示が、キーのボタンとステージに重ならない（${locale}・${width}×${height}）`, hits.length === 0, hits.join());
+                await tab.screenshot({ path: resolve(SHOT_DIR, `play-mesh-keys-${locale}-${width}.png`) });
+            }
         }
         await tab.close();
     }
