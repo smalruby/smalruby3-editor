@@ -793,4 +793,7 @@ test('子が先に付いた、分解の前の EPIC は、分解を始める行�
     assert.doesNotMatch(humanAction(it({ status: 'In Progress', aiStatus: 'Awaiting Continuation' }), {}).state, /リリース確認/);
     // 🧭 が付いていれば、いままでどおり分解済み
     assert.strictEqual(humanAction(it({ labels: ['🧭 tracking'], hitl: false }), {}).kind, 'idle');
+    // 先にある子が済んでいても、設計中の印を「設計の順番待ち」で隠さない
+    const designing = { agreed: false, designBlock: 5514, turn: { state: 'designing' } };
+    assert.strictEqual(humanAction(it(designing), {}).state, 'AI が設計中');
 });

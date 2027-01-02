@@ -127,8 +127,12 @@ Issue に手動で付けてトラッカー化してもよい（autopilot は外�
 **分解済みかは、子の数だけでは決めない**（#5553）。分解の前に作った Issue が先に子に付いていることがあり、そこで付けると分解が始まらなくなる。
 次の EPIC には、子があっても付けない（`human-action.js` の `epicUnsplit`。ラベル・作業机・EPIC の流れが同じ関数を使う）:
 
-- New Item・Backlog・Sprint Backlog・Icebox で、AI Status が空か Discussing
-- In Progress で、AI Status が Triaging・Understanding・Discussing・Decomposing・Awaiting Continuation（分解の途中。`🧭` の付いた EPIC のリリース確認の区切りは別）
+- New Item・Backlog・Sprint Backlog・Icebox で、AI Status が空か、下の分解の前・途中の値（分解案を見て Backlog に戻したものなど）
+- In Progress で、AI Status が Triaging・Understanding・Discussing・Decomposing・Awaiting Continuation（分解の前・途中。`🧭` の付いた EPIC のリリース確認の区切りは別）
+- Blocked で、AI Status が空・Triaging・Understanding・Discussing（分解を始める前に止まった。🙋 を外すと triage から再開する）
+
+分解の途中（Decomposing・Awaiting Continuation）で失敗して Blocked になり、子があるものには付く。子が一部しか無いことがあるので、
+人間が見て動かし直す（手順は `screens/desk.md` の「止まった EPIC」）。
 
 止めて Backlog に置いた分解済みの EPIC は、AI Status（EPIC Decomposed など）が残っているので、いままでどおり付く。**AI Status を消すと、分解の前とみなす**。
 

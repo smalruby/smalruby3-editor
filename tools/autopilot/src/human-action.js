@@ -16,15 +16,17 @@
  * まだ分解していない EPIC か（#5553）。子の数では決めない: 分解の前に作った Issue が、先に子に付いていることがある。
  * 🧭 が付いていれば分解済み（人間が手で付けたものも）。区切り（Awaiting Continuation）は、🧭 が無ければ分解の途中で止まったもの
  * （リリース確認は 🧭 の付いた EPIC でしか走らない）。AI Status が空の In Progress は、セッションで進めている EPIC なので入れない。
+ * 分解の途中で失敗して止まった（Blocked）ものも入れない: 子が一部しか無いことがあり、手順を出して人間に見てもらう（`restartSteps`・#6071）。
  * @param {object} it { kind, labels, status, aiStatus }
  * @returns {boolean}
  */
 function epicUnsplit(it) {
     if (!it || it.kind !== 'EPIC' || (it.labels || []).indexOf('🧭 tracking') >= 0) return false;
-    if (it.status === 'In Progress') {
-        return ['Triaging', 'Understanding', 'Discussing', 'Decomposing', 'Awaiting Continuation'].indexOf(it.aiStatus) >= 0;
-    }
-    return ['New Item', 'Backlog', 'Sprint Backlog', 'Icebox'].indexOf(it.status || 'New Item') >= 0 && (!it.aiStatus || it.aiStatus === 'Discussing');
+    const s = it.status || 'New Item';
+    if (['New Item', 'Backlog', 'Sprint Backlog', 'Icebox', 'In Progress', 'Blocked'].indexOf(s) < 0) return false;
+    if (!it.aiStatus) return s !== 'In Progress';
+    return ['Triaging', 'Understanding', 'Discussing'].indexOf(it.aiStatus) >= 0
+        || (s !== 'Blocked' && ['Decomposing', 'Awaiting Continuation'].indexOf(it.aiStatus) >= 0);
 }
 
 /**
@@ -189,7 +191,7 @@ function humanAction(it, ctx) {
     // マージ済みなら、確かめの印が残っていても先へ進める（D1）
     if (turn && !(it.epicCloseOffer && it.epicCloseOffer.pr)) {
         const check = turn.state === 'checking' || turn.state === 'fixing';
-        const confirming = ai === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total);
+        const confirming = ai === 'Release Check' || (sub.total > 0 && !unsplit && sub.completed >= sub.total);
         // 途中で落ちた AI の印で、番が消えたままにならないように（D21・D38・D41）
         if (turn.stale) {
             return r('check', 'Issue を見る', 'Issue を開く。AI のセッションが動いているかを確かめ、止まっていれば続きを頼む',

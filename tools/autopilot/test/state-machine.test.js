@@ -546,9 +546,13 @@ test('#1130 回帰: 未分解 EPIC は 🧭 tracking で締め出されず、HIT
 });
 
 /** 分解の前の EPIC（🧭 なし）で、子があっても 🧭 を付けない組（#5553・表の #6c） */
+const BEFORE = ['Triaging', 'Understanding', 'Discussing'];
+const MIDWAY = [...BEFORE, 'Decomposing', 'Awaiting Continuation'];
 const UNSPLIT = {
-    'New Item': [null, 'Discussing'], Backlog: [null, 'Discussing'], 'Sprint Backlog': [null, 'Discussing'], Icebox: [null, 'Discussing'],
-    'In Progress': ['Triaging', 'Understanding', 'Discussing', 'Decomposing', 'Awaiting Continuation'],
+    'New Item': [null, ...MIDWAY], Backlog: [null, ...MIDWAY], 'Sprint Backlog': [null, ...MIDWAY], Icebox: [null, ...MIDWAY],
+    'In Progress': MIDWAY,
+    // 分解の途中で失敗したものは、手順を出して人間に見てもらう（#6071）
+    Blocked: [null, ...BEFORE],
 };
 
 test('#5553: 子が先に付いた EPIC でも、分解の前なら 🧭 を付けず、分解済みには付ける', () => {
@@ -579,6 +583,14 @@ test('#5553: 子が 1 つ付いた EPIC は、着手 → 分解案の承認 → 
     assert.equal(tick({ status: 'Sprint Backlog', aiStatus: null }).phase, 'decompose');
     assert.equal(tick({ status: 'In Progress', aiStatus: 'Decomposing' }).phase, 'decompose');
     assert.equal(tick({ status: 'In Progress', aiStatus: 'Awaiting Continuation' }, { continuation: { phase: 'decompose' } }).phase, 'decompose');
+    // 分解案を見て Backlog・Icebox に戻した EPIC も、Sprint Backlog に動かせば始まる
+    for (const aiStatus of ['Decomposing', 'Awaiting Continuation']) {
+        const shelved = tick({ status: 'Backlog', aiStatus });
+        assert.ok(!shelved.labels.includes(TRACKING_LABEL), aiStatus);
+        assert.equal(tick({ status: 'Sprint Backlog', aiStatus, labels: shelved.labels }).phase, 'decompose', aiStatus);
+    }
+    // 分解を始める前に止まったものは、🙋 を外すと、子の無い EPIC と同じく triage から再開する
+    for (const aiStatus of [null, 'Triaging']) assert.equal(tick({ status: 'Blocked', aiStatus }).phase, 'triage', String(aiStatus));
     for (const status of ['In Progress', 'Backlog', 'Sprint Backlog']) {
         const done = tick({ status, aiStatus: 'EPIC Decomposed' });
         assert.ok(done.labels.includes(TRACKING_LABEL), status);
