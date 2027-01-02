@@ -10,6 +10,8 @@
  * 自分の iframe からの決めた操作だけを通し、Issue の番号は中から受け取らない。
  */
 
+const { FRAME_SANDBOX } = require('./frame-page');
+
 const RELEASE_VIEW_CSS = `
   /* ---- 確認の画面の窓（#6075・docs/autopilot/design-system.md） ---- */
   #relview { position: fixed; inset: 0; z-index: 55; display: none; flex-direction: column; background: var(--ap-bg); }
@@ -24,7 +26,7 @@ const RELEASE_VIEW_CSS = `
 const RELEASE_VIEW_HTML = `<div id="relview" role="dialog" aria-modal="true" aria-label="確認の画面" data-testid="release-view">
   <div class="rv-top"><button type="button" class="ibtn" id="relviewback" data-testid="release-view-close">← 作業机に戻る</button>
     <a id="relviewpage" target="_blank" rel="noopener" data-testid="release-view-page" hidden>claude.ai の確認ページを開く ↗</a></div>
-  <iframe id="relviewframe" title="確認の画面" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="about:blank"></iframe>
+  <iframe id="relviewframe" title="確認の画面" sandbox="${FRAME_SANDBOX}" referrerpolicy="no-referrer" src="about:blank"></iframe>
 </div>`;
 
 const RELEASE_VIEW_SCRIPT = String.raw`

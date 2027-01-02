@@ -288,6 +288,8 @@ function normalizeProjectItem(i) {
         priority: i.priority ?? i.Priority ?? null,
         // 人間の作業を、作業机にいつ出すか（YYYY-MM-DD・#6028）
         lookDate: typeof i['次に見る日'] === 'string' ? i['次に見る日'].slice(0, 10) : null,
+        // だれが・何を待って設計しているか（#6126・D29）。人間とセッションの AI が書く文。gh の item-list は頭を小文字にして返す
+        epicWait: [i['EPIC なに待ち'], i['ePIC なに待ち']].find((v) => typeof v === 'string') ?? null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,
@@ -1220,33 +1222,54 @@ async function postIssueComment(repo, number, body, token) {
  * @param {number} issueNumber
  * @param {string} token
  * @param {{gh?:Function}} [deps] gh 実行を差し替え可能（テスト用）
- * @returns {boolean} merge 済み PR が 1 つでもあれば true
+ * @returns {Promise<boolean>} merge 済み PR が 1 つでもあれば true。マージのあとで人間が開き直していれば false（#6190）
  */
 async function hasMergedPullRequest(repo, issueNumber, token, deps = {}) {
+    const facts = await getMergeFacts(repo, issueNumber, token, deps);
+    return facts.merged && !facts.reopened;
+}
+
+/**
+ * {@link hasMergedPullRequest} の材料と、Issue のいまの様子（#6190）。マージのあとで人間が開き直した Issue は `reopened` が
+ * true（もう閉じない）。開き直したあとにマージしたものは、いつもどおり片づける。
+ * @param {string} repo `owner/name`
+ * @param {number} issueNumber
+ * @param {string} token
+ * @param {{gh?:Function}} [deps] gh 実行を差し替え可能（テスト用）
+ * @returns {Promise<{state:(string|null), merged:boolean, reopened:boolean}>}
+ */
+async function getMergeFacts(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const [owner, name] = repo.split('/');
     const query =
         'query($owner:String!,$name:String!,$num:Int!){' +
-        'repository(owner:$owner,name:$name){issue(number:$num){' +
-        'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{merged state}}}}}';
+        'repository(owner:$owner,name:$name){issue(number:$num){state ' +
+        'timelineItems(last:1,itemTypes:[REOPENED_EVENT]){nodes{... on ReopenedEvent{createdAt}}} ' +
+        'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{merged state mergedAt}}}}}';
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
         { token, caller: 'hasMergedPullRequest' },
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
-    const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
+    const state = (issue && issue.state) || null;
+    const nodes = ((issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || []).filter(Boolean);
     // open の PR が close リンクにある → それが今の PR。前のマージ済み PR があってもまだ（#2498）
-    if (nodes.some((n) => n && n.state === 'OPEN')) return false;
+    if (nodes.some((n) => n.state === 'OPEN')) return { state, merged: false, reopened: false };
     // head ブランチで非デフォルト base への merge を検知する（#831）。close リンクにマージ済みが
     // あっても、今の PR が close キーワード無しで同じブランチに開いていることがあるので、ここで
     // open も見る。全状態を 1 回で取る（#2498・read を増やさない）
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
-            '--json', 'number,state', '--limit', '20'],
+            '--json', 'number,state,mergedAt', '--limit', '20'],
         { token, caller: 'hasMergedPullRequest' },
     );
     const headPrs = JSON.parse(listOut);
-    return hasMergedHeadPr([...nodes, ...(Array.isArray(headPrs) ? headPrs : [])]);
+    const prs = [...nodes, ...(Array.isArray(headPrs) ? headPrs : [])];
+    const lastMerge = Math.max(0, ...prs.map((p) => Date.parse(p.mergedAt || '') || 0));
+    const reopenedAt = Date.parse(issue?.timelineItems?.nodes?.[0]?.createdAt || '') || 0;
+    return {
+        state, merged: hasMergedHeadPr(prs), reopened: state !== 'CLOSED' && lastMerge > 0 && reopenedAt > lastMerge,
+    };
 }
 
 /**
@@ -1923,7 +1946,7 @@ module.exports = {
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber, hideOutsideTitles, getHostThreads, getHostOthers,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
-    getGateContext, hasMergedPullRequest, REPO_ROOT,
+    getGateContext, hasMergedPullRequest, getMergeFacts, REPO_ROOT,
     getMergedPr, listPrFiles, listDeployRuns, listRunJobs, isCommitIn,
     getPrInfo, getIssueLabels, getIssueBody, editLabels, setPrDraft, upsertStickyComment, upsertMarkedComment,
     applyUpsertPlan, applyCommentPlans,

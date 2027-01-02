@@ -93,6 +93,10 @@ const DEFAULT_SETTINGS = {
         'release-answer': { model: 'sonnet' },
         // 人間の作業の「人間がすること」の案を書く job（#6182。Issue のフェーズではない・モニターのボタンからだけ起動）
         'human-plan': { model: 'sonnet' },
+        // モニターから頼む EPIC の設計（#6126）
+        design: { model: 'opus' },
+        // その検証の場面だけを書く、会話を知らない別の worker（#6131）
+        'design-scenes': { model: 'opus' },
         // 学びを PR にする前の見直し（#4488。Issue のフェーズではない・モニタのボタンからだけ起動）。全体像を読んで考え直すので opus
         'learnings-review': { model: 'opus' },
     },
@@ -225,7 +229,7 @@ function expandHome(p, homedir = os.homedir()) {
  * worker（子 claude）の起動コマンド文字列を組み立てる（純粋関数）。
  * @param {object} settings マージ済み設定
  * @param {string} phase フェーズ名（model/effort のフェーズ上書きを引く）
- * @param {object} [opts] { extraDirs: string[], homedir, usageStatusline, snapshotDir }（snapshotDir は決まりの案内の置き場。
+ * @param {object} [opts] { extraDirs: string[], homedir, usageStatusline, snapshotDir, deny: string[] }（deny は足す拒否の規則。snapshotDir は決まりの案内の置き場。
  *   無ければ決まりを外さない）
  * @returns {string} tmux で起動するコマンド文字列
  */
@@ -252,6 +256,8 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     // worker の `--settings` を1オブジェクトに集約する（JSON は shellQuote でまとめて single-quote される）。
     // 人間のメモリに触れさせない設定は、いつも入れる（設定では緩められない）。
     const settingsObj = memorySettings(homedir);
+    // この worker にだけ見せない所（設計の場面を書く worker・#6131）
+    settingsObj.permissions.deny.push(...(opts.deny || []));
     // 許可プロンプトで停止しないための事前許可（Issue #893）。root では bypassPermissions が
     // 使えないため allowlist 方式で代替する。Workflow/Skill は含めない（トークン浪費防止）。
     if (allowlistApplies && Array.isArray(s.permissionAllow) && s.permissionAllow.length) {

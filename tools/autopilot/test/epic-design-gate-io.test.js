@@ -189,7 +189,7 @@ test('refreshBoard: 設計の順番は、設定のビューから読む。読め
     const asked = [];
     await refreshBoard(c, state, () => {}, boardDeps({ getViewOrder: async (...a) => { asked.push(a.slice(0, 3)); return [2, 1]; } }));
     assert.deepStrictEqual(asked, [['o', 4, 5]]);
-    assert.deepStrictEqual(boardResponse(c, state).designOrder, { view: 5, url: 'https://github.com/orgs/o/projects/4/views/5', numbers: [2, 1], error: null });
+    assert.deepStrictEqual(boardResponse(c, state).designOrder, { view: 5, url: 'https://github.com/orgs/o/projects/4/views/5', numbers: [2, 1], at: 1, error: null, failedAt: null });
     await refreshBoard(c, state, () => {}, boardDeps({ getViewOrder: async () => { throw new Error('HTTP 404'); } }));
     const after = boardResponse(c, state).designOrder;
     assert.deepStrictEqual(after.numbers, [2, 1]);

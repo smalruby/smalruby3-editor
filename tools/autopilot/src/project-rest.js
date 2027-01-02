@@ -46,6 +46,7 @@ const PROJECT_ITEM_FIELD_KEYS = {
     Size: 'size',
     Priority: 'priority',
     次に見る日: '次に見る日',
+    'EPIC なに待ち': 'EPIC なに待ち',
 };
 
 /**
@@ -149,7 +150,9 @@ function restItemToGhItem(raw) {
     for (const f of Array.isArray(raw.fields) ? raw.fields : []) {
         if (!f || !Object.prototype.hasOwnProperty.call(PROJECT_ITEM_FIELD_KEYS, f.name)) continue;
         // 日付の欄（次に見る日・#6028）の値は文字列 '2027-01-05T00:00:00+00:00'。日だけを使う
-        const v = f.data_type === 'date' ? (typeof f.value === 'string' ? f.value.slice(0, 10) : null) : singleSelectName(f.value);
+        const v = f.data_type === 'date' ? (typeof f.value === 'string' ? f.value.slice(0, 10) : null)
+            // 文字の欄（EPIC なに待ち・#6126）の値は { html, raw }
+            : f.data_type === 'text' ? (typeof f.value === 'string' ? f.value : (f.value && f.value.raw) || null) : singleSelectName(f.value);
         if (v != null) out[PROJECT_ITEM_FIELD_KEYS[f.name]] = v;
     }
     return out;

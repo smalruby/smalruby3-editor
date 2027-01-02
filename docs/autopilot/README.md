@@ -34,7 +34,7 @@ autopilot は、複数の GitHub Issue を Claude が**並行**して
 | [`github-api.md`](github-api.md) | GitHub API レート制限対策 ／ Project の項目を REST＋ETag で読む（#2698） ／ Project の一覧を短い間にくり返し取らない（#2705） ／ 終わった項目を Project でアーカイブする（#2706） ／ API の呼び出しの記録（#2697） ／ tick が遅いとき（調べ方と対処） |
 | [`prompts.md`](prompts.md) | 手順書・決まり・スキルの地図 ／ worker が起動時に読み込むもの ／ トークンの測り方 ／ ブラッシュアップの手順 |
 | [`worktree.md`](worktree.md) | worktree（Issue ごとの隔離作業場） |
-| [`daemon.md`](daemon.md) | daemon（常駐・本番運用） ／ 起動 ／ 監視（Web モニタ） ／ 書き込みの守り（127.0.0.1・合言葉・Origin / Host） ／ 停止 ／ 認証の無人運用（auto-pause と回復） ／ 人間の一時停止は再起動をまたいで残る ／ Claude 使用量の auto-pause と強制再開 ／ CLI（単発フェーズ実行・動作確認） ／ テスト |
+| [`daemon.md`](daemon.md) | daemon（常駐・本番運用） ／ 起動 ／ 監視（Web モニタ） ／ 書き込みの守り（127.0.0.1・合言葉・Origin / Host） ／ 停止 ／ 認証の無人運用（auto-pause と回復） ／ 人間の一時停止は再起動をまたいで残る ／ 停止中の片づけ ／ Claude 使用量の auto-pause と強制再開 ／ CLI（単発フェーズ実行・動作確認） ／ テスト |
 
 見出しではない名前は、次の所にある。
 
@@ -268,6 +268,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/monitor-answers.js` | モニターで答える質問の置き場・`POST /answer`・`POST /questions`（`bin/autopilot-ask` の質問を載せる）・`POST /delegate`（AI に任せる・指示つき）と `GET /delegate/findings` の受け口・Issue への記録と 🙋 の解除・worker への受け渡し |
 | `tools/autopilot/src/monitor-flow.js`・`monitor-flow-view.js` | モニターの「EPIC の流れ」の判断（純粋）と見た目（[`screens/epic-flow.md`](screens/epic-flow.md)） |
 | `tools/autopilot/src/finished.js`・`finished-io.js`・`monitor-finished.js` | マージしたものが本番に出たかの判断（純粋）・GitHub の読み取りと記録・画面の言葉（純粋）（[`screens/epic-flow.md`](screens/epic-flow.md#マージから本番まで)） |
+| `tools/autopilot/src/merge-tidy.js` | マージしたものの片づけの覚え（`merge-tidy.json`）と進め方・停止中に片づけてよいか（[`daemon.md`](daemon.md#停止中の片づけ)） |
 | `tools/autopilot/src/epic-design-gate.js` | 設計がまだの EPIC（合意の行が無い）を、モニターから始めさせない判断（純粋） |
 | `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`・再起動しても残す・片づける）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
 | `tools/autopilot/src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の判断の純粋関数（ログの行の選び方・ページだけの失敗・合わせ方・依頼文）・#2875 |
@@ -309,6 +310,12 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
 | `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
 | `tools/autopilot/src/human-plan.js` / `human-plan-io.js` / `prompts/autopilot-human-plan.md` | 人間の作業の予定（本文の「人間がすること」）の判断（純粋） / 板への載せ方・済み・案の口（`POST /human-plan/…`） / 案を書く job（[`screens/desk.md`](screens/desk.md#人間の作業の予定)） |
+| `tools/autopilot/src/design.js`・`design-io.js` / `prompts/autopilot-design.md` | モニターから頼む EPIC の設計の段と番・記録・worker（#6126） |
+| `tools/autopilot/src/design-verify.js`・`design-verify-io.js`・`design-check.js` / `prompts/autopilot-design-scenes.md` | 設計の検証の区切り・合意した内容・変わる所の判断（純粋） / ファイルの置き場と流し方 / 案と結果の欄の検査（純粋） / 場面だけを書く別の worker（#6131） |
+| `tools/autopilot/src/design-handoff.js`・`design-handoff-io.js` | 検証に合格した設計を autopilot に渡す判断（純粋。公開しないこと・食い違い・書く本文） / GitHub への書きこみ（#6136） |
+| `tools/autopilot/src/design-host.js`・`design-host-io.js` | 相談のページからホストへの頼みの判断と指示書の文（純粋） / 指示書と結果のファイルの受け渡し（#6139） |
+| `tools/autopilot/src/design-back.js` | 設計を前の答えまで戻す・やめる・閉じられて休む・止まった回数の判断（純粋・#6137） |
+| `tools/autopilot/src/design-answer.js`・`design-page.js`・`frame-page.js` | 相談の答えの判断（純粋）・枠の中のページの HTML（純粋）・枠の守り（#6128） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |

@@ -39,6 +39,16 @@ function hostRowOf(it, entry) {
 function hostPasteText(p) {
     const n = '#' + p.issue;
     if (p.host.kind === 'plan') return planPasteText(p.host.batch);
+    // 相談のページからの頼み（#6139）。GitHub には何も無いので、指示書の場所と sha256 をここで渡す（形は .claude/rules/host-handoff.md）
+    if (p.host.kind === 'design') {
+        const dir = 'path/to/smalruby3-editor/' + p.host.dir;
+        return ['コンテナの Claude からの作業の依頼です（' + n + ' の設計の、ホストへの頼み ' + p.host.n + '）。次の指示書を読んで作業してください。',
+            '指示書: ' + dir + '/INSTRUCTIONS.md', 'sha256: ' + p.host.sha256, '',
+            '- 最初に `shasum -a 256 <指示書>` で sha256 が一致するかを確かめ、一致しなければ何もせずに止まってください。',
+            '- 指示書の全文と、行うコマンドの一覧を、行う前に私（人間）に見せて、承認を得てから行ってください。',
+            '- 秘密の値を画面・ファイル・コミット・コメントに出さないでください。',
+            '- 終わったら（断るときも）、同じディレクトリに RESULT.md を書いてください（書き方は指示書にあります）。'].join('\n');
+    }
     if (p.host.kind === 'push') return n + ' の workflow のファイルの変更を引き継いで、push してください。差分は、Issue の Bot のコメントにあります。';
     if (p.host.kind === 'outside') return n + ' を引き継いでください。やりたいことは、Issue の人間のコメントに書きました。';
     return n + ' のホストへの頼みを引き継いでください。頼みと指示書の場所は、Issue の Bot のコメントにあります。';
@@ -80,6 +90,7 @@ function hostGuide(p, local) {
         task: ['定期の作業の続きを、ホストに頼んでいます', '中身を見てから、', 'ホストの Claude に貼ります。'],
         plan: ['ホストの Claude が行う作業です', '人間がするのは、中身を見て貼ることと、', 'ホストの Claude に聞かれたときの返事とログインだけです。'],
         push: ['workflow のファイルは、AI では push できないので止めました', '差分を見てから、', 'ホストの Claude に貼ります。'],
+        design: ['コンテナではできないことを、ホストに頼みます', '中身を見てから、', 'ホストの Claude に貼ります。'],
     }[h.kind];
     const out = { title: words[0], lead: words[1], strong: words[2], notice: '', steps: [], canPaste: true, paste: hostPasteText(p), pasteKey, after: '' };
     if (stale) out.notice = 'ホストで止まっているかもしれません。動きがしばらくありません。続けるなら、下の 1 行をもう一度貼ってください。';
@@ -88,7 +99,10 @@ function hostGuide(p, local) {
     const readKey = h.outsideAt || 0;
     if (h.kind !== 'outside') {
         out.steps = [{ key: 'read', done: l.read != null || paste.done }, paste];
-        out.after = h.kind === 'plan' ? 'ホストの作業が済んだら、作業机の行の［今回の分は済んだ］を、Issue ごとに押します。次の予定の日まで、行が消えます。' : h.kind === 'ask' ? 'ホストの AI が引き取ると、「ホストで進めています」に変わり、人間の番から外れます。済んだら、もう一度ここに出ます。'
+        if (h.kind === 'design') out.canPaste = Boolean(h.ready);
+        out.after = h.kind === 'design' ? '結果か断りが戻ると、相談のページの「ホストに頼むこと」に出ます。見て送るまで、先へは進みません。'
+            : h.kind === 'plan' ? 'ホストの作業が済んだら、作業机の行の［今回の分は済んだ］を、Issue ごとに押します。次の予定の日まで、行が消えます。'
+            : h.kind === 'ask' ? 'ホストの AI が引き取ると、「ホストで進めています」に変わり、人間の番から外れます。済んだら、もう一度ここに出ます。'
             : 'ホストの AI が引き取ると、「ホストで進めています」に変わり、人間の番から外れます。済んだら、GitHub で 🙋 を外すと AI が続きを進めます。';
         return out;
     }

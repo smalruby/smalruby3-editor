@@ -41,6 +41,7 @@ const DESK_CSS = `
   .dk-empty b { display: block; font-size: var(--ap-font-lg); }
   .dk-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 16px; font-size: var(--ap-font-sm); border-bottom: 1px solid var(--ap-line-soft); }
   .dk-hint { padding: 0 16px 8px; font-size: var(--ap-font-xs); color: var(--ap-muted); }
+  .dk-row + .dk-hint { padding-top: 8px; }
   @media (max-width: 899px) {
     .dk-row .dk-title .tt { white-space: normal; overflow-wrap: anywhere; }
     .dk-row .dk-plan { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
@@ -111,6 +112,8 @@ function asideBtn(r, where) {
   const key = r.type === 'learn' ? 'learn' : r.issue;
   const head = '<button type="button" class="' + (where === 'row' ? 'ibtn dk-aside' : 'ibtn') + '" data-act="' + (where === 'aside' ? 'aside-back' : 'aside') + '" data-key="' + key
     + '" data-op-key="' + opKey('aside', key) + '" data-testid="' + (where === 'aside' ? 'desk-aside-back' : 'desk-aside-btn') + '"';
+  // 設計を待つ並びの行（#6137）。外せる用が無いとき（ほかで設計が進んでいる など）は出さない
+  if (where === 'queue') return (lastBoard.deskNeeds || {})[key] ? head + ' title="設計の順番の並びから外して、「いまはやらない」に移す。優先度と GitHub の順番は変わらない">あとで</button>' : '';
   if (where === 'aside') return head + ' title="作業机に戻す">戻す</button>';
   return where === 'next' ? head + ' title="作業机から外す。優先度は変わらない">いまはやらない</button>'
     : head + ' aria-label="いまはやらない" title="いまはやらない">' + ICON_ASIDE + '</button>';
@@ -187,7 +190,9 @@ function deskParts(r, isNext) {
   const refused = Boolean(mc && !mc.ok);
   // ページを開くだけのボタンは、確かめを挟まずに開く（D26）。🙋 や Status を動かすものは、行の中で確かめてから行う
   const opens = w.act === 'open' || w.act === 'review' || w.act === 'screen' || w.act === 'screen-pr' || w.act === 'release' || w.act === 'answer' || w.act === 'merge-epic';
-  const btn = r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
+  const btn = w.act === 'design-ask' ? designAskBtn(w.issue, true, r.button)
+    : w.act === 'design-open' ? '<button type="button" class="vbtn a-answer" data-act="design-open" data-issue="' + w.issue + '" data-testid="inbox-action" title="' + esc('押すと: ' + w.happens) + '">' + esc(r.button) + '</button>'
+    : r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
     + ' title="' + esc('押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
   // 2 つ目のボタン: 「答えた」（設計の相談・#6030）と「渡すのを取り消す」。押すとすぐ送る。案が返った行の「GitHub で Approve してマージする」は、確かめてから PR を開く（#6101）
   const secOp = w.secondary ? { 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act] : null;
@@ -270,16 +275,16 @@ function deskFold(key, testid, label, rows, hint) {
     + rows.map((r) => deskRow(r, false, true, key === 'aside')).join('') + '</details>' : '';
 }
 // 小さなタスクのいま（#6031・M14）。はじめから開いておく
-function deskSmall(rows) {
+function deskSmall(rows, gone) {
   const row = (r) => {
     const who = FLOW_WHO[r.who];
     return '<div class="dk-row" data-testid="desk-small-row" data-issue="' + r.issue + '" data-who="' + r.who + '"><div class="dk-title">'
       + tipTitle('span', 's:' + r.issue, { issue: r.issue, title: r.title, status: r.status, note: '' }, shortTitle(r.title)) + '</div>'
       + '<div class="dk-meta"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(r.issue, r.url) + busyBadge(r.issue)
-      + '<span class="dk-now">' + lr(r.now) + '</span>' + (r.active ? '<span class="acts-r">' + moreBtn(r.issue) + '</span>' : '') + '</div></div>';
+      + '<span class="dk-now">' + lr(r.now) + deployLinks(r) + '</span>' + (r.active ? '<span class="acts-r">' + moreBtn(r.issue) + '</span>' : '') + '</div></div>';
   };
   return rows.length ? '<details class="fy-fold" data-fold="small" data-testid="desk-small"' + (deskFolds.small === false ? '' : ' open') + '><summary>小さなタスクのいま · '
-    + rows.length + '</summary>' + rows.map(row).join('') + '</details>' : '';
+    + rows.length + '</summary>' + rows.map(row).join('') + (gone ? '<div class="dk-hint" data-testid="desk-small-gone">' + esc(gone) + '</div>' : '') + '</details>' : '';
 }
 function deskEmpty(m, items, note) {
   if (m.filtered) return '<div class="empty" data-testid="desk-empty">当たるものはありません</div>';
@@ -294,6 +299,30 @@ function deskEmpty(m, items, note) {
   return '<div class="dk-empty" data-testid="desk-empty"><b>いま、人間がすることはありません</b><span class="small">'
     + (what ? 'AI が' + (ai.epics ? ' ' : '') + what + 'を進めています' : 'AI が進めているものもありません') + '</span></div>';
 }
+// 中身を入れかえるが、data-keep の付いた要素（開いている枠）と、それを入れている所は作り直さない。枠は、DOM から 1 度でも外すと
+// 読み直されて、書いている途中の欄と見本の動きが消えるため。next に同じ data-keep が無ければ、ふつうに消える
+function patchKeep(live, next) {
+  const keepOf = (n) => { if (n.nodeType !== 1) return null; if (n.dataset.keep) return n.dataset.keep; const k = n.querySelector('[data-keep]'); return k ? k.dataset.keep : null; };
+  let at = live.firstChild;
+  for (const n of Array.from(next.childNodes)) {
+    const key = keepOf(n);
+    let old = key ? at : null;
+    while (old && keepOf(old) !== key) old = old.nextSibling;
+    if (!old) { live.insertBefore(n, at); continue; }
+    while (at !== old) { const gone = at; at = at.nextSibling; gone.remove(); }
+    at = old.nextSibling;
+    if (n.dataset.keep) continue;
+    for (const a of Array.from(n.attributes)) old.setAttribute(a.name, a.value);
+    patchKeep(old, n);
+  }
+  while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
+}
+function setDeskHtml(el, html) {
+  if (!el.querySelector || !el.querySelector('[data-keep]')) { el.innerHTML = html; return; }
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  patchKeep(el, t.content);
+}
 function renderInbox(d) {
   const items = (d.items || []).map((it) => Object.assign({}, it, { later: effectiveLater(it, laterPending) }));
   const withLater = Object.assign({}, d, { items });
@@ -304,6 +333,7 @@ function renderInbox(d) {
   lastDeskAll = m.filtered ? deskModel(Object.assign({}, desk, { query: '' })) : m;
   const small = smallModel({ board: withLater, desk: m, blocked: deskBlocked, today: deskToday(), query: findQuery() });
   m.small = small.rows;
+  m.smallNote = small.note;
   m.idle = small.idle;
   lastDesk = m;
   const rows = deskRows(m);
@@ -327,8 +357,10 @@ function renderInbox(d) {
   const undated = m.undated && !m.filtered && !note && undatedNotice()
     ? '<div class="dk-ask" data-testid="desk-undated"><span>日を決めていない作業が ' + m.undated + ' 件あります。日を決めてください</span>'
       + '<button type="button" class="ibtn" data-act="desk-undated">見る</button></div>' : '';
+  const designing = designCardsHtml(d);
+  const queue = designing + designQueueHtml(d);
   const html = (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
-    + (!m.next && !m.after.length && (m.filtered || !m.blocked) ? deskEmpty(m, items, note) : '')
+    + (!m.next && !m.after.length && (m.filtered ? !queue : !m.blocked) ? deskEmpty(m, items, note) : '')
     + undated
     + (m.after.length ? '<div class="dk-h" data-testid="desk-after-head">' + (m.filtered ? '当たったもの' : 'そのあと') + ' · ' + m.after.length + '</div>'
       + '<div data-testid="desk-after">' + m.after.map((r) => deskRow(r, false)).join('') + '</div>' : '')
@@ -338,9 +370,11 @@ function renderInbox(d) {
     + (m.handed.length ? '<div class="dk-h">AI に渡した · ' + m.handed.length + '</div>' + m.handed.map((r) => deskRow(r, false, true)).join('') : '')
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
+    // 設計中の EPIC（#6126）と、次に設計する EPIC（#6124）。数に入れない。［同期］と並べかえの入口があるので、たたまない
+    + designClosedHtml(d) + queue + designClosedSeenHtml(d)
     // 人間が外したもの（#6033）。数に入れない
     + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')
-    + deskSmall(m.small)
+    + deskSmall(m.small, m.smallNote)
     + deskFold('notYet', 'desk-not-yet', 'まだ出さない作業', m.notYet, '日は、Issue の本文の「人間がすること」か、GitHub の Project の「次に見る日」で決めます')
     + deskFold('design', 'desk-design', '設計ずみで、まだ始めていない EPIC', m.design)
     + deskFold('idle', 'inbox-idle', '人間の番ではない', m.idle)
@@ -348,7 +382,7 @@ function renderInbox(d) {
     + deskFold('start', 'inbox-backlog-start', 'AI に始めてもらえる（Backlog）', m.start, 'いまは進めないと置いたもの。始めてよければ AI に渡す');
   if (html === lastQuestionsHtml) return;
   const focusTip = focusedTipKey();
-  el.innerHTML = html;
+  setDeskHtml(el, html);
   lastQuestionsHtml = html;
   restoreTipFocus(focusTip);
 }

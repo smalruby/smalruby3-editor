@@ -28,6 +28,7 @@ const HOST_CSS = `
     color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #hostbody .hg-line { margin: 6px 0 0; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ap-font-sm)/1.5 var(--ap-font-mono, ui-monospace, monospace);
     background: var(--ap-surface-2); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); }
+  #hostbody .hg-doc { max-height: 40vh; overflow: auto; }
   #hostbody .hg-sent { margin-top: 4px; padding-left: 10px; border-left: 3px solid var(--ap-line); color: var(--ap-ink-2); white-space: pre-wrap;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
   #hostbody .hg-end { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ap-line-soft); }
@@ -45,6 +46,9 @@ const HOST_MODAL_HTML = `<div id="hostmodal" data-testid="host-guide"><div class
 const HOST_SCRIPT = String.raw`
 const HOST_GUIDE_KEY = 'autopilot:hostGuide';
 let hgOpen = null;         // 手順の案内を開いている Issue
+let hgAsk = null;          // 相談のページからの頼みの番号（#6139）。ふつうの案内では null
+let hgDoc = false;         // 指示書の全部を出している
+let hgDrop = false;        // 取り下げの確かめを出している
 let hgHtml = '';           // 前に描いた案内（書いている文を除く）。変わらなければ描き直さない
 let hgRewrite = false;     // 送ったあとに、もう一度書いている
 let hgComposing = false;   // 日本語を変換している途中
@@ -56,7 +60,7 @@ function hostSave(issue, h, patch) {
   const all = hostStore();
   all[issue] = Object.assign({}, hostLocal(all, issue, h), patch);
   // 済んだものがたまらないように、止まった時刻の新しい 20 件だけを残す
-  const keep = Object.keys(all).sort((a, b) => (Number(a) === issue ? -1 : Number(b) === issue ? 1 : (all[b].at || 0) - (all[a].at || 0))).slice(0, 20);
+  const keep = Object.keys(all).sort((a, b) => (a === String(issue) ? -1 : b === String(issue) ? 1 : (all[b].at || 0) - (all[a].at || 0))).slice(0, 20);
   try { localStorage.setItem(HOST_GUIDE_KEY, JSON.stringify(Object.fromEntries(keep.map((k) => [k, all[k]])))); } catch (e) { /* storage 不可でも動く */ }
 }
 const hostEntry = (issue) => { const q = assistEntry(issue); return q && q.assist && q.assist.kind === 'host' ? q : null; };
@@ -109,6 +113,35 @@ function hostWriteHtml(issue, h, local) {
     + '<button type="button" class="ibtn" data-act="hg-check" data-issue="' + issue + '">送ったか確かめる</button></div>'
     + '<p class="small">コメント欄に貼って、送ります。送ったことは、モニターが自分で気づきます。</p>';
 }
+// 相談のページからの頼み（#6139）。見て送ったあと・設計が終わったあとは、もう無い
+const hostAsk = (issue, n) => ((((findItem(issue) || {}).design) || {}).hosts || []).find((h) => h.n === n) || null;
+const hostAskKey = (issue, n) => issue + ':' + n;
+function hostAskHtml(issue, n, head, close) {
+  const a = hostAsk(issue, n);
+  const shut = '<div class="hg-end hg-acts">' + close('閉じる') + '</div>';
+  if (!a) return head('もうホストですることはありません', '<p>結果を見て送ったか、この設計が先に進みました。</p>' + shut);
+  const what = '<p>' + lr(a.what) + '</p><p><b>なぜ:</b> ' + lr(a.why) + '</p><p><b>どう確かめるか:</b> ' + lr(a.check) + '</p>';
+  if (a.state === 'withdrawn') return head('この頼みは取り下げました', what + shut);
+  if (a.state !== 'waiting') return head(a.state === 'refused' ? 'ホストで断られました' : 'ホストの結果が戻りました', what + '<div class="hg-line">' + esc(a.text || '（中身は書かれていません）') + '</div>'
+    + '<p>ホストの Claude の報告と同じかを確かめて、相談のページから送ってください。見て送るまで、先へは進みません。</p>' + shut);
+  const host = Object.assign({ kind: 'design' }, a, { state: 'stopped' });
+  const g = hostGuide({ issue, host }, hostLocal(hostStore(), hostAskKey(issue, n), host));
+  const label = { read: '頼みの中身を見る', paste: 'ホストの Claude に貼る' };
+  const body = {
+    read: () => what + '<div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-read" data-issue="' + issue + '" aria-expanded="' + hgDoc + '"' + (a.ready ? '' : ' disabled') + '>' + (hgDoc ? '指示書をたたむ' : '指示書を全部見る') + '</button></div>'
+      + (hgDoc ? '<div class="hg-line hg-doc" tabindex="0" role="region" aria-label="指示書" data-testid="host-doc">' + esc(a.doc || '') + '</div>' : ''),
+    paste: () => '<p>' + (a.ready ? '指示書の場所と、中身が変わっていないかを確かめる値の入った文です。' : 'いま指示書を用意しています。少し待ってください。') + '</p>' + (a.ready ? '<div class="hg-line">' + esc(g.paste) + '</div>' : '')
+      + '<div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-paste" data-issue="' + issue + '"' + (g.canPaste ? '' : ' disabled') + '>' + (g.steps[1].done ? 'もう一度コピーする' : 'コピーする') + '</button></div>'
+      + '<p class="small">ここで押しても、ホストの作業を認めたことにはなりません。認めるのは、ホストの Claude が、すること・コマンドを見せたときです。</p>',
+  };
+  const steps = g.steps.map((s, i) => hostStepHtml(s, i, label[s.key], body[s.key]())).join('');
+  const drop = hgDrop ? '<div class="fy-confirm" role="status" data-testid="host-drop-confirm"><span>取り下げると指示書が消え、あとから届いた結果は使いません。ホストでもう始めていたら、そちらにも伝えてください。</span><span class="cbtns">'
+      + '<button type="button" class="vbtn a-hand" data-act="hg-drop-do" data-issue="' + issue + '">取り下げる</button><button type="button" class="ibtn" data-act="hg-drop-cancel" data-issue="' + issue + '">やめる</button></span></div>'
+    : '<div class="hg-acts"><button type="button" class="ibtn" data-act="hg-drop" data-issue="' + issue + '" data-testid="host-drop">この頼みを取り下げる</button>' + close('あとで続ける') + '</div>';
+  return head(g.title, '<p>' + esc(g.lead) + '<b>' + esc(g.strong) + '</b></p>') + steps + '<div class="hg-end"><p><b>このあと:</b> ' + esc(g.after) + '</p>' + drop + '</div>';
+}
+const hostStepHtml = (s, i, label, body) => '<div class="hg-step" data-step="' + s.key + '" data-done="' + (s.done ? 1 : 0) + '"><span class="hg-n" aria-hidden="true">' + (s.done ? '✓' : i + 1) + '</span><div><h4'
+  + (s.key === 'write' ? ' id="hg-write-h"' : '') + '>' + label + (s.done ? '<small>済み</small>' : '') + '</h4>' + body + '</div></div>';
 // 案内の中身。だれの番かが変わっても、開いている案内は閉じず、いまの様子を伝える（D16）
 function hostGuideHtml(issue) {
   const it = findItem(issue) || { title: '' };
@@ -118,6 +151,7 @@ function hostGuideHtml(issue) {
     + '<p>' + ilink(issue, hostIssueUrl(issue)) + '　' + esc(shortTitle(it.title || '')) + '</p>' + body;
   const failed = hgFailed ? '<div class="hg-notice" role="status">いま GitHub を読み直せません。前に読めた中身で出しています。手順は、このまま進められます。</div>' : '';
   const close = (t) => '<button type="button" class="ibtn" data-act="hg-close" data-testid="host-guide-close">' + t + '</button>';
+  if (hgAsk != null) return hostAskHtml(issue, hgAsk, head, close);
   const p = entry ? assistParts(entry, true) : null;
   // 頼みの「済んだ」「AI のおすすめで進めて」「引き継ぎの文の全部」は、どの様子でも使える
   const more = p ? p.act + '<div class="hg-acts">' + p.btn + close('あとで続ける') + '</div>' : '<div class="hg-acts">' + close('あとで続ける') + '</div>';
@@ -137,8 +171,7 @@ function hostGuideHtml(issue) {
     paste: () => '<p>' + (h.kind === 'plan' ? (h.batch.length > 1 ? 'きょうまでに来ているホストの作業 ' + h.batch.length + ' 件を、1 回で頼めます。' : 'この 1 行だけです。') : '頼む中身はもう Issue にあるので、この 1 行だけです。') + '</p><div class="hg-line">' + esc(g.paste) + '</div><div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-paste" data-issue="' + issue + '"'
       + (g.canPaste ? '' : ' disabled title="先に、してほしいことをコメントで送ってください"') + '>' + (g.steps[g.steps.length - 1].done ? 'もう一度コピーする' : 'コピーする') + '</button></div>',
   };
-  const steps = g.steps.map((s, i) => '<div class="hg-step" data-step="' + s.key + '" data-done="' + (s.done ? 1 : 0) + '"><span class="hg-n" aria-hidden="true">' + (s.done ? '✓' : i + 1) + '</span><div><h4'
-    + (s.key === 'write' ? ' id="hg-write-h"' : '') + '>' + label[s.key] + (s.done ? '<small>済み</small>' : '') + '</h4>' + body[s.key]() + '</div></div>').join('');
+  const steps = g.steps.map((s, i) => hostStepHtml(s, i, label[s.key], body[s.key]())).join('');
   return head(g.title, '<p>' + esc(g.lead) + '<b>' + esc(g.strong) + '</b></p>' + (g.notice ? '<div class="hg-notice" role="status" data-testid="host-notice">' + esc(g.notice) + '</div>' : '') + failed)
     + steps + '<div class="hg-end"><p><b>このあと:</b> ' + esc(g.after) + '</p>' + more + '</div>';
 }
@@ -166,7 +199,8 @@ function renderHostGuide() {
 function closeHostGuide() {
   if (hgOpen == null) return;
   document.getElementById('hostmodal').classList.remove('open');
-  const back = document.querySelector('[data-act="hg-open"][data-issue="' + hgOpen + '"]') || hgBack;
+  const back = document.querySelector('[data-act="hg-open"][data-issue="' + hgOpen + '"]' + (hgAsk == null ? '' : '[data-ask="' + hgAsk + '"]')) || hgBack;
+  hgAsk = null; hgDoc = false; hgDrop = false;
   hgOpen = null; hgHtml = ''; hgRewrite = false;
   if (back && back.focus) back.focus();
 }
@@ -185,7 +219,7 @@ async function checkHost(issue, btn, say) {
 }
 // 手順の案内を開いているあいだに、GitHub の画面から戻ってきたら見直す（送ったコメントに自分で気づく）
 function hostReturn() {
-  if (hgOpen != null && document.visibilityState === 'visible' && Date.now() - hgCheckedAt > 3000) checkHost(hgOpen);
+  if (hgOpen != null && hgAsk == null && document.visibilityState === 'visible' && Date.now() - hgCheckedAt > 3000) checkHost(hgOpen);
 }
 function hostInput(text) {
   const h = hgOpen == null ? null : hostOf(hgOpen);
@@ -193,10 +227,38 @@ function hostInput(text) {
   hostSave(hgOpen, h, { text });
   renderHostGuide();
 }
+// 相談のページの［手順を見る］（枠からの知らせ・カードのボタン）。案内を開くだけで、何も始めない
+function openHostAsk(issue, n, from) {
+  hgOpen = issue; hgAsk = n; hgHtml = ''; hgDoc = false; hgDrop = false; hgFailed = false; hgBack = from;
+  renderHostGuide();
+  document.getElementById('hostmodal').classList.add('open');
+  document.getElementById('hosttitle').focus();
+}
+async function hostAskAction(act, issue, t) {
+  const a = hostAsk(issue, hgAsk);
+  if (!a || a.state !== 'waiting') { renderHostGuide(); return; }
+  const host = Object.assign({ kind: 'design' }, a, { state: 'stopped' });
+  const key = hostAskKey(issue, a.n);
+  if (act === 'hg-read') { hgDoc = !hgDoc; hostSave(key, host, { read: 0 }); }
+  else if (act === 'hg-drop' || act === 'hg-drop-cancel') hgDrop = act === 'hg-drop';
+  else if (act === 'hg-drop-do') {
+    await runOp({ op: 'design/withdraw', issue, btn: t, body: { issue, n: a.n }, ok: () => '#' + issue + ' の頼み ' + a.n + ' を取り下げました', err: (m) => '取り下げられませんでした: ' + m });
+    hgDrop = false;
+    await refresh();
+  } else if (act === 'hg-paste') {
+    const g = hostGuide({ issue, host }, {});
+    if (!g.canPaste) return;
+    if (await copyText(g.paste)) toast('コピーしました。ホストの Claude に貼ってください');
+    hostSave(key, host, { paste: g.pasteKey });
+  }
+  renderHostGuide();
+}
 async function hostAction(act, issue, t) {
   if (act === 'hg-close') { closeHostGuide(); return; }
+  if (act === 'hg-open' && t && t.dataset && t.dataset.ask) { openHostAsk(issue, Number(t.dataset.ask), t); return; }
+  if (act !== 'hg-open' && hgAsk != null) { await hostAskAction(act, issue, t); return; }
   if (act === 'hg-open') {
-    hgOpen = issue; hgHtml = ''; hgRewrite = false; hgFailed = false; hgBack = t;
+    hgAsk = null; hgOpen = issue; hgHtml = ''; hgRewrite = false; hgFailed = false; hgBack = t;
     renderHostGuide();
     document.getElementById('hostmodal').classList.add('open');
     document.getElementById('hosttitle').focus();
