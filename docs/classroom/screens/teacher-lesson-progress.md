@@ -3,7 +3,7 @@
 だれがどこで止まっているかを見る画面。レッスンを紐付けた課題だけに出る。
 
 - **前の画面**: 課題の詳細の［メンバー］と［進み具合］のタブ、課題の状況のパネル
-- **部品**: `lesson-seat-tile.jsx`・`teacher-lesson-progress.jsx`・`lesson-member-detail.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。▶ と ! の決まりは `lib/classroom-lesson-progress.js`
+- **部品**: `teacher-detail-menu.jsx`（⋮）・`lesson-seat-tile.jsx`・`teacher-lesson-progress.jsx`・`lesson-member-detail.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。▶ と ! の決まりは `lib/classroom-lesson-progress.js`
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-lesson-teacher.mjs` と `verify-classroom-lesson-progress.mjs`・`verify-classroom-lesson-readiness.mjs`
 - **点と CSV**: [レッスンの点と CSV](lesson-scoring.md)
 
@@ -78,8 +78,8 @@
   縦書きのチャレンジ名・「**できた人**」の行（列ごとのできた人の数と、右肩に小さく青でいまやっている人の数）。
   チャレンジの色は「できた人」の行の上の線、レッスンの区切りは列の左の線で示し、レッスン名はチャレンジ名に乗せたときに出す。
   **1300×600 で席の行が 12 行以上見える**ようにする。
-- このタブを開いている間は、保存期限の行を畳む（課題名の欄と参加コードは、どのタブでも「✕ ＋ 課題名」の 1 行にある）。
-  保存期限が残り 7 日以内のときだけは警告を出したままにする。
+- 課題名・参加コード・タブは、ほかのタブと同じ上の 1 行にある。
+  保存期限が残り 7 日以内のときなどは、[下の 1 段](teacher-members.md#上の-1-行と要るときだけの-1-段)もほかのタブと同じように出す。
   記号の凡例は並べ方と同じ行に、短い言葉（「✓できた 前から ▶いま !10分以上 ・まだ ★必須 ☆発展」。☆ は発展の列があるときだけ）で置く。
 - 「できた人」の行は**下に固定しない**。プロジェクターでは画面の下が見えにくく、高さも足りないので、有益な情報は
   できるだけ**上**に置く。
@@ -96,7 +96,7 @@
   「できた」（できた数 / 条件の数）・「状態」（クリア / とちゅう / まだ）。
 - 「できた人」の行は 1 行で、列ごとのできた人の数（「前」もふくむ）と、その右肩に小さく青でいまやっている人の数。
   席の列には「クリア N」。
-- 「CSV」で表を書き出す（列は[CSV の列](lesson-scoring.md#csv-の列)）。置き場所は、まれな操作なのでタブの行の右端の ⋮（R2）。
+- 「CSV」で表を書き出す（列は[CSV の列](lesson-scoring.md#csv-の列)）。置き場所は、まれな操作なので上の 1 行の右端の ⋮（R2）。
   「進み具合」タブを開いているときだけ⋮ に「進み具合を CSV でダウンロード」が出る。ファイル名は
   `進み具合_<課題名>.csv`、行は画面の並べ方によらず席の順。
   CSV（この表と `提出状況.csv`）では、`=` `+` `-` `@` タブ・改行で始まる文字列の前に `'` を付ける（生徒が入れた名前が

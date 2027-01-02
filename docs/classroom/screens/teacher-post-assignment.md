@@ -3,7 +3,7 @@
 Google Classroom につないだクラスの課題で、参加リンクを Google Classroom に投稿する画面。**題と説明を書きかえて配信したいとき**に使う。
 ふだんは、今日の課題を決めるだけで配信まで済む（[ストリームの「決めると起きること」](teacher-class-stream.md#決めると起きること)）。どちらから配信しても 1 つしかできない。
 
-- **前の画面**: 課題の詳細の、参加コードの横の［（Google Classroom のアイコン）に共有］
+- **前の画面**: 課題の詳細の、[下の 1 段](teacher-members.md#上の-1-行と要るときだけの-1-段)の［課題を配信］
 - **次の画面**: 配信すると、同じ画面が「配信しました！」に変わる。✕・［課題詳細にもどる］で課題の詳細へ
 - **部品**: `teacher-post-assignment.jsx`・入り口のボタンは `teacher-class-detail.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **教室での流れ**: [授業を始める](../stories/lesson-start.md)
@@ -13,13 +13,13 @@ Google Classroom につないだクラスの課題で、参加リンクを Googl
 
 ## 入り口のボタン（課題の詳細）
 
-クラスか課題が Google Classroom のコースにつながっているときだけ出る。
+クラスか課題が Google Classroom のコースにつながっているときだけ出る。まだ配信していないときは課題の詳細の下の 1 段（`classroom-detail-post-notice`）、配信したあとは ⋮ の中にある。
 
 | いつ | 出るもの | 押すと | data-testid |
 |---|---|---|---|
-| まだ配信していない | ［（アイコン）に共有］ | この画面を開く | `classroom-post-assignment` |
-| 配信した | ［（アイコン）で開く］ | 投稿した課題を、新しいタブの Google Classroom で開く | `classroom-view-assignment` |
-| 共有できない先生（コースの先生と確かめられない共同の先生） | ボタンは押せず、近くに理由を出す | — | `classroom-post-assignment-blocked` |
+| まだ配信していない | ［課題を配信］ | この画面を開く | `classroom-post-assignment` |
+| 配信した | ［Google Classroom で確認する］ | 投稿した課題を、新しいタブの Google Classroom で開く | `classroom-view-assignment` |
+| 共有できない先生（コースの先生と確かめられない共同の先生） | ボタンは押せず、同じ段に理由を出す | — | `classroom-post-assignment-blocked` |
 | 上のうち、自分で確かめられるとき | 「自分もこの Google Classroom のクラスの先生です（確認する）」 | 確かめられたら、共有のボタンが押せるようになる | `classroom-post-assignment-verify` |
 
 共有できる先生の決まりは[システム構成](../architecture.md)の「共有できる先生の判定」。

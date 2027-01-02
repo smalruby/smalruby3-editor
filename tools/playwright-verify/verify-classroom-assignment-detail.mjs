@@ -17,7 +17,7 @@
 // an unsaved change ✕ asks「変更を破棄しますか？」, and［破棄］goes back to［授業］with the
 // assignment's row open.
 //
-// Also the［⛶ 映す］screen (#1961): at 1300x600 and 1920x1080 the join code and all
+// Also the［⛶ 全画面で映す］screen (#1961): at 1300x600 and 1920x1080 the join code and all
 // 40 seats are inside the viewport, nothing scrolls, no student name is shown, and
 // Esc goes back. And the seat detail: ［返却］is the main button and is visible.
 import { chromium } from 'playwright';
@@ -231,7 +231,7 @@ try {
             };
         });
         record(
-            'detail: ✕ row with the name and the join code (#2089)',
+            'detail: ✕ row with the name and the join code (#2089・#6320)',
             row.close && row.name && row.code && row.height !== null && row.height <= 60,
             JSON.stringify(row),
         );
@@ -323,7 +323,7 @@ try {
         record('[とどまる] keeps the comment draft (#1990)', kept === DRAFT, `"${kept}"`);
     }
 
-    // #1961: the［⛶ 映す］screen at the lesson PC size and at a projector size.
+    // #1961: the［⛶ 全画面で映す］screen at the lesson PC size and at a projector size.
     const measureProjection = () =>
         page.evaluate(() => {
             const q = (id) => document.querySelector(`[data-testid="${id}"]`);
@@ -376,7 +376,7 @@ try {
     const stillDetail = !!(await page.$(tid('classroom-phase-teacher-detail')));
     const focusBack = await page.evaluate(() => document.activeElement && document.activeElement.dataset.testid);
     record(
-        'Esc closes the projection only, focus back on［⛶ 映す］(#1961)',
+        'Esc closes the projection only, focus back on［⛶ 全画面で映す］(#1961)',
         projGone && stillDetail && focusBack === 'classroom-detail-project',
         `gone=${projGone} detail=${stillDetail} focus=${focusBack}`,
     );

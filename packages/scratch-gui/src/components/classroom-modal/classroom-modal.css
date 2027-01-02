@@ -8530,6 +8530,7 @@ $seat-tile-min: 36px;
 
 /* 行の線の下のすき間に重ねる（行の高さも、下の段の場所も変わらない）。 */
 .detail-name-note {
+    pointer-events: none; /* 狭い画面で下のタブに重なっても、押すじゃまをしない */
     position: absolute;
     top: calc(100% + $space-small + 1px);
     left: 0;
@@ -8866,6 +8867,10 @@ $seat-tile-min: 36px;
     .detail-layout > .close-row:not(.close-row-asking) {
         flex-wrap: wrap;
         row-gap: 0.25rem;
+    }
+
+    .detail-menu .board-menu-list-right {
+        max-height: calc(100vh - 11rem);
     }
 
     .detail-layout > .close-row:not(.close-row-asking) .close-row-end {
