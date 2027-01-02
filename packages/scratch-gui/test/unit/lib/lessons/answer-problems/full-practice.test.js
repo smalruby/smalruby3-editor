@@ -121,6 +121,15 @@ describe('the answers', () => {
     });
 });
 
+// 「何台まで減らせたか」は、残る台数（3 台）とも読め、まちがいの選択肢 5 - Saitei[s] の表示（3）と合ってしまう
+test('the third of the second asks how many bicycles can be taken away, not how many are left', async () => {
+    const step = findStep(FULL_PRACTICE, 'full-practice-l2-extend');
+    expect(step.text[0]).toContain('朝の台数を、4 つの駅で合わせて何台減らしても足りたかを調べます。');
+    expect(step.text.join('')).not.toContain('何台まで');
+    const { record } = await judgeBlanks(FULL_PRACTICE, step, { ...step.key, ス: '5 - Saitei[s]' });
+    expect(record.out).toEqual(['余り3台']);
+});
+
 describe('nothing tells the answers before they are written', () => {
     test.each(ROUNDS)('%s: the words of the subject have none of the answers', (_id, table, blank, extend) => {
         expect(table.src.split('\n').every((row) => row.startsWith('# '))).toBe(true);
