@@ -531,6 +531,125 @@
     gap: $space-medium;
 }
 
+/* ---- 通し練習（選ぶ所・時間を計って解く・結果） ---- */
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.practice-choice {
+    margin-top: 0.75rem;
+}
+
+.practice-choice h2,
+.practice-part h2 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: $font-weight-bold;
+}
+
+/* 問の切りかえと時計。問題を送っても、いつも見える */
+.practice-bar {
+    position: sticky;
+    top: -0.625rem;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-medium;
+    margin-bottom: 0.375rem;
+    padding: 0.125rem 0;
+    background-color: $color-surface;
+    font-size: 0.8125rem;
+}
+
+.practice-questions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-small;
+}
+
+.small-button[aria-current='step'] {
+    border-color: $color-primary;
+    background-color: $color-primary-transparent;
+    font-weight: $font-weight-bold;
+}
+
+/* めやすをこえても、色は変えない（文だけを足す） */
+.practice-time {
+    flex-shrink: 0;
+    line-height: 1.25;
+    text-align: right;
+}
+
+.practice-time small {
+    display: block;
+    font-size: $font-size-small;
+    font-weight: normal;
+}
+
+.practice-notice {
+    outline: none;
+}
+
+.practice-score {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: $space-large;
+    margin: 0;
+    font-size: inherit;
+}
+
+.practice-score strong {
+    font-size: $font-size-heading;
+    line-height: 1.2;
+}
+
+.practice-part {
+    margin-top: $space-small;
+}
+
+.practice-wrong {
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+.practice-wrong th,
+.practice-wrong td {
+    padding: 0.0625rem $space-medium;
+    border: 1px solid $color-border;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.practice-wrong thead th {
+    background-color: $color-success-background;
+    font-size: $font-size-small;
+}
+
+.practice-similar {
+    margin: 0.125rem 0 0;
+    font-size: 0.8125rem;
+}
+
+.practice-part + .foot {
+    margin-top: $space-medium;
+}
+
+.blank:disabled {
+    color: $color-text;
+    opacity: 1;
+    cursor: default;
+}
+
 /* 最低の大きさ（1024×600）でも、答え合わせの前は欄の中を送らずに全部見えるように、行間と余白を詰める */
 @media (max-height: 640px) {
     .panel {

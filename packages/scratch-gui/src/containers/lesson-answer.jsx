@@ -15,17 +15,20 @@ import { findChallenge } from '../lib/lessons/courses';
 import { sendFirstAnswerEvent } from '../lib/lessons/lesson-analytics';
 import { isChallengeCompleted } from '../lib/lessons/lesson-progress';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library';
+import { challengeOpenContext } from '../lib/lessons/readiness';
 import { closeAlertsWithId } from '../reducers/alerts';
 import { EMPTY_ANSWER, markAnswered, setAnswer, setAnswers } from '../reducers/answer-problem';
 import { selectStudentLesson } from '../reducers/classroom';
 import { JAPANESE_TAB_INDEX, activateTab } from '../reducers/editor-tab';
 import { closeLesson, getCurrentChallenge, markChallengeCompleted, startChallenge } from '../reducers/lesson-mode';
+import { PRACTICE_MODES, answerPractice, getPractice } from '../reducers/lesson-practice';
 import { clearSmalrubyConsole } from '../reducers/smalruby-console';
 import { isStuduinoMode } from '../reducers/studuino-mode';
+import LessonPractice from './lesson-practice.jsx';
 
 const LessonAnswer = ({
     activeTabIndex,
-    answers,
+    answers: writtenAnswers,
     assignmentLesson = null,
     challenge = null,
     children = null,
@@ -35,7 +38,7 @@ const LessonAnswer = ({
     isStarting = false,
     japaneseUnavailable = false,
     lastAssignmentChallengeId = null,
-    ownAnswers = false,
+    practice = null,
     progress,
     teacherLoggedIn = false,
     vm = null,
@@ -43,17 +46,21 @@ const LessonAnswer = ({
     const intl = useIntl();
     const id = challenge ? challenge.id : null;
     const step = challenge && challenge.answerProblem ? challenge.answerProblem.step : null;
+    // 通し練習の答えは、途中の状態といっしょに持つ
+    const answers = practice ? practice.answers : writtenAnswers;
+    const hasPractice = practice !== null;
+    const write = useCallback(
+        (action) => dispatch(hasPractice ? answerPractice(action) : action),
+        [dispatch, hasPractice],
+    );
     // 前の問から持ってきた値も入れた、この問の答え
     const { answer, ownerOf, tableValues } = useMemo(() => {
         if (!step) return { answer: EMPTY_ANSWER };
-        const { values, ...earlier } = earlierAnswers(step, answers, ownAnswers);
+        const { values, ...earlier } = earlierAnswers(step, answers, false);
         return { ...earlier, answer: { ...(answers[step.id] || EMPTY_ANSWER), values } };
-    }, [answers, ownAnswers, step]);
-    const handleAnswer = useCallback(
-        (key, value) => dispatch(setAnswer(ownerOf(key), key, value)),
-        [dispatch, ownerOf],
-    );
-    const handleAnswered = useCallback(() => dispatch(markAnswered(id)), [dispatch, id]);
+    }, [answers, step]);
+    const handleAnswer = useCallback((key, value) => write(setAnswer(ownerOf(key), key, value)), [ownerOf, write]);
+    const handleAnswered = useCallback(() => write(markAnswered(id)), [id, write]);
     const handleCompleted = useCallback(() => dispatch(markChallengeCompleted(id)), [dispatch, id]);
     // 初めの答えが合ったかを数える（書いた答えは渡さない）
     const { clearedAt = null } = progress;
@@ -65,12 +72,12 @@ const LessonAnswer = ({
         (values) => {
             const isHere = ([key]) => ownerOf(key) === id;
             const entries = Object.entries(values);
-            dispatch(setAnswers(id, Object.fromEntries(entries.filter(isHere))));
+            write(setAnswers(id, Object.fromEntries(entries.filter(isHere))));
             entries
                 .filter((entry) => !isHere(entry))
-                .forEach(([key, value]) => dispatch(setAnswer(ownerOf(key), key, value)));
+                .forEach(([key, value]) => write(setAnswer(ownerOf(key), key, value)));
         },
-        [dispatch, id, ownerOf],
+        [id, ownerOf, write],
     );
     // 課題の「おさらい」からは、続きを始めずに課題だけのレッスン表へもどる（「できた！」の「次のチャレンジ」と同じ）
     const next = useMemo(
@@ -83,6 +90,16 @@ const LessonAnswer = ({
         else if (fromAssignment) openAssignmentLessonsLibrary(dispatch, id);
         else openLessonsLibraryAt(dispatch, id);
     }, [dispatch, fromAssignment, fromReview, id, lastAssignmentChallengeId, next]);
+    const handleStart = useCallback(
+        (challengeId) =>
+            dispatch(
+                startChallenge(
+                    challengeId,
+                    challengeOpenContext(assignmentLesson, challengeId, fromAssignment || fromReview),
+                ),
+            ),
+        [assignmentLesson, dispatch, fromAssignment, fromReview],
+    );
     // ほかの作品を開いたら（ファイルから読みこむ・新しい作品・課題の作品など）、レッスンをおえる。レッスンの
     // プログラムは、開いた作品に残さない。チャレンジを始めるときの新しい作品では閉じない
     const isShown = Boolean(challenge && challenge.answerProblem);
@@ -119,7 +136,17 @@ const LessonAnswer = ({
     }, [activeTabIndex, challenge, dispatch, isShown, isStarting, japaneseUnavailable, step]);
     let nextLabel = 'library';
     if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
-    const screen = isShown && (
+    const isPractice = practice !== null && practice.mode !== PRACTICE_MODES.OPEN;
+    const practiceScreen = isShown && isPractice && (
+        <LessonPractice
+            course={challenge.answerProblem.course}
+            dispatch={dispatch}
+            practice={practice}
+            step={step}
+            onStart={handleStart}
+        />
+    );
+    const screen = isShown && !isPractice && (
         <LessonAnswerScreen
             // チャレンジが変わったら、結果と「1 行ずつ見る」をはじめからにする。記録を消したとき（「自分の記録ではない」）も、
             // 前の人の結果を残さず、もう一度「できた」にできるようにする
@@ -143,6 +170,7 @@ const LessonAnswer = ({
     );
     return (
         <>
+            {practiceScreen}
             {screen}
             {/* 描き直さないように、いつも同じ所に置く。ふだんは、この箱が無いのと同じ並びになる（contents） */}
             <div style={{ display: isShown ? 'none' : 'contents' }}>{children}</div>
@@ -172,8 +200,8 @@ LessonAnswer.propTypes = {
     // 日本語タブを使えないか（Studuino モード）
     japaneseUnavailable: PropTypes.bool,
     lastAssignmentChallengeId: PropTypes.string,
-    // 前の問の表と空欄を、正しい値ではなく、生徒が書いた値で出すか（earlier-answers.js）
-    ownAnswers: PropTypes.bool,
+    // 通し練習の途中の状態（reducers/lesson-practice.js）。ほかのコースでは null
+    practice: PropTypes.shape({ answers: PropTypes.objectOf(PropTypes.object).isRequired, mode: PropTypes.string }),
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired, clearedAt: PropTypes.string }).isRequired,
     // 先生がクラス管理にログイン中か（そのときは GA に送らない）
     teacherLoggedIn: PropTypes.bool,
@@ -193,6 +221,7 @@ const mapStateToProps = (state) => {
         isStarting: lessonMode.pendingChallengeId !== null,
         japaneseUnavailable: isStuduinoMode(state),
         lastAssignmentChallengeId: lessonMode.lastAssignmentChallengeId || null,
+        practice: getPractice(state),
         progress: lessonMode.progress,
         teacherLoggedIn: Boolean(classroom && classroom.teacherLoggedIn),
         vm,

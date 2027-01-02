@@ -10,6 +10,7 @@ import { googleAuthErrorKind } from '../lib/google-auth-error';
 import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_SAVE_ALERT_IDS, showGoogleDriveError } from '../lib/google-drive-alerts';
 import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
+import { isSaveStopped, stopSaveInLesson } from '../lib/lessons/answer-problems/lesson-save-stop';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import {
@@ -364,7 +365,8 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             // The VM may be empty until the load ends. Look again later: then
             // either the loaded project or, after a failed load, the project
             // before is on the screen with its own file (#5854).
-            if (this.isLoadingProject()) {
+            // While the time of a practice is measured, nothing is saved: look again later too.
+            if (this.isLoadingProject() || isSaveStopped()) {
                 this.startAutoSaveTimer();
                 return;
             }
@@ -379,9 +381,23 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         }
 
         /**
+         * While the time of a practice is measured, tell why the project
+         * cannot be saved.
+         * @returns {boolean} True when nothing must be saved.
+         */
+        stopInLesson() {
+            if (!isSaveStopped()) return false;
+            this.props.closeFileMenu();
+            this.setState({ showSaveDialog: false });
+            this.props.onStopSaveInLesson();
+            return true;
+        }
+
+        /**
          * Start Google Drive save process
          */
         handleStartSavingToGoogleDrive() {
+            if (this.stopInLesson()) return;
             // Check if Google Drive is configured
             if (!googleDriveAPI.constructor.isConfigured()) {
                 this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.NOT_CONFIGURED);
@@ -401,6 +417,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
          * @param {boolean} isUserInitiated - True if user explicitly clicked save button, false for auto-save
          */
         async handleSaveDirectlyToGoogleDrive(isUserInitiated = true) {
+            if (this.stopInLesson()) return;
             // Check if Google Drive file info exists
             if (!this.props.googleDriveFile || !this.props.googleDriveFile.isGoogleDriveFile) {
                 log.warn('No Google Drive file info available for direct save');
@@ -542,6 +559,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
          */
         saveBeforeReplace() {
             const { googleDriveFile, projectChanged, vm } = this.props;
+            if (isSaveStopped()) return null;
             if (!this.ownsAutoSave() || !projectChanged || this.isLoadingProject()) return null;
             const file = googleDriveFile && googleDriveFile.isGoogleDriveFile ? googleDriveFile : null;
             const writes = driveWritesOf(vm);
@@ -605,6 +623,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
          * @param {string} folderId - Google Drive folder ID (null for My Drive root)
          */
         async handleSaveToGoogleDrive(filename, folderId) {
+            if (this.stopInLesson()) return;
             // A pending auto-save would overwrite the original file while the
             // copy is uploaded (#3754). The copy resumes it when it ends.
             this.clearAutoSaveTimeout();
@@ -708,6 +727,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 onCloseGoogleDriveSaveAlerts: _onCloseGoogleDriveSaveAlerts,
                 onShowConvertAlert: _onShowConvertAlert,
                 onShowGoogleDriveAlert: _onShowGoogleDriveAlert,
+                onStopSaveInLesson: _onStopSaveInLesson,
                 projectTitle: _projectTitle,
                 saveProjectSb3: _saveProjectSb3,
                 targetCodeToBlocks: _targetCodeToBlocks,
@@ -751,6 +771,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         onSetProjectUnchanged: PropTypes.func,
         onShowConvertAlert: PropTypes.func,
         onShowGoogleDriveAlert: PropTypes.func,
+        onStopSaveInLesson: PropTypes.func,
         projectChanged: PropTypes.bool,
         projectTitle: PropTypes.string,
         saveProjectSb3: PropTypes.func,
@@ -784,6 +805,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         onSetProjectUnchanged: () => dispatch(setProjectUnchanged()),
         onShowConvertAlert: showConvertAlert(dispatch),
         onShowGoogleDriveAlert: (alertId) => showAlertWithTimeout(dispatch, alertId),
+        onStopSaveInLesson: () => stopSaveInLesson(dispatch),
     });
 
     return RubyToBlocksConverterHOC(

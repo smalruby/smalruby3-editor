@@ -22,6 +22,7 @@ import googleDriveFileReducer, { googleDriveFileInitialState } from './google-dr
 import koshienFileReducer, { koshienFileInitialState } from './koshien-file';
 import koshienMockPanelReducer, { koshienMockPanelInitialState } from './koshien-mock-panel';
 import lessonModeReducer, { lessonModeInitialState } from './lesson-mode';
+import lessonPracticeReducer, { lessonPracticeInitialState } from './lesson-practice';
 import meshV2Reducer, { meshV2InitialState } from './mesh-v2';
 import paletteVisibilityReducer, { initialState as paletteVisibilityInitialState } from './palette-visibility';
 import rubyCodeReducer, { rubyCodeInitialState } from './ruby-code';
@@ -54,6 +55,7 @@ export const smalrubyReducers = {
     tutorialOnboarding: tutorialOnboardingReducer,
     paletteVisibility: paletteVisibilityReducer,
     lessonMode: lessonModeReducer,
+    lessonPractice: lessonPracticeReducer,
     smalrubyConsole: smalrubyConsoleReducer,
     textbookLayout: textbookLayoutReducer,
 };
@@ -80,6 +82,7 @@ export const smalrubyInitialState = {
     tutorialOnboarding: tutorialOnboardingInitialState,
     paletteVisibility: paletteVisibilityInitialState,
     lessonMode: lessonModeInitialState,
+    lessonPractice: lessonPracticeInitialState,
     smalrubyConsole: smalrubyConsoleInitialState,
     textbookLayout: textbookLayoutInitialState,
 };

@@ -503,3 +503,17 @@ test('the wavy lines go away when a blank is chosen again or another problem ope
     expect(clear).toHaveBeenCalledTimes(2);
     clear.mockRestore();
 });
+
+// 通し練習で時間を計っているあいだ・結果を見ているあいだは、どの道からも動かさない
+test('nothing runs from the run button, a line nor a shortcut while the lesson stops running', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = 2', { stopsRunning: true }));
+    targetCodeToBlocks.mockClear();
+    await tab.settle(() => runLessonProgram());
+    await tab.settle(() => mockExecuteLine(1));
+    await tab.settle(() => mockExecuteLine(1, { greenFlag: true }));
+    expect(targetCodeToBlocks).not.toHaveBeenCalled();
+    await tab.publish(lessonOf('a = 2'));
+    await tab.settle(() => runLessonProgram());
+    expect(targetCodeToBlocks).toHaveBeenCalled();
+});

@@ -4,9 +4,10 @@
 //   - レッスンモードのあいだ課題バー（LessonTaskBar）を出す
 // パレットの絞り込みは Blocks コンテナが getLessonAllowedBlocks で行う。
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
+import { answerMessage } from '../components/lesson-answer/answer-messages';
 import LessonAssignmentBand, {
     AssignmentReviewBand,
 } from '../components/lesson-assignment-band/lesson-assignment-band.jsx';
@@ -23,6 +24,7 @@ import {
     isTooSmallForAnswers,
     useIsTooSmallForAnswers,
 } from '../lib/lessons/answer-problems/larger-screen';
+import { LESSON_SAVE_STOPPED_ALERT_ID, setSaveStopped } from '../lib/lessons/answer-problems/lesson-save-stop';
 import { applySetup, normalizeRubyVersion } from '../lib/lessons/apply-setup';
 import { assignmentProgress, isAssignmentChallenge } from '../lib/lessons/assignment-progress';
 import { setupForChallenge } from '../lib/lessons/challenge-setup';
@@ -49,7 +51,7 @@ import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { saveBeforeReplace } from '../lib/save-before-replace';
 import { startChallengeGuard } from '../lib/studuino-lesson-guard';
 import { useMeshV2Presence } from '../lib/use-mesh-v2-presence';
-import { showAlertWithTimeout } from '../reducers/alerts';
+import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts';
 import { closeCards } from '../reducers/cards';
 import { selectStudentLesson } from '../reducers/classroom';
 import { requestExternalExitDnclMode, setDnclMode } from '../reducers/dncl-mode';
@@ -73,6 +75,7 @@ import {
     solvePartQuiz,
     startChallenge,
 } from '../reducers/lesson-mode';
+import { PRACTICE_MODES, getPractice } from '../reducers/lesson-practice';
 import { openLessonsLibrary } from '../reducers/modals';
 import { setProjectUnchanged } from '../reducers/project-changed';
 import {
@@ -148,6 +151,7 @@ const LessonMode = ({
     pendingChallengeId,
     pendingRole = null,
     pendingRoleSource = null,
+    practiceMode = null,
     progress,
     projectChanged,
     readiness = null,
@@ -384,6 +388,27 @@ const LessonMode = ({
     // ので、知らせないとマウスの位置が課題バーの高さの分ずれて、ネコにマウスを重ねても
     // 「さわった」にならない（#1581）。ブロックの作業場所も高さが変わるので同じく resize で知らせる
     const taskBarVisible = Boolean(current);
+
+    // 通し練習で時間を計っているあいだは、作品の保存と提出を止める。この部品は、レッスンのあいだいつも描かれている
+    const isTimed = practiceMode === PRACTICE_MODES.TIMED;
+    useLayoutEffect(() => {
+        if (!isTimed) return () => {};
+        setSaveStopped(true);
+        return () => {
+            setSaveStopped(false);
+            dispatch(closeAlertsWithId(LESSON_SAVE_STOPPED_ALERT_ID));
+        };
+    }, [dispatch, isTimed]);
+    // 課題バーの 1 行。通し練習では、いますること（解き方を選ぶ・いまの問・結果を見る）にする
+    const barChallenge = useMemo(() => {
+        const challenge = current ? current.challenge : null;
+        const tasks = {
+            [PRACTICE_MODES.CHOOSE]: answerMessage('practice.startTask'),
+            [PRACTICE_MODES.TIMED]: challenge && challenge.name,
+            [PRACTICE_MODES.RESULT]: answerMessage('practice.resultTask'),
+        };
+        return tasks[practiceMode] ? { ...challenge, task: tasks[practiceMode] } : challenge;
+    }, [current, practiceMode]);
     const taskBarVisibleRef = useRef(taskBarVisible);
     useEffect(() => {
         if (taskBarVisibleRef.current === taskBarVisible) return;
@@ -585,11 +610,21 @@ const LessonMode = ({
     // 課題のチャレンジからは、レッスン表を課題のチャレンジだけで開き直す（#1599）
     // 「おさらい」のチャレンジからも課題のチャレンジだけで開き直す（おさらいの前にやっていた課題のチャレンジの次から）
     const handleQuit = useCallback(() => {
+        // 時間を計っているあいだは、レッスン表を見るだけなら続ける。ほかのレッスンを始めたら、そこでおわる
         sendLessonEvent(LESSON_EVENTS.OTHER_CHALLENGE, current, { fromAssignment, teacherLoggedIn });
-        if (fromAssignment) onCloseLesson({ assignmentOnly: true, afterId: current.challenge.id });
-        else if (fromReview) onCloseLesson({ assignmentOnly: true, afterId: lastAssignmentChallengeId });
-        else onCloseLesson();
-    }, [current, fromAssignment, fromReview, lastAssignmentChallengeId, onCloseLesson, teacherLoggedIn]);
+        const keeps = practiceMode === PRACTICE_MODES.TIMED ? { keepsLesson: true } : {};
+        if (fromAssignment) onCloseLesson({ ...keeps, assignmentOnly: true, afterId: current.challenge.id });
+        else if (fromReview) onCloseLesson({ ...keeps, assignmentOnly: true, afterId: lastAssignmentChallengeId });
+        else onCloseLesson(keeps);
+    }, [
+        current,
+        fromAssignment,
+        fromReview,
+        lastAssignmentChallengeId,
+        onCloseLesson,
+        practiceMode,
+        teacherLoggedIn,
+    ]);
 
     // 「課題にもどる」（おさらいのチャレンジの中・#2300）: おさらいの前にやっていた課題のチャレンジがまだできていなければ、
     // それを開きなおす。ほかは課題だけのレッスン表を開く
@@ -623,7 +658,7 @@ const LessonMode = ({
             <LessonTaskBar
                 activityDiagram={activityDiagram}
                 assignmentBand={assignmentBand}
-                challenge={current.challenge}
+                challenge={barChallenge}
                 challengeCount={current.lesson.challenges.length}
                 hintAvailable={Boolean(hint && hint.count > 0)}
                 hintNudge={hintNudge}
@@ -753,6 +788,8 @@ LessonMode.propTypes = {
     role: PropTypes.shape({ role: PropTypes.string.isRequired, source: PropTypes.string }),
     rolePair: PropTypes.string,
     // lesson-progress.js の記録（課題の帯の数）
+    // 通し練習の形（reducers/lesson-practice.js の PRACTICE_MODES）。ほかでは null
+    practiceMode: PropTypes.string,
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired }),
     projectChanged: PropTypes.bool.isRequired,
     // じゅんびチェックの記録（lib/lessons/readiness.js）
@@ -795,6 +832,7 @@ const mapStateToProps = (state) => {
         menuOpen: Object.values(state.scratchGui.menus).some(Boolean),
         partQuizSolved: state.scratchGui.lessonMode.partQuizSolved || 0,
         pendingChallengeId: state.scratchGui.lessonMode.pendingChallengeId,
+        practiceMode: (getPractice(state) || {}).mode || null,
         pendingRole: state.scratchGui.lessonMode.pendingRole || null,
         pendingRoleSource: state.scratchGui.lessonMode.pendingRoleSource || null,
         mySeat: seatOf(state.scratchGui.classroom),
@@ -821,10 +859,10 @@ const mapStateToProps = (state) => {
 const mapDispatchToProps = (dispatch) => ({
     dispatch,
     onCancelStart: () => dispatch(cancelStartChallenge()),
-    onCloseLesson: ({ assignmentOnly = false, afterId = null } = {}) => {
+    onCloseLesson: ({ assignmentOnly = false, afterId = null, keepsLesson = false } = {}) => {
         // 「ほかのチャレンジへ」: いまのチャレンジを終えてレッスン表を開く（次のチャレンジをすぐ選べるように）。
         // 課題のチャレンジ・おさらいのチャレンジからは、課題のチャレンジだけで開き、次の課題のチャレンジに「次はこれ！」
-        dispatch(closeLesson());
+        if (!keepsLesson) dispatch(closeLesson());
         if (assignmentOnly) openAssignmentLessonsLibrary(dispatch, afterId);
         else dispatch(openLessonsLibrary());
     },

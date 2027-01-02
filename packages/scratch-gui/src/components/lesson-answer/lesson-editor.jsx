@@ -57,6 +57,7 @@ const BlankWidget = ({
     editor,
     fontInfo,
     id,
+    isLocked,
     line,
     name,
     onChange,
@@ -89,6 +90,7 @@ const BlankWidget = ({
     });
     return createPortal(
         <BlankSelect
+            isLocked={isLocked}
             line={toProgramLine(program, line)}
             name={name}
             options={options}
@@ -105,6 +107,7 @@ BlankWidget.propTypes = {
     editor: PropTypes.object.isRequired,
     fontInfo: PropTypes.object.isRequired,
     id: PropTypes.string.isRequired,
+    isLocked: PropTypes.bool.isRequired,
     line: PropTypes.number.isRequired,
     name: PropTypes.string.isRequired,
     onChange: PropTypes.func.isRequired,
@@ -251,6 +254,7 @@ const LessonEditor = ({ editor, lesson, monaco, onHeightChange, onOpen }) => {
                     editor={editor}
                     fontInfo={fontInfo}
                     id={`lesson-blank-${index}`}
+                    isLocked={Boolean(lesson.isLocked)}
                     key={index}
                     line={line}
                     name={name}
@@ -287,6 +291,8 @@ LessonEditor.propTypes = {
         follow: PropTypes.shape({ position: PropTypes.number.isRequired, record: PropTypes.object.isRequired }),
         id: PropTypes.string.isRequired,
         isEditable: PropTypes.bool.isRequired,
+        // 空欄も選べないか（通し練習の結果）
+        isLocked: PropTypes.bool,
         markedLine: PropTypes.number,
         onBlank: PropTypes.func.isRequired,
         onMove: PropTypes.func.isRequired,

@@ -373,6 +373,7 @@ src/containers/*
 !src/containers/studuino-write-modal.jsx
 !src/containers/lesson-analytics.jsx
 !src/containers/lesson-answer.jsx
+!src/containers/lesson-practice.jsx
 !src/containers/lesson-progress-sync.jsx
 !src/containers/lesson-url-opener.jsx
 !src/containers/backpack-contents-watcher.jsx
@@ -680,6 +681,7 @@ src/reducers/*
 !src/reducers/koshien-mock-panel.js
 !src/reducers/answer-problem.js
 !src/reducers/lesson-mode.js
+!src/reducers/lesson-practice.js
 !src/reducers/mesh-v2.js
 !src/reducers/palette-visibility.js
 !src/reducers/ruby-code.js
@@ -1020,6 +1022,8 @@ test/unit/containers/*
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/lesson-answer.test.jsx
+!test/unit/containers/lesson-practice.test.jsx
+!test/unit/containers/sb3-downloader-lesson.test.jsx
 !test/unit/containers/ruby-tab-lesson-locale.test.jsx
 !test/unit/containers/ruby-tab-lesson-save.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
@@ -1402,6 +1406,7 @@ test/unit/reducers/*
 !test/unit/reducers/studuino-mode-reducer.test.js
 !test/unit/reducers/answer-problem-reducer.test.js
 !test/unit/reducers/lesson-mode-reducer.test.js
+!test/unit/reducers/lesson-practice-reducer.test.js
 !test/unit/reducers/tutorial-onboarding-reducer.test.js
 !test/unit/reducers/classroom-reducer.test.js
 !test/unit/reducers/menus-reducer.test.js

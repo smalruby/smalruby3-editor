@@ -6,6 +6,8 @@ import { IntlProvider } from 'react-intl';
 import { LessonMode } from '../../../src/containers/lesson-mode.jsx';
 import analytics from '../../../src/lib/analytics';
 import { askConfirm } from '../../../src/lib/confirm-dialog';
+import { ja } from '../../../src/lib/lessons/answer-problems/answer.locale';
+import { isSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop';
 import { applySetup } from '../../../src/lib/lessons/apply-setup';
 import { applyChallengeStart } from '../../../src/lib/lessons/challenge-start';
 import * as courses from '../../../src/lib/lessons/courses';
@@ -1476,5 +1478,48 @@ describe('［どこがまだ？］（#5858）', () => {
                 page: 3,
             }),
         );
+    });
+});
+
+describe('LessonMode container — the practice with a time (通し練習)', () => {
+    const practiceProps = (practiceMode) => ({
+        ...baseProps(),
+        current: findChallenge('full-practice-l1-blank'),
+        hint: { visible: false, index: 0, count: 0, step: null },
+        practiceMode,
+    });
+
+    test('the task bar says what to do in each part', () => {
+        const { getByTestId, rerender } = renderLessonMode(practiceProps('choose'));
+        const task = () => getByTestId('lesson-task-bar').textContent;
+        expect(task()).toContain(ja['gui.lessons.answer.practice.startTask']);
+        rerender(practiceProps('timed'));
+        expect(task()).not.toContain(ja['gui.lessons.answer.practice.startTask']);
+        expect(task()).not.toContain('Choose what goes into the blanks');
+        rerender(practiceProps('result'));
+        expect(task()).toContain(ja['gui.lessons.answer.practice.resultTask']);
+    });
+
+    test('saving is stopped only while the time is measured, also when the lesson ends in the middle', () => {
+        const { rerender, unmount } = renderLessonMode(practiceProps('choose'));
+        expect(isSaveStopped()).toBe(false);
+        rerender(practiceProps('timed'));
+        expect(isSaveStopped()).toBe(true);
+        rerender(practiceProps('result'));
+        expect(isSaveStopped()).toBe(false);
+        rerender(practiceProps('timed'));
+        unmount();
+        expect(isSaveStopped()).toBe(false);
+    });
+
+    test('"another challenge" only shows the lessons while the time is measured, and ends the lesson otherwise', () => {
+        const timed = practiceProps('timed');
+        const { getByTestId, rerender } = renderLessonMode(timed);
+        fireEvent.click(getByTestId('lesson-task-bar-quit'));
+        expect(timed.onCloseLesson).toHaveBeenLastCalledWith({ keepsLesson: true });
+        const result = practiceProps('result');
+        rerender(result);
+        fireEvent.click(getByTestId('lesson-task-bar-quit'));
+        expect(result.onCloseLesson).toHaveBeenLastCalledWith({});
     });
 });

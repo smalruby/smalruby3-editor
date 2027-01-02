@@ -14,7 +14,7 @@ import styles from './lesson-answer.css';
 export const blankOptionText = (name, option, showsName) => (showsName ? `${name} ${option}` : option);
 
 // 空欄 1 つ。`data-field` は、選んでいない空欄へフォーカスを移すときの目印
-const BlankSelect = ({ line, name, onChange, options, showsName = false, value = '' }) => {
+const BlankSelect = ({ isLocked = false, line, name, onChange, options, showsName = false, value = '' }) => {
     const intl = useIntl();
     const handleChange = useCallback((e) => onChange(name, e.target.value), [name, onChange]);
     return (
@@ -23,6 +23,7 @@ const BlankSelect = ({ line, name, onChange, options, showsName = false, value =
             className={styles.blank}
             data-field={name}
             data-testid={`lesson-answer-blank-${name}`}
+            disabled={isLocked}
             value={value}
             onChange={handleChange}
         >
@@ -37,6 +38,8 @@ const BlankSelect = ({ line, name, onChange, options, showsName = false, value =
 };
 
 BlankSelect.propTypes = {
+    // 見るだけで、選べないか（通し練習の結果）
+    isLocked: PropTypes.bool,
     line: PropTypes.number.isRequired,
     name: PropTypes.string.isRequired,
     onChange: PropTypes.func.isRequired,
