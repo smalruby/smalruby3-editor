@@ -4581,7 +4581,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
         // 人間が話したこと（GET・POST /talks*・#6130）
-        if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
+        if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, killSession, enroll: (r) => applyFollowUpEnroll(r, { answerStore: state.answerStore }, cfg, log), onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
         // 設計の順番の［同期］（POST /design-order/sync・#6124）
         if (designOrderIo.handleDesignOrderHttp(req, res, url, { cfg, state, log })) return;
         // 設計を頼む（POST /design/ask・#6126）

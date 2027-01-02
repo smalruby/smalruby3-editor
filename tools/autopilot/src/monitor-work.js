@@ -80,12 +80,16 @@ function workState(t) {
     if (phase === 'reading') return { label: '答えを待っています', tone: 'ai' };
     if (phase === 'fixing') return t.reply.kind === 'maker' ? { label: '作っている AI の答えを待っています', tone: 'ai' } : { label: '直すのを待っています', tone: 'ai' };
     if (phase === 'changes') return { label: '合意した内容を変えます', tone: 'human' };
+    if (phase === 'returned') return { label: '設計に戻しました', tone: 'human' };
     if (phase === 'add') return { label: '本文に足すのを待っています', tone: 'human' };
     if (phase === 'late') return { label: t.fix ? 'まだ直っていません' : 'まだ答えが付いていません', tone: 'human' };
     if (phase === 'stopped') return { label: 'やめました', tone: 'idle' };
     if (phase === 'closed') return { label: '言い直しました', tone: 'idle' };
     if (phase === 'done' && t.result && t.result.kind === 'fixed') return { label: '直しました', tone: 'done' };
     if (phase === 'done' && t.result && t.result.kind === 'added') return { label: '本文に足しました', tone: 'done' };
+    if (phase === 'done' && t.result && t.result.kind === 'later') return { label: 'あとの EPIC に入れました', tone: 'done' };
+    if (phase === 'done' && t.result && t.result.kind === 'undone') return { label: '設計に戻すのを取り消しました', tone: 'done' };
+    if (phase === 'done' && t.result && t.result.kind === 'returned') return { label: '設計しなおしました', tone: 'done' };
     if (phase === 'done') return t.result && t.result.kind === 'host' ? { label: 'ホストに渡しました', tone: 'done' } : { label: '答えが付きました', tone: 'done' };
     return t.reply && t.reply.kind === 'request' && !t.paste ? { label: '頼みを受け取りました', tone: 'done' } : { label: 'ホストに渡すのを待っています', tone: 'human' };
 }

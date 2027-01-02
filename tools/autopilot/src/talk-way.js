@@ -51,6 +51,21 @@ const waysOf = (t, state) => ({
     later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.picked && Boolean(requestOf(t)),
 });
 
+/** 画面に渡す値。作業の所の話だけ */
+const wayView = (t, state) => {
+    const ways = waysOf(t, state);
+    const texts = wayTexts(t);
+    return { ...ways, designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: t.way === 'design' && !t.summed ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
+};
+/** 止まっている EPIC のこと。無ければ null */
+function returnedView(state, issue) {
+    const epic = R.returnedEpic(state.returns, (state.board && state.board.items) || [], issue);
+    const rec = epic && state.returns[epic];
+    if (!rec) return null;
+    const item = itemOf(state, epic);
+    return { epic, at: rec.at || null, undo: rec.state !== 'broken' && R.canUndo(rec, { design: (state.designs || {})[epic], turn: item && item.turn }), wrote: Boolean(rec.wrote && rec.wrote.fields) };
+}
+
 const no = (status, error, message) => ({ status, body: { error, message, ...(status === 409 ? { notNow: true } : {}) } });
 const CHANGED = ['the talk has changed', '様子が変わりました。いまの様子を見てください。'];
 
@@ -169,4 +184,4 @@ const laterTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
     return { status: 200, body: { ok: true } };
 });
 
-module.exports = { summaryText, wayTexts, waysOf, returnTalk, addSummary, goOn, laterTalk };
+module.exports = { wayView, returnedView, summaryText, wayTexts, waysOf, returnTalk, addSummary, goOn, laterTalk };

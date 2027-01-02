@@ -85,6 +85,8 @@ function refuseWorkOp(t, op, body, now) {
     const phase = T.talkPhase(t, now);
     // 設計待ちの EPIC の本文に足す文を見せているときだけ、#6013 の「足す」と、公開しない言葉・画像の選びを使う（D18・D53）
     if (['addTo', 'mark', 'images'].includes(op) && phase === 'add') return null;
+    // 設計に戻す・あとの EPIC に入れるときに GitHub に出す、AI のまとめの印（#6276）
+    if (op === 'mark' && t.reply && t.reply.kind === 'request' && (t.marks || []).length) return null;
     if (op === 'pick') return body.to !== 'host' ? 'ここの話は、ホストに貼る文にだけ替えられます。' : ['late', 'changes'].includes(phase) ? null : 'めやすの時刻を過ぎると、ホストに貼る文にできます。';
     return WORK_OPS.includes(op) ? null : 'ここの話では使えません。';
 }

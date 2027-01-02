@@ -137,3 +137,16 @@ test('済んだ EPIC では「あとの EPIC に入れる」だけが残る（D2
     assert.equal((await s.go(W.returnTalk)).status, 409);
     assert.equal((await s.go(W.laterTalk)).status, 200);
 });
+
+test('画面は、選べる道と公開される文を受け取る。印を片づける操作も使える', async () => {
+    const s = setup({ marks: [{ words: '基準', why: 'x', state: 'open' }] });
+    const view = () => talkIo.talkView(s.get(), s.ctx.cfg, false, s.state);
+    assert.deepEqual(view().ways, { design: true, later: true, designText: W.wayTexts(s.get()).design, laterText: W.wayTexts(s.get()).later, sumText: '', marks: true });
+    const r = talkIo.talkOnce(s.ctx, 'mark', { id: 't-1', rev: T.revOf(s.get()), words: '基準' });
+    assert.equal(r.status, 200, JSON.stringify(r.body.message));
+    await s.go(W.returnTalk);
+    assert.equal(view().ways.design, false);
+    assert.equal(view().ways.sumText, '', '足し終えた');
+    assert.equal(talkIo.placeOf(s.state, 10).returned.undo, true);
+    assert.equal(talkIo.placeOf(s.state, 11).returned.epic, 10);
+});

@@ -77,7 +77,7 @@ test('D34: 送ったものは、その作業の所で聞いたのと同じ形に
     assert.deepEqual([t.marks.length, t.sent.at, s.changed(), s.state.talkStore.list().length], [1, 1000, 1, 1]);
     const { body } = await require('../src/talk-work-io').askWork(s.ctx, { issue: 11, text: 'x' });
     const keys = (x) => Object.keys(x).sort();
-    for (const k of keys(body.talk).filter((x) => !['phase', 'imageBase', 'making', 'near'].includes(x))) assert.ok(k in t, k);
+    for (const k of keys(body.talk).filter((x) => !['phase', 'imageBase', 'making', 'near', 'ways'].includes(x))) assert.ok(k in t, k);
     assert.ok(!s.logs.join().includes('青空中'));
     // 見分けていた AI の返事が、あとから来ても使わない
     assert.equal(T.takeReply(t, { no: 1, reply: T.checkReply({ kind: 'send' }).reply, now: 1 }), t);
