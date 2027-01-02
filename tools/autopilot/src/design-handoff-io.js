@@ -14,6 +14,7 @@ const { isEpicLike, hasAgreementLine } = require('./epic-design-gate');
 const { agreedOf } = require('./design-verify');
 const { readStory } = require('./design-verify-io');
 const { PRIVATE_KINDS, newSections, bodyPlan, bodyKey, dayOf } = require('./design-handoff');
+const { noteDesignWrite } = require('./design-order-io');
 const project = require('./project');
 
 /** EPIC の「段階」の値（.claude/rules/human-wait.md の表） */
@@ -98,8 +99,10 @@ async function writeHandoff(ctx, rec, { mine, sending }) {
     // 段階となに待ちは、人間に見せるためのもの。列や選択肢が無い Project では飛ばす
     const stage = open.length ? STAGE_QUEUED : STAGE_BUILDING;
     const fields = cfg.fields || {};
-    if (fields[EPIC_STAGE_FIELD] && (fields[EPIC_STAGE_FIELD].options || {})[stage]) await set(EPIC_STAGE_FIELD, stage);
-    else log(`design: Project の「${EPIC_STAGE_FIELD}」に「${stage}」が無いので、書かない`);
+    if (fields[EPIC_STAGE_FIELD] && (fields[EPIC_STAGE_FIELD].options || {})[stage]) {
+        await set(EPIC_STAGE_FIELD, stage);
+        noteDesignWrite(state, epic, { stage }); // 設計の順番からすぐ外す（#6356・D30）
+    } else log(`design: Project の「${EPIC_STAGE_FIELD}」に「${stage}」が無いので、書かない`);
     if (!mine()) return null;
     if (fields[EPIC_WAIT_FIELD]) await set(EPIC_WAIT_FIELD, open.length ? `${open.map((n) => `#${n}`).join('・')} が終わるのを待つ` : null);
     if (!mine()) return null;
@@ -116,6 +119,7 @@ async function writeHandoff(ctx, rec, { mine, sending }) {
         if (!sending()) return null;
         await d('updateIssueBody')(cfg.repo, epic, plan.text, token);
     }
+    noteDesignWrite(state, epic, { agreed: true }); // 届いていた（landed）ときも、組はまだ知らない
     if (!mine()) return null;
     if (meta.labels.includes(HITL_LABEL)) await d('editLabels')(cfg.repo, epic, 'issue', { remove: [HITL_LABEL] }, await d('botToken')());
     if (!mine()) return null;

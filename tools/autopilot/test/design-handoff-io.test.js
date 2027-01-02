@@ -80,6 +80,19 @@ test('G8: 確かめてから、段階 → なに待ち → 本文 → 🙋 → S
     assert.deepStrictEqual([it.status, it.agreed, it.designBlock, it.hitl, it.labels], ['Sprint Backlog', true, null, false, []]);
 });
 
+test('書いた段階と「合意:」の行を、書けたその時に、最後に読んだ組へ写す。読んだ時刻は変えない（#6356・D30）', async () => {
+    const s = setup();
+    const row = { issue: 5, title: '題', stage: '✏️ 設計の順番を決める', pending: false, agreed: false, epic: true, mine: true, wait: null };
+    s.state.designOrder = { view: 5, numbers: [5], queue: [5], epics: [row], at: 7 };
+    const seen = [];
+    const { setField, updateIssueBody } = s.ctx.deps;
+    const look = () => { const o = s.state.designOrder; seen.push([o.queue.length, o.epics[0].stage, o.epics[0].agreed, o.at]); };
+    s.ctx.deps.setField = async (...a) => { look(); return setField(...a); };
+    s.ctx.deps.updateIssueBody = async (...a) => { look(); return updateIssueBody(...a); };
+    await s.go();
+    assert.deepStrictEqual(seen, [[1, '✏️ 設計の順番を決める', false, 7], [0, '🛠 作っている', false, 7], [0, '🛠 作っている', false, 7], [0, '🛠 作っている', true, 7]]);
+});
+
 test('確かめる worker には、書く文の全体・進行中の EPIC・公開しないことの種類を渡す。設計前の EPIC は比べない（D5・D44）', async () => {
     const s = setup();
     await s.go();

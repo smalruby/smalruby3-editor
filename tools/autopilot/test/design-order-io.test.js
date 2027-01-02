@@ -6,6 +6,8 @@ const http = require('node:http');
 const { refreshDesignOrder, designOrderView, syncDesignOrder, SYNC_GAP_MS } = require('../src/design-order-io');
 const { startHttp, boardResponse } = require('../src/daemon');
 
+/** getViewOrder が返すビューの行 */
+const rows = (...numbers) => numbers.map((issue) => ({ issue, stage: null, open: true }));
 const clock = { t: 1000 };
 const cfgOf = (view = 5) => ({ repo: 'o/r', owner: 'o', project: 4, now: () => clock.t, settings: { designView: view } });
 const url = (v) => `https://github.com/orgs/o/projects/4/views/${v}`;
@@ -15,9 +17,9 @@ test('［同期］は並べかえたあとの順番と、読んだ時刻を残�
     clock.t = 1000;
     const cfg = cfgOf();
     const state = {};
-    await refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: async () => [1, 2] });
+    await refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: async () => rows(1, 2) });
     clock.t = 2000;
-    const r = await sync(cfg, state, async () => [2, 1]);
+    const r = await sync(cfg, state, async () => rows(2, 1));
     assert.strictEqual(r.status, 200);
     assert.deepStrictEqual(designOrderView(cfg, state), { view: 5, url: url(5), numbers: [2, 1], at: 2000, error: null, failedAt: null });
 });
@@ -26,7 +28,7 @@ test('読めなければ、前に読めた順番とその時刻を残して、50
     clock.t = 1000;
     const cfg = cfgOf();
     const state = {};
-    await sync(cfg, state, async () => [1, 2]);
+    await sync(cfg, state, async () => rows(1, 2));
     clock.t = 1000 + SYNC_GAP_MS;
     const r = await sync(cfg, state, async () => { throw new Error('HTTP 502'); });
     assert.strictEqual(r.status, 502);
@@ -46,7 +48,7 @@ test('続けて押しても、GitHub を何度も読まない。間をあけれ�
     const cfg = cfgOf();
     const state = {};
     let n = 0;
-    const read = async () => { n++; await new Promise((r) => setImmediate(r)); return [n]; };
+    const read = async () => { n++; await new Promise((r) => setImmediate(r)); return rows(n); };
     await Promise.all([sync(cfg, state, read), sync(cfg, state, read), refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: read })]);
     assert.strictEqual(n, 1);
     clock.t += SYNC_GAP_MS - 1;
@@ -61,7 +63,7 @@ test('間をあけずに押したときは、読み直していないことを�
     clock.t = 1000;
     const cfg = cfgOf();
     const state = {};
-    assert.deepStrictEqual((await sync(cfg, state, async () => [1, 2])).body, { ok: true, at: 1000, recent: false });
+    assert.deepStrictEqual((await sync(cfg, state, async () => rows(1, 2))).body, { ok: true, at: 1000, recent: false });
     clock.t += SYNC_GAP_MS - 1;
     assert.deepStrictEqual((await sync(cfg, state, async () => assert.fail('読まない'))).body, { ok: true, at: 1000, recent: true });
 });
@@ -72,10 +74,10 @@ test('先の［同期］が板の読み取りを待っているあいだに押�
     const state = {};
     let finish;
     const old = refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: () => new Promise((r) => { finish = r; }) });
-    const read = async () => { await new Promise((r) => setImmediate(r)); return [2, 1]; };
+    const read = async () => { await new Promise((r) => setImmediate(r)); return rows(2, 1); };
     const first = sync(cfg, state, read);
     const second = sync(cfg, state, read).then(() => designOrderView(cfg, state).numbers);
-    finish([1, 2]);
+    finish(rows(1, 2));
     assert.deepStrictEqual(await second, [2, 1]);
     await Promise.all([old, first]);
 });
@@ -84,8 +86,8 @@ test('板の読み直しの直後でも、［同期］は読み直す（並べ�
     clock.t = 1000;
     const cfg = cfgOf();
     const state = {};
-    await refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: async () => [1, 2] });
-    await sync(cfg, state, async () => [2, 1]);
+    await refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: async () => rows(1, 2) });
+    await sync(cfg, state, async () => rows(2, 1));
     assert.deepStrictEqual(designOrderView(cfg, state).numbers, [2, 1]);
 });
 
@@ -95,8 +97,8 @@ test('押す前に始まっていた板の読み取りの結果で済ませず�
     const state = {};
     let finish;
     const old = refreshDesignOrder(cfg, state, () => {}, { token: 't', getViewOrder: () => new Promise((r) => { finish = r; }) });
-    const pressed = sync(cfg, state, async () => [2, 1]);
-    finish([1, 2]);
+    const pressed = sync(cfg, state, async () => rows(2, 1));
+    finish(rows(1, 2));
     await Promise.all([old, pressed]);
     assert.deepStrictEqual(designOrderView(cfg, state).numbers, [2, 1]);
 });
@@ -104,7 +106,7 @@ test('押す前に始まっていた板の読み取りの結果で済ませず�
 test('設定 designView を替えると、読むビューもリンクも替わり、前のビューの順番を使わない（G2）', async () => {
     clock.t = 1000;
     const state = {};
-    await sync(cfgOf(5), state, async () => [1, 2]);
+    await sync(cfgOf(5), state, async () => rows(1, 2));
     assert.deepStrictEqual(designOrderView(cfgOf(7), state), { view: 7, url: url(7), numbers: null, at: null, error: null, failedAt: null });
     const asked = [];
     await sync(cfgOf(7), state, async (...a) => { asked.push(a.slice(0, 3)); throw new Error('x'); });

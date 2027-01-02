@@ -47,6 +47,7 @@ const PROJECT_ITEM_FIELD_KEYS = {
     Priority: 'priority',
     次に見る日: '次に見る日',
     'EPIC なに待ち': 'EPIC なに待ち',
+    段階: '段階',
 };
 
 /**
@@ -70,6 +71,29 @@ function projectItemFieldIds(fields) {
     const list = Array.isArray(fields) ? fields : [];
     return list.filter((f) => f && Object.prototype.hasOwnProperty.call(PROJECT_ITEM_FIELD_KEYS, f.name)
         && Number.isFinite(Number(f.id))).map((f) => Number(f.id));
+}
+
+/**
+ * 名前の合うフィールドの id。無ければ null。
+ * @param {Array<{id:number, name:string}>} fields
+ * @param {string} name
+ * @returns {number|null}
+ */
+function projectFieldId(fields, name) {
+    const f = (Array.isArray(fields) ? fields : []).find((x) => x && x.name === name);
+    return f && Number.isFinite(Number(f.id)) ? Number(f.id) : null;
+}
+
+/**
+ * ビューの 1 行（`GET .../views/{n}/items`）から、設計の順番に要るものだけを取る（#6356）。番号の無いもの（下書き）は null。
+ * @param {object} raw
+ * @returns {{issue:number, stage:(string|null), open:boolean}|null}
+ */
+function viewRow(raw) {
+    const c = raw && raw.content;
+    if (!c || !Number.isInteger(c.number) || c.number <= 0) return null;
+    const f = (Array.isArray(raw.fields) ? raw.fields : []).find((x) => x && x.name === '段階');
+    return { issue: c.number, stage: f ? singleSelectName(f.value) : null, open: c.state !== 'closed' };
 }
 
 /**
@@ -160,6 +184,6 @@ function restItemToGhItem(raw) {
 
 module.exports = {
     PROJECT_ITEMS_PER_PAGE, PROJECT_ITEMS_MAX_PAGES, PROJECT_ITEMS_TOKEN_CACHES, PROJECT_ITEM_FIELD_KEYS,
-    restCacheTokenKey, projectRestBasePath, projectItemFieldIds, projectItemsFirstPath, nextPagePath,
+    restCacheTokenKey, projectRestBasePath, projectItemFieldIds, projectFieldId, viewRow, projectItemsFirstPath, nextPagePath,
     readConditionalResponse, singleSelectName, restItemToGhItem,
 };
