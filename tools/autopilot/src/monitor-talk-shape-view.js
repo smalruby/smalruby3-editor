@@ -10,7 +10,6 @@
 const TALK_SHAPE_CSS = `
   #talkscroll .tk-options .ibtn { display: block; width: 100%; text-align: left; margin-top: 8px; background: var(--ap-surface); }
   .tk-options .tk-sub { display: block; font-weight: 400; }
-  .tk-form + .tk-sub { margin-top: 12px; }
   .tk-parts { margin: 6px 0 0; padding: 0; list-style: none; }
   .tk-parts li { border-top: 1px solid var(--ap-line); padding: 8px 0; overflow-wrap: anywhere; }
   .tk-parts li:last-child { padding-bottom: 0; }

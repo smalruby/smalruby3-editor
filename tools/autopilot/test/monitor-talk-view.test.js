@@ -294,6 +294,49 @@ test('D7・D62: 探せなかったこと・まだ探していないことを、�
     assert.ok(!p.body().includes('talk-not-searched'));
 });
 
+test('種類の横のボタンは、並びが開いているあいだ「替えない」。迷った話・迷っていない話・人間が替えたあとで同じ', async () => {
+    const more = (p) => p.body().match(/<button[^>]*data-act="tk-more"[^>]*>[^<]*/)[0].replace(/<button[^>]*?( aria-expanded="\w+")[^>]*>/, '$1 ').trim();
+    const shut = 'aria-expanded="false" 種類を替える';
+    const wide = 'aria-expanded="true" 替えない';
+    const cases = [
+        ['迷った話', small({ reply: { kind: 'small', form: 'story', second: 'epic', title: '題', fields: FULL, similar: [] } }), [wide, shut, wide]],
+        ['迷っていない話', small(), [shut, wide, shut]],
+        ['人間が替えたあと', small({ picked: { kind: 'epic' } }), [shut, wide, shut]],
+    ];
+    for (const [name, t, want] of cases) {
+        const p = page();
+        p.set([t]);
+        p.open(ID);
+        const seen = [];
+        for (let i = 0; i < 3; i++) {
+            seen.push(more(p));
+            assert.strictEqual(p.body().includes('data-testid="talk-choices"'), seen[i] === wide, name);
+            await p.act('tk-more', { dataset: { talk: ID } });
+        }
+        assert.deepStrictEqual(seen, want, name);
+        assert.ok(!p.body().includes('>閉じる<'), name);
+    }
+});
+
+test('「似ているもの」は見出しにし、探せなかったときの知らせもその下に出す。何も無ければ見出しも出さない', () => {
+    const p = page();
+    let seq = 2;
+    const body = (o) => { p.set([small({ ...o, seq: ++seq })]); p.open(ID); return p.body(); };
+    const HEAD = '<h4>似ているもの</h4>';
+    const heads = (html) => html.split(HEAD).length - 1;
+    assert.strictEqual(heads(body({ near: [], searched: true })), 0);
+    for (const o of [{ near: [near()] }, { near: [near(), near({ issue: 5823 })] }, { near: [near()], searched: false }]) {
+        const html = body(o);
+        assert.strictEqual(heads(html), 1);
+        assert.strictEqual(html.split('data-testid="talk-near"').length - 1, o.near.length);
+    }
+    for (const o of [{ near: [], searched: false }, { near: [], reply: null, picked: { kind: 'small', form: 'story' } }]) {
+        const html = body(o);
+        assert.strictEqual(heads(html), 1);
+        assert.ok(html.indexOf(HEAD) < html.indexOf('data-testid="talk-not-searched"'));
+    }
+});
+
 test('似ているものの id は AI の返事なので、HTML にならない', () => {
     const p = page();
     p.set([talk({ near: [near({ issue: null, talk: 't-1">' + EVIL, title: EVIL, label: EVIL, why: EVIL, note: EVIL })] })]);

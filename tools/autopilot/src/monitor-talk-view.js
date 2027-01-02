@@ -52,7 +52,8 @@ const TALK_CSS = `
   .tk-note.ai { color: var(--ap-ai); background: var(--ap-ai-wash); }
   .tk-note.end { color: var(--ap-idle); background: var(--ap-idle-wash); }
   .tk-form { border: 2px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface-2); padding: 12px 16px 14px; margin-top: 12px; }
-  .tk-form h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
+  .tk-similar { margin-top: 12px; }
+  .tk-form h4, .tk-similar h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
   .tk-form .tk-l { display: block; margin-top: 8px; font-weight: 700; }
   #talkscroll .tk-form textarea { min-height: 40px; resize: vertical; field-sizing: content; margin-top: 4px; background: var(--ap-surface); font-weight: 600; }
   #talkscroll .tk-form .ibtn { margin-top: 4px; }
@@ -224,9 +225,10 @@ function tkSimilarHtml(t) {
   if (!talkReady(t).makes) return '';
   const rows = (t.near || []).map((s) => '<li data-testid="talk-near"><span class="kind a-idle">' + esc(s.label) + '</span> ' + (s.issue ? lr('#' + s.issue) + ' ' + lr(s.title) : '前に話したこと「' + lr(s.title) + '」 ' + tkBtn('tk-show', '見る', { id: s.talk }))
     + '<span class="tk-why">' + lr(s.why) + (s.note ? '（' + esc(s.note) + '新しく作ることはできます）' : '') + '</span></li>');
-  return (rows.length ? '<div class="tk-sub" data-testid="talk-similar">似ているもの<ul class="tk-near">' + rows.join('') + '</ul></div>' : '')
-    + (t.searched === false ? '<p class="tk-sub" data-testid="talk-not-searched">GitHub を読めなかったので、似たものを探せませんでした。作る直前に、もう一度探します</p>'
-      : t.picked && !t.reply && !t.searched ? '<p class="tk-sub" data-testid="talk-not-searched">AI を待たずに種類を選んだので、似たものはまだ探していません。作る直前に探します</p>' : '');
+  const list = rows.length ? '<ul class="tk-near tk-sub" data-testid="talk-similar">' + rows.join('') + '</ul>' : '';
+  const note = t.searched === false ? '<p class="tk-sub" data-testid="talk-not-searched">GitHub を読めなかったので、似たものを探せませんでした。作る直前に、もう一度探します</p>'
+    : t.picked && !t.reply && !t.searched ? '<p class="tk-sub" data-testid="talk-not-searched">AI を待たずに種類を選んだので、似たものはまだ探していません。作る直前に探します</p>' : '';
+  return list || note ? '<div class="tk-similar"><h4>似ているもの</h4>' + list + note + '</div>' : '';
 }
 function tkOneHtml(t) {
   const words = '<p class="tk-words" data-testid="talk-words"><b>人間</b>' + esc(talkText(t)) + '</p>' + tkMoreWordsHtml(t) + tkImgs(t);
@@ -259,7 +261,7 @@ function tkOneHtml(t) {
   const makes = talkReady(t).makes;
   const line = (text, id) => (text ? '<p class="tk-note" data-testid="' + id + '">' + lr(text) + '</p>' : '');
   const mine = place.by === 'human';
-  return wrap('<div class="tk-place"><b>種類:</b>' + head(w.label) + tkBtn('tk-more', open ? '閉じる' : '種類を替える', { id: t.id, attr: ' aria-expanded="' + open + '"' }) + '</div>'
+  return wrap('<div class="tk-place"><b>種類:</b>' + head(w.label) + tkBtn('tk-more', open ? '替えない' : '種類を替える', { id: t.id, attr: ' aria-expanded="' + open + '"' }) + '</div>'
     + (talkDoubt(t) ? '<p class="tk-sub" data-testid="talk-doubt">' + esc(talkDoubt(t)) + '</p>' : '') + (open ? tkChoicesHtml(t) : '')
     + '<p class="tk-sub">' + esc(talkFirst(t).on ? tkFirstNote(t) : w.note) + '</p>'
     // 言葉と大きさの食い違い・できないという見立ては、AI の選んだ行き先についての言葉。人間が替えたあとは、食い違いを出さない
