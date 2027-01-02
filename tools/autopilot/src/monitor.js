@@ -2373,12 +2373,6 @@ function openRowMenu(anchor, issue) {
   const checking = Boolean(wait && wait.release) || Boolean(it.aiStatus === 'Release Check' && it.releasePageUrl);
   if (checking) entries.push({ label: '🖼 確認の画面を開く', act: () => openReleaseView(issue) });
   if (checking && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
-  // 確かめが通らなかった EPIC は、直ったあとにもう一度確かめる（#3259）
-  const mw = findForYou(issue);
-  if (mw && mw.act === 'merge-epic' && mergeCheckOf(mw) && !mergeCheckOf(mw).ok) {
-    entries.push(busyOps.has(opKey('release-check/merge-check', issue)) ? { label: '⏳ 確かめています', disabled: true }
-      : { label: '🔄 もう一度確かめる', note: 'GitHub で開く前の確かめ', act: () => checkMergeEpic(mw) });
-  }
   // 分解案の確認待ちの EPIC（#2768）は、分解案のコメントのある Issue を開けるようにする
   const fyw = findForYou(issue);
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
@@ -2448,10 +2442,9 @@ async function doForYou(issue, btn, row) {
     return;
   }
   else if (w.act === 'merge-epic') {
-    // 確かめが通ったときだけ開く（行の中の「PR を開く」）。Approve とマージは GitHub で人間が行う
-    const mc = mergeCheckOf(w);
-    const href = mc && mc.ok && mc.url ? safeHref(mc.url) : '#';
-    if (href !== '#') window.open(href, '_blank', 'noopener');
+    // 確かめが通ったときだけ、GitHub の PR が開く。Approve とマージは GitHub で人間が行う
+    await checkMergeEpic(w, btn);
+    return;
   }
   else if (w.act === 'undo-handover') { await undoHandover(issue, btn); return; }
   else if (w.act === 'close-epic') { await closeEpic(w, btn); return; }
@@ -2459,34 +2452,26 @@ async function doForYou(issue, btn, row) {
   else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
-// 「GitHub で Approve してマージする」（#2544・#3259）: develop は人間の Approve が必須なので、autopilot はマージしない。
-// 押すと daemon がトラッカー・PR を読み直して確かめ（POST /release-check/merge-check。読むだけ）、通れば行の中に
-// 「PR を開く」を出す（押したその場で開くので、ブラウザのポップアップの止めに当たらない）。通らなければボタンを押せなくして
-// 理由を出す（⋯ の「もう一度確かめる」でやり直す）。結果は EPIC ごとに、確かめた topic の SHA と組で覚える
-// （新しい全部 OK の結果で SHA が変わったら、覚えたものは使わない）。マージされたら daemon が次のボードの更新で EPIC を閉じる
+// 「GitHub で Approve してマージする」（#2544・#3259・#6080）: develop は人間の Approve が必須なので、autopilot はマージしない。
+// 押すと daemon がトラッカー・PR を読み直して確かめ、通れば GitHub の PR を新しいタブで開く。確認の画面の［GitHub を開く］と
+// 同じ道（monitor-release-view.js の openMergePr）を通る。通らなければ、理由を行に出す（押し直すと、もう一度確かめる）。
+// 結果は EPIC ごとに、確かめた topic の SHA と組で覚える（SHA が変わったら使わない）
 let mergeChecks = {};
 function mergeCheckOf(w) {
   const m = w ? mergeChecks[w.issue] : null;
   return m && m.head === (w.mergeHead || null) ? m : null;
 }
+function noteMergeCheck(issue, r) {
+  const it = findItem(issue) || {};
+  mergeChecks[issue] = { head: (it.releaseMerge && it.releaseMerge.head) || null, ok: Boolean(r.ok), pr: r.pr, sha: r.head || '', notes: r.notes || [], reason: r.message || '' };
+}
 async function checkMergeEpic(w, btn, quiet) {
   delete mergeChecks[w.issue];
   fyConfirm = null;
-  const head = w.mergeHead || null;
-  await runOp({ op: 'release-check/merge-check', issue: w.issue, btn, query: { issue: w.issue }, body: {},
-    ok: (j) => (quiet ? '確かめが通りました。⋯ の PR #' + j.pr + ' を開き、GitHub で Approve してマージしてください' : null),
-    onOk: (j) => {
-      mergeChecks[w.issue] = { head, ok: true, url: j.url || null, pr: j.pr, sha: j.head || '', notes: j.notes || [] };
-      fyConfirm = w.issue;
-    },
-    err: (m, e) => {
-      // 「いまはできない」（処理中など）は覚えない。待てば通るので、ボタンは押せるままにする
-      if (isNotNowError(e)) return 'EPIC #' + w.issue + ' はいま確かめられません: ' + m;
-      // 読み取りの失敗（502）・daemon につながらないなどは、確かめの断り（409）ではない。押せなくせず、もう一度押せるままにする
-      if (!(e && e.status === 409)) return 'EPIC #' + w.issue + ': GitHub で開く前の確かめができませんでした: ' + m;
-      mergeChecks[w.issue] = { head, ok: false, reason: m };
-      return 'EPIC #' + w.issue + ': GitHub で開く前の確かめが通りません: ' + m;
-    } });
+  const { result, blocked } = await openMergePr(w.issue, btn);
+  noteMergeCheck(w.issue, result);
+  if (blocked) toast('ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください', true, { list: false });
+  else if (quiet && !result.ok) toast('EPIC #' + w.issue + ' は、まだ GitHub を開けません: ' + result.message, true, { list: false });
   rerender();
 }
 // 「AI の回からやり直す」（#3944）: daemon がトラッカーに目印を書いて 🙋 を外す（POST /release-check/ai-redo）
@@ -3092,10 +3077,8 @@ document.addEventListener('click', (ev) => {
   if (act === 'delegate') { delegateIssue(issue, t); return; }
   if (act === 'turn-answered') { turnAnswered(issue, t); return; }
   if (act === 'undo-handover') { undoHandover(issue, t); return; }
+  if (act === 'open-review') { openReleaseView(issue); return; }
   if (act === 'fy-ask') {
-    // 「GitHub で Approve してマージする」は、押すとまず daemon に確かめてもらう（#3259）
-    const fw = findForYou(issue);
-    if (fw && fw.act === 'merge-epic') { checkMergeEpic(fw, t); return; }
     fyConfirm = issue; rerender(); return;
   }
   if (act === 'fy-cancel') { fyConfirm = null; rerender(); return; }

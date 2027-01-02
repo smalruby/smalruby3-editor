@@ -18,9 +18,10 @@ const { draftReleasePageData, renderReleasePageHtml } = require('./release-page'
 const { releasePageTemplateDir } = require('./release-check-http');
 const { parseAgreedPictures, releaseViewData } = require('./release-view');
 const { takeFreshTurn } = require('./epic-turn-http');
-const { releaseCheckView, isHumanReleaseRound } = require('./release-check');
+const { releaseCheckView, isHumanReleaseRound, releaseCheckRounds, parseReleaseResultMarker } = require('./release-check');
 const { answerTurn, talkTurn } = require('./release-turn');
-const { visibleAnswers } = require('./release-draft');
+const { visibleAnswers, leftoverText } = require('./release-draft');
+const { approveOf } = require('./release-approve');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
 const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
@@ -63,7 +64,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     if (['done', 'waiting'].includes(first.key) || (item && first.key === 'closed')) {
         const f = ((state.finished && state.finished.items) || {})[issue] || {};
         const data = draftReleasePageData({ epic: issue, title: (item && item.title) || f.title || '', repo: cfg.repo, comments: [], prNumber: f.pr || null });
-        return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme }));
+        return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, leftover: leftoverText(draftOf(state, issue), { reason: true }) }));
     }
     if (!item) return notice(404, `#${issue} は、モニターの一覧にありません。`);
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };
@@ -103,7 +104,11 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     const note = (versionOf(state, issue) || {}).round === data.round ? versionOf(state, issue).note : null;
     const turn = head && head.merged ? answerTurn(null, { finished: {} })
         : talkTurn(turnFor(state, issue), { human, reviewed: Boolean(review) });
+    const over = ['waiting', 'done', 'closed'].includes(turn.key);
+    const ok = ['approve', 'thinking'].includes(turn.key) ? parseReleaseResultMarker((releaseCheckRounds(comments).resultComment || {}).body) : null;
+    const approve = ok && ok.allOk && ok.pr && ok.head ? { ...approveOf(comments, ok), reason: (draft && draft.notYet) || '' } : null;
     return render(releaseViewData({
+        approve, leftover: over || approve ? leftoverText(draft, { reason: over }) : '',
         data, issue, pictures: meta ? parseAgreedPictures(meta.body) : null, records: listShots(shotsRoot(cfg.repoRoot, ctx.env), issue),
         hasPicture: (file) => Boolean(readAgreed(cfg.repoRoot, { issue, file })), head: head && head.headSha,
         note, turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES,

@@ -224,23 +224,24 @@ function humanAction(it, ctx) {
     // 答えを渡して、AI が続きを始めるのを待っている（#5614）。届いたことと待っている理由を見せ、始める前なら取り消せる
     if (ai === 'Release Check' && !it.hitl && it.releaseHandover && !halted) {
         // Issue に書いた答えは、あとから送ったもので置きかえない（#6076）。書く前に戻したときだけ、答えを変えられる
-        const undo = '🙋 を付け直し、答えを AI に渡す前に戻す。送った答えは残る。' + (it.releaseHandover.read === 'done'
+        const undo = it.releaseHandover.plan ? '🙋 を付け直し、「認める」に戻す。書いた理由は Issue に残る' : '🙋 を付け直し、答えを AI に渡す前に戻す。送った答えは残る。' + (it.releaseHandover.read === 'done'
             ? '変えたいことは、次の確認で伝える。そのまま渡すときは、確認の画面の［続きを送る］を押す' : '答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う');
+        const got = it.releaseHandover.plan ? '［まだ出さない］の理由' : '答え';
         // 渡してから長く読まれていない（#6030・D38）。人間の番に戻す
         if (it.releaseHandover.stale) {
-            return Object.assign(r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '答えの読み取りが止まっているかもしれません', 'open', issueUrl),
+            return Object.assign(r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', got + 'の読み取りが止まっているかもしれません', 'open', issueUrl),
                 { secondary: { button: '渡すのを取り消す', act: 'undo-handover', targets: [it.issue], happens: undo } });
         }
         const at = new Date(it.releaseHandover.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
         const h = it.releaseHandover;
         const wait = 'AI が続きを始める順番を待っています' + (c.waitWhy ? '（' + c.waitWhy + '）' : '');
         const now = h.read === 'pending' ? '確認ページの答えを読んで、Issue に書いています'
-            : h.read === 'done' ? '答えは Issue に書きました。' + wait
+            : h.read === 'done' ? got + 'は Issue に書きました。' + (h.plan ? 'AI が代わりの案を考えます。' : '') + wait
                 : h.read === 'failed' ? '⚠️ 答えを Issue に書けませんでした（' + (h.readError || '理由が分かりません') + '）。続きの作業がもう一度読みます。すぐ試すときは、取り消してから押し直してください。' + wait
                     : wait;
         return phase('final-check', r('handed', '渡すのを取り消す',
             undo,
-            '答えを受け取りました（' + at + '）。' + now,
+            got + 'を受け取りました（' + at + '）。' + now,
             'undo-handover', null, [it.issue]));
     }
     // 送った言葉に、返事が付かないまま止まっている（#6079・D33）。人間の番に出す
@@ -261,13 +262,14 @@ function humanAction(it, ctx) {
         const rm = it.releaseMerge;
         if (rm && rm.pr) {
             // 本番へ出す時間はデプロイの側で守るので、いつマージしてもよい（#3886・#4297）。リリースの分類は押したあとの確かめで添える
-            const note = '。エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る（リリースの分類は確かめのあとに出す）';
+            const note = '。エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る';
             const sha = typeof rm.head === 'string' && rm.head ? '（確かめる topic ' + rm.head.slice(0, 7) + '）' : '';
             return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする',
                 'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
                 + 'Approve とマージは GitHub で人間が行う。マージされたら EPIC #' + it.issue + ' は autopilot が Close にする' + note,
-                'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。develop へ出してよければ GitHub で Approve してマージしてください（確認ページは ⋯ から）',
-                'merge-epic', it.releasePageUrl || null, [it.issue])), { mergePr: rm.pr, mergeHead: rm.head || null });
+                'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。本番に出してよければ、GitHub で Approve してマージしてください。まだ出さないときは、確認の画面で理由を書いてください',
+                'merge-epic', it.releasePageUrl || null, [it.issue])), { mergePr: rm.pr, mergeHead: rm.head || null,
+                secondary: { button: '確認の画面を開く', act: 'open-review', targets: [it.issue], happens: 'モニターの中に「認める」の画面を開く。何を出すか・いつ本番に出るか・元に戻せるかを読んで、［GitHub を開く］か［まだ出さない］を選ぶ' } });
         }
         // 見て答えるのは、モニターの中の確認の画面（#6075・#6076）。1 回送ると AI が動くので、行に「AI に渡す」は出さない。
         // claude.ai の確認ページと、そこで送った答えを渡す口は ⋯ にある

@@ -980,3 +980,81 @@ test('やりとり: 言葉も印も無い［気になる］（claude.ai のペ�
     const t = (await backed({ talk: [{ ...SAID, text: '', marks: 0, shots: [] }] })).card('R1').textContent;
     assert.ok(t.includes('言葉はありません') && !t.includes('印の所が気になる'));
 });
+
+// ---- 認める（#6080・B10・B11） ----
+const APPROVE = { key: 'approve', label: '人間の番', tone: 'human', note: '全部よい', open: false };
+const THINKING = { key: 'thinking', label: 'AI が案を考え中', tone: 'ai', note: 'AI が理由を読んで、代わりの案を考えています。', open: false };
+const WORDS = [{ k: '出すもの', v: 'PR #9（確かめた版 abcdef1）' }, { k: '押すと', v: 'GitHub が開きます。Approve してマージすると、授業の時間の外に、本番に出ます' }, { k: '元に戻せるか', v: '戻せます' }];
+const approving = (o = {}, turn = APPROVE, more = {}) => hosted({ decisions: [], prNumber: 9, prUrl: 'https://github.com/o/r/pull/9', monitor: { ...monitorData().monitor, approve: { round: 3, pr: 9, version: 'abcdef1', words: WORDS, asks: [], dropped: false, reason: '', ...o }, leftover: '', ...more } }, null, turn);
+const linksTo = (p, href) => [...p.doc.body.walk()].filter((n) => n.tagName === 'A' && n.href === href).length;
+test('認める: 3 つの文と、GitHub を開く口が 1 つだけ。開いたら自動で確かめ、通るまで押せない（B10）', async () => {
+    const p = await approving();
+    for (const w of WORDS) assert.ok(p.text().includes(w.k) && p.text().includes(w.v), w.k);
+    assert.equal(p.of('autopilot:check').length, 1);
+    const go = () => p.box('release-page-github');
+    assert.equal(go().disabled, true);
+    assert.match(p.box('release-page-approve-why').textContent, /確かめています/);
+    p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'PR の CI が落ちています。', words: WORDS, version: 'abcdef1' } });
+    assert.equal(go().disabled, true);
+    assert.match(p.box('release-page-approve-why').textContent, /まだ押せません.*CI が落ちて/);
+    p.hear({ type: 'autopilot:approve', result: { ok: true, notes: [{ code: 'draft', text: 'PR は draft です' }, { code: 'release-after-school', text: '分類' }], words: WORDS, version: 'abcdef1' } });
+    assert.equal(go().disabled, false);
+    assert.ok(p.text().includes('draft です') && !p.text().includes('分類'));
+    assert.equal(linksTo(p, 'https://github.com/o/r/pull/9'), 0, 'ほかに PR を開く口が無い');
+    go().click();
+    assert.deepEqual([p.of('autopilot:github').length, go().disabled], [1, true]);
+    p.hear({ type: 'autopilot:approve', blocked: true, result: { ok: true, notes: [], words: WORDS, version: 'abcdef1' } });
+    assert.match(p.text(), /ポップアップを許して/);
+});
+test('認める: 押す直前に版が変わっていたら、押せなくなり、前の案は消える（B10・D24）', async () => {
+    const p = await approving({ asks: [{ n: 1, reason: '早い', plan: { text: '来週に出す', issues: [] } }] });
+    assert.match(p.box('release-page-plan').textContent, /人間早い.*AI来週に出す/);
+    assert.match(p.text(), /案は読むだけです/);
+    p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'CI がまだ終わっていません', words: WORDS, version: 'bbbbbbb' } });
+    assert.equal(p.box('release-page-plan'), null);
+    assert.ok(p.box('release-page-plan-dropped'));
+    assert.match(p.box('release-page-version').textContent, /bbbbbbb/);
+    p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'x', turn: { key: 'waiting', label: '本番へ出るのを待っています', tone: 'idle', note: 'マージに気づきました。', open: false } } });
+    assert.equal(p.box('release-page-approve'), null);
+    assert.match(p.text(), /マージに気づきました/);
+});
+test('まだ出さない: 理由があるときだけ送れる。CI が落ちていても送れる。断られたら理由は残り、送れたら考え中になる（B11・D23・D41）', async () => {
+    const p = await approving();
+    p.hear({ type: 'autopilot:approve', result: { ok: false, message: 'CI が落ちています', words: WORDS } });
+    p.box('release-page-not-yet').click();
+    const send = () => p.box('release-page-not-yet-send');
+    assert.equal(send().disabled, true);
+    const t = p.doc.getElementById('notyet'); t.value = 'まだ早い'; t.oninput();
+    assert.equal(send().disabled, false);
+    assert.deepEqual(p.of('autopilot:draft').pop().patch, { round: 3, notYet: 'まだ早い' });
+    send().click();
+    assert.deepEqual(p.of('autopilot:notyet'), [{ type: 'autopilot:notyet', round: 3, reason: 'まだ早い', version: 'abcdef1' }]);
+    assert.equal(send().disabled, true, '続けて押しても、1 つだけ届く');
+    p.hear({ type: 'autopilot:notyet-sent', ok: false, message: 'いま GitHub を読めない' });
+    assert.ok(p.text().includes('いま GitHub を読めない'));
+    assert.equal(p.doc.getElementById('notyet').value, 'まだ早い');
+    send().click();
+    p.hear({ type: 'autopilot:notyet-sent', ok: true, turn: THINKING });
+    assert.match(p.box('release-page-band').textContent, /考えています/);
+    assert.deepEqual([p.box('release-page-github').disabled, p.box('release-page-not-yet').disabled, p.doc.getElementById('notyet')], [true, true, null]);
+    assert.match(p.box('release-page-plan').textContent, /まだ早い/);
+});
+test('認める: 観点に無い気づきへの返事と、送っていない書きかけが読める（D4・D29）', async () => {
+    const more = [{ ...SAID, text: '戻ると遅い', marks: 0, shots: [] }, AI({ kind: 'answer', text: '読み直すためです。', issue: null })];
+    const p = await approving({ reason: '書きかけの理由' }, APPROVE, { more, leftover: '「1 行が出る」: 色が濃い' });
+    assert.ok(p.text().includes('読み直すためです。'));
+    assert.match(p.box('release-page-leftover').textContent, /書きかけがあります/);
+    assert.equal(areas(p.box('release-page-leftover'))[0].value, '「1 行が出る」: 色が濃い');
+    assert.equal(p.doc.getElementById('notyet').value, '書きかけの理由');
+});
+test('マージされたあと: 送っていない書きかけを写せる。答えている途中で気づいたときも、打った言葉が出る（D34）', async () => {
+    const WAIT = { key: 'waiting', label: '本番へ出るのを待っています', tone: 'idle', note: 'マージに気づきました。', open: false };
+    const a = await hosted({ decisions: [], monitor: { ...monitorData().monitor, leftover: '戻ると遅い' } }, null, WAIT);
+    assert.equal(areas(a.box('release-page-leftover'))[0].value, '戻ると遅い');
+    const b = await hosted({ decisions: [] });
+    b.press(b.card('R2'), '気になる'); b.type('R2', '鳴らない');
+    b.hear({ type: 'autopilot:turn', turn: WAIT });
+    assert.equal(areas(b.box('release-page-leftover'))[0].value, '「音」: 鳴らない');
+    const none = await hosted({ decisions: [] }, null, WAIT);
+    assert.equal(none.box('release-page-leftover'), null);
+});

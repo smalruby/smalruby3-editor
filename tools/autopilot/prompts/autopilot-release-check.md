@@ -207,7 +207,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ### 0.5 確認ページで送られた答えを読む（`AUTOPILOT_ARTIFACT_URL` が空でないとき）
 
-上の node の出力が `recheck` なら、この 0.5 を飛ばす（人間の答えは、確かめ直して人間の番に戻ってから受ける）。
+上の node の出力が `recheck` か `plan` なら、この 0.5 を飛ばす（人間の答えは、人間の番に戻ってから受ける）。
 いちばん新しい観点の round が AI の回（`isAiReleaseRound(round, view.aiEndRound, view.aiStartRound)`・`view = releaseCheckView(comments)`）なら、この 0.5 を飛ばす（人間の答えを待たない回。
 人間が先にページで送っていても、モニターの結果と同じく 0. の node が result の段にする）。ただし人間がページで送った答えを読みたいので、
 ページの db に `status: "submitted"` の答えがあるかだけは 2. で読み、あれば 3. と 5. を行ってよい。
@@ -266,6 +266,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 - `{"mode":"collect","round":N}` → **1. 観点をまとめる**
 - `{"mode":"verify","round":N}` → **1.5 AI が確かめる**（AI の回。人間を待たずに確かめて結果を書き、続けて 2. を行う）
 - `{"mode":"recheck","round":N,"from":…,"to":…,"points":["R2"]}` → **1.7 変わった所だけを確かめ直す**（人間の回の途中で版が変わった。0.5 は行わない）
+- `{"mode":"plan","round":N,"n":1,"head":…}` → **1.8 代わりの案を返す**（全部 OK のあと、人間が［まだ出さない］に理由を書いた。0.5 は行わない）
 - `{"mode":"result","round":N}` → **2. 結果を受ける**（その round のモニターか確認ページの結果。PR のまだ受けていないレビュー・コメントも一緒に受ける）
 - `{"mode":"result","round":N,"prOnly":true}` → **2. 結果を受ける**（PR のレビュー・コメントだけ。`review` は null。
   `round` は、受けたあとに続ける観点の round）
@@ -284,6 +285,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 | `collect` | `parts/release-check-collect.md` | 1. 観点をまとめる（状態の表・3.6 見送りと後続・相談の書き方・確認ページを作る・結果） |
 | `verify` | `parts/release-check-verify.md` | 1.5 AI が確かめる。終わったら続けて 2. |
 | `recheck` | `parts/release-check-recheck.md` | 1.7 変わった所に関わる観点だけを確かめて撮り直し、人間に返す |
+| `plan` | `parts/release-check-plan.md` | 1.8 ［まだ出さない］の理由に、代わりの案を返す |
 | `result` | `parts/release-check-result.md` | 2. 結果を受ける（直しの sub-issue・後回し・次の round へ） |
 
 ## 結果ファイルの書き方

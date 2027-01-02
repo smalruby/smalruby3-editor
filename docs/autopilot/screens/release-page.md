@@ -2,7 +2,7 @@
 
 EPIC の最後の確認で、人間がモニターの中で見比べる画面と、答えるページ（artifact）、作業机の行・予備のダイアログ。
 
-- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/release-review-http.js`（答えを受ける）・`src/release-turn.js`（だれの番か）・`src/release-draft.js`・`src/release-draft-io.js`（書きかけ）・`src/release-version.js`・`src/release-version-io.js`（版が変わったとき）・`src/human-action.js`、
+- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/release-review-http.js`（答えを受ける）・`src/release-turn.js`（だれの番か）・`src/release-draft.js`・`src/release-draft-io.js`（書きかけ）・`src/release-version.js`・`src/release-version-io.js`（版が変わったとき）・`src/release-approve.js`・`src/release-approve-io.js`（認める・［まだ出さない］）・`src/release-left.js`（残った気になる所）・`src/human-action.js`、
   モニターの中の画面は `src/release-view.js`・`src/release-view-http.js`・`src/release-shots-io.js`・`src/monitor-release-view.js`・`bin/release-shots`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md) の「リリース確認の確認ページ（artifact）」
 - **確認の流れ・相談の決まり**: [`../release-check.md`](../release-check.md)（何回確かめるか・マージの確かめ）と [`../consultation.md`](../consultation.md)（何を人間に相談するか）
@@ -43,6 +43,13 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | ほかに気づいたこと・答えを送る・足りないもの | 1 回押すと AI に届く | `release-page-send`・`release-page-why-box` |
 | 断った理由 | 送れなかったとき。言葉は残る | `release-page-notice` |
 | 続きを送る | 答えは Issue にあるが、AI に渡っていないとき（🙋 を外すところで失敗した・渡すのを取り消した） | `release-page-resume-send` |
+| 認める・3 つの文 | 全部［よい］で返事がそろい、マージを待っているとき。出すもの・押すと・元に戻せるか | `release-page-approve` |
+| GitHub を開く | 確かめが通ったときだけ押せる。押すと版を読み直し、通れば PR が新しいタブで開く | `release-page-github` |
+| 押せない理由・確かめています | 確かめている・CI の失敗や待ち・コンフリクト・版の変更・読めないとき | `release-page-approve-why` |
+| まだ出さない・AI に伝える | 押すと理由の欄が開く。理由があるときだけ送れる。CI が落ちていても送れる | `release-page-not-yet`・`release-page-not-yet-send` |
+| 代わりの案 | 理由と AI の案。読むだけで、案を選ぶボタンは無い | `release-page-plan` |
+| 前の案を消した知らせ | 版が変わったとき | `release-page-plan-dropped` |
+| 書きかけがあります | 送っていない言葉が残ったまま「認める」かマージ済みになったとき。全部を選んで写せる | `release-page-leftover`・`release-page-leftover-select` |
 
 「確認の結果を書く」のダイアログ（確認ページが開けないときの予備）:
 
@@ -136,7 +143,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 | 様子 | 画面 |
 |---|---|
-| 1 つでも返事が無い | 「AI が答えを読んでいます」のまま。worker が終わっていても変えない。全部［よい］でも、「GitHub で Approve してマージする」を出さない |
+| 1 つでも返事が無い | 「AI が答えを読んでいます」のまま。worker が終わっていても変えない。全部［よい］でも、「認める」を出さない |
 | 全部に返事が付き、直している | 「AI が直し中」。帯に観点と番号（「R2 を直しています（PR #1234）」） |
 | 返事が無いまま 2 時間（`turnStaleMinutes`） | 作業机に人間の行が出る。GitHub を読めないあいだは、時計だけで変えない |
 | worker が誤りで止まった・直しの Issue が止まった | いままでどおり、EPIC かその Issue が Blocked + 🙋 になり、作業机に出る |
@@ -166,6 +173,58 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 返事の残りの数 | 保存しない。上の 2 つから、板を読むたびに作る | モニター | — | しない |
 | 画面の絵（直す前・直したあと・印の下の絵） | AI → 手元の `release-shots/` | 確認の画面 | EPIC を閉じたとき | しない |
 | 送る前の書きかけ | 人間 → 手元の書きかけ（`release-draft.js`） | 確認の画面 | 送ったとき | しない |
+
+### 認める
+
+![認める](../screenshots/release-view-approve-light.png)
+
+![ダークの画面](../screenshots/release-view-approve-dark.png)
+
+![まだ押せないとき。理由を出し、［まだ出さない］は押せる](../screenshots/release-view-approve-refused-light.png)
+
+![代わりの案が返ったところ](../screenshots/release-view-approve-plan-light.png)
+
+![マージしたあと](../screenshots/release-view-approve-done-light.png)
+
+![スマホの幅](../screenshots/release-view-approve-phone.png)
+
+全部［よい］で AI の返事がそろうと、観点の代わりに「認める」を出す。文は `release-approve.js` の `approveWords` が、リリースの分類から決める。
+
+| 分類 | 押すと | 元に戻せるか |
+|---|---|---|
+| 授業の時間には出さない（`🏫`） | 授業の時間の外に、本番に出る | 取り消す PR も、同じ時間を待つ |
+| いつでもよい（`🕘`）で `infra/` を含む | すぐ、本番に出る | 取り消す PR で、すぐ戻る |
+| いつでもよい（`🕘`）のほか | 本番には出ない変更 | 取り消す PR で戻る |
+| ラベルがまだ無い | いつ出るかは、まだ分からないと書く | 取り消す PR で戻る |
+
+- GitHub を開く入口は、この画面に 1 つだけ。Approve とマージは人間が GitHub で行う。
+- 空のタブを先に開いてから確かめ、通れば PR に移す（確かめを待ってから開くと、ブラウザが止めるため）。通らなければタブを閉じ、理由を出す。
+- 確かめは 1 回に GitHub を 8 回ほど読む。開いたとき・押せないあいだ 2 分ごと・コンフリクトの様子が変わったとき・押す直前だけ。窓を閉じるか、隠れているあいだは読まない。
+
+番・版・書きかけの組み合わせ:
+
+| 様子 | ［GitHub を開く］ | ［まだ出さない］ | 送っていない言葉 |
+|---|---|---|---|
+| 確かめが通った | 押せる | 理由があれば送れる | 「書きかけがあります」で写せる |
+| 確かめの途中・CI の失敗や待ち・コンフリクト | 押せない | 理由があれば送れる（確かめの途中なら、終わるのを待って届く） | 同じ |
+| GitHub を読めない | 押せない | 送らない（502）。理由は残る | 同じ |
+| PR がマージされずに閉じられた | 押せない。そう書く | 理由があれば送れる | 同じ |
+| AI が案を考え中 | 押せない | 押せない（2 つ続けて押しても、届くのは先の 1 つ） | 残る |
+| 理由を渡すのを取り消した | 「認める」に戻り、確かめが通れば押せる | 理由があれば送れる（同じ理由でも、新しく書く） | 同じ。取り消した理由に AI は案を書かず、フォローアップにも残さない |
+| 版が変わり、関わる観点が無い | 新しい版で CI が通るまで押せない | 前の版を見て押したら、送らずに知らせる | 残る。前の案は消える |
+| 版が変わり、関わる観点がある | 受け入れ確認に戻る | 送らずに知らせる | 残る。前の案は消える |
+| GitHub でマージされた | 「本番へ出るのを待っています」→「本番に出ました」 | 出さない | 写せるように残す |
+
+| 覚えておくもの | だれが・どこに書くか | だれが読むか | いつ消えるか |
+|---|---|---|---|
+| 理由 | daemon → Issue の `autopilot-release-notyet` | 段の決め方・worker・確認の画面 | 消えない（版が変わると画面には出さない） |
+| 代わりの案 | worker → Issue の `autopilot-release-plan`（`bin/release-plan`）。案で答えた PR のレビュー・コメントの目印（`autopilot-release-pr-seen`）も入る | 確認の画面・次の worker・マージの確かめ | 同じ |
+| 受け入れ確認に戻した | daemon → Issue の `autopilot-release-reopen` | 段の決め方 | 消えない |
+| 確かめた版 | worker・daemon → Issue の `autopilot-release-result allOk=1` | 確かめ・画面・板 | 消えない（新しいものが効く） |
+| 案を考え中 | daemon → 状態の置き場の渡した記録（`plan`） | 番の判断・作業机の行 | 人間の番に戻ったとき |
+| 送る前の理由 | 人間 → daemon の書きかけ（`notYet`） | 確認の画面 | 届いたとき。Issue が閉じて 30 日たったとき |
+| 確かめの結果 | 保存しない（開いている窓だけ） | 画面・作業机の行 | 窓を閉じた・版が変わったとき |
+| 残った気になる所を移した | daemon → Issue の `autopilot-release-left` | daemon（二重に作らない） | 消えない |
 
 ### 版が変わったとき
 

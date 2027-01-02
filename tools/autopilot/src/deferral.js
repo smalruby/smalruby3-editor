@@ -158,16 +158,16 @@ function deferredState(comments) {
 let addQueue = Promise.resolve();
 
 /** 後続の EPIC（無ければ作る）に Issue を足す。道具は子の topic・依存の行も書く。何度流しても同じ結果になる */
-function addToFollowUpEpic(epic, issues, cfg) {
-    const run = addQueue.then(() => runEpicFollowUpAdd(epic, issues, cfg));
+function addToFollowUpEpic(epic, issues, cfg, { next = true } = {}) {
+    const run = addQueue.then(() => runEpicFollowUpAdd(epic, issues, cfg, next));
     addQueue = run.catch(() => {});
     return run;
 }
 
-async function runEpicFollowUpAdd(epic, issues, cfg) {
+async function runEpicFollowUpAdd(epic, issues, cfg, next) {
     const bin = path.join(__dirname, '..', 'bin', 'epic-followup');
     const { stdout } = await promisify(execFile)(process.execPath,
-        [bin, 'add', String(epic), ...issues.map(String), '--repo', cfg.repo, '--next'], { maxBuffer: 8 * 1024 * 1024, timeout: ADD_TIMEOUT_MS });
+        [bin, 'add', String(epic), ...issues.map(String), '--repo', cfg.repo, ...(next ? ['--next'] : [])], { maxBuffer: 8 * 1024 * 1024, timeout: ADD_TIMEOUT_MS });
     return JSON.parse(stdout.trim().split('\n').pop());
 }
 

@@ -229,7 +229,7 @@ test('AI の番のあいだに返事が増えたら、開いたままの画面�
     const src = scriptOf(MONITOR_HTML);
     const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
     const ctx = vm.createContext({ loads: [], told: [] });
-    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply;', cut('answerTurn'), cut('syncReleaseView'), cut('replySeen'), 'function loadReleaseView(n) { loads.push(n); } function showReleaseTurn(t) { told.push(t.key); relPageTurn = t; }',
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('answerTurn'), cut('approveSig'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'), 'function loadReleaseView(n) { loads.push(n); } function showReleaseTurn(t) { told.push(t.key); relPageTurn = t; }',
         'this.sync = (item) => syncReleaseView({ items: [item], running: [] }); this.start = (t, item) => { relPageTurn = t; relReply = replySeen({ items: [item] }, 7); loads.length = 0; };'].join('\n'), ctx);
     const reading = (left) => item({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: { round: 5, left, fix: [], stale: false } });
     ctx.start({ key: 'reading', open: false, note: 'x' }, reading(['R1', 'R2']));
@@ -242,4 +242,54 @@ test('AI の番のあいだに返事が増えたら、開いたままの画面�
     ctx.start({ key: 'human', open: true, note: '' }, human(['R1']));
     ctx.sync(human([]));
     assert.strictEqual(ctx.loads.length, 0);
+});
+
+test('「認める」のあいだにコンフリクトの様子だけが変わったら、画面を作り直さずに確かめ直す（打っている理由のフォーカスを取らない）。版が変わったら読み直す', async () => {
+    const src = scriptOf(MONITOR_HTML);
+    const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
+    const ctx = vm.createContext({ loads: [], checks: [] });
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('answerTurn'), cut('approveSig'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'),
+        'function loadReleaseView(n) { loads.push(n); } function checkReleaseApprove(n) { checks.push(n); } function showReleaseTurn(t) { relPageTurn = t; } function flushReleaseDraft() { return Promise.resolve(true); }',
+        'this.start = (it) => { const d = { items: [it], running: [] }; relPageTurn = answerTurn(it, {}); relReply = replySeen(d, 7); relSig = approveSig(d, 7); }; this.sync = (it) => syncReleaseView({ items: [it], running: [] });'].join('\n'), ctx);
+    const wait = (head, mergeable) => item({ releaseMerge: { round: 5, pr: 9, head: 'a' }, prs: [{ number: 9, state: 'OPEN', head, mergeable }] });
+    ctx.start(wait('a', 'MERGEABLE'));
+    ctx.sync(wait('a', 'UNKNOWN'));
+    ctx.sync(wait('a', 'UNKNOWN'));
+    await new Promise(setImmediate);
+    assert.deepStrictEqual([ctx.loads.length, ctx.checks.length], [0, 1]);
+    ctx.sync(wait('b', 'UNKNOWN'));
+    await new Promise(setImmediate);
+    assert.deepStrictEqual([ctx.loads.length, ctx.checks.length], [1, 1]);
+});
+
+// ---- 認める（#6080）: 確かめてから GitHub を開く。画面と作業机の行が同じ道を通る ----
+function mergeWindow(answer) {
+    const src = scriptOf(MONITOR_HTML);
+    const cut = (name) => { const i = src.indexOf('async function ' + name + '('); assert.ok(i > 0, name); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
+    const tab = { closed: 0, location: {}, document: { body: {} }, close() { this.closed++; } };
+    const ctx = vm.createContext({ tab, ops: [], opened: 0 });
+    vm.runInContext(['const window = { open: () => { opened++; return tab; } }; function safeHref(u) { return /^https:/.test(u) ? u : "#"; }',
+        'async function runOp(o) { ops.push(o.op); const a = ' + JSON.stringify(answer) + '; if (!a) return null; if (a.ok) o.onOk(a); else o.onErr({ status: 409, body: a, message: "raw" }); }',
+        cut('askMergeCheck'), cut('openMergePr'), 'this.go = () => openMergePr(7);'].join('\n'), ctx);
+    return ctx;
+}
+test('GitHub を開く: 確かめが通ったときだけ、先に開いたタブが PR に移る。通らなければタブを閉じて理由を返す（B10）', async () => {
+    const ok = mergeWindow({ ok: true, url: 'https://github.com/o/r/pull/9' });
+    const r = await ok.go();
+    assert.deepStrictEqual([ok.opened, ok.tab.location.href, ok.tab.closed, r.blocked, ok.ops[0]], [1, 'https://github.com/o/r/pull/9', 0, false, 'release-check/merge-check']);
+    const no = mergeWindow({ message: '版が変わりました' });
+    const x = await no.go();
+    assert.deepStrictEqual([no.tab.location.href, no.tab.closed, x.result.ok, x.result.message], [undefined, 1, false, '版が変わりました']);
+    const busy = mergeWindow(null);
+    assert.match((await busy.go()).result.message, /いま確かめています/);
+    assert.strictEqual(busy.tab.closed, 1);
+    const blocked = mergeWindow({ ok: true, url: 'https://github.com/o/r/pull/9' });
+    blocked.tab = null;
+    assert.strictEqual((await blocked.go()).blocked, true);
+});
+test('確かめのボタンは無い。作業机の行も、押したその場で確かめて開く（B10 の「消えるもの」）', () => {
+    for (const t of ['🔄 もう一度確かめる', 'inbox-merge-open"']) assert.ok(!MONITOR_HTML.includes(t), t);
+    assert.match(MONITOR_HTML, /await openMergePr\(w\.issue, btn\)/);
+    const a = humanAction(item({ agreed: true, tracker: true, releaseMerge: { pr: 9, head: 'a'.repeat(40), round: 5 } }), { now: 1 });
+    assert.deepStrictEqual([a.act, a.secondary.act], ['merge-epic', 'open-review']);
 });

@@ -243,6 +243,14 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .hosted .viewer-box { width: 100%; height: 100%; }
 .hosted .viewer figure { overflow: auto; align-content: start; }
 .hosted .viewer img { max-height: none; }
+.approve dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ap-space-3) var(--ap-space-5); font-size: var(--ap-font-md); }
+.approve dt { font-weight: 700; }
+.approve dd { margin: 0; overflow-wrap: anywhere; }
+.approve h2 { font-size: var(--ap-font-lg); }
+.hosted .go.github { background: var(--ap-ai-wash); color: var(--ap-ai); }
+.hosted .acts button:disabled { opacity: .55; cursor: default; }
+.leftover textarea { min-height: 96px; }
+@media (max-width: 520px) { .approve dl { grid-template-columns: minmax(0, 1fr); gap: var(--ap-space-2); } .approve dd { margin-bottom: var(--ap-space-3); } }
 @media (max-width: 700px) { .pair, .pair.three { grid-template-columns: minmax(0, 1fr); } .pair.three > div:first-child figure { max-width: 50%; } }
 </style>
 </head>
@@ -415,6 +423,23 @@ function onParent(e) {
   if (e.source !== window.parent || !e.data) return;
   const m = e.data;
   if (m.type === 'autopilot:turn' && m.turn) { if (m.turn.key !== turn.key) notice = ''; turn = m.turn; sending = false; render(); if (viewer) renderViewer(); }
+  // 「認める」の自動の確かめの結果。押す直前にも確かめるので、そのたびに届く
+  if (m.type === 'autopilot:approve' && m.result && HOSTED.approve) {
+    const A = HOSTED.approve; const r = m.result; opening = false; check = r; notice = m.blocked ? 'ブラウザが、新しいタブを開くのを止めました。このページのポップアップを許してから、もう一度押してください。' : '';
+    if (r.version && r.version !== A.version) { A.dropped = A.dropped || A.asks.length > 0; A.asks = []; A.version = r.version; HOSTED.version = r.version; }
+    if (r.turn) turn = r.turn;
+    // 打っている途中の理由の欄から、フォーカスを取らない
+    const was = document.activeElement && document.activeElement.id === 'notyet' ? document.activeElement : null; const at = was ? [was.selectionStart, was.selectionEnd] : null;
+    render(); const t = was && document.getElementById('notyet'); if (t) { t.focus(); if (t.setSelectionRange) t.setSelectionRange(at[0], at[1]); }
+  }
+  if (m.type === 'autopilot:notyet-sent' && HOSTED.approve) {
+    const A = HOSTED.approve; sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
+    if (m.ok) { A.asks = A.asks.concat([{ reason: A.reason.trim(), plan: null }]); A.reason = ''; asking = false; }
+    if (m.version && m.version !== A.version) { A.version = m.version; HOSTED.version = m.version; check = null; A.dropped = A.dropped || A.asks.length > 0; A.asks = []; tell({ type: 'autopilot:check' }); }
+    if (m.turn) turn = m.turn;
+    render();
+  }
+  if (m.type === 'autopilot:pending' && m.patch && HOSTED.approve && typeof m.patch.notYet === 'string') { HOSTED.approve.reason = m.patch.notYet; asking = Boolean(m.patch.notYet); render(); }
   if (m.type === 'autopilot:saved') { if (m.ok) setStatus('書きかけを保存しました', ''); else setStatus(m.message || '書きかけを保存できませんでした', 'stop'); }
   // 前の回の書きかけは、番号が別の観点を指すので重ねない（親が保存すると、気づきの欄に移る）
   if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
@@ -1293,6 +1318,7 @@ function appendDecisionTiers(app) {
 // モニターの中の画面: だれの番か・題・見ている版 → 閉じている訳の帯 → 観点と答え → 決定待ち → 気づきの欄と［答えを送る］
 const TURN_CHIP = { human: ' ask', ai: ' ai', done: ' ans' };
 function renderHosted(app, d) {
+  const approving = Boolean(HOSTED.approve) && ['approve', 'thinking'].includes(turn.key);
   frames = []; lists = lists.filter((l) => l.big);
   const over = ['done', 'waiting', 'closed'].includes(turn.key); // マージしたもの・閉じたものは、番だけを出す
   const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
@@ -1300,19 +1326,73 @@ function renderHosted(app, d) {
   top.append(linked('h1', null, '受け入れ確認: ' + (d.title || '')));
   if (!over) { const ver = el('span', 'small muted', HOSTED.version ? '見ている版 ' + HOSTED.version : '見ている版は、いま読めません'); ver.dataset.testid = 'release-page-version'; top.append(ver); }
   app.append(top);
-  if (!turn.open) app.append(hostedBand());
+  if (!turn.open && !(approving && turn.key === 'approve')) app.append(hostedBand());
   else if (HOSTED.change) { const b = el('div', 'band changed'); b.dataset.testid = 'release-page-changed'; b.setAttribute('role', 'status'); b.append(el('p', null, HOSTED.change.text)); app.append(b); }
   const links = el('div', 'links small');
   if (d.previewUrl && !over) links.append(link(d.previewUrl, '▶ プレビューを開く'));
-  if (d.prNumber) links.append(link(d.prUrl, 'topic → develop の PR #' + d.prNumber));
+  // 「認める」では、GitHub を開く口を［GitHub を開く］の 1 つだけにする（B10）
+  if (d.prNumber && !approving) links.append(link(d.prUrl, 'topic → develop の PR #' + d.prNumber));
   if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
+  if (approving) renderApprove(app);
+  if (over || approving) leftoverBox(app, over);
   app.append(links);
   if (over) return;
   const pts = el('section', 'section'); pts.id = 'sec-points'; appendPoints(pts);
+  if (approving) { renderMoreTalk(app); const f = el('details', 'fold'); f.open = open.has('answered'); f.ontoggle = () => { if (f.open) open.add('answered'); else open.delete('answered'); }; f.append(el('summary', null, '答えた観点を見る'), pts); app.append(f); paintMarks(); return; }
   app.append(pts); paintMarks();
   renderMoreTalk(app);
   appendDecisionTiers(app);
   if (turn.open) app.append(hostedSend()); updateSend();
+}
+// ---- 認める（#6080・B10・B11）: 何を出すか・押すと起きること・元に戻せるか → ［GitHub を開く］［まだ出さない］ ----
+let check = null; // 自動の確かめの結果（親が daemon に聞く）。null は、確かめている途中
+let opening = false; let asking = Boolean(HOSTED && HOSTED.approve && HOSTED.approve.reason);
+function renderApprove(app) {
+  const A = HOSTED.approve; const thinking = turn.key === 'thinking';
+  const c = el('section', 'card approve'); c.dataset.testid = 'release-page-approve';
+  const h = el('div', 'head'); h.append(el('span', 'chip ask', '認める'), el('h2', null, '全部よいと答えました。本番に出しますか')); c.append(h);
+  const dl = el('dl'); for (const w of (check && check.words) || A.words) dl.append(el('dt', null, w.k), el('dd', null, w.v)); c.append(dl);
+  if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は Issue に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
+  if (A.asks.length) {
+    const box = el('div', 'talk'); box.dataset.testid = 'release-page-plan'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '［まだ出さない］のやりとり');
+    const say = (who, text, cls) => { const l = el('div', 'say'); l.append(el('b', null, who), linked('p', cls, text)); box.append(l); };
+    for (const x of A.asks) { say('人間', x.reason); if (x.plan) say('AI', x.plan.text + (x.plan.issues.length ? '（' + x.plan.issues.map((n) => '#' + n).join('・') + '）' : '')); else if (!thinking) say('AI', 'まだ案がありません', 'noreply'); }
+    c.append(box);
+    if (!thinking && A.asks[A.asks.length - 1].plan) c.append(el('p', 'small muted', '案は読むだけです。案のとおりにしてほしいときも、［まだ出さない］の理由に書いてください。'));
+  }
+  const why = thinking ? '' : !check ? '版と CI を確かめています…' : check.ok ? '' : '［GitHub を開く］は、まだ押せません。' + check.message;
+  if (why) { const p = el('p', check ? 'sendmsg' : 'small muted', why); p.dataset.testid = 'release-page-approve-why'; p.setAttribute('role', 'status'); c.append(p); }
+  for (const n of (check && check.ok && check.notes) || []) if (!/^release-/.test(n.code)) c.append(el('p', 'small', '⚠️ ' + n.text));
+  const acts = el('div', 'acts');
+  const go = button(opening ? '確かめています…' : 'GitHub を開く', 'go github', null, () => { opening = true; notice = ''; tell({ type: 'autopilot:github' }); render(); });
+  go.disabled = thinking || opening || sending || !(check && check.ok); go.dataset.testid = 'release-page-github';
+  const no = button('まだ出さない', 'plain', asking, () => { asking = !asking; render(); const t = document.getElementById('notyet'); if (asking && t) t.focus(); });
+  no.disabled = thinking || sending; no.dataset.testid = 'release-page-not-yet'; acts.append(go, no); c.append(acts);
+  if (asking && !thinking) {
+    const l = el('label', null, 'まだ出さない理由'); l.htmlFor = 'notyet';
+    const t = el('textarea'); t.id = 'notyet'; t.value = A.reason; t.placeholder = '理由（AI が、代わりの案を返します）'; t.disabled = sending;
+    const send = button(sending ? '送っています…' : 'AI に伝える', 'go', null, () => { if (sending || !A.reason.trim()) return; sending = true; notice = ''; tell({ type: 'autopilot:notyet', round: A.round, reason: A.reason, version: A.version }); render(); });
+    send.dataset.testid = 'release-page-not-yet-send'; send.disabled = sending || !A.reason.trim();
+    t.oninput = () => { A.reason = t.value; send.disabled = sending || !t.value.trim(); tell({ type: 'autopilot:draft', patch: { round: DATA.round, notYet: t.value } }); };
+    c.append(l, t, send);
+  }
+  if (notice && !thinking) c.append(noticeLine());
+  app.append(c);
+}
+// 送っていない書きかけ（D29・D34）。AI には届かないので、写せるようにして見せる
+function unsentWords() {
+  if (HOSTED.leftover) return HOSTED.leftover;
+  if (turn.key === 'approve' || turn.key === 'thinking') return '';
+  const of = (list, map, hidden, key) => list.map((x) => { const a = map[x.id] || {}; const w = [a.alternative, a.note].filter((s) => s && s.trim()).join('\n'); return w && a[key] !== hidden ? '「' + (x.title || x.id) + '」: ' + w : ''; });
+  return of(points(), ans.results, 'ok', 'verdict').concat(of(decisions(), ans.decisions, 'recommended', 'choice'), (ans.comment || '').trim(), ((HOSTED.approve || {}).reason || '').trim()).filter(Boolean).join('\n');
+}
+function leftoverBox(app, over) {
+  const words = unsentWords(); if (!words) return;
+  const s = el('section', 'card leftover'); s.dataset.testid = 'release-page-leftover';
+  s.append(el('h3', null, '書きかけがあります'), el('p', 'small', 'AI には届いていません。' + (over ? '要るものは、写して、新しい Issue に書いてください。' : '伝えたいことは、写して［まだ出さない］の理由に書いてください。')));
+  const t = el('textarea'); t.value = words; t.readOnly = true; t.setAttribute('aria-label', '送っていない書きかけ');
+  const b = button('全部選ぶ', 'plain', null, () => { t.focus(); t.select(); }); b.dataset.testid = 'release-page-leftover-select';
+  s.append(t, b); app.append(s);
 }
 function hostedBand() {
   const b = el('div', 'band ' + (turn.tone || '')); b.dataset.testid = 'release-page-band'; b.setAttribute('role', 'status');
@@ -1426,7 +1506,7 @@ document.addEventListener('keydown', onViewerKey);
 document.addEventListener('visibilitychange', onVisibility);
 { const v = document.getElementById('viewer'); if (v) v.onclick = (e) => { if (e.target === v) closeViewer(); }; }
 (async () => {
-  if (HOSTED) { if (window.addEventListener) window.addEventListener('message', onParent); tell({ type: 'autopilot:ready', turn }); if (turn.open) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'open' } }); return; }
+  if (HOSTED) { if (window.addEventListener) window.addEventListener('message', onParent); tell({ type: 'autopilot:ready', turn }); if (HOSTED.approve && turn.key === 'approve') tell({ type: 'autopilot:check' }); if (turn.open) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'open' } }); return; }
   if (!window.claude || typeof window.claude.use !== 'function' || !DATA || !DATA.answerDoc) { dbState = 'none'; render(); return; }
   try { db = await window.claude.use('db'); } catch (e) { db = null; }
   if (!db) { dbState = 'none'; render(); return; }

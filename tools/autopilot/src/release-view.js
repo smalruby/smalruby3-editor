@@ -217,7 +217,7 @@ function changeOf(data, note, head) {
  * @param {object} p `{data, issue, pictures, records, hasPicture, head, turn, answers, kept, pageUrl, theme}`。data は release-page.js の draftReleasePageData、
  *   turn は release-turn.js の番、answers は release-draft.js の visibleAnswers、
  *   kept はもう届いた答えで「よい」だった観点の番号、marks は印の決まり（release-marks.js の MARK_RULES）、
- *   talk は release-reply.js の talkOf
+ *   talk は release-reply.js の talkOf、approve は release-approve.js の approveOf（「認める」のときだけ）、leftover は送っていない書きかけの文
  * @returns {object}
  */
 function releaseViewData(p) {
@@ -257,6 +257,7 @@ function releaseViewData(p) {
             more: talks.more.map(talkLine), gone: talks.gone.map((g) => ({ title: g.title, talk: g.talk.map(talkLine) })),
             theme: p.theme === 'dark' || p.theme === 'light' ? p.theme : null,
             turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points, marks: p.marks || null,
+            approve: p.approve || null, leftover: p.leftover || '',
         },
     };
 }

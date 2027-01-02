@@ -120,23 +120,30 @@ Bot は develop 宛ての PR をマージできない。autopilot は確かめ�
 全部 OK のとき、release-check は結果の目印を
 `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
 topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`tmp/autopilot-state/release-check-merges.json`）、
-「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
+確認の画面に **「認める」** を出し（[画面の形](screens/release-page.md#認める)）、「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする。
+マージの時間の決まりは無い（本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
 
-- 「押すと:」に、確かめる PR と topic の SHA（短い形）と、「エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る」を出す。マージの時間の決まりは無い
-  （本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
-- 確かめが通ると、PR の Release Gate のラベル（`🕘 release: anytime` / `🏫 release: after-school`）からリリースの分類を
-  注意（notes）に添える（`releaseCategoryNote`。ラベルが無ければ「チェックを待って」）。名前は `scripts/release-gate-pr.mjs` に合わせる。
-- 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
-  sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
+- **確かめは自動**。確認の画面を開いたとき・押せないあいだ 2 分ごと（窓が見えているときだけ）・［GitHub を開く］を押す直前に
+  `POST /release-check/merge-check?issue=N` を呼ぶ。作業机の行のボタンは、押したその場で同じ確かめを通り、通れば PR が新しいタブで開く。
+  確かめだけのボタンは無い。
+- daemon はそのつどトラッカーのコメント・PR のレビューとコメント・sub-issue の本文・PR を読み直し（1 回に 8 回ほど）、
+  `releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
   いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い
   （本文のある Approve は数えない）、PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ。
-  **読むだけで、GitHub に何も書かない**。
-- 通らなければ 409 で理由を返す。モニターはボタンを押せなくして理由を行に出す（直ったら ⋯ の「🔄 もう一度確かめる」）。
-  結果は EPIC と topic の SHA の組で覚えるので、新しい全部 OK の結果で SHA が変われば、また押せるようになる。
-- 通れば、行の中に「これを行います: GitHub で PR #N を開く（確かめた topic `abc1234`）」と **「PR を開く」** を出す。
-  押すと PR を新しいタブで開く。人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
+  Approve・マージはしない。書くのは、下の「版が変わったとき」の目印だけ。
+- 通らなければ 409 で理由を返す。画面では［GitHub を開く］を押せなくして理由を出し、行では理由を出す（押し直すと、もう一度確かめる）。
+- PR の Release Gate のラベル（`🕘 release: anytime` / `🏫 release: after-school`）からリリースの分類を読み、「押すと」「元に戻せるか」の文に使う
+  （`approveWords`。行の注意は `releaseCategoryNote`）。名前は `scripts/release-gate-pr.mjs` に合わせる。
+- 人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
   `.github/workflows` などのファイルを含む（差分を読んでから Approve）・ファイルの一覧を全部読めなかった・PR が draft（人間の回が全部 OK なら daemon が外す〔`readyReleasePr`。確かめた版のままのときだけ〕。残っていたら、GitHub で「Ready for review」にしてから）。
-- 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
+- 確かめが重なったら（二重押し・ほかの窓の自動の確かめ）、走っている確かめと同じ結果を返す。ほかの操作を送っている途中・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
+- **マージを待っているあいだに版が変わったとき**（`settleApproval`。板の読み直し・確かめ・［まだ出さない］の前が同じものを通る）:
+  関わる観点があれば `autopilot-release-reopen` を書き、🙋 を外して受け入れ確認に戻す（段は `collect`。関わらない観点の「よい」は引き継ぐ）。
+  無ければ、いまの版で「全部 OK」の目印を書き直し、CI が通るまで押せないままにする（AI の worker は起こさない）。
+- **［まだ出さない］**: 理由（`autopilot-release-notyet`）を Issue に書いて 🙋 を外す → 段 `plan` の worker が代わりの案（`autopilot-release-plan`・
+  `bin/release-plan`）を返す → 人間の番に戻る。CI の失敗・コンフリクト・確かめの途中でも、理由があれば送れる。版が変わると案は画面から消え、理由は Issue に残る。
+- **残った気になる所**: 確認が済む前に人間が GitHub でじかにマージしたら、EPIC を閉じる前に、まだ直していない［気になる］・気づき・案を返していない理由を
+  Issue にして、フォローアップの EPIC の子にする（`src/release-left.js`）。できないあいだは閉じるのを待ち、3 回だめなら、そう Issue に書いて閉じる。
 - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
   topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
   EPIC を Status=Close・AI Status 空にし、🙋 を外して Issue を閉じる（`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。
@@ -158,9 +165,9 @@ topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く�
 - 確かめのファイルの一覧（メッシュ・workflow のファイル）は、REST でページを送って全部のファイルを読む
   （`gh pr view --json files` は 100 件で切れる）。`changedFiles` より少なければ、断らずに注意（`files-incomplete`）を添える。
 
-![全部 OK の EPIC の「GitHub で Approve してマージする」。確かめが通り、行の中に「PR を開く」が出たところ](screenshots/monitor-release-merge-row-light.png)
+![全部 OK の EPIC の行](screenshots/monitor-release-merge-row-light.png)
 
-![確かめが通らなかったところ（ボタンを押せなくして理由を出す）](screenshots/monitor-release-merge-refused-light.png)
+![確かめが通らなかったところ（理由を出す）](screenshots/monitor-release-merge-refused-light.png)
 
 どちらの段（まとめる / 受ける）かは、トラッカーの目印付きコメントと、PR のまだ受けていないレビュー・コメントの数だけで
 決める（`releaseCheckMode`）。

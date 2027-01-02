@@ -9,7 +9,7 @@ const rc = require('../src/release-check');
 const rm = require('../src/release-merge');
 const { humanAction, forYouModel } = require('../src/human-action');
 const {
-    releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, readyReleasePr, releaseMergeOf, handleReleaseCheckHttp,
+    inFlight, releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, readyReleasePr, releaseMergeOf, handleReleaseCheckHttp,
     rememberEpicTopicPr, loadEpicTopicPrs, epicTopicPrsPath,
 } = require('../src/release-check-http');
 const { TRACKING_LABEL, HITL_LABEL } = require('../src/phases');
@@ -311,16 +311,20 @@ test('releaseMergeCheckOnce: 断るとき・時間の外・二重押し', async 
     assert.equal((await releaseMergeCheckOnce(busy, 2438, mergeDeps().deps)).body.notNow, true, '「いまはできない」の断り（#3026）');
     // Release Check の 🙋 待ちでない
     assert.equal((await releaseMergeCheckOnce(ctxFor(epicItem({ hitl: false })), 2438, mergeDeps().deps)).body.code, 'not-release-check');
-    // 二重押し: 1 回目の最中の 2 回目は断る
+    // 二重押し: 読むだけで、自動でも走るので、1 回目の最中の 2 回目は断らずに同じ結果を返す（#6080）。ほかの操作の最中は断る
     let release;
-    m = mergeDeps({ listIssueComments: () => new Promise((res) => { release = () => res(okComments()); }) });
+    let reads = 0;
+    m = mergeDeps({ listIssueComments: () => { reads += 1; return new Promise((res) => { release = () => res(okComments()); }); } });
     const ctx = ctxFor(epicItem({ itemId: 'I' }));
     const first = releaseMergeCheckOnce(ctx, 2438, m.deps);
-    const second = await releaseMergeCheckOnce(ctx, 2438, m.deps);
-    assert.equal(second.body.code, 'in-flight');
-    assert.equal(second.body.notNow, true);
+    const second = releaseMergeCheckOnce(ctx, 2438, m.deps);
+    await new Promise(setImmediate);
     release();
-    assert.equal((await first).status, 200);
+    assert.deepEqual([(await first).status, (await second).status, reads], [200, 200, 1]);
+    inFlight.add(2438);
+    const other = await releaseMergeCheckOnce(ctx, 2438, m.deps);
+    inFlight.delete(2438);
+    assert.deepEqual([other.body.code, other.body.notNow], ['in-flight', true]);
     // 読み取りの失敗はサニタイズして返す
     m = mergeDeps({ getEpicMergeFacts: async () => { throw new Error('boom token=ghs_abcdefghijklmnopqrstuvwxyz0123456789'); } });
     r = await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, m.deps);

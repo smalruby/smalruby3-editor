@@ -185,6 +185,7 @@ const hostTurnHttp = require('./host-turn-http');
 const finishedIo = require('./finished-io');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
+const releaseApproveIo = require('./release-approve-io');
 const asideIo = require('./aside-io');
 const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
@@ -4074,7 +4075,7 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     }
     // 人間が GitHub で topic → develop の PR をマージした Release Check の EPIC を閉じる（ほかの EPIC は「EPIC を閉じる」を出す・#2544）
     await releaseCheckHttp.applyReleaseMergedEpics(
-        state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
+        state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, enrollFollowUps: delegateHttpContext(cfg, state, log).enrollFollowUps, ...(deps.releaseMerged || {}) },
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
     // 閉じた EPIC の、確認で撮った画面を消す（#6075）
     releaseViewHttp.sweepReleaseShots(cfg, state, log);
@@ -4082,6 +4083,9 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // 人間の確認のあいだに版が変わったら、関わる観点だけを見直してもらう（#6078）
     await apiLedgerIo.withApiScope('watchVersions', () => releaseVersionIo.watchVersions(delegateHttpContext(cfg, state, log), deps.releaseVersions))
         .catch((e) => log(`release versions: ${e.message}`));
+    // マージを待っているあいだに版が変わったら、関わる観点があれば受け入れ確認に戻す（#6080）
+    await apiLedgerIo.withApiScope('watchApprovals', () => releaseApproveIo.watchApprovals(delegateHttpContext(cfg, state, log), deps.releaseApprovals))
+        .catch((e) => log(`release approvals: ${e.message}`));
     // マージしたものが本番に出たかを追う（#6031）。EPIC を閉じたあとに見るので、閉じたばかりのものも載る
     await apiLedgerIo.withApiScope('trackFinished', () => finishedIo.trackFinished(cfg, state, log, deps.finished))
         .catch((e) => log(`finished: ${e.message}`));
@@ -4357,6 +4361,7 @@ function startAnswerReads(cfg, state, log) {
 function delegateHttpContext(cfg, state, log) {
     return {
         cfg, state, log, now: cfg.now,
+        enrollFollowUps: (result) => applyFollowUpEnroll(result, { answerStore: state.answerStore }, cfg, log),
         afterRelease: () => {
             if (state.paused) return;
             startAnswerReads(cfg, state, log);
