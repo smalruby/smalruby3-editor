@@ -183,7 +183,7 @@ function humanAction(it, ctx) {
         return r('answer', '答える', '質問の欄を開く。選んだ答えで AI が先へ進む', 'AI の質問への答え待ち', 'answer', null);
     }
     // 設計に戻した EPIC とその子（#6276）。合意しなおすまで、人間にも AI にも番は無い。本文まで書けた EPIC は、下の「設計の順番を待っている」で出す
-    if (it.returned && !(it.returned === it.issue && it.agreed === false)) return r('idle', null, null, '設計に戻した EPIC #' + it.returned + (it.returned === it.issue ? '。' : 'の子。') + 'もう一度合意するまで止まっています');
+    if (it.returned && !(it.returned === it.issue && it.agreed === false)) return r('idle', null, null, (it.returnedSmall ? 'EPIC にした #' : '設計に戻した EPIC #') + it.returned + (it.returned === it.issue ? '。' : 'の子。') + 'もう一度合意するまで止まっています');
     // 設計の相談の答え待ち（M7）。答えは相談のページにあって autopilot からは読めないので、答えたことは「答えた」で知らせてもらう
     if (turn && turn.state === 'asking') {
         return Object.assign(r('answer', '相談のページを開く', '相談のページを開く（別タブ）。答えたら「答えた」を押す', turn.note || '設計の相談の答え待ち', 'open', turn.url || issueUrl), {

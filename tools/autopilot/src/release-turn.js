@@ -25,6 +25,8 @@ function answerTurn(item, o) {
     if (f && f.doneAt) return shut('done', '済み', 'done', (f.toProd === false ? 'マージしました。本番へは出ない変更です。' : '本番に出ました。') + 'することはありません。', 'merged');
     if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。' + (f.unseen ? '画面は見ないまま出すものです。' : '') + '授業の時間の外に、本番に出ます。することはありません。', 'merged');
     if (gone) return shut('closed', '終わり', 'idle', 'この Issue は閉じています。答えは送れません。', 'closed');
+    // 設計に戻した EPIC・EPIC にした小さなタスク（#6276・#6277）。GitHub に書けるまでは Status が確認のままなので、先に見る
+    if (item.returned) return shut('waiting', '止まっています', 'idle', (item.returnedSmall ? 'EPIC にした' : '設計に戻した') + 'ので、答えは送れません。届いている答えは残っています。', 'returned');
     // 子が残ったままマージされた EPIC は、板には残る（作業机の［EPIC を閉じる］・#6080 の D25）
     if (item.epicCloseOffer) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。終わっていない子があるかもしれないので、作業机の #' + item.issue + ' の行の［EPIC を閉じる］で閉じてください。', 'merged');
     // 小さな PR（#6118）。人間が 🙋 を外した DoD は AI Status が空なので、撮る前とは見分けられる

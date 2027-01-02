@@ -307,3 +307,61 @@ test('止まった EPIC の所では、いつ直るか・どう選ぶかの文�
     assert.match(p.body(), /まとめを本文に足すか、あとの EPIC に入れるか/);
     assert.ok(p.body().includes('data-act="wk-summary"'));
 });
+
+const SMALL_WAYS = { design: true, later: true, designText: '## EPIC にした記録', laterText: '題名を消す', sumText: '', marks: false };
+const SMALL_PLACE = { ok: true, known: true, issue: 20, about: null, title: '小さなタスク', why: '', small: true };
+const smallTalk = (o = {}) => talk({ issue: 20, small: true, state: 'read', phase: 'changes', result: null, reply: { ...ANSWER, kind: 'request', text: null, request: '題名を消す', fits: false, changes: 'うれしいことが変わる' },
+    fix: { state: 'changes', etaAt: NOW + 60000, error: null }, ways: SMALL_WAYS, ...o });
+const EPIC_WORDS = /設計に戻|あとの EPIC/;
+
+test('小さなタスクの所では、止め方と 2 つのボタンが「EPIC にする」「別の小さなタスクにする」になり、EPIC の言葉が出ない（#6277・D17・I3）', async () => {
+    const p = setup({ place: SMALL_PLACE, talks: [smallTalk()] });
+    await p.work.open(20);
+    assert.match(p.el('workstop').textContent, /［EPIC にする］を選びます。これまでどおり GitHub で止めることもできます/);
+    assert.match(p.body(), /data-act="wk-return"[^>]*>EPIC にする</);
+    assert.match(p.body(), /data-act="wk-later"[^>]*>別の小さなタスクにする</);
+    assert.match(p.body(), /## EPIC にした記録/);
+    assert.match(p.body(), /まだ GitHub には出ません/);
+    for (const over of [{}, { phase: 'fixing', fix: { state: 'waiting', etaAt: NOW } }, { phase: 'returned', way: 'design' }, { phase: 'reading', state: 'reading', way: 'design', reply: null }, { phase: 'late', state: 'reading', way: 'design', reply: null }]) {
+        for (const returned of [undefined, { epic: 20, small: true, undo: true, wrote: true }]) {
+            const q = setup({ place: { ...SMALL_PLACE, returned }, talks: [smallTalk(over)] });
+            await q.work.open(20);
+            assert.doesNotMatch(q.body() + q.el('workstop').textContent, EPIC_WORDS, JSON.stringify([over, returned]));
+            assert.doesNotMatch(q.body(), /差し戻/);
+        }
+    }
+    const e = setup({});
+    await e.work.open(10);
+    assert.match(e.el('workstop').textContent, /［設計に戻す］/, 'EPIC の所では、これまでどおり');
+});
+
+test('済んだ小さなタスクでは「別の小さなタスクにする」だけが、たたまずに出る（D90）', async () => {
+    const p = setup({ place: SMALL_PLACE, talks: [smallTalk({ phase: 'late', fix: { state: 'waiting', etaAt: NOW, error: '#20 はもう済んでいます' }, ways: { ...SMALL_WAYS, design: false, designText: '' } })] });
+    await p.work.open(20);
+    assert.ok(!p.body().includes('data-act="wk-return"'));
+    assert.match(p.body(), /data-act="wk-later"/);
+    assert.ok(!p.body().includes('data-testid="work-ways"'));
+    assert.ok(!p.body().includes('data-act="tk-again"'), 'もう一度頼んでも直らない');
+});
+
+test('「別の小さなタスクにする」を押すと、まとめの入った新しいアイデアの窓が開く（D56）', async () => {
+    const opened = talk({ id: 't-20270102-aaaa-s', purpose: 'idea', issue: null, state: 'read', phase: 'read', result: null, reply: null, text: '題名を消す', picked: { kind: 'small', form: 'story', at: NOW }, fields: { what: '題名を消す' }, from: { issue: 20, talk: 't-20270102-aaaa' } });
+    const p = setup({ place: SMALL_PLACE, talks: [smallTalk()], post: (url, json) => json(200, { ok: true, talk: smallTalk({ state: 'done', phase: 'done', result: { kind: 'small', talk: opened.id }, ways: undefined, rev: 3 }), open: opened.id, opened }) });
+    await p.work.open(20);
+    await p.work.act('wk-later', { dataset: { talk: 't-20270102-aaaa' } });
+    const [, sent] = p.calls.find((c) => c[0].includes('/talks/later'));
+    assert.equal(sent.text, '題名を消す');
+    assert.equal(p.work.shown(), false);
+    const html = p.el('talkbody').innerHTML;
+    assert.match(html, /AI のまとめ/);
+    assert.match(html, /issues\/20"/);
+    assert.match(html, /小さなタスク/);
+});
+
+test('済んだ小さなタスクで合意を変える頼みと分かったら、選べない「EPIC にする」を文に出さない（D90）', async () => {
+    const p = setup({ place: SMALL_PLACE, talks: [smallTalk({ ways: { ...SMALL_WAYS, design: false, designText: '' } })] });
+    await p.work.open(20);
+    assert.doesNotMatch(p.body(), /EPIC にする/);
+    assert.doesNotMatch(p.body(), /選ぶまで、確かめには進みません/);
+    assert.match(p.body(), /もう済んでいるので、別の小さなタスクにするか/);
+});

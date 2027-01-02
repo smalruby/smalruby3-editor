@@ -140,7 +140,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-pr-link -->` | 非デフォルト base 宛て PR の Issue 側リンク | **base 非デフォルト時のみ**投稿（`needsPrLinkSticky`） |
 | `<!-- autopilot-talk id=… -->`（`TALK_MARKER_PREFIX`・`talk-public.js`） | モニターで話して作った Issue の本文の 1 行め | 作ったのに番号を覚えられなかったとき、もう 1 つ作らずに見つける。autopilot の Bot が書いたものだけを信じる |
 | `<!-- autopilot-talk-add id=… -->`（`TALK_ADD_MARKER_PREFIX`・`talk-public.js`） | モニターで話したことを EPIC の本文に足した節の、見出しの下（#6135）。**書くのは daemon だけ** | 本文に同じ id の目印があれば足さない。書いたあとに版を見て、消えていれば足し直す（`afterWrite`） |
-| `<!-- autopilot-epic-return id=… state=returned\|undone -->`（`epic-return-write.js`） | EPIC を設計に戻した・取り消したことを、EPIC の本文に足した節の中（#6276）。`id` は話の番号。**書くのは daemon だけ** | 本文に同じ目印があれば書かない。`returned` があるときだけ、取り消しの文と合意の行を書き戻す |
+| `<!-- autopilot-epic-return id=… state=returned\|undone -->`（`epic-return-write.js`） | EPIC を設計に戻した（小さなタスクを EPIC にした・#6277）・取り消したことを、EPIC の本文に足した節の中（#6276）。`id` は話の番号。**書くのは daemon だけ** | 本文に同じ目印があれば書かない。`returned` があるときだけ、取り消しの文と合意の行を書き戻す |
 | `<!-- autopilot-talk-task id=… -->`（`talk-task.js`） | モニターで話して作る定期タスクの本文の 1 行（#6138）。画面が下書きに入れ、**人間が GitHub で作る** | 人間が作った Issue のものだけを信じ、話を済みにする（`linkTaskTalk`）。Bot の書いたものでは結ばない |
 | `<!-- autopilot-continuation ... -->` | checkpoint の残タスク | ファイル + コメント。iteration で世代管理 |
 | `<!-- autopilot-tracker-status -->`（`TRACKER_STICKY_MARKER`） | 分解済み EPIC（トラッカー）Issue 本体の sub-issue 進捗 + Close 指示（#934） | `upsertMarkedComment` → 内部で `stickyUpsertPlan` を再利用（本文同一なら PATCH スキップ）。対象選別は `needsTrackerSticky`（トラッカー && 非終端 && sub-issue total>0） |

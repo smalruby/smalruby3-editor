@@ -12,6 +12,7 @@ const talkIo = require('./talk-io');
 const T = require('./talk');
 const S = require('./talk-send');
 const W = require('./talk-work');
+const { isSmallMeta } = require('./small-epic');
 const { giveFixes } = require('./talk-fix-io');
 
 const no = (status, error, message, more) => ({ status, body: { error, message, ...more } });
@@ -32,6 +33,8 @@ async function resolvePlace({ cfg, state, log }, issue, deps) {
             return refuse(502, 'issue not read', 'GitHub でこの番号を確かめられなかったので、渡せませんでした。もう一度押してください。');
         }
         place = W.githubPlace(meta, issue);
+        // 板に無いと、あとで大きさが分からないので、話と一緒に覚えておく（#6277）
+        if (place.ok && !place.about && isSmallMeta(meta)) place = { ...place, size: 'small' };
         if (place.ok && place.about) place = talkIo.placeOf(state, issue, place.issue);
     }
     return place.ok ? { place } : refuse(400, 'not a place to ask', place.why);
@@ -41,7 +44,7 @@ async function resolvePlace({ cfg, state, log }, issue, deps) {
 async function askWork(ctx, body, deps = {}) {
     const { place, refused } = await resolvePlace(ctx, body && body.issue, deps);
     if (refused) return refused;
-    const r = talkIo.talkOnce(ctx, 'add', { text: body.text, images: body.images, issue: place.issue }, { purpose: 'work', about: place.about });
+    const r = talkIo.talkOnce(ctx, 'add', { text: body.text, images: body.images, issue: place.issue }, { purpose: 'work', about: place.about, size: place.size });
     if (r.status === 200 && ctx.onChange) ctx.onChange();
     return r;
 }

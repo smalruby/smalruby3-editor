@@ -2066,7 +2066,7 @@ async function dispatchInScope(item, cfg, state, log) {
                     // 次に起こすときに同じ段から始められるよう、解消中の値を戻す（#6276）
                     await mark('AI Status', meta.aiStatus);
                     patchBoardCache(state, item.issue, [{ field: 'AI Status', value: meta.aiStatus }]);
-                    record('stopped', '設計に戻したので止めた');
+                    record('stopped', `${epicReturnIo.returnedWords(state, item.issue) || '設計に戻した'}ので止めた`);
                     return;
                 }
                 if (!resolved.ok) {
@@ -2158,7 +2158,7 @@ async function dispatchInScope(item, cfg, state, log) {
         if (!res.ok) {
             if (res.action === 'stopped' && epicReturnIo.takeReturnStop(state, item.issue)) {
                 // 様子を残すと、「続きから動かす」で同じ段から起こし直せる（#6276）
-                record('stopped', '設計に戻したので止めた');
+                record('stopped', `${epicReturnIo.returnedWords(state, item.issue) || '設計に戻した'}ので止めた`);
                 return;
             }
             if (res.action === 'stopped') {
@@ -2473,7 +2473,7 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         }
         if (r.stopped && epicReturnIo.takeReturnStop(state, item.issue)) {
             // 人間の番にすると、「続きから動かす」を押しても、この子だけ止まったままになる（#6276）
-            record('stopped', '設計に戻したので止めた');
+            record('stopped', `${epicReturnIo.returnedWords(state, item.issue) || '設計に戻した'}ので止めた`);
             return;
         }
         // 人間が止めたときも、理由を書いて 🙋 で人間へ渡す（Status は変えない・#3506）
@@ -4504,7 +4504,7 @@ function delegateHttpContext(cfg, state, log) {
 /**
  * 人間の番の小さな PR の CI の失敗・コンフリクトを、行を残したまま直す（#6120）。始めるかは screen-fix-io.js の startFix が決める。
  * @param {{issue:number, itemId:string, pr:number, kind:('conflict'|'ci')}} t
- * @returns {Promise<boolean|null>} 直せたか。始められなかった（会話の書き手を確かめられない・ほかの worker が動いている）ときは null
+ * @returns {Promise<boolean|null>} 直せたか。始められなかった（会話の書き手を確かめられない・ほかの worker が動いている）か、EPIC にしたので止めた（#6277）ときは null
  */
 async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = {}) {
     const row = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
@@ -4513,12 +4513,15 @@ async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = 
         const from = cfg.now();
         await (deps.dispatch || dispatch)({ issue, phase: 'resolve-conflict', itemId, pr }, cfg, state, log);
         const run = (state.history || []).find((h) => h.issue === issue && h.phase === 'resolve-conflict' && h.startedAt >= from);
-        return run && run.outcome === 'skipped' ? null : Boolean(run && run.outcome === 'done');
+        // EPIC にして止めたものを「直せなかった」と覚えると、続きから動かしても、同じ版を直しに行かない
+        if (run && (run.outcome === 'skipped' || (run.outcome === 'stopped' && epicReturnIo.isReturned(state, issue)))) return null;
+        return Boolean(run && run.outcome === 'done');
     }
     // 書き手を確かめているあいだに、同じ worktree で address-review などが始まらないよう、先に作業中にする
     if (state.running.has(issue)) return null;
     const held = { phase: 'resolve-conflict', session: `autopilot-resolve-conflict-${issue}`, since: cfg.now() };
     state.running.set(issue, held);
+    epicReturnIo.forgetReturnStop(state, issue);
     try {
         const outside = await (deps.checkOutsideText || checkOutsideText)({ ...row, itemId }, pr, cfg, state, log);
         if (outside !== 'ok') return outside === 'block' ? false : null;
@@ -4840,7 +4843,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             if (!issue) return send(400, { error: 'issue required' });
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             // EPIC の取り込みは dispatch を通らないので、ここで断る（#6276）
-            if (epicReturnIo.isReturned(state, issue)) return send(409, { error: 'the epic was returned to design', issue, notNow: true, message: '設計に戻したので、もう一度合意するまで、コンフリクトは直しません。' });
+            if (epicReturnIo.isReturned(state, issue)) return send(409, { error: 'the epic was returned to design', issue, notNow: true, message: `${epicReturnIo.returnedWords(state, issue)}ので、もう一度合意するまで、コンフリクトは直しません。` });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             // EPIC のまとめの PR は板に載らないことがある（本文が Refs）。resolveEpicTopicConflict が PR を探してから決める
             const noPr = !!it && prConflictState(it.prs) === null;

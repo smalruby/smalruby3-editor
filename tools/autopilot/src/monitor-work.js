@@ -15,8 +15,8 @@
  * たどっても EPIC が無いもの（小さなタスクのフォローアップ）は、それも小さなタスク（monitor-desk.js の deskSize と同じ）。
  * @param {object[]} items 板の item（マージしたものの記録を足してよい）
  * @param {number} issue
- * @returns {{ok:boolean, known:boolean, issue:number, about:(number|null), title:string, why:string}}
- *   about は、子の所で聞いたときの子の番号。known が false なら、板に無い（送るときに GitHub で確かめる）
+ * @returns {{ok:boolean, known:boolean, issue:number, about:(number|null), title:string, why:string, small:(boolean|undefined)}}
+ *   about は、子の所で聞いたときの子の番号。known が false なら、板に無い（送るときに GitHub で確かめる）。small は小さなタスクか
  */
 function workPlace(items, issue) {
     const find = (n) => (items || []).find((x) => x && x.issue === n) || null;
@@ -30,8 +30,9 @@ function workPlace(items, issue) {
         if (!up) { x = { issue: x.parent.number, title: x.parent.title || '', kind: 'EPIC' }; break; }
         x = up;
     }
-    if (!isEpic(x)) x = it;
-    return { ok: true, known: true, issue: x.issue, about: x.issue === issue ? null : issue, title: x.title || '', why: '' };
+    const small = !isEpic(x);
+    if (small) x = it;
+    return { ok: true, known: true, small, issue: x.issue, about: x.issue === issue ? null : issue, title: x.title || '', why: '' };
 }
 
 /** その所の話。idea は、そこを作った・そこに足した「新しいアイデア」の話（D29）。どちらも古い順 */
@@ -63,11 +64,18 @@ function workNews(talks) {
     return Object.keys(by).map((k) => by[k]).sort((a, b) => b.at - a.at);
 }
 
+/** 済んだ小さなタスクへの頼みか。もう一度頼んでも直らないので、道は「別の小さなタスクにする」だけ（#6277・D90） */
+function workOver(t) {
+    return Boolean(t.small && t.phase === 'late' && t.fix && t.fix.error && t.ways && t.ways.later && !t.ways.design);
+}
+
 /** 作業机に出す行。めやすを過ぎたものと、ホストの Claude に渡す文があるもの。形は talkDeskRow と同じ */
 function workDeskRow(t) {
     const title = String(t.text || '').trim().slice(0, 200) || '（画像だけ）';
-    if (t.phase === 'late' && t.way === 'design') return { title, now: '#' + t.issue + ' を設計に戻しました · 合意の何が変わるかのまとめが、まだできていません', late: true, ready: false };
-    if (t.phase === 'returned') return t.ways && t.ways.sumText ? { title, now: '#' + t.issue + ' を設計に戻しました · #' + t.issue + ' の本文に足すまとめを確かめる', late: false, ready: true } : null;
+    const turned = t.small ? ' を EPIC にしました' : ' を設計に戻しました'; // 小さなタスク（#6277）
+    if (t.phase === 'late' && t.way === 'design') return { title, now: '#' + t.issue + turned + ' · 合意の何が変わるかのまとめが、まだできていません', late: true, ready: false };
+    if (t.phase === 'returned') return t.ways && t.ways.sumText ? { title, now: '#' + t.issue + turned + ' · #' + t.issue + ' の本文に足すまとめを確かめる', late: false, ready: true } : null;
+    if (workOver(t)) return { title, now: '#' + t.issue + ' はもう済んでいます · 別の小さなタスクにするかを決めてください', late: false, ready: true };
     if (t.phase === 'late' && t.fix) return { title, now: '#' + t.issue + (t.reply && t.reply.kind === 'maker' ? ' の所で聞いたことに、作っている AI がまだ答えていません' : ' の所で頼んだことが、まだ直っていません'), late: true, ready: false };
     if (t.phase === 'changes') return { title, now: '#' + t.issue + ' の所で頼んだこと · 合意した内容を変えます。どうするかを決めてください', late: false, ready: true };
     if (t.phase === 'add') return { title, now: '#' + t.issue + ' は設計待ち · 本文に足す文を確かめる', late: false, ready: true };
@@ -83,7 +91,7 @@ function workState(t) {
     if (phase === 'reading') return { label: '答えを待っています', tone: 'ai' };
     if (phase === 'fixing') return t.reply.kind === 'maker' ? { label: '作っている AI の答えを待っています', tone: 'ai' } : { label: '直すのを待っています', tone: 'ai' };
     if (phase === 'changes') return { label: '合意した内容を変えます', tone: 'human' };
-    if (phase === 'returned') return { label: '設計に戻しました', tone: t.ways && t.ways.sumText ? 'human' : 'idle' };
+    if (phase === 'returned') return { label: t.small ? 'EPIC にしました' : '設計に戻しました', tone: t.ways && t.ways.sumText ? 'human' : 'idle' };
     if (phase === 'add') return { label: '本文に足すのを待っています', tone: 'human' };
     if (phase === 'late' && t.way === 'design') return { label: 'まとめがまだできていません', tone: 'human' };
     if (phase === 'late') return { label: t.fix ? 'まだ直っていません' : 'まだ答えが付いていません', tone: 'human' };
@@ -92,8 +100,9 @@ function workState(t) {
     if (phase === 'done' && t.result && t.result.kind === 'fixed') return { label: '直しました', tone: 'done' };
     if (phase === 'done' && t.result && t.result.kind === 'added') return { label: '本文に足しました', tone: 'done' };
     if (phase === 'done' && t.result && t.result.kind === 'later') return { label: 'あとの EPIC に入れました', tone: 'done' };
-    if (phase === 'done' && t.result && t.result.kind === 'undone') return { label: '設計に戻すのを取り消しました', tone: 'done' };
-    if (phase === 'done' && t.result && t.result.kind === 'closed') return { label: 'EPIC が閉じたので終わりました', tone: 'done' };
+    if (phase === 'done' && t.result && t.result.kind === 'undone') return { label: t.small ? 'EPIC にするのを取り消しました' : '設計に戻すのを取り消しました', tone: 'done' };
+    if (phase === 'done' && t.result && t.result.kind === 'closed') return { label: t.small ? '閉じたので終わりました' : 'EPIC が閉じたので終わりました', tone: 'done' };
+    if (phase === 'done' && t.result && t.result.kind === 'small') return { label: '別の小さなタスクにしました', tone: 'done' };
     if (phase === 'done' && t.result && t.result.kind === 'returned') return { label: '設計しなおしました', tone: 'done' };
     if (phase === 'done') return t.result && t.result.kind === 'host' ? { label: 'ホストに渡しました', tone: 'done' } : { label: '答えが付きました', tone: 'done' };
     return t.reply && t.reply.kind === 'request' && !t.paste ? { label: '頼みを受け取りました', tone: 'done' } : { label: 'ホストに渡すのを待っています', tone: 'human' };
@@ -132,6 +141,6 @@ function workShown(el, box, ms) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const WORK_CLIENT_FNS = [workPlace, workTalks, workUnseen, workNews, workDeskRow, workState, workHold, workHoldText, workShown];
+const WORK_CLIENT_FNS = [workPlace, workTalks, workUnseen, workNews, workOver, workDeskRow, workState, workHold, workHoldText, workShown];
 
-module.exports = { workPlace, workTalks, workUnseen, workNews, workDeskRow, workState, workHold, workHoldText, workShown, WORK_CLIENT_FNS };
+module.exports = { workPlace, workTalks, workUnseen, workNews, workOver, workDeskRow, workState, workHold, workHoldText, workShown, WORK_CLIENT_FNS };

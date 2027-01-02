@@ -7,16 +7,17 @@
  * 合意の行を先に効かなくする。あとの列だけが書けても、合意したままの EPIC として動きださないように。
  */
 const R = require('./epic-return');
+const Small = require('./small-epic');
 const io = require('./epic-return-io');
 const { designBlocks } = require('./epic-design-gate');
 const { appendBlock } = require('./talk-similar');
-const { HITL_LABEL, EPIC_STAGE_FIELD, EPIC_STAGE_DESIGN } = require('./phases');
+const { HITL_LABEL, TRACKING_LABEL, EPIC_STAGE_FIELD, EPIC_STAGE_DESIGN } = require('./phases');
 
 /** 本文の目印。同じ目印があれば、もう足さない。書くのは daemon だけ */
 const mark = (rec, state) => `<!-- autopilot-epic-return id=${rec.talk} state=${state} -->`;
-/** 本文に足す文。押す前に、画面でも同じものを見せる */
-const returnBlock = (rec) => `## 設計に戻した記録\n\n${mark(rec, 'returned')}\n人間がモニターで、この EPIC を設計に戻しました。もう一度合意するまで、作業は始まりません。できている所は残しています。\n`;
-const undoBlock = (rec) => `${mark(rec, 'undone')}\n人間がモニターで、設計に戻すのを取り消しました。合意した内容は、戻す前のままです。\n`;
+/** 本文に足す文。押す前に、画面でも同じものを見せる。小さなタスクを EPIC にしたとき（#6277）は、言葉だけが違う */
+const returnBlock = (rec) => (rec.from === 'small' ? `## EPIC にした記録\n\n${mark(rec, 'returned')}\n${Small.epicWords(rec)}\n` : `## 設計に戻した記録\n\n${mark(rec, 'returned')}\n人間がモニターで、この EPIC を設計に戻しました。もう一度合意するまで、作業は始まりません。できている所は残しています。\n`);
+const undoBlock = (rec) => `${mark(rec, 'undone')}\n${rec.from === 'small' ? Small.undoWords : '人間がモニターで、設計に戻すのを取り消しました。合意した内容は、戻す前のままです。'}\n`;
 
 const itemsOf = (state) => (state.board && state.board.items) || [];
 
@@ -80,6 +81,31 @@ async function setHitl(ctx, tools, epic, on) {
 }
 
 /**
+ * 小さなタスクに戻したら、止めているあいだに巡回が付けた 🧭 を外す（フォローアップがあると、分けた EPIC として付く・`labelActions`）。
+ * 残すと `phaseForItem` がずっと null になり、二度と動かない。小さなタスクには、もともと付いていない（`isSmall`）。
+ */
+async function dropTracking(ctx, tools, epic) {
+    const { labels } = await tools.getIssueMeta(ctx.cfg.repo, epic, await tools.readToken());
+    if (labels.includes(TRACKING_LABEL)) await tools.editLabels(ctx.cfg.repo, epic, 'issue', { remove: [TRACKING_LABEL] }, await tools.botToken());
+    patchBoard(ctx.state, epic, { tracker: false, labels: (itemOf(ctx.state, epic).labels || []).filter((l) => l !== TRACKING_LABEL) });
+}
+
+/**
+ * 小さなタスクは、自分の worker が Status・🙋 を書く（EPIC の worker は子の番号で動く）。止めた worker が終わりきるのを待ち、
+ * そのときの値を、取り消すときに戻す値として 1 回だけ残す。終わらなければ投げ、次の巡回が続きを書く。
+ */
+async function settleSmall(ctx, tools, epic) {
+    const { state, cfg } = ctx;
+    for (let i = 0; i < 20 && state.running && state.running.has(epic); i++) await tools.wait(500);
+    if (state.running && state.running.has(epic)) throw Object.assign(new Error('still running'), { human: '止めた作業が終わるのを待っています' });
+    const { labels } = await tools.getIssueMeta(cfg.repo, epic, await tools.readToken());
+    // 終わりぎわの結果は、板のほうに先に入る
+    const now = itemsOf(state).find((x) => x && x.issue === epic) || itemOf(state, epic);
+    const rec = state.returns[epic];
+    io.saveReturn(ctx, { ...rec, was: Small.smallWas(now, { hitl: labels.includes(HITL_LABEL), stage: now.epicStage || io.stageOf(state, epic).epicStage }), wrote: { ...rec.wrote, was: true } });
+}
+
+/**
  * 戻したことを GitHub に書く。1 歩ごとに記録へ残す。
  * @param {object} ctx { state, cfg, log, env, deps }
  * @param {number} epic
@@ -101,17 +127,25 @@ const writeReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
         });
         io.saveReturn(ctx, { ...rec(), bodyAt: cfg.now() });
         wrote('body');
-        patchBoard(state, epic, { agreed: false });
+        // 小さなタスクには合意の列が無い。EPIC になったとき（下の Kind）に載せる
+        if (rec().from !== 'small') patchBoard(state, epic, { agreed: false });
     }
     const item = itemOf(state, epic);
     if (!rec().wrote.fields) {
+        const small = rec().from === 'small';
+        if (small && !rec().wrote.was) await settleSmall(ctx, tools, epic);
         // 段階は人間に見せるためのもの。列か選択肢の無い Project では飛ばす
         const stage = (cfg.fields || {})[EPIC_STAGE_FIELD];
         if (stage && (stage.options || {})[EPIC_STAGE_DESIGN]) await setColumn(ctx, tools, item, EPIC_STAGE_FIELD, 'epicStage', EPIC_STAGE_DESIGN);
         await setColumn(ctx, tools, item, 'Status', 'status', R.RETURNED_STATUS);
+        if (small) {
+            await setColumn(ctx, tools, item, 'Kind', 'kind', 'EPIC');
+            await setColumn(ctx, tools, item, 'Size', 'size', null);
+            patchBoard(state, epic, { agreed: false });
+        }
         // 確認の途中だったものを、確認の番から下ろす
         const { was, ai } = rec();
-        if (was.aiStatus && was.aiStatus !== ai) await setColumn(ctx, tools, item, 'AI Status', 'aiStatus', ai || null);
+        if ((was.aiStatus || null) !== (ai || null) && (small || was.aiStatus)) await setColumn(ctx, tools, item, 'AI Status', 'aiStatus', ai || null);
         await setHitl(ctx, tools, epic, true);
         wrote('fields');
     }
@@ -141,10 +175,14 @@ const undoReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
     }
     if (rec.wrote.body) {
         const item = itemOf(state, epic);
-        for (const { field, key, value } of R.undoIntents(rec, item)) await setColumn(ctx, tools, item, field, key, value);
-        if (!rec.was.hitl) await setHitl(ctx, tools, epic, false);
+        const small = rec.from === 'small';
+        for (const { field, key, value } of (small ? Small.smallUndo : R.undoIntents)(rec, item)) await setColumn(ctx, tools, item, field, key, value);
+        // 小さなタスクの前の値を取り直す前に取り消したら、🙋 はまだ書いていない
+        if (!rec.was.hitl && (!small || rec.wrote.was)) await setHitl(ctx, tools, epic, false);
+        // Kind を戻したあとに外す。先に外すと、巡回がまた付ける
+        if (small) await dropTracking(ctx, tools, epic);
     }
-    patchBoard(state, epic, { agreed: true });
+    patchBoard(state, epic, { agreed: rec.from === 'small' ? rec.was.agreed : true });
     undone(ctx, epic);
 });
 function undone(ctx, epic) {
@@ -164,6 +202,6 @@ async function applyReturns(ctx) {
 }
 
 /** 記録が壊れたときの、人間の出口。合意の行が戻れば「続きから動かす」を押せる */
-const BROKEN_HOW = 'GitHub で EPIC の本文の「前の合意:」を「合意:」に直し、一覧が新しくなってから［続きから動かす］を押してください。';
+const BROKEN_HOW = 'GitHub で EPIC の本文の「前の合意:」を「合意:」に直し（小さなタスクを EPIC にしていたものは、Project の Kind を Issue に戻し、`🧭 tracking` が付いていれば外し）、一覧が新しくなってから［続きから動かす］を押してください。';
 
 module.exports = { BROKEN_HOW, applyReturns, returnBlock, undoBlock, writeReturn, undoReturn };

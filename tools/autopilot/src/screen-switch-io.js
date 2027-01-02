@@ -13,6 +13,7 @@ const { SORT_LABELS, sortComments, latestSort, renderSortComment, shortHead, swi
 const { areasOf, remember } = require('./screen-sort-io');
 const { rememberTalk, startShoot, overTurn } = require('./screen-check-io');
 const { recordScreenSwitchDraft } = require('./learn-tasks');
+const { isReturned, returnedWords } = require('./epic-return-io');
 
 /**
  * @param {object} ctx { cfg, state, log, now?, env?, afterRelease? }
@@ -34,6 +35,9 @@ async function switchOnce(ctx, issueRaw, deps = {}) {
     const sort = (rowOf() || {}).screenSort;
     if (!sort) return { status: 404, body: { error: 'no screen sort', issue, message: '画面の確認の分けが無い PR なので、替えられません。モニターを更新して、状態を確かめてください。' } };
     if (!sort.swap) return refuse('already', 'もう画面の確認になっています。');
+    // 替えると Status を書くので、止めた作業が動きだし、取り消しても前の様子に戻らない（#6277）
+    const held = () => (isReturned(state, issue) ? refuse('returned', `${returnedWords(state, issue)}ので、替えられません。「聞く・頼む」の窓の［続きから動かす］で取り消せます。`) : null);
+    if (held()) return held();
     if (inFlight.has(issue)) return refuse('in-flight', 'いま、ほかの操作を送っています。終わるまで待ってください。');
     if (busy()) return busy();
     inFlight.add(issue);
@@ -51,6 +55,7 @@ async function switchOnce(ctx, issueRaw, deps = {}) {
         if (!(meta.labels || []).includes(HITL_LABEL)) return refuse('ai-turn', '替えませんでした。GitHub で 🙋 がもう外れていて、AI の番になっています。');
         // 読んでいるあいだに、worker が始まった・板が読み直されたことがある
         const row = rowOf();
+        if (held()) return held();
         if (!row || busy()) return busy() || refuse('gone', '替えませんでした。モニターを更新して、状態を確かめてください。');
         const head = shortHead(facts.headRefOid);
         let next = null;

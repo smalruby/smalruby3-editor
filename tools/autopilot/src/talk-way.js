@@ -10,6 +10,8 @@ const T = require('./talk');
 const P = require('./talk-public');
 const S = require('./talk-similar');
 const R = require('./epic-return');
+const Small = require('./small-epic');
+const { isEpicLike } = require('./epic-design-gate');
 const ret = require('./epic-return-io');
 const write = require('./epic-return-write');
 const M = require('./talk-summary');
@@ -40,14 +42,22 @@ function laterIssue(t) {
     };
 }
 
-/** 押す前に見せる、GitHub に出る文。押したときに、同じ文かを確かめる */
-function wayTexts(t) {
+/** 小さなタスクの所の話か（#6277）。道は同じ 2 つの口で、中身と言葉が変わる */
+const smallOf = (t, state) => t.purpose === 'work' && Small.isSmallTalk(t, { items: itemsOf(state), finished: (state.finished && state.finished.items) || {}, recs: state.returns || {} });
+/** 止めた記録に足すもの。小さなタスクでなければ無し */
+const extraOf = (t, state) => { const item = itemOf(state, t.issue); return item && smallOf(t, state) ? Small.smallExtra(item) : undefined; };
+
+/** 押す前に見せる、GitHub に出る文（「別の小さなタスクにする」では、新しいアイデアに入る文）。押したときに、同じ文かを確かめる */
+function wayTexts(t, state = {}) {
     const sum = summaryText(t);
+    const small = smallOf(t, state);
+    if (small) return { design: write.returnBlock({ talk: t.id, ...extraOf(t, state) }) + (sum ? `\n${sum}` : ''), later: requestOf(t) ? P.talkSwap(Small.separateText(t), t.marks) : '' };
     const later = requestOf(t) ? laterIssue(t) : null;
     return { design: write.returnBlock({ talk: t.id }) + (sum ? `\n${sum}` : ''), later: later ? `${later.title}\n\n${later.body}` : '' };
 }
 
-const itemOf = (state, n) => ((state.board && state.board.items) || []).find((x) => x && x.issue === n) || null;
+const itemsOf = (state) => (state.board && state.board.items) || [];
+const itemOf = (state, n) => itemsOf(state).find((x) => x && x.issue === n) || null;
 /** 作っている AI か直しの子が、いま直しているか。あとの EPIC にも入れると、同じことを 2 回作る */
 const beingFixed = (t) => Boolean(t.fix) && !t.fix.error && (t.fix.state === 'given' || (t.fix.state === 'waiting' && Boolean(t.fix.child)));
 /** まとめを本文に足せるか。戻したあとで、合意を変えると分かったほかの頼みも足せる（D94） */
@@ -55,14 +65,14 @@ const canSum = (t, state) => t.purpose === 'work' && !T.ENDS.includes(t.state) &
     && (t.way === 'design' || (!t.way && Boolean(t.fix) && t.fix.state === 'changes'));
 /** いま選べる道。画面も、受け口も、これで決める */
 const waysOf = (t, state) => ({
-    design: t.purpose === 'work' && R.canReturn(t, itemOf(state, t.issue), state.returns),
+    design: t.purpose === 'work' && (R.canReturn(t, itemOf(state, t.issue), state.returns) || Small.canBeEpic(t, itemOf(state, t.issue), itemsOf(state), state.returns)),
     later: t.purpose === 'work' && !T.ENDS.includes(t.state) && t.way !== 'design' && !t.redone && !t.picked && !beingFixed(t) && Boolean(requestOf(t)),
 });
 
 /** 画面に渡す値。作業の所の話だけ */
 const wayView = (t, state) => {
     const ways = waysOf(t, state);
-    const texts = wayTexts(t);
+    const texts = wayTexts(t, state);
     return { ...ways, designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: canSum(t, state) ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
 };
 /** 止まっている EPIC のこと。無ければ null */
@@ -72,10 +82,10 @@ function returnedView(state, issue) {
     if (!rec) return null;
     const item = itemOf(state, epic);
     const broken = rec.state === 'broken';
-    return { epic, at: rec.at || null, broken, undo: undoable(state, rec, item), wrote: broken || Boolean(rec.wrote.fields) };
+    return { epic, ...(rec.from === 'small' ? { small: true } : {}), at: rec.at || null, broken, undo: undoable(state, rec, item), wrote: broken || Boolean(rec.wrote.fields) };
 }
-/** 取り消せるか。記録が壊れていると、効かなくした合意の行を戻せないので、行が残っているときだけ */
-const undoable = (state, rec, item) => R.canUndo(rec, { design: (state.designs || {})[rec.epic], turn: item && item.turn }) && (rec.state !== 'broken' || Boolean(item && item.agreed === true));
+/** 取り消せるか。記録が壊れていると、効かなくした合意の行も、EPIC にした Kind も戻せないので、もとに戻っているときだけ */
+const undoable = (state, rec, item) => R.canUndo(rec, { design: (state.designs || {})[rec.epic], turn: item && item.turn }) && (rec.state !== 'broken' || Boolean(item && (item.agreed === true || !isEpicLike(item))));
 
 const no = (status, error, message) => ({ status, body: { error, message, ...(status === 409 ? { notNow: true } : {}) } });
 const CHANGED = ['the talk has changed', '様子が変わりました。いまの様子を見てください。'];
@@ -125,9 +135,9 @@ async function putSummary(ctx, t, io) {
 /** `POST /talks/return` 設計に戻す */
 const returnTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
     const { state } = ctx;
-    if (!waysOf(t, state).design) return no(409, 'not returnable', 'いまは、設計に戻せません。いまの様子を見てください。');
-    if (body.text !== wayTexts(t).design) return no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。');
-    try { ret.stopEpic(ctx, t, itemOf(state, t.issue)); } catch { return no(500, 'not stopped', '保存できなかったので、止められませんでした。もう一度押してください。'); }
+    if (!waysOf(t, state).design) return no(409, 'not returnable', 'いまは、作業を止めて設計することはできません。いまの様子を見てください。');
+    if (body.text !== wayTexts(t, state).design) return no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。');
+    try { ret.stopEpic(ctx, t, itemOf(state, t.issue), extraOf(t, state)); } catch { return no(500, 'not stopped', '保存できなかったので、止められませんでした。もう一度押してください。'); }
     const limits = T.talkLimits(ctx.cfg.settings);
     // 合意の何が変わるかがまだ無ければ、AI に書いてもらう（D54）。GitHub に書けるのを待たずに頼む
     const kept = M.startSummary({ ...t, ...T.pressed(t), way: 'design' }, { now: ctx.cfg.now(), waiting: T.waitingCount(state.talkStore.list().filter((x) => x.id !== t.id)), limits });
@@ -159,7 +169,7 @@ async function goOn(ctx, body, deps = {}) {
     const epic = body && body.issue;
     const rec = (state.returns || {})[epic];
     const item = itemOf(state, epic);
-    if (!rec) return no(409, 'not returned', 'この EPIC は、設計に戻していません。いまの様子を見てください。');
+    if (!rec) return no(409, 'not returned', 'いまは止めていません。いまの様子を見てください。');
     if (!R.canUndo(rec, { design: (state.designs || {})[epic], turn: item && item.turn })) return no(409, 'design started', 'もう設計の相談が始まっているので、取り消せません。相談で合意すると、続きが動きます。');
     if (!undoable(state, rec, item)) return no(409, 'broken record', `止めた記録が壊れているので、自動では戻せません。${write.BROKEN_HOW}`);
     const going = state.returnGoing || (state.returnGoing = new Set());
@@ -174,13 +184,23 @@ async function goOn(ctx, body, deps = {}) {
     } finally { going.delete(epic); }
 }
 
-/** `POST /talks/later` あとの EPIC に入れる。いまの作業は続く */
+/** 別の小さなタスクにする（#6277）。新しいアイデアを置き、もとの頼みを終える。GitHub には、人間が新しいアイデアの所で押すまで書かない。返事の `open` は、画面が開く話 */
+function separate({ cfg, state }, t) {
+    const store = state.talkStore;
+    const id = Small.separateId(t);
+    if (!store.get(id)) store.put(Small.separateTalk(t, cfg.now()));
+    store.put({ ...T.endTalk(t, 'done', cfg.now()), ...T.pressed(t), way: 'later', seenAt: t.seenAt || cfg.now(), result: { kind: 'small', talk: id } });
+    return { status: 200, body: { ok: true, open: id, opened: talkView(store.get(id), cfg, false, state) } };
+}
+
+/** `POST /talks/later` あとの EPIC に入れる（小さなタスクでは、別の小さなタスクにする）。いまの作業は続く */
 const laterTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
     const { cfg, state, log } = ctx;
     const io = toolsOf({ enroll: ctx.enroll, ...deps });
     const store = state.talkStore;
-    if (!waysOf(t, state).later) return no(409, 'not addable', 'いまは、あとの EPIC に入れられません。いまの様子を見てください。');
-    if (body.text !== wayTexts(t).later) return no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。');
+    if (!waysOf(t, state).later) return no(409, 'not addable', 'いまは、選べません。いまの様子を見てください。');
+    if (body.text !== wayTexts(t, state).later) return no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。');
+    if (smallOf(t, state)) return separate(ctx, t);
     if (T.openMarks(t).length) return no(409, 'words to settle', '公開しないほうがよい言葉を、どうするか選ぶと押せます。');
     let child = t.later || null;
     if (!child) {
@@ -202,4 +222,4 @@ const laterTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
     return { status: 200, body: { ok: true } };
 });
 
-module.exports = { wayView, returnedView, summaryText, wayTexts, waysOf, returnTalk, addSummary, goOn, laterTalk };
+module.exports = { smallOf, wayView, returnedView, summaryText, wayTexts, waysOf, returnTalk, addSummary, goOn, laterTalk };

@@ -18,7 +18,7 @@ const TALK_REPLY_SCRIPT = String.raw`
 let tkOther = null;        // 「ほかの作業」で選んでいるもの { id, to }
 let tkLookTimer = null;
 // 送る前に、ボタンのそばに出す。相手の様子・書いた言葉で変えない（D86）
-const TK_STOP_NOTE = '<p class="tk-sub" data-testid="talk-stop-note">送っても作業は止まりません。止めたいときは、これまでどおり GitHub で止めます（Status と 🙋）。</p>';
+const TK_STOP_NOTE = '<p class="tk-sub" data-testid="talk-stop-note">送っても作業は止まりません。止めたいときは、送ったあとで、その作業の所の［設計に戻す］（小さなタスクでは［EPIC にする］）を選びます。これまでどおり GitHub で止めることもできます（Status と 🙋）。</p>';
 
 // ---- その場で答える ----
 function tkInquiryHtml(t) {
