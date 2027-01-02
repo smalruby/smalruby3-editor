@@ -171,6 +171,15 @@ test('返す中身: 記録・手元の場所・Mac の情報を除く', () => {
     assert.deepEqual(post(500, { error: 'ENOENT /app/tmp' }), { status: 500, data: {} }, '失敗の文には、手元の場所が入ることがある');
 });
 
+test('EPIC の PR（topicPr）は、番号・様子・版・コンフリクトの有無だけを渡す（#6234）', () => {
+    const topicPr = { number: 90, state: 'OPEN', head: 'abcdef1234', mergeable: 'MERGEABLE', isDraft: false, branch: 'topic/x', base: 'develop', newLater: 'x' };
+    const board = { items: [{ issue: 1, prs: [], topicPr }, { issue: 2, topicPr: null }, { issue: 3 }, { issue: 4, topicPr: { number: 91, state: null } }] };
+    const r = shapeReply('GET /board', { status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(board)) });
+    assert.deepEqual(r.data.items, [
+        { issue: 1, prs: [], topicPr: { number: 90, state: 'OPEN', head: 'abcdef1234', mergeable: 'MERGEABLE' } }, { issue: 2, topicPr: null }, { issue: 3 }, { issue: 4, topicPr: { number: 91, state: null } },
+    ]);
+});
+
 test('ページと絵は、文字の中に入れて渡す。中継の名前のページとしては出さない', async (t) => {
     const { monitor, phone } = await opened(t);
     monitor.reply = [200, '<script>x</script>', 'text/html; charset=utf-8'];

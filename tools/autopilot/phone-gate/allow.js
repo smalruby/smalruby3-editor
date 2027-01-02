@@ -12,9 +12,11 @@
 /** 板の 1 件のうち、番の一覧に要るもの */
 const ITEM = [
     'issue', 'title', 'url', 'waitReason', 'waitUrl', 'status', 'aiStatus', 'continuationRemaining', 'hitl', 'kind', 'size', 'priority', 'effectivePriority',
-    'assignees', 'tracker', 'waiting', 'waitingOn', 'waitingLoop', 'lookDate', 'labels', 'later', 'owner', 'subIssues', 'prs', 'parent', 'agreed', 'previewUrl',
+    'assignees', 'tracker', 'waiting', 'waitingOn', 'waitingLoop', 'lookDate', 'labels', 'later', 'owner', 'subIssues', 'prs', 'topicPr', 'parent', 'agreed', 'previewUrl',
     'releasePageUrl', 'releaseMerge', 'releaseHandover', 'epicCloseOffer', 'turn', 'releaseReply', 'designBlock', 'host', 'hitlAnswered',
 ];
+/** EPIC の topic → develop の PR。`prs` には出ない（#6142）。マージ待ちの番から、GitHub の PR へ進むのに要る */
+const TOPIC_PR = ['number', 'state', 'head', 'mergeable'];
 const QUESTION = ['issue', 'phase', 'round', 'reason', 'askedAt', 'status', 'answeredAt', 'questions', 'answers', 'answered', 'total'];
 /** 頼みの中身。指示書の場所と照らし合わせの値は、Mac の前で使うものなので渡さない */
 const ASSIST = ['kind', 'what', 'doneSay', 'fallback', 'estimateMin'];
@@ -35,7 +37,7 @@ function boardForPhone(b) {
     if (b.boardError) out.boardError = true; // 文には、手元の場所やコマンドが入ることがある
     if (b.designOrder) out.designOrder = pick(b.designOrder, ['view', 'url', 'numbers']);
     if (b.running) out.running = rows(b.running, ['issue', 'phase', 'since']);
-    if (b.items) out.items = rows(b.items, ITEM);
+    if (b.items) out.items = rows(b.items, ITEM).map((x) => (isMap(x) && x.topicPr ? { ...x, topicPr: pick(x.topicPr, TOPIC_PR) } : x));
     if (b.away) out.away = pick(b.away, ['turns']);
     if (isMap(b.desk)) { // 番を作業机と同じに数える材料（turns.js）
         const { learn, tasks, blocked } = b.desk;

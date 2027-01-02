@@ -20,13 +20,14 @@ const { RELEASE_VIEW_CORE } = require('../src/monitor-release-view');
 
 /**
  * マージ待ちの PR へのリンク。Approve とマージは GitHub で人間が行う。
+ * EPIC の PR は、EPIC を閉じないので `prs` に出ず `topicPr` に載る。モニターの `approveSig` と同じく、先に見る。
  * 確かめた版と CI の確かめ（モニターの merge-check）は通さないので、板で分かる版のずれだけを見て、残りは言葉で伝える。
  * @param {object|null} item 板の item
  * @returns {{ok:boolean, link?:string, notes?:object[], message?:string}}
  */
 function phoneMergeLink(item) {
     const rm = item && item.releaseMerge;
-    const pr = rm && (item.prs || []).find((p) => p && p.number === rm.pr);
+    const pr = rm && [item.topicPr].concat(item.prs || []).find((p) => p && p.number === rm.pr);
     if (!pr || pr.state !== 'OPEN') return { ok: false, message: 'マージする PR が見つかりません。Mac のモニターで確かめてください。' };
     const a = String(rm.head || '').toLowerCase();
     const b = String(pr.head || '').toLowerCase();

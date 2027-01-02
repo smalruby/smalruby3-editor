@@ -207,6 +207,27 @@ test('マージ待ちのあとで PR が変わっていたら、リンクを出�
     assert.equal(byIssue(phoneTurns({ items: [merge('1234567')] }, NOW))[8].go, 'mac');
 });
 
+/** 本物の EPIC の板。topic → develop の PR は EPIC を閉じないので、`prs` でなく `topicPr` に載る（URL は付かない・#6142） */
+const topicEpic = (topicPr, o = {}) => epic(8, { prs: [], releaseMerge: { pr: 90, head: 'abcdef1' }, topicPr: { number: 90, state: 'OPEN', head: 'abcdef1234', mergeable: 'MERGEABLE', ...topicPr }, ...o });
+
+test('本物の EPIC（PR が topicPr に載り、prs は空）でも、マージ待ちの行と「認める」から GitHub の PR へ進める（#6234）', async () => {
+    const row = byIssue(phoneTurns({ items: [topicEpic()] }, NOW))[8];
+    assert.deepEqual([row.go, row.title, row.url, row.look], ['link', 'マージを待っています', `${REPO}/pull/90`, true]);
+    const page = deskPage({ items: [topicEpic()], running: [], finished: [] });
+    const r = JSON.parse(await page.run('askMergeCheck(8).then((x) => JSON.stringify(x))'));
+    assert.deepEqual([r.ok, r.link], [true, `${REPO}/pull/90`]);
+});
+
+test('topicPr が変わった・閉じた・まだ読めていない・別の番号なら、いままでと同じ断りの文を出す（#6234）', () => {
+    const says = (topicPr, o) => { const r = phoneMergeLink(topicEpic(topicPr, o)); return [r.ok, r.message]; };
+    const none = [false, 'マージする PR が見つかりません。Mac のモニターで確かめてください。'];
+    assert.deepEqual(says({ head: '1234567890' }), [false, '確かめたあとに、PR が変わりました。Mac のモニターで、もう一度確かめてください。']);
+    for (const over of [{ state: 'CLOSED' }, { state: 'MERGED' }, { state: null, head: undefined }, { number: 91 }]) assert.deepEqual(says(over), none, JSON.stringify(over));
+    assert.deepEqual(says({}, { topicPr: null }), none);
+    assert.equal(phoneMergeLink(topicEpic({}, { topicPr: null, prs: epic(8).prs })).ok, true, 'topicPr が無ければ prs を見る');
+    assert.equal(byIssue(phoneTurns({ items: [topicEpic({ state: null })] }, NOW))[8].go, 'mac');
+});
+
 test('選ぶものがある質問は、選ぶまで送れない。言葉だけの質問は、言葉があれば送れる（D21）', () => {
     const e = { questions: [ask(1).questions[0], { id: 'q2', text: '言葉だけ', options: [] }] };
     const no = (picks, notes) => assert.equal(phoneAnswer(e, picks, notes).ok, false);
