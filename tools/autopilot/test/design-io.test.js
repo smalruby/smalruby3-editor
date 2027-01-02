@@ -283,6 +283,20 @@ test('送れない理由・書きかえられていた・先に送られたは�
     assert.match(late.body.message, /次のページ/);
 });
 
+test('閉じて頼み直した設計の回は、前の設計の回と重ならない。開いたままの前のページから、新しい案に答えられない（D28・D35）', async () => {
+    const s = await atPage();
+    const old = s.state.designs[5].run;
+    io.closeDesigns(s.ctx, [5], '閉じた');
+    s.cfg.now = () => 3_600_000;
+    await io.askDesign(s.ctx, { issue: 5 });
+    await flush();
+    await s.finish(1, s.good(1));
+    assert.strictEqual(s.state.designs[5].turn, 'human');
+    assert.strictEqual(io.answerDesign(s.ctx, { issue: 5, run: old, seen: seen(), key: 'k' }).body.code, 'moved');
+    assert.strictEqual(io.saveDesignDraft(s.ctx, { issue: 5, run: old, patch: { free: '前の設計への言葉' } }).status, 409);
+    assert.deepStrictEqual([s.state.designs[5].turn, s.state.designs[5].answers.length, s.state.designs[5].form], ['human', 0, null]);
+});
+
 test('形の壊れた答え・設計していない EPIC・ホストで続ける EPIC は受け取らない', async () => {
     const s = await atPage();
     for (const b of [null, {}, { issue: '5', run: 1 }, { issue: 5, run: 0 }, { issue: 5, run: 1, seen: seen() }, { issue: 5, run: 1, seen: { rows: 1 }, key: 'k' }, { issue: 5, run: 1, seen: seen(), key: 'x'.repeat(99) }]) assert.strictEqual(io.answerDesign(s.ctx, b).status, 400, JSON.stringify(b));

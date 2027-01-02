@@ -59,6 +59,7 @@ bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_DESIGN_EPIC/comments" --
 ```
 
 - 質問は、調べても決まらず、人間にしか決められないことだけ。無ければ `questions` は空。`recommend` はおすすめの番号（0 から）。
+
 ## 手順（criteria）
 
 `story` の 1〜2 と同じに読み、合意したストーリー（`answers` の `stage:"story"`・`next:"agree"`）から、見本と受け入れ基準を作る。作り方は SKILL.md の

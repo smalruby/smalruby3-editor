@@ -119,6 +119,8 @@ el('send').onclick = () => {
   paint();
   tell({ type: 'design:send', seen: { rows: form.rows, choices: form.choices, free: form.free, next: form.next } });
 };
+// 枠の中を押したあとは、キーがモニターに届かない。広げた見本を Esc で戻せるように知らせる（変換をやめる Esc は除く）
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) tell({ type: 'design:narrow' }); });
 window.addEventListener('message', (e) => {
   // 見本の枠からの知らせは聞かない
   if (e.source !== window.parent || !e.data) return;

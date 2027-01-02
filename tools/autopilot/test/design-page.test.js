@@ -51,3 +51,8 @@ test('ページのスクリプトは読める形で、通信の口を使わな�
     assert.match(html(criteria, { theme: '"><b>' }), /<html lang="ja">/);
     for (const m of h.matchAll(/(--ap-[\w-]+): ?(#[0-9a-f]{6})/g)) assert.ok(MONITOR_HTML.includes(`${m[1]}:${m[2]}`), m[0]);
 });
+
+test('広げた見本は、枠の中を押したあとの Esc でも戻せる。変換中の Esc では戻さない', () => {
+    const js = scriptOf(html(criteria));
+    assert.match(js, /e\.key === 'Escape' && !e\.isComposing[^;]*'design:narrow'/);
+});

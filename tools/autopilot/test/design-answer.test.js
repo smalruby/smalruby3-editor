@@ -136,6 +136,7 @@ test('e3: 枠の中から受けるのは、形を確かめた決まった知ら�
     assert.deepStrictEqual(ok({ type: 'design:send', seen: { rows: {}, choices: {}, free: '', next: 'again' }, url: '/pause' }), { type: 'design:send', seen: { rows: {}, choices: {}, free: '', next: 'again' } });
     assert.deepStrictEqual(ok({ type: 'design:height', height: 312.4 }), { type: 'design:height', height: 313 });
     assert.deepStrictEqual(ok({ type: 'design:ready', rev: 3 }), { type: 'design:ready', rev: 3 });
+    assert.deepStrictEqual(ok({ type: 'design:narrow', issue: 9 }), { type: 'design:narrow' });
     for (const m of [null, 'x', {}, { type: 'autopilot:send' }, { type: 'design:ask' }, { type: 'design:height', height: 1e9 }, { type: 'design:height', height: '1' }, { type: 'design:ready', rev: -1 }, { type: 'design:draft', patch: { rows: 1 } }, { type: 'design:send' }]) {
         assert.strictEqual(ok(m), null, JSON.stringify(m));
     }
@@ -177,4 +178,16 @@ test('AI には、人間の言葉を項目ごとのデータにして渡す。�
     assert.strictEqual(out[1].page.samples[0].html, '<p>見本</p>');
     assert.deepStrictEqual(out[0].wrong, [{ id: 'G1', words: '小さい' }]);
     assert.deepStrictEqual([out[1].choices, out[1].free], [[{ id: 'Q1', choice: '生徒にも', words: '' }], 'ほか']);
+});
+
+test('D10・D34: 前のページで選んだ「合意して、次へ」は、出し直したページに引き継がない。はじめは、いつも「もう一度見る」', () => {
+    const sent = send(ready()).rec;
+    const late = save(sent, { free: 'あとの言葉', next: 'agree' }, 1).rec;
+    const page2 = next(late, criteria());
+    assert.deepStrictEqual([page2.form.free, page2.form.next], ['あとの言葉', 'again']);
+    assert.strictEqual(a.answerNext(page2.draft, page2.form), 'again', '黙って合意とみなさない');
+});
+
+test('項目の番号に余分な空白がある案は差し戻す（そのまま出すと、［違う］の書きかけを受け取れない）', () => {
+    for (const id of ['T1 ', ' T1', 'T1\n', 1]) assert.match(designDraftProblems(story({ items: [item(id)] }), 'story').join(), /番号（id）/, JSON.stringify(id));
 });

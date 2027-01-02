@@ -85,7 +85,7 @@ function workOf(rec) {
 async function runOne(ctx, rec) {
     const { cfg, state, log, deps = {} } = ctx;
     const { epic, run, stage } = rec;
-    // いまもこの回か。閉じた・もう一度頼んだあとは、worker を止め、届いた結果も失敗も使わない（回の番号は、開き直すと 1 に戻るので、頼んだ時刻も見る）
+    // いまもこの回か。閉じた・もう一度頼んだあとは、worker を止め、届いた結果も失敗も使わない（頼んだ時刻も見る）
     const mine = () => { const r = (state.designs || {})[epic]; return Boolean(r) && r.run === run && r.askedAt === rec.askedAt; };
     const fail = (reason, final) => apply(ctx, epic, { type: 'fail', run, reason: sanitizeForSurface(String(reason || '理由は分かりません'), 300), final });
     try {
@@ -95,7 +95,7 @@ async function runOne(ctx, rec) {
         if (!mine()) return true; // 確かめているあいだに閉じた・頼み直した
         if (trust !== 'ok') { fail('外の人が書いた文があるため、コンテナの AI では設計を始められません。理由は Issue のコメントにあります', true); return true; }
         if (!apply(ctx, epic, { type: 'start' }).ok) return true;
-        log(`design: #${epic} の ${stage} を始める（${run} 回め）`);
+        log(`design: #${epic} の ${stage} を始める（回 ${run}）`);
         const key = `design-${epic}`;
         const file = path.join('tmp', `autopilot-${key}.json`);
         const r = await (deps.runDetachedWorker || runDetachedWorker)({
@@ -107,7 +107,7 @@ async function runOne(ctx, rec) {
                 fs.writeFileSync(path.join(cwd, file), JSON.stringify(workOf(rec), null, 2), { mode: 0o600 });
             },
         }, deps);
-        if (!mine()) { log(`design: #${epic} の ${run} 回めは、もう使わない（閉じたか、もう一度頼まれた）`); return true; }
+        if (!mine()) { log(`design: #${epic} の回 ${run} は、もう使わない（閉じたか、もう一度頼まれた）`); return true; }
         if (!r.ok) { fail(r.reason); return true; }
         const { signal, design, reason, error } = r.result;
         if (signal === 'hitl') fail(reason, true); // 秘密を出すよう頼む文を見つけた など。くり返しても同じ
@@ -145,6 +145,9 @@ function startNextDesign(ctx) {
     return true;
 }
 
+/** 新しい設計の、はじめの回の番号（頼んだ時刻の秒）。1 回に 1 秒より長くかかるので、閉じて頼み直しても前の設計の回と重ならない */
+const firstRunAt = (now) => Math.max(1, Math.floor(now / 1000));
+
 /**
  * `POST /design/ask`: 設計を頼む。板は数分古いことがあるので、本文と開閉を GitHub で読み直してから受ける。
  * @param {object} ctx { cfg, state, log, deps }
@@ -168,7 +171,7 @@ async function askDesign(ctx, body) {
     const owner = rec ? null : designOwner(it);
     if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
     const stale = Boolean(rec) && viewOf(cfg, state, rec).stale;
-    const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale });
+    const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale, firstRun: firstRunAt(cfg.now()) });
     if (!r.ok) return no(r.why);
     startNextDesign(ctx);
     return { status: 200, body: { ok: true, issue, waiting: state.designBusy !== issue } };
@@ -220,7 +223,7 @@ const notice = (status, message) => frameNotice('相談のページ', status, me
 
 /** `GET /design/page`: 相談のページ。GitHub は読まない */
 function designPageOnce(ctx, q) {
-    const num = (k) => (/^[1-9]\d{0,8}$/.test(q.get(k) || '') ? Number(q.get(k)) : null);
+    const num = (k) => (/^[1-9]\d{0,11}$/.test(q.get(k) || '') ? Number(q.get(k)) : null);
     const issue = num('issue');
     if (!issue) return notice(400, 'EPIC の番号が正しくありません。');
     const rec = (ctx.state.designs || {})[issue];

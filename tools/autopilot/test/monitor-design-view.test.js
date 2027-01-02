@@ -162,6 +162,24 @@ test('もう片方の画面で書いたものは、板の読み直しでこの�
     assert.strictEqual(f.told.filter((m) => m.type === 'monitor:form').length, 1);
 });
 
+test('保存しているあいだに続きを書いていても、もう片方の画面で書いたものは、次の保存のあとに出る（D20）', async () => {
+    const wait = [];
+    const f = await framed(() => new Promise((r) => wait.push(r)));
+    const form = (rev, free) => ({ ok: true, form: { ...SEEN, run: 1, rev, free } });
+    await f.say({ type: 'design:draft', patch: { rows: { T1: { bad: true, words: 'a' } } } });
+    await f.say({ type: 'design:send', seen: SEEN });
+    await f.say({ type: 'design:draft', patch: { rows: { T1: { bad: true, words: 'ab' } } } });
+    wait.shift()(form(2, 'もう片方')); // 番号が 2 つ進んだ = もう片方の画面が書いた
+    await f.say({ type: 'design:height', height: 10 });
+    assert.ok(!f.told.some((m) => m.type === 'monitor:form'), '書いている途中は上書きしない');
+    wait.shift()({ ok: true }); // 答え
+    await f.say({ type: 'design:height', height: 10 });
+    await f.say({ type: 'design:send', seen: SEEN });
+    wait.shift()(form(3, 'もう片方'));
+    await f.say({ type: 'design:height', height: 10 });
+    assert.strictEqual(f.told.filter((m) => m.type === 'monitor:form').at(-1).form.free, 'もう片方');
+});
+
 test('作業机を描き直しても、開いている枠を作り直さない（書いている途中の欄と、見本の動きが消えない）', () => {
     // 最小の木。patchKeep が使うものだけを持つ
     const node = (name, kids = [], keep) => {

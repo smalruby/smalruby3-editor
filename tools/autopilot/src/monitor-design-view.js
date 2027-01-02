@@ -141,8 +141,8 @@ async function saveDesign(issue, run) {
       r = { ok: true, late: Boolean(j.late), message: j.message };
       if (j.late) return;
       const gap = j.form && j.form.rev > (dsgRev[id] || 0) + 1;
-      if (j.form) dsgRev[id] = j.form.rev;
-      if (gap && !dsgPending[id]) showDesignForm(issue, run, j.form);
+      // 続きを書いている途中なら、番号を進めずにおき、次の保存のあとに出す
+      if (gap) { if (!dsgPending[id]) showDesignForm(issue, run, j.form); } else if (j.form) dsgRev[id] = j.form.rev;
     },
     onErr: (e) => {
       r = { ok: false, message: e && e.status ? e.message : 'autopilot とつながりません。書いたものはこの画面に残っています。' };
@@ -181,6 +181,7 @@ function designMessage(ev) {
   const run = Number(f.dataset.run);
   const id = dsgId(issue, run);
   if (m.type === 'design:height') f.style.height = m.height + 'px';
+  else if (m.type === 'design:narrow') closeDesignWide();
   else if (m.type === 'design:ready') {
     dsgRev[id] = m.rev;
     // 前に保存できなかった書きかけを、画面に戻す

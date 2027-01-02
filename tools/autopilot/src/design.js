@@ -86,7 +86,7 @@ function designDraftProblems(draft, stage) {
     if (stage === 'criteria' && !samples.length && !str(draft.noSample)) out.push('見本（samples）が無い。画面が変わらない EPIC なら、noSample に理由を書く');
     const seen = new Set();
     for (const row of [...items, ...questions, ...decided, ...samples]) {
-        if (!isObject(row) || !ID_RE.test(str(row.id))) { out.push('項目・質問の番号（id）は T1・Q1 の形にする'); continue; }
+        if (!isObject(row) || typeof row.id !== 'string' || !ID_RE.test(row.id)) { out.push('項目・質問の番号（id）は T1・Q1 の形にする'); continue; }
         if (seen.has(row.id)) out.push(`${row.id}: 番号が重なっている`);
         seen.add(row.id);
         out.push(...textProblems(`${row.id}: text`, row.text));
@@ -133,10 +133,11 @@ const isAnswerable = (rec, run) => rec.turn === 'human' && Boolean(rec.draft) &&
 
 /** 起きることごとの移り方。back・quit・verified・handoff は、作る子がここに足す（無いものは受け取らない） */
 const STEPS = {
+    // firstRun は、はじめの回の番号。閉じて頼み直した設計の回が前の設計の回と重なると、開いたままの前のページから、見ていない案に答えられてしまう
     ask(rec, ev) {
         if (rec && !(rec.stopped || (ev.stale === true && rec.turn === 'ai'))) return { why: 'この EPIC は、もう設計を頼んであります' };
         if (rec) return { rec: { ...rec, turn: 'ai', run: rec.run + 1, tries: 0, stopped: null, askedAt: ev.at, startedAt: null } };
-        return { rec: { epic: ev.epic, title: ev.title || '', stage: 'story', turn: 'ai', run: 1, tries: 0, askedAt: ev.at, startedAt: null, aiAt: null,
+        return { rec: { epic: ev.epic, title: ev.title || '', stage: 'story', turn: 'ai', run: ev.firstRun || 1, tries: 0, askedAt: ev.at, startedAt: null, aiAt: null,
             draft: null, problems: [], answers: [], form: null, stopped: null } };
     },
     start(rec, ev) {

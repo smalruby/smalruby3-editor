@@ -83,13 +83,14 @@ function mergeDesignPatch(a, b) {
 }
 
 /**
- * 枠の中のページから届いた知らせ（e3）。決めた 4 つだけを、形を確かめて通す。ほかは null。
+ * 枠の中のページから届いた知らせ（e3）。決めた 5 つだけを、形を確かめて通す。ほかは null。
  * EPIC の番号は受け取らない（どの枠から来たかで決める）。高さは、枠を中身に合わせるためだけに使う数。
  */
 function cleanDesignMessage(m) {
     if (!m || typeof m !== 'object') return null;
     if (m.type === 'design:height') return Number.isFinite(m.height) && m.height > 0 && m.height <= 30000 ? { type: m.type, height: Math.ceil(m.height) } : null;
     if (m.type === 'design:ready') return Number.isInteger(m.rev) && m.rev >= 0 ? { type: m.type, rev: m.rev } : null;
+    if (m.type === 'design:narrow') return { type: m.type };
     if (m.type !== 'design:draft' && m.type !== 'design:send') return null;
     const name = m.type === 'design:draft' ? 'patch' : 'seen';
     const v = cleanDesignPatch(m[name]);
@@ -129,7 +130,8 @@ function formWords(form, page) { return form ? [...wordLines(form, page), form.f
 
 /**
  * ページが出し直されたときに、書きかけを新しいページに合わせる（D21・D36）。同じ段の同じ番号の項目に残し、
- * 当てる所の無い言葉は「ほかに伝えたいこと」に移す。言葉は 1 つも捨てない。
+ * 当てる所の無い言葉は「ほかに伝えたいこと」に移す（押し直して閉じた「違う」の言葉は、取り下げたものなので移さない）。
+ * 「合意して、次へ」の選びは引き継がない。前のページへの選びで、見ていないページに合意したことにしないため（D10・D34）。
  * @param {object} from 書きかけ
  * @param {object|null} was それを書いたページ
  * @param {object} page いまのページ
@@ -156,7 +158,6 @@ function carryForm(from, was, page, run, onto) {
         else if (!here || here.words !== c.words) lost.choices[id] = c;
     }
     out.free = [out.free, ...wordLines(lost, was), from.free].filter((s) => s.trim()).filter((s, i, all) => all.indexOf(s) === i).join('\n');
-    if (!onto) out.next = from.next;
     return { ...out, run, rev: out.rev + 1 };
 }
 
