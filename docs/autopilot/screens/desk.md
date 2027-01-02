@@ -17,7 +17,7 @@
 | 止まっている worker | worker が入力を待っているとき。「次の 1 件」より上 | `blocked-panel` |
 | 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
-| 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
+| 行 | ホストですること・質問・頼み・学び・そのほかと、話したこと（`inbox-talk`）・タスクの最後にすること（`inbox-last`）。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 画面の確認の分け | 小さなタスクの「PR を見る」と「認める」の行。分けた先（人間が先に見る / AI が確かめる / 画面の確認なし）・理由・いつ本番に出るか。AI のレビューのあとに付く。EPIC の子と、分けを始める前からある PR には出ない（[決まり](../small-pr-check.md)） | `desk-sort`（`data-sort` は `human`・`ai`・`none`） |
 | 画面を見る | 「人間が先に見る」小さなタスクの画面を、AI が撮り終えたとき。「画面が変わる。前と後を見て答える」と出て、押すと版を確かめてから[確認の画面](release-page.md)を開く。⋯ の PR には、見るまで「まだ画面を見ていません」と添える。直ったあとは「R1 を、もう一度見て答える」、全部［よい］のあとは「PR を見る」になる | `inbox-action` |
 | 前と後を見る | 「AI が確かめる」小さなタスクの画面を、AI が撮り終えたとき。行に「AI が画面を確かめた（前と後あり）」（前が撮れなければ「後だけ」）と付く。押すと[確認の画面](release-page.md)が、答える所なしで開く | `desk-sort-view` |
@@ -65,6 +65,22 @@
 ![外したものを開いたところ（スマホの幅）](../screenshots/monitor-aside-phone.png)
 ![全部を外したとき](../screenshots/monitor-aside-empty.png)
 ![止まっている worker があるとき](../screenshots/monitor-desk-blocked.png)
+
+## 話したこと
+
+「新しいアイデアを話す」で渡したもののうち、読み終わって人間が決めるのを待つものと、めやすを過ぎたものが行になる（`inbox-talk`。[talk.md](talk.md)）。
+Issue の番号がまだ無いので、「いまはやらない」の鍵は話の id を使う。外した話も、作る前の案が届くか、案のめやすを過ぎると、作業机に戻ってくる。同じ優先度・後ろで待つ数なら、番号のある行のあとに、話した順で並べる。
+
+## タスクの最後にすること
+
+用意までを autopilot がするタスク（`autopilot-task-last:`）は、用意ができるたびに人間の番になる（`inbox-last`）。1 つの Issue に 1 行で、済ませる前に次の用意ができても増えない。
+［用意できたものを見る］（`desk-last-open`）で窓（`task-last`）が開き、する人・すること・用意できたものを新しい順に見せる。
+
+![用意できたもの（人間がすること）](../screenshots/monitor-task-last-light.png)
+
+- ホストがすることなら、貼る文（`task-last-paste`）と［文をコピーする］・［渡した］。人間がすることなら［済ませた］（どちらも `task-last-done`）。
+- 押すと、見えていた回までが済みになり、Issue に記録が残る。開いているあいだにできた次の用意は残る。ゴーサイン（🙋）は変えない。
+- 「いまはやらない」で外せる。次の用意ができたら戻ってくる。
 
 ## 並べ方と、数えるもの
 

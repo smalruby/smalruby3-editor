@@ -16,6 +16,7 @@ autopilot がいま動いているか、worker・Claude・GitHub API にどれ�
 | 札「worker」 | 並列の上限の窓。全体と重いものの上限を − / + で変える | 札 `monitor-workers`・窓 `limit-pop`・ボタン `schedule-<上限の名前>-up` / `-down`・始めない理由 `schedule-plan-note` |
 | 札「Claude」 | 使用率とリセットの時刻の窓 | `monitor-usage` |
 | 札「残API」 | 使いかたの窓。窓の中の「何に使ったかの記録を見る」で記録の窓へ | 札 `monitor-github-api`・窓 `api-pop`・記録へ `api-pop-ledger` |
+| 新しいアイデアを話す | 書いて AI に渡す窓を開く（キー `n`。[talk.md](talk.md)） | `talk-open` |
 | 探す欄 | Issues と作業机を絞りこむ | 欄 `monitor-find`・全体 `monitor-find-wrap` |
 | 実行履歴・タスク | 右から欄を開く | `badge-history`・`badge-tasks` |
 | 「失敗 N」 | 失敗した操作の一覧。失敗が 1 件以上あるときだけ | `failures-pill`（[操作と失敗](operations.md)） |

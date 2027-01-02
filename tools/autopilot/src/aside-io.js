@@ -10,7 +10,9 @@ const path = require('path');
 const { stateDir } = require('./current-status-job');
 const { learningsResponse, tasksResponse, readBody } = require('./learn-tasks');
 const { humanWaitRows } = require('./phases');
-const { LEARN_KEY, DESIGN_QUEUE_NEED, boardNeeds, asideKeys, putAside, pruneAside } = require('./aside');
+const { talkPhase } = require('./talk');
+const { talkFirst } = require('./monitor-talk');
+const { LEARN_KEY, TALK_KEY_RE, DESIGN_QUEUE_NEED, boardNeeds, asideKeys, putAside, pruneAside } = require('./aside');
 
 const asidePath = (env) => path.join(stateDir(env), 'aside.json');
 
@@ -36,6 +38,12 @@ function saveAside(state, next, log, deps = {}) {
     }
 }
 
+/** 話したことの用を決める材料。proposal は、作る前の案を頼んでいるか、届いたとき（#6140） */
+function talkNeedFacts(t, now) {
+    const p = !t.made && talkFirst(t).state !== 'none' ? t.proposal : null;
+    return { id: t.id, try: t.try, readAt: t.readAt, phase: talkPhase(t, now), proposal: p ? { phase: talkPhase(p, now), try: p.try, readAt: p.readAt } : null };
+}
+
 /** いまの板（GET /board と同じ値）と、用。away-io.js も同じ材料で番を数える（deskMaterial） */
 function current(cfg, state) {
     const questions = state.answerStore ? state.answerStore.list() : [];
@@ -50,7 +58,8 @@ function current(cfg, state) {
         const r = learningsResponse(cfg, state);
         learn = { action: r.action.action, number: r.pr && r.action.action === 'merge' ? r.pr.number : null };
     } catch { /* 学びを読めなければ、学びの行だけ外せない */ }
-    return { board, needs: boardNeeds(board, { tasks: tasksResponse(cfg, state), turnMarks: state.turnMarks, marksRead: Boolean(state.board) && !state.boardError, learn }) };
+    const talks = state.talkStore ? state.talkStore.list().map((t) => talkNeedFacts(t, cfg.now())) : [];
+    return { board, needs: boardNeeds(board, { talks, tasks: tasksResponse(cfg, state), turnMarks: state.turnMarks, marksRead: Boolean(state.board) && !state.boardError, learn }) };
 }
 
 /**
@@ -65,13 +74,13 @@ function asideView(cfg, state) {
 /**
  * `POST /aside`: 外す・戻す。
  * @param {object} ctx { cfg, state, log, env }
- * @param {object} body { key: Issue の番号か 'learn', aside: boolean, needs: 画面で見ていた用（外すときだけ） }
+ * @param {object} body { key: Issue の番号・'learn'・話の id, aside: boolean, needs: 画面で見ていた用（外すときだけ） }
  * @returns {{status:number, body:object}}
  */
 function asideOnce({ cfg, state, log, env }, body) {
     const { key, aside, needs: seen } = body || {};
-    const ok = (key === LEARN_KEY || (Number.isInteger(key) && key > 0)) && typeof aside === 'boolean' && (!aside || Array.isArray(seen));
-    if (!ok) return { status: 400, body: { error: 'key (issue number or "learn"), aside (boolean) and needs (array, to set aside) required' } };
+    const ok = (key === LEARN_KEY || (typeof key === 'string' && TALK_KEY_RE.test(key)) || (Number.isInteger(key) && key > 0)) && typeof aside === 'boolean' && (!aside || Array.isArray(seen));
+    if (!ok) return { status: 400, body: { error: 'key (issue number, talk id or "learn"), aside (boolean) and needs (array, to set aside) required' } };
     const store = state.aside || {};
     if (aside) {
         const now = current(cfg, state).needs[key];
@@ -116,4 +125,4 @@ function handleAsideHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { deskMaterial: current, loadAside, asideView, asideOnce, shelveDesign, reconcileAside, forgetAside, handleAsideHttp };
+module.exports = { deskMaterial: current, talkNeedFacts, loadAside, asideView, asideOnce, shelveDesign, reconcileAside, forgetAside, handleAsideHttp };
