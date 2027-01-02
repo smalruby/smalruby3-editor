@@ -12,6 +12,7 @@ const makeProps = (props) => {
     const player = {
         read: jest.fn(() => Promise.resolve({ notices: [] })),
         load: jest.fn(() => Promise.resolve()),
+        connectMesh: jest.fn(() => Promise.resolve()),
         greenFlag: jest.fn(),
         Stage: FakeStage,
     };
@@ -90,6 +91,27 @@ describe('PlayPage', () => {
         expect(props.track.mock.calls).toEqual([['not_opened']]);
     });
 
+    test('starts the work after the mesh was tried, with the domain of the shared work', async () => {
+        let finish;
+        const props = makeProps({
+            start: jest.fn(() => Promise.resolve({ projectName: 'チャット', meshDomain: 'abc123' })),
+        });
+        props.player.connectMesh.mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+        );
+        show(props);
+        expect(props.player.connectMesh).not.toHaveBeenCalled();
+        fireEvent.click(await screen.findByRole('button', { name: 'はじめる' }));
+        await waitFor(() => expect(props.player.connectMesh).toHaveBeenCalledWith('abc123'));
+        expect(props.player.load).toHaveBeenCalledTimes(1);
+        expect(props.player.greenFlag).not.toHaveBeenCalled();
+        finish();
+        await screen.findByTestId('fake-stage');
+        expect(props.player.greenFlag).toHaveBeenCalledTimes(1);
+    });
+
     test('shows the name of the work', async () => {
         show(makeProps());
         expect(await screen.findByText('ばんごはんチャット')).toBeInTheDocument();
@@ -122,11 +144,10 @@ describe('PlayPage', () => {
 
     test('tells what does not work before the start', async () => {
         const props = makeProps();
-        props.player.read.mockResolvedValue({ notices: ['unsupported', 'mesh'] });
+        props.player.read.mockResolvedValue({ notices: ['unsupported'] });
         show(props);
         expect(await screen.findByRole('button', { name: 'はじめる' })).toBeInTheDocument();
         expect(screen.getByText('この作品の一部は、スマホでは動きません')).toBeInTheDocument();
-        expect(screen.getByText('メッシュは、まだつながりません')).toBeInTheDocument();
     });
 
     test('tells nothing for a work that works', async () => {

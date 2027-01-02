@@ -85,15 +85,17 @@ const usedKeysOf = (project) => {
 /**
  * 使うキーを、画面の左右のどこに出すかを決める。
  * @param {{keys: string[], unknown: boolean}} usedKeys - `usedKeysOf` の結果。
+ * @param {object} [options] - 設定。
+ * @param {boolean} [options.keepsLeft] - 左に文字のキーを置かないか（メッシュの表示を置く。mesh-status.jsx）。
  * @returns {{arrows: string[], left: string[], right: string[], keyboard: boolean}} 左の矢印・左の文字・右のキー・
  *     文字盤のボタンを出すか。
  */
-const keyPadOf = ({ keys, unknown }) => {
+const keyPadOf = ({ keys, unknown }, { keepsLeft = false } = {}) => {
     const arrows = ARROWS.filter((key) => unknown || keys.includes(key));
     const wide = ['space', 'enter'].filter((key) => keys.includes(key));
     const letters = keys.filter((key) => !NAMED_KEYS.includes(key));
     const rightRoom = (COLUMN_ROWS - wide.length) * 2;
-    const leftRoom = arrows.length > 0 ? 0 : COLUMN_ROWS * 2;
+    const leftRoom = arrows.length > 0 || keepsLeft ? 0 : COLUMN_ROWS * 2;
     if (unknown || letters.length > rightRoom + leftRoom) {
         const onKeyboard = KEYBOARD_ROWS.flat();
         const others = letters.filter((key) => !onKeyboard.includes(key));

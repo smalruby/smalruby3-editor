@@ -11,7 +11,9 @@ import AnswerBar from './answer-bar.jsx';
 import { extensionIdsOf, loadExtensionChunks } from './extension-chunks.js';
 import KeyPad from './key-pad.jsx';
 import createKeyPresses from './key-presses.js';
+import MeshStatus from './mesh-status.jsx';
 import noCamera, { refuseMedia } from './no-camera.js';
+import { createPhoneMesh, usesMesh } from './phone-mesh.js';
 import { PlayError } from './play-api.js';
 import { createPlayerStore } from './player-state.js';
 import styles from './player.css';
@@ -31,7 +33,7 @@ const fetchProject = async (url) => {
     }
 };
 
-const PlayerStage = ({ keyPad, store, usesConsole }) => {
+const PlayerStage = ({ keyPad, mesh = null, store, usesConsole }) => {
     const stageRef = useRef(null);
     const answerRef = useRef(null);
     // `id` は、続けて同じ文で聞かれたときに、前の書きかけを残さないため
@@ -67,6 +69,7 @@ const PlayerStage = ({ keyPad, store, usesConsole }) => {
                     <AnswerBar key={question.id} question={question.text} onAnswer={handleAnswer} />
                 )}
             </div>
+            {mesh ? <MeshStatus hasKeysBelow={keyPad.arrows.length > 0 || keyPad.keyboard} mesh={mesh} /> : null}
             <KeyPad pad={keyPad} presses={presses} questionId={question.text === null ? null : question.id} />
         </>
     );
@@ -74,6 +77,7 @@ const PlayerStage = ({ keyPad, store, usesConsole }) => {
 
 PlayerStage.propTypes = {
     keyPad: KeyPad.propTypes.pad,
+    mesh: MeshStatus.propTypes.mesh,
     store: PropTypes.shape({ getState: PropTypes.func }).isRequired,
     usesConsole: PropTypes.bool.isRequired,
 };
@@ -83,7 +87,7 @@ PlayerStage.propTypes = {
  * @param {object} options - 設定。
  * @param {string} options.locale - 言語。
  * @param {object} options.messages - 訳。
- * @returns {{read: Function, load: Function, greenFlag: Function, Stage: Function}} ページが使うもの。
+ * @returns {{read: Function, load: Function, connectMesh: Function, greenFlag: Function, Stage: Function}} ページが使うもの。
  */
 const createPlayer = ({ locale, messages }) => {
     refuseMedia(navigator);
@@ -102,6 +106,7 @@ const createPlayer = ({ locale, messages }) => {
     vm.start();
 
     let work = null;
+    let mesh = null;
     /**
      * 作品を受け取り、始める前に知らせることを返す。
      * @param {string} url - 作品の URL。
@@ -111,7 +116,12 @@ const createPlayer = ({ locale, messages }) => {
         const data = await fetchProject(url);
         const zip = await JSZip.loadAsync(data);
         const project = JSON.parse(await zip.file('project.json').async('string'));
-        work = { data, extensionIds: extensionIdsOf(project), keyPad: keyPadOf(usedKeysOf(project)) };
+        work = {
+            data,
+            extensionIds: extensionIdsOf(project),
+            keyPad: keyPadOf(usedKeysOf(project), { keepsLeft: usesMesh(project) }),
+            usesMesh: usesMesh(project),
+        };
         return { notices: noticesOf(project) };
     };
     /** `read` で受け取った作品を、VM に渡す。 */
@@ -123,11 +133,26 @@ const createPlayer = ({ locale, messages }) => {
         }
         await vm.loadProject(work.data);
     };
+    /**
+     * メッシュを使う作品なら、作った生徒の端末とつなぐ。つながらなくても、失敗にしない。
+     * @param {string} domain - この QR コードだけのドメイン。
+     * @returns {Promise<void>} つながるか、あきらめたら終わる。
+     */
+    const connectMesh = async (domain) => {
+        if (!work.usesMesh) return;
+        mesh = createPhoneMesh(vm.runtime, domain);
+        await mesh.connect();
+    };
 
     const BoundStage = () => (
-        <PlayerStage keyPad={work.keyPad} store={store} usesConsole={work.extensionIds.includes('smalrubyConsole')} />
+        <PlayerStage
+            keyPad={work.keyPad}
+            mesh={mesh}
+            store={store}
+            usesConsole={work.extensionIds.includes('smalrubyConsole')}
+        />
     );
-    return { read, load, greenFlag: () => vm.greenFlag(), Stage: BoundStage, vm };
+    return { read, load, connectMesh, greenFlag: () => vm.greenFlag(), Stage: BoundStage, vm };
 };
 
 export default createPlayer;

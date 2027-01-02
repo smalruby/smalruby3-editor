@@ -51,7 +51,7 @@ const openPlayShare = (share) => post(share, 'open');
 /**
  * 題と、作品を受け取る URL（短い時間だけ使える）を受け取る。ページを開いたときに使う。
  * @param {{id: string}|{code: string}} share - QR コードの値か合言葉。
- * @returns {Promise<{projectName: string, projectUrl: string}>} 作品の題と URL。
+ * @returns {Promise<{projectName: string, projectUrl: string, meshDomain: string}>} 作品の題・URL・メッシュのドメイン。
  */
 const startPlayShare = (share) => post(share, 'start');
 
