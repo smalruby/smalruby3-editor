@@ -92,7 +92,9 @@ test('合意の行が無い Backlog の EPIC は、作り終わっていても�
     const m = show([E(5040, { status: 'Backlog', agreed: false })]);
     assert.deepStrictEqual([m.desk.count, m.card(5040).stage, m.card(5040).who], [0, 0, 'wait']);
     const w = m.fy.sections.flatMap((s) => s.rows)[0];
-    assert.strictEqual(w.kept.button, '確かめる', '⋯ から使えるまま');
+    // 答えても AI が動かないので、［確かめる］ではなく、進め方を出す（#6089）
+    assert.strictEqual(w.kept.button, 'Issue を見る', '⋯ から使えるまま');
+    assert.match(w.kept.happens, /Status を In Progress に/);
     assert.deepStrictEqual([turnsOf(m.its)[5040].key, turnsOf(m.its)[5040].label], ['idle', '設計待ち']);
     // 子が人間の番なら、子の行は残す
     const k = show([E(5040, { status: 'Backlog', agreed: false }), K(51, 5040)]);

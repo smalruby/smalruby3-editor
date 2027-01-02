@@ -222,7 +222,8 @@ function humanAction(it, ctx) {
             askedNote + 'PR #' + openPr.number + ' が develop とコンフリクトしている。確かめる前に解消が要る', 'resolve', prUrl, [it.issue]))
         : null);
     // 答えを渡して、AI が続きを始めるのを待っている（#5614）。届いたことと待っている理由を見せ、始める前なら取り消せる
-    if (ai === 'Release Check' && !it.hitl && it.releaseHandover && !halted) {
+    // In Progress でなければ、待っていても読まれない（phaseForItem が null・#6089）
+    if (ai === 'Release Check' && s === 'In Progress' && !it.hitl && it.releaseHandover && !halted) {
         // Issue に書いた答えは、あとから送ったもので置きかえない（#6076）。書く前に戻したときだけ、答えを変えられる
         const undo = it.releaseHandover.plan ? '🙋 を付け直し、「認める」に戻す。書いた理由は Issue に残る' : '🙋 を付け直し、答えを AI に渡す前に戻す。送った答えは残る。' + (it.releaseHandover.read === 'done'
             ? '変えたいことは、次の確認で伝える。そのまま渡すときは、確認の画面の［続きを送る］を押す' : '答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う');
@@ -245,7 +246,7 @@ function humanAction(it, ctx) {
             'undo-handover', null, [it.issue]));
     }
     // 送った言葉に、返事が付かないまま止まっている（#6079・D33）。人間の番に出す
-    if (!it.hitl && it.releaseReply && it.releaseReply.stale && !halted) {
+    if (!it.hitl && it.releaseReply && it.releaseReply.stale && !halted && s !== 'Backlog') {
         return phase('final-check', r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる',
             '送った答えに、まだ返事の無い所があります。止まっているかもしれません', 'open', issueUrl));
     }
@@ -255,6 +256,8 @@ function humanAction(it, ctx) {
             : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
         const conflicted = conflictRow();
         if (conflicted) return conflicted;
+        // daemon がリリース確認を進めるのは In Progress だけ。答えても動かないので、［確かめる］を出さない（#6089）
+        if (s !== 'In Progress') return r('check', 'Issue を見る', restart, s + ' / ' + ai + ' のままでは、AI が先へ進めない', 'open', issueUrl);
         const pr = prUrl ? 'PR #' + openPr.number : 'topic → develop の PR';
         // 全部 OK でマージを待っている（#2544）。board の releaseMerge は daemon が release-check の結果から載せる。
         // develop は人間の Approve が必須なので、autopilot はマージしない（#3259）。押すと daemon がトラッカー・PR を

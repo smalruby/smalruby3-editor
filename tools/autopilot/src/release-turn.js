@@ -5,11 +5,14 @@
  *
  * 画面（モニター）と、答えを受ける口（release-review-http.js・`POST /delegate`・書きかけの口）が同じ {@link answerTurn} を使う。
  * 画面だけで閉じると、開いたままの画面・ほかの経路から、AI が動いているあいだに答えが届いてしまうため。
- * `TURN_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**。I/O・時計を持ち込まない。
+ * `TURN_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（一緒に埋め込む `epicHalted` は呼んでよい）。
+ * I/O・時計を持ち込まない。
  */
+const { epicHalted } = require('./human-action');
 
 /**
  * いまだれの番か。CI の失敗・コンフリクト・develop の取りこみでは閉じない（D22）。
+ * daemon がリリース確認を進めるのは In Progress の EPIC だけなので、ほかの Status では答えを受けない（#6089）。
  * @param {object|null} item 板の行（無ければ null）
  * @param {{running?:(string|null), finished?:(object|null)}} o running は動いている worker の段、finished は publicFinished の 1 件
  * @returns {{key:string, label:string, tone:('human'|'ai'|'done'|'idle'), note:string, open:boolean, code:(string|null), at:(number|null)}}
@@ -32,27 +35,35 @@ function answerTurn(item, o) {
         return shut('fixing', 'AI が直し中', 'ai', 'AI が直しています' + (what ? '（' + what + '）' : '') + '。' + closing, 'ai-turn', t.at);
     }
     const running = o.running && o.running !== 'resolve-conflict' ? o.running : null;
-    if (!item.hitl && item.releaseHandover && item.releaseHandover.plan) {
-        return shut('thinking', 'AI が案を考え中', 'ai', item.releaseHandover.stale && !running
-            ? '理由は届いていますが、止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。'
-            : 'AI が理由を読んで、代わりの案を考えています。終わると、ここに出ます。', 'ai-turn');
+    const byRow = '作業机の #' + item.issue + ' の行から進めてください。';
+    const s = item.status || 'New Item';
+    if (!running && (s === 'Icebox' || (s === 'Backlog' && !(item.hitl && item.aiStatus === 'Release Check' && item.designBlock !== item.issue)))) {
+        return shut('parked', '止めています', 'idle', 'この EPIC は ' + s + ' に置いてあります。続けるときは、GitHub の Project で Status を In Progress に戻してください。', 'halted');
     }
-    if (!item.hitl && !running && item.releaseHandover && item.releaseHandover.stale) {
-        return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いていますが、読み取りが止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。', 'ai-turn');
+    if (!running && ((item.hitl && s !== 'In Progress') || (!item.hitl && epicHalted(item)))) {
+        return shut('halted', '人間の番', 'human', (s === 'Blocked' ? '止まっています。理由は Issue のコメントにあります。'
+            : s === 'In Progress' ? '子が 1 つも無いので、AI が先へ進めません。' : 'Status が ' + s + ' のままなので、AI が先へ進めません。') + byRow, 'halted');
     }
-    if (!item.hitl && item.releaseHandover) return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いています。AI が読んで、先へ進めます。することはありません。', 'ai-turn');
+    // 長く動いていないもの。作業机と EPIC の流れが人間の番に出すので、ここも人間の番にする（#6089）
+    const late = (key, note) => shut(key, '人間の番', 'human', note + '止まっているかもしれません。' + byRow, 'ai-turn');
+    if (!item.hitl && !running && item.turn && item.turn.stale) return late('checking', 'AI の作業が');
+    const handed = !item.hitl && s === 'In Progress' ? item.releaseHandover : null;
+    if (handed && handed.stale && !running) return handed.plan ? late('thinking', '理由は届いていますが、') : late('reading', '答えは届いていますが、読み取りが');
+    if (handed && handed.plan) return shut('thinking', 'AI が案を考え中', 'ai', 'AI が理由を読んで、代わりの案を考えています。終わると、ここに出ます。', 'ai-turn');
+    if (handed) return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いています。AI が読んで、先へ進めます。することはありません。', 'ai-turn');
     // 全部に返事が付くまでは、worker が終わっていても「読んでいます」のまま（#6079・D18・D33）
     const reply = item.hitl ? null : item.releaseReply;
     if (reply && reply.left.length) {
-        return shut('reading', 'AI が答えを読んでいます', 'ai', reply.stale && !running
-            ? '答えは届いていますが、まだ返事の無い所があります。止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。'
-            : '答えは届いています。AI が読んで、1 つずつ返事を書いています。することはありません。', 'ai-turn');
+        if (reply.stale && !running) return late('reading', '答えは届いていますが、まだ返事の無い所があります。');
+        return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いています。AI が読んで、1 つずつ返事を書いています。することはありません。', 'ai-turn');
     }
     if (running) return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'ai-turn');
     if (!item.hitl && item.aiStatus === 'Release Check') return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'not-release-check');
     const fix = (reply && reply.fix) || [];
     const what = fix.length ? fix.map((x) => (x.id === 'C' ? '気づいたこと' : x.id)).join('・') + ' を直しています（' + fix.map((x) => (x.pr ? 'PR #' + x.pr : '#' + x.issue)).filter((x, i, all) => all.indexOf(x) === i).join('・') + '）。' : 'AI が直しています。';
-    if (!item.hitl) return shut('fixing', 'AI が直し中', 'ai', what + closing, 'not-release-check');
+    // 直しの子が残るあいだは、🙋 が付いていても AI が進める（作業机・EPIC の流れと同じ）
+    const sub = item.subIssues || {};
+    if (!item.hitl || (item.aiStatus === 'EPIC Decomposed' && sub.completed < sub.total)) return shut('fixing', 'AI が直し中', 'ai', what + closing, 'not-release-check');
     if (item.aiStatus !== 'Release Check') return shut('other', '人間の番', 'human', 'いまは、この画面では答えられません。作業机の #' + item.issue + ' の行のボタンから進めてください。', 'not-release-check');
     if (item.releaseMerge) return shut('approve', '人間の番', 'human', '全部「よい」と届いています。確認の画面の［GitHub を開く］か［まだ出さない］で進めてください。', 'already-answered');
     return { key: 'human', label: '人間の番', tone: 'human', note: '', open: true, code: null, at: null };

@@ -869,6 +869,10 @@ test('印: ［よい］に替えると印と言葉が隠れ、戻すと出る（
     at(b, 110, 70);
     assert.deepEqual([p.of('autopilot:draft').length, pins(p.card('R1')).length], [before, 0]);
     assert.ok(p.text().includes('書きかけは残しています'));
+    // 止まった EPIC は人間の番のままなので、「人間の番に戻ると」と言わない（#6089）
+    p.hear({ type: 'autopilot:turn', turn: { ...SHUT, key: 'halted', label: '人間の番', tone: 'human' } });
+    assert.ok(p.text().includes('止まったのが解けると、続きから送れます'));
+    assert.ok(!p.text().includes('人間の番に戻ると'));
 });
 test('印: 大きく出した絵でも、同じ割合の所に出て、付けられる', async () => {
     const p = await openMarks(NG([MARK({ x: 88, y: 42 })]));

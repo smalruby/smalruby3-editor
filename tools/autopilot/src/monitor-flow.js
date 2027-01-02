@@ -100,6 +100,11 @@ function flowModel(o) {
         if (kidStop != null) { say('human', '子の #' + kidStop + ' が 返事待ちで止まっています' + count); continue; }
         if (kidRow) { say('human', '子の #' + kidRow.issue + ' が ' + flowWords(kidRow, true) + count); continue; }
         if (hosting.indexOf(n) >= 0) { say('ai', 'ホストで進めています'); continue; }
+        // 送った言葉に返事がそろうまでは、worker が動いていても・終わっていても同じ言葉（確認の画面の answerTurn と同じ・#6079・#6089）
+        const marked = it.turn && !it.turn.stale && (it.turn.state === 'checking' || it.turn.state === 'fixing');
+        const handed = !it.hitl && it.status === 'In Progress' ? it.releaseHandover : null;
+        const replying = !it.hitl && ['Backlog', 'Icebox'].indexOf(it.status) < 0 && it.releaseReply && it.releaseReply.left.length;
+        if (!marked && (handed || replying)) { say('ai', handed && handed.plan ? 'AI が案を考え中' : 'AI が答えを読んでいます'); continue; }
         if (running.indexOf(n) >= 0) { say('ai', stage === 0 ? 'AI が作業中' : stage === 1 ? 'AI が作っています' + count : 'AI が確かめています'); continue; }
         // 印（epic-turn.js・#6030）。止まったものと答え待ちは、上の作業机の行で人間の番になっている
         const t = it.turn;
@@ -108,8 +113,6 @@ function flowModel(o) {
                 : t.state === 'designing' ? 'AI が設計中' : 'AI が答えを読んでいます');
             continue;
         }
-        // 送った言葉に返事がそろうまでは、worker が終わっていても「読んでいます」（確認の画面の answerTurn と同じ・#6079）
-        if (it.releaseHandover || (!it.hitl && it.releaseReply && it.releaseReply.left.length)) { say('ai', 'AI が答えを読んでいます'); continue; }
         // 設計前のものは、ほかを待っていても順番待ちのまま並びに残す（D47）。順番は下で付ける
         if (stage === 0) { say('wait', ''); continue; }
         if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) {

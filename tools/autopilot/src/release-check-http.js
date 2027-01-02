@@ -375,6 +375,8 @@ async function mergeCheck(ctx, issueRaw, deps) {
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
         return no('busy', 'a worker is running on this EPIC', turnNow().note);
     }
+    const now = turnNow();
+    if (now.code === 'halted') return no('halted', 'the EPIC is stopped', now.note);
     if (inFlight.has(issue)) return no('in-flight', 'already sending', 'いま、ほかの操作を送っています。終わるまで待ってください');
     inFlight.add(issue);
     try {
