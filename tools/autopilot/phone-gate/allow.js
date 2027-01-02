@@ -35,6 +35,14 @@ function boardForPhone(b) {
     if (b.running) out.running = rows(b.running, ['issue', 'phase', 'since']);
     if (b.items) out.items = rows(b.items, ITEM);
     if (b.away) out.away = pick(b.away, ['turns']);
+    if (isMap(b.desk)) { // 番を作業机と同じに数える材料（turns.js）
+        const { learn, tasks, blocked } = b.desk;
+        out.desk = {
+            learn: isMap(learn) ? { count: learn.count, action: pick(learn.action, ['action', 'label']) } : null,
+            tasks: { issues: rows(tasks && tasks.issues, ['issue', 'title', 'state', 'type', 'builtin', 'waitingOn', 'nextRunAt']) },
+            blocked: rows(blocked, ['issue']),
+        };
+    }
     if (b.monitorQuestions) {
         out.monitorQuestions = rows(b.monitorQuestions, [...QUESTION, 'assist']).map((q) => (q.assist ? { ...q, assist: pick(q.assist, ASSIST) } : q));
     }

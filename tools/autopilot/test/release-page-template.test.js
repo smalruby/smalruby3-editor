@@ -1010,6 +1010,18 @@ test('認める: 3 つの文と、GitHub を開く口が 1 つだけ。開いた
     p.hear({ type: 'autopilot:approve', blocked: true, result: { ok: true, notes: [], words: WORDS, version: 'abcdef1' } });
     assert.match(p.text(), /ポップアップを許して/);
 });
+test('認める（スマホの入口）: ボタンでなく、GitHub の PR へのリンクになる。リンクが https でなければボタンのまま（#6127・J6）', async () => {
+    const p = await approving();
+    const href = 'https://github.com/o/r/pull/9';
+    const tell = (link) => p.hear({ type: 'autopilot:approve', result: { ok: true, link, notes: [{ code: 'phone', text: 'CI を確かめていません' }] } });
+    tell(href);
+    const go = () => p.box('release-page-github');
+    assert.deepEqual([go().tagName, go().href, linksTo(p, href)], ['A', href, 1]);
+    assert.ok(p.text().includes('CI を確かめていません'));
+    assert.ok(WORDS.every((w) => p.text().includes(w.v)), '3 つの文は残る');
+    tell('javascript:alert(1)');
+    assert.equal(go().tagName, 'BUTTON');
+});
 test('認める: 押す直前に版が変わっていたら、押せなくなり、前の案は消える（B10・D24）', async () => {
     const p = await approving({ asks: [{ n: 1, reason: '早い', plan: { text: '来週に出す', issues: [] } }] });
     assert.match(p.box('release-page-plan').textContent, /人間早い.*AI来週に出す/);

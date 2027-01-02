@@ -20,6 +20,7 @@ autopilot のモニター（`http://localhost:8787/`）を、1 つの欄につ�
 | 押したあとの反応・トースト・失敗した操作の一覧 | [operations.md](operations.md) |
 | 右から開く欄: 学び・タスク | [learn-tasks.md](learn-tasks.md) |
 | 現在地（artifact）を作る・開く | [current-status.md](current-status.md) |
+| スマホの入口: iPhone の番の一覧・質問・画面を確かめる | [phone.md](phone.md) |
 
 ## 1 つのファイルに書くこと
 

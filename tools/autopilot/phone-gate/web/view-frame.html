@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<!-- 確認の画面を入れる枠（#6127）。中身（コンテナから来る）は、ここに文字で届く。応答の頭の sandbox で、iPhone の鍵とは別のオリジンになり、
+     通信もできない（gate.js の FRAME_HEADERS）。絵は、外側のページに頼んで、中身を文字（data:）で受け取る。MIT License -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>確認の画面</title>
+<style>:root { color-scheme: light dark; } body { font: 15px/1.7 system-ui, sans-serif; margin: 24px; }</style>
+<p id="say" role="status">読んでいます…</p>
+<script>
+(() => { // 名前を外に残さない。残すと、あとから書きこむ中身の同じ名前とぶつかって、中身が動かない
+'use strict';
+// 中身のページで動く分。img の src に絵の口が入ったら、外側のページに頼む
+function shotLoader() {
+    const real = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    const known = new Map(); // 絵の口 → { url, wait: 待っている img }
+    window.addEventListener('message', (e) => {
+        if (e.source !== window.parent || !e.data || e.data.type !== 'phone:shot') return;
+        const k = known.get(e.data.src);
+        if (!k) return;
+        k.url = e.data.url;
+        if (!k.url) known.delete(e.data.src); // 次に描くときに、もう一度頼む
+        for (const img of k.wait.splice(0)) real.set.call(img, k.url || 'data:,');
+    });
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+        configurable: true,
+        get() { return real.get.call(this); },
+        set(v) {
+            if (!String(v).startsWith('/release-check/shot?')) { real.set.call(this, v); return; }
+            let k = known.get(v);
+            if (!k) {
+                known.set(v, k = { url: '', wait: [] });
+                window.parent.postMessage({ type: 'phone:shot', src: v }, '*');
+            }
+            if (k.url) real.set.call(this, k.url);
+            else k.wait.push(this);
+        },
+    });
+}
+// 16px より小さい欄を押すと、iPhone が画面を拡大してしまう
+const extra = '<style>textarea, input { font-size: 16px !important; }</style><script>(' + shotLoader + ')();<' + '/script>';
+const ask = () => window.parent.postMessage({ type: 'phone:frame' }, '*');
+const asking = setInterval(ask, 200);
+window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || !e.data) return;
+    if (e.data.type === 'phone:notice') {
+        clearInterval(asking);
+        document.getElementById('say').textContent = e.data.text;
+    } else if (e.data.type === 'phone:page') {
+        clearInterval(asking);
+        const html = String(e.data.html);
+        const kind = /^\s*<!doctype html>/i.exec(html);
+        const at = kind ? kind[0].length : 0;
+        document.open();
+        document.write(html.slice(0, at) + extra + html.slice(at));
+        document.close();
+    }
+});
+ask();
+})();
+</script>
+</html>

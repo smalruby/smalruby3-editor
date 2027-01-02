@@ -4237,6 +4237,7 @@ function boardResponse(cfg, state) {
         ...asideIo.asideView(cfg, state),
         // 席を離れているときの知らせの入切と、番が来た時刻（#6122）
         away: awayIo.awayView(cfg, state),
+        desk: awayIo.deskInputs(cfg, state), // iPhone の番の一覧の材料（#6127）
         // EPIC ごとのまとめと現在地（#2388）
         epicGroups: groupItemsByEpic(state.board ? state.board.items : [], statusMaterialCtx(cfg, state)),
         currentStatus: state.currentStatus || null,

@@ -162,6 +162,17 @@ test('POST /away: 形を確かめる。画面に出すのは入切・番の時�
     assert.strictEqual(io.awayView(w.cfg, w.state).canPhone, false);
 });
 
+test('板に載せる材料から、作業机と同じ数になる（iPhone の番の一覧・#6127）', async () => {
+    const w = world();
+    w.state.blockedHub = { list: () => [{ issue: 77, screen: '画面の中身', since: 'x' }] };
+    await w.step(1);
+    const desk = io.deskInputs(w.cfg, w.state);
+    assert.deepStrictEqual(desk.blocked, [{ issue: 77 }], '画面の中身は載せない');
+    const { board } = require('../src/aside-io').deskMaterial(w.cfg, w.state);
+    const { count } = require('../phone-gate/turns').phoneTurns({ ...board, desk }, { today: '2027-01-02', now: w.cfg.now() });
+    assert.strictEqual(count, io.awayView(w.cfg, w.state).turns.length);
+});
+
 test('壊れた記録でも動く。はじめての起動は、起動した時をさわった時とみなす', () => {
     const w = world();
     fs.writeFileSync(path.join(w.env.AUTOPILOT_STATE_DIR, 'away.json'), '{broken');

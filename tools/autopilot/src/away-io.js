@@ -49,11 +49,28 @@ function saveAway({ state, log, env }, patch) {
     } catch (e) { log(`away: save failed: ${e.message}`); }
 }
 
+function learnNow(cfg, state) {
+    try { return learningsResponse(cfg, state); } catch { return null; /* 学びを読めなければ、学びの行だけ出ない */ }
+}
+
+/**
+ * `GET /board` の `desk`。作業机を組み立てる材料のうち、板のほかから来るもの（学び・タスク・止まっている worker）の要る項目だけ。
+ * モニターのページは別の口で読む。iPhone は `/board` しか読めないので、同じ数になるようにここに載せる（#6127）
+ */
+function deskInputs(cfg, state) {
+    const learn = learnNow(cfg, state);
+    const tasks = tasksResponse(cfg, state).issues;
+    return {
+        learn: learn && { count: learn.count, action: learn.action },
+        tasks: { issues: tasks.map(({ issue, title, state: s, type, builtin, waitingOn, nextRunAt }) => ({ issue, title, state: s, type, builtin, waitingOn, nextRunAt })) },
+        blocked: (state.blockedHub ? state.blockedHub.list() : []).map((b) => ({ issue: b.issue })),
+    };
+}
+
 /** いまの番。モニターの作業机と同じ材料・同じ関数で作る（別に数えない・J3） */
 function turnsNow(cfg, state) {
     const { board, needs } = deskMaterial(cfg, state);
-    let learn = null;
-    try { learn = learningsResponse(cfg, state); } catch { /* 学びを読めなければ、学びの行だけ出ない */ }
+    const learn = learnNow(cfg, state);
     const blocked = state.blockedHub ? state.blockedHub.list() : [];
     const desk = deskModel({
         board, blocked, tasks: tasksResponse(cfg, state), today: jstDateKey(cfg.now()), aside: asideKeys(state.aside, needs),
@@ -202,4 +219,4 @@ function handleAwayHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { loadAway, awayStep, startAway, wantsFreshBoard, forgetTurn, touchMonitor, awayView, awayOnce, handleAwayHttp };
+module.exports = { loadAway, awayStep, startAway, wantsFreshBoard, forgetTurn, touchMonitor, awayView, deskInputs, awayOnce, handleAwayHttp };

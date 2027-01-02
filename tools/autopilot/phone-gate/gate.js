@@ -21,6 +21,7 @@ const { createRoot, createLeaf } = require('./x509');
 const { keyIdOf, nonceBox, verifySigned } = require('./signed');
 const { planDoor, isHostAsk, shapeReply } = require('./allow');
 const { qrMatrix } = require('./qr');
+const { sharedScript } = require('./turns');
 
 const WEB = path.join(__dirname, 'web');
 const MAX_BODY = 4096;
@@ -29,7 +30,10 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 /** 行き先 → web/ のファイル。ここに無いものは出さない */
 const ADMIN_GET = { '/': 'admin.html', '/admin.js': 'admin.js', '/gate.css': 'gate.css' };
-const PHONE_GET = { '/': 'phone.html', '/phone.js': 'phone.js', '/signed-text.js': 'signed-text.js', '/gate.css': 'gate.css' };
+const PHONE_GET = {
+    '/': 'phone.html', '/phone.js': 'phone.js', '/desk.js': 'desk.js', '/signed-text.js': 'signed-text.js', '/gate.css': 'gate.css',
+    '/view-frame.html': 'view-frame.html',
+};
 
 const HEADERS = {
     'cache-control': 'no-store',
@@ -42,11 +46,25 @@ const HEADERS = {
     'cross-origin-resource-policy': 'same-origin',
 };
 
+/** 応答の頭を変えるページ（iPhone の口だけ） */
+const PHONE_HEADERS = {
+    // 枠に入れてよいのは自分のページだけ。枠の中から、ほかのサイトへ移れない
+    '/': { 'content-security-policy': `${HEADERS['content-security-policy']}; frame-src 'self'` },
+    // 確認の画面の中身（コンテナから来る）を動かす枠。sandbox で、iPhone の鍵とは別のオリジンにする。通信の口は 1 つも許さない
+    '/view-frame.html': {
+        'content-security-policy': "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; "
+            + "style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+        'x-frame-options': 'SAMEORIGIN',
+    },
+};
+/** モニターと同じ判断の関数（turns.js）。このホスト用の clone のコードから 1 回だけ作る */
+const SHARED_JS = `'use strict';\n${sharedScript()}\n`;
+
 const reply = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
     res.writeHead(status, { ...HEADERS, 'content-type': type, ...extra });
     res.end(typeof body === 'string' ? body : JSON.stringify(body));
 };
-const sendFile = (res, name, edit = (t) => t) => reply(res, 200, edit(fs.readFileSync(path.join(WEB, name), 'utf8')), TYPES[path.extname(name)]);
+const sendFile = (res, name, { edit = (t) => t, headers = {} } = {}) => reply(res, 200, edit(fs.readFileSync(path.join(WEB, name), 'utf8')), TYPES[path.extname(name)], headers);
 
 /** 本文を読む。大きすぎれば null */
 const readBody = (req, max = MAX_BODY) => new Promise((ok) => {
@@ -341,7 +359,7 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
         // Origin の無い書きこみも断る（ブラウザの POST には必ず付く）
         if (!ok.ok || (req.method !== 'GET' && !req.headers.origin)) return reply(res, 403, { error: 'forbidden' });
         if (req.method === 'GET') {
-            if (Object.hasOwn(ADMIN_GET, req.url)) return sendFile(res, ADMIN_GET[req.url], (t) => t.replace('__TOKEN__', token));
+            if (Object.hasOwn(ADMIN_GET, req.url)) return sendFile(res, ADMIN_GET[req.url], { edit: (t) => t.replace('__TOKEN__', token) });
             if (req.url === '/root.cer' && certs.root) {
                 res.writeHead(200, { ...HEADERS, 'content-type': 'application/x-x509-ca-cert', 'content-disposition': 'attachment; filename="autopilot-iphone.cer"' });
                 return res.end(new crypto.X509Certificate(certs.root.cert).raw);
@@ -440,7 +458,8 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
         // この証明書を信じた iPhone が来た（作り直したあと、入れ直しの手順をいつまで出すか）
         if (!certs.root.seen) setCerts({ ...certs, root: { ...certs.root, seen: true } });
         if (req.method === 'GET') {
-            if (Object.hasOwn(PHONE_GET, req.url)) return sendFile(res, PHONE_GET[req.url]);
+            if (Object.hasOwn(PHONE_GET, req.url)) return sendFile(res, PHONE_GET[req.url], { headers: PHONE_HEADERS[req.url] });
+            if (req.url === '/shared.js') return reply(res, 200, SHARED_JS, TYPES['.js']);
             if (req.url === '/api/nonce') return reply(res, 200, { nonce: nonces.issue(now(), crypto.randomBytes(16)) });
             return reply(res, 404, { error: 'not found' });
         }

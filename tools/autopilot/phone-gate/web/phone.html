@@ -6,19 +6,28 @@
 <title>autopilot</title>
 <link rel="stylesheet" href="/gate.css">
 <script src="/signed-text.js" defer></script>
+<script src="/shared.js" defer></script>
+<script src="/desk.js" defer></script>
 <script src="/phone.js" defer></script>
 </head>
 <body class="phone">
-<header class="bar"><span id="title">autopilot</span><small id="net"></small></header>
-<main>
+<header class="bar"><span id="title" tabindex="-1">autopilot</span><small id="net"></small></header>
+<main id="front">
     <p class="note" id="note" role="status" hidden></p>
     <p class="digits" id="digits" hidden></p>
     <p class="sub" id="sub" hidden></p>
-    <!-- 人間の番の一覧は、次の子で通す。それまでは押せない形にする -->
-    <button class="main wide" id="go" type="button" disabled hidden>人間の番を見る</button>
+    <button class="main wide" id="go" type="button" hidden>人間の番を見る</button>
     <!-- 入口が閉じているときの予備の道。人間の番（🙋）の Issue の一覧を、GitHub で開く -->
     <a class="btn main wide" id="github" href="https://github.com/smalruby/smalruby3-editor/issues?q=is%3Aopen+label%3A%22%F0%9F%99%8B+HITL%22" rel="noreferrer" hidden>GitHub で答える</a>
     <button class="wide" id="again" type="button" hidden>もう一度つなぐ</button>
 </main>
+<!-- 人間の番: 一覧・質問（desk.js） -->
+<main id="desk" hidden></main>
+<!-- 画面を確かめる。中身は、鍵に触れない枠の中で動く -->
+<div id="relview" role="dialog" aria-modal="true" aria-label="確認の画面">
+    <div class="rv-top"><button type="button" id="relviewback">← 番の一覧に戻る</button>
+        <a id="relviewpage" target="_blank" rel="noopener noreferrer" hidden>claude.ai で開く ↗</a></div>
+    <iframe id="relviewframe" title="確認の画面" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="about:blank"></iframe>
+</div>
 </body>
 </html>

@@ -12,6 +12,9 @@
     --done-bg: light-dark(#e0f0e7, #173025);
     --hand: light-dark(#8a5200, #e0b063);
     --hand-bg: light-dark(#fbf0dd, #33270f);
+    --human: light-dark(#5a44b4, #b3a0f2);
+    --human-bg: light-dark(#ebe7fa, #2a2543);
+    --field: light-dark(#f9fafb, #1b242b);
     --idle: light-dark(#5a6672, #9aa6b1);
     --idle-bg: light-dark(#eceff2, #222b33);
     font: 15px/1.7 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -69,3 +72,38 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
 .phone main { padding: 14px; display: grid; gap: 14px; }
 .phone .digits { font-size: 40px; font-weight: 700; text-align: center; margin: 0; padding-left: .3em; line-height: 1.4; }
 .wide { width: 100%; text-align: center; }
+
+/* iPhone の、人間の番（desk.js）。幅 390 で作り、320 でも横にはみ出さない */
+#title:focus { outline: none; }
+.pt { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px 16px; overflow-wrap: anywhere; }
+.pt h2 { font-size: 16px; margin: 0 0 10px; }
+.pt h2.words { white-space: pre-line; }
+.pt label + h2.words { margin-top: 22px; }
+.tag.human { color: var(--human); background: var(--human-bg); display: inline-block; }
+.turn { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.turn strong, .turn small { display: block; }
+.turn small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.turn small.two, .turn small.name { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.turn small.name { -webkit-line-clamp: 1; }
+.turn-acts { display: grid; gap: 8px; justify-items: stretch; text-align: center; }
+.on-mac { color: var(--idle); background: var(--idle-bg); border-radius: 6px; padding: 4px 10px; font-size: 13.5px; }
+.options { display: grid; gap: 8px; }
+.op { text-align: left; min-height: 48px; width: 100%; }
+.op small { display: block; font-weight: 400; color: var(--muted); }
+.op[aria-pressed="true"] { color: var(--check); background: var(--check-bg); border-color: currentColor; }
+.pt label { display: block; font-weight: 700; margin-top: 12px; }
+/* 16px より小さいと、押したときに iPhone が画面を拡大する */
+.pt textarea {
+    display: block; width: 100%; min-height: 84px; margin-top: 6px; font: inherit; font-weight: 400; font-size: 16px; color: inherit;
+    background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+}
+#ask-why { margin-top: 12px; }
+.about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
+.about a, .rv-top a { color: var(--check); }
+#relview { position: fixed; inset: 0; z-index: 5; display: none; flex-direction: column; background: var(--bg); }
+#relview.open { display: flex; }
+.rv-top {
+    display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 12px;
+    padding-top: max(8px, env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--line);
+}
+#relviewframe { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; }

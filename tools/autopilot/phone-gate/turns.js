@@ -1,0 +1,118 @@
+'use strict';
+/**
+ * turns.js — iPhone のページの、番の一覧・質問・マージのリンクの判断の**純粋関数**（#6127・EPIC #6007 の J5・J6・D21）。
+ *
+ * 番の並びと数は、モニターの作業机と同じ関数（src/monitor-desk.js の `deskModel`）で決め、ここでは「iPhone でどこへ進むか・
+ * どの言葉か」だけを決める。コードは、中継と同じホスト用の clone のもの（コンテナから来たものは動かさない）。
+ * iPhone のページへ `fn.toString()` で渡すので、どの関数も**モジュールの外を参照しない**（一緒に渡す関数は呼んでよい）。
+ *
+ * License: MIT（tools/autopilot/LICENSE）
+ */
+const { INBOX_CLIENT_FNS, inboxModel, shortTitle, safeHref } = require('../src/monitor-inbox');
+const { ASSIST_CLIENT_FNS } = require('../src/monitor-assist');
+const { HOST_CLIENT_FNS } = require('../src/monitor-host');
+const { HUMAN_ACTION_CLIENT_FNS, forYouModel } = require('../src/human-action');
+const { DESK_CLIENT_FNS, deskModel } = require('../src/monitor-desk');
+const { TURN_CLIENT_FNS } = require('../src/release-turn');
+const { RELEASE_VIEW_CORE } = require('../src/monitor-release-view');
+
+/**
+ * マージ待ちの PR へのリンク。Approve とマージは GitHub で人間が行う。
+ * 確かめた版と CI の確かめ（モニターの merge-check）は通さないので、板で分かる版のずれだけを見て、残りは言葉で伝える。
+ * @param {object|null} item 板の item
+ * @returns {{ok:boolean, link?:string, notes?:object[], message?:string}}
+ */
+function phoneMergeLink(item) {
+    const rm = item && item.releaseMerge;
+    const pr = rm && (item.prs || []).find((p) => p && p.number === rm.pr);
+    if (!pr || pr.state !== 'OPEN') return { ok: false, message: 'マージする PR が見つかりません。Mac のモニターで確かめてください。' };
+    const a = String(rm.head || '').toLowerCase();
+    const b = String(pr.head || '').toLowerCase();
+    if (a && b && a.indexOf(b) !== 0 && b.indexOf(a) !== 0) return { ok: false, message: '確かめたあとに、PR が変わりました。Mac のモニターで、もう一度確かめてください。' };
+    const link = safeHref(pr.url || String(item.url || '').replace(/\/issues\/\d+$/, '/pull/' + pr.number));
+    if (link === '#') return { ok: false, message: 'PR の場所が分かりません。Mac のモニターで確かめてください。' };
+    return { ok: true, link, notes: [{ code: 'phone', text: 'スマホでは CI を確かめていません。GitHub で、CI が全部通っているかを見てから、Approve とマージをしてください。' }] };
+}
+
+/**
+ * 作業机の 1 行を、iPhone の 1 行にする。
+ * @param {object} r deskModel の行
+ * @param {object} item 板の item（無ければ空）
+ * @returns {{issue:(number|null), name:string, title:string, sub:string, go:('ask'|'look'|'link'|'mac'), label:string, url:(string|null), look:boolean}}
+ *   go は行き先: ask = 質問の画面・look = 確認の画面・link = 別のページ・mac = iPhone ではできない
+ */
+function phoneRow(r, item) {
+    const w = r.w || {};
+    const n = r.issue;
+    const row = (go, title, sub, more) => Object.assign({ issue: n, name: n == null ? '' : shortTitle(r.title), title, sub, go, label: '', url: null, look: false }, more);
+    const mac = (title, sub) => row('mac', title, sub, { label: 'Mac でします' });
+    const link = (url, title, sub, more) => {
+        const to = safeHref(url);
+        if (to === '#') return mac(title, sub);
+        return row('link', title, sub, Object.assign({ url: to, label: to.indexOf('https://github.com/') === 0 ? 'GitHub' : '開く' }, more));
+    };
+    const MERGE = 'Approve とマージは、GitHub で人間が行います';
+    const issueUrl = item.url || 'https://github.com/smalruby/smalruby3-editor/issues/' + n;
+    if (r.type === 'question') return row('ask', '質問が ' + r.entry.questions.length + ' つあります', '答えると、作業が続きます', { label: '答える' });
+    if (r.type === 'assist') return row('ask', '手伝ってほしいことがあります', r.now, { label: '答える' });
+    if (r.type === 'learn') return mac(r.title, 'Mac のモニターで進めます');
+    if (r.type === 'host') return mac('ホストの作業があります', 'Mac の前で進めます。' + r.now);
+    if (w.act === 'review' || w.act === 'release') return row('look', w.planBack ? '代わりの案を読む' : '画面を確かめる', r.now, { label: '見る' });
+    if (w.act === 'merge-epic') {
+        const m = phoneMergeLink(item);
+        return m.ok ? link(m.link, 'マージを待っています', MERGE, { look: true }) : Object.assign(mac('マージを待っています', m.message), { look: true });
+    }
+    if (w.act === 'open' && /\/pull\/\d+$/.test(w.url || '')) return link(w.url, 'マージを待っています', MERGE);
+    const title = { go: '返事を待っています', answer: '答えを待っています', hand: '人間の作業があります' }[(r.tag || {}).key] || '確かめることがあります';
+    // 設計の相談。答えたことを知らせる口は、まだ iPhone に無い
+    const told = w.secondary && w.secondary.act === 'turn-answered' ? '。答えたら、Mac のモニターで［答えた］を押します' : '';
+    if (w.act === 'open') return link(w.url, title, r.now + told);
+    // 🙋 を外すと AI が始める。子の 🙋 をまとめて外すものは、1 つずつ外すことになるので Mac でする
+    if (w.act === 'delegate' && (w.targets || []).length <= 1) return link(issueUrl, title, r.now + '。よければ、GitHub で 🙋 を外すと始まります');
+    return mac(title, r.now);
+}
+
+/**
+ * iPhone の番の一覧。
+ * @param {object} board GET /board の返事（allow.js が選んだもの）
+ * @param {{today:string, now:number}} o 今日の日付（YYYY-MM-DD）と時刻
+ * @returns {{count:number, rows:object[]}} count は作業机の「いま動けるもの」と同じ数
+ */
+function phoneTurns(board, o) {
+    const b = board || {};
+    const d = b.desk || {};
+    const blocked = d.blocked || [];
+    const m = deskModel({
+        board: b, inbox: inboxModel(b, d.learn || null), forYou: forYouModel(b, { now: o.now }), blocked, tasks: d.tasks || null, today: o.today, aside: b.aside || [],
+    });
+    const items = {};
+    for (const it of b.items || []) if (it) items[it.issue] = it;
+    const rows = [m.next].concat(m.after).filter(Boolean).map((r) => phoneRow(r, items[r.issue] || {}));
+    const stopped = blocked.map((x) => ({ issue: x.issue || null, name: shortTitle((items[x.issue] || {}).title), title: '作業が止まっています',
+        sub: 'Mac のモニターで答えます', go: 'mac', label: 'Mac でします', url: null, look: false }));
+    return { count: m.total, rows: rows.concat(stopped) };
+}
+
+/**
+ * 送る答え。選ぶものがある質問は、選ぶまで送れない。選ぶものが無い質問は、言葉があれば送れる（D21）。
+ * @param {object} entry monitorQuestions の 1 件
+ * @param {object} picks 質問の番号 → 選んだもの
+ * @param {object} notes 質問の番号 → ひとこと
+ * @returns {{ok:boolean, answers:object[]}}
+ */
+function phoneAnswer(entry, picks, notes) {
+    const qs = (entry && entry.questions) || [];
+    const answers = qs.map((q) => ({ q: q.id, key: picks[q.id] || null, note: String(notes[q.id] || '').trim() || null }));
+    const ok = qs.length > 0 && qs.every((q, i) => ((q.options || []).length ? q.options.some((o) => o.key === answers[i].key) : Boolean(answers[i].note)));
+    return ok ? { ok, answers } : { ok: false, answers: [] };
+}
+
+const PHONE_CLIENT_FNS = [phoneMergeLink, phoneRow, phoneTurns, phoneAnswer];
+
+/** iPhone のページに渡すスクリプト（`/shared.js`）。モニターと同じ判断の関数と、確認の画面の窓の共通の部分 */
+function sharedScript() {
+    return [...INBOX_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...DESK_CLIENT_FNS, ...TURN_CLIENT_FNS, ...PHONE_CLIENT_FNS]
+        .map(String).concat(RELEASE_VIEW_CORE).join('\n');
+}
+
+module.exports = { phoneTurns, phoneRow, phoneAnswer, phoneMergeLink, sharedScript };
