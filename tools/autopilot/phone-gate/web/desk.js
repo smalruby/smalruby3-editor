@@ -38,8 +38,11 @@ const button = (cls, text, run) => {
 const waitButton = (cls, text, doing, run) => {
     const b = button(cls, text, async () => {
         Object.assign(b, { disabled: true, textContent: doing });
-        await run();
-        Object.assign(b, { disabled: false, textContent: text });
+        try {
+            await run();
+        } finally {
+            Object.assign(b, { disabled: false, textContent: text });
+        }
     });
     return b;
 };
@@ -285,7 +288,7 @@ const resendButton = (text, issue) => waitButton('main', text, '送っていま�
 async function settleAnswers() {
     for (const { issue } of keepAll('answer')) {
         const d = keepGet('answer', issue);
-        if (!deskOn || !online) return; // 途中で切れた。残りは、つながってから
+        if (!deskOn || !online) return; // 途中で切れた。残りは、つながってから（画面は 1 件ごとに替えてある）
         if (!d || sending.has(issue)) continue;
         const here = () => Boolean(asked) && asked.issue === issue && ['ask', 'kept'].includes(deskScreen);
         const step = stepOf(d);
@@ -383,7 +386,7 @@ function tellOffline() {
     $('ask-off').hidden = online;
 }
 const offWords = () => `つながっていません。書いた言葉は、このスマホに残っています。つながったら、送る前に確かめます。${lastBoard ? seenAt() : ''}`;
-/** 確認の画面の、つながりの知らせ。上の帯（#net）は確認の画面に隠れるので、別に出す。同じなら描き直さない（押しているボタンを消さない） */
+/** 確認の画面の、つながりの知らせ。上の帯（#net）は確認の画面に隠れるので、別に出す。同じ Issue の同じ言葉なら描き直さない（押しているボタンを消さない） */
 let viewOff = '';
 function tellView() {
     const issue = relViewIssue;
@@ -392,8 +395,9 @@ function tellView() {
     const unsent = Boolean(kept && kept.send);
     const words = online || issue == null ? '' : `つながっていません。${lastBoard ? seenAt() : ''}${unsent ? 'まだ送れていません。答えは、このスマホに残っています。' : ''}`;
     bar.hidden = !words;
-    if (viewOff === words) return;
-    viewOff = words;
+    const now = words && `${issue} ${words}`; // ボタンは、いま開いている Issue に効く
+    if (viewOff === now) return;
+    viewOff = now;
     if (!words) { bar.replaceChildren(); return; }
     const note = make('p', '', words);
     note.setAttribute('role', 'status');
@@ -537,6 +541,18 @@ async function loadReleaseView(issue, byHand = false) {
     viewPage = out.state === 'ok' ? { type: 'phone:page', html: out.data.html }
         : { type: 'phone:notice', text: 'Mac につながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' };
 }
+/**
+ * 絵は 2 枚ずつ読む。画面が開くと 30 枚ほどを一度に頼むが、ブラウザは同じ相手に 6 本までしかつながない。ふさぐと、待つあいだの声かけ（phone.js の askWork）が
+ * 順番待ちになり、電波が弱いだけなのに「返事が無い」とまちがえて、絵が欠ける
+ */
+const SHOTS_AT_ONCE = 2;
+const shotQueue = [];
+let shotsNow = 0;
+function nextShot() {
+    if (shotsNow >= SHOTS_AT_ONCE || !shotQueue.length) return;
+    shotsNow += 1;
+    shotQueue.shift()().finally(() => { shotsNow -= 1; nextShot(); });
+}
 /** 枠からの頼み。絵は、いま開いている Issue のものだけを渡す */
 async function frameMessage(ev) {
     const frame = $('relviewframe').contentWindow;
@@ -546,8 +562,12 @@ async function frameMessage(ev) {
     const { src } = ev.data;
     const mine = viewLoad;
     const query = Object.fromEntries(new URLSearchParams(src.slice(src.indexOf('?') + 1)));
-    const out = query.issue === String(relViewIssue) ? await askMonitor('GET /release-check/shot', { query }, 'auto') : {};
-    if (mine !== viewLoad) return;
+    const here = () => mine === viewLoad && relViewIssue != null; // 閉じた・開き直したあとは、残りを頼まない
+    const out = await new Promise((ok) => {
+        shotQueue.push(async () => ok(here() && query.issue === String(relViewIssue) ? await askMonitor('GET /release-check/shot', { query }, 'auto') : {}));
+        nextShot();
+    });
+    if (!here()) return;
     const pic = out.state === 'ok' && out.data.base64 ? out.data : null;
     frame.postMessage({ type: 'phone:shot', src, url: pic ? `data:${pic.type};base64,${pic.base64}` : '' }, '*');
 }
@@ -639,7 +659,8 @@ async function mirrorLook({ issue, patch }) {
 }
 async function settleLooks() {
     for (const k of keepAll('look')) {
-        if (!deskOn || !online) return;
+        if (!deskOn) return;
+        if (!online) break; // 途中で切れた。残りは、つながってから
         if (relSending) continue;
         if (!k.send) { await mirrorLook(k); continue; }
         if ((lastBoard.deliveredAnswers || []).some((x) => x.issue === k.issue && x.ids.includes(k.id))) {

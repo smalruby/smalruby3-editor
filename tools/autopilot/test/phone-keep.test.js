@@ -670,3 +670,69 @@ test('切れたと分かったら、残りの答えを 1 つずつ試さない�
     await p.poll();
     assert.equal(mon.doors.filter(([d]) => d === 'POST /answer').length, 1);
 });
+
+test('確認の画面の絵は 2 枚ずつ読む（一度に頼むと、ほかの通信が順番待ちになり、つながっているのに「返事が無い」とまちがえて絵が欠ける）。閉じたら、残りは頼まない', async () => {
+    const { mon, p } = await look();
+    const real = mon.send;
+    const waiting = [];
+    mon.send = (body) => (body.door === 'GET /release-check/shot' ? new Promise((ok) => { waiting.push(() => ok({ state: 'ok', status: 200, data: { type: 'image/png', base64: 'AA==' } })); }) : real(body));
+    p.page.pics = [];
+    await p.run("document.getElementById('relviewframe').contentWindow.postMessage = (m) => { if (m.type === 'phone:shot') pics.push(m.url); }");
+    const want = (n) => p.run(`for (let i = 0; i < ${n}; i++) frameMessage({ source: document.getElementById('relviewframe').contentWindow, data: { type: 'phone:shot', src: '/release-check/shot?issue=7&file=' + i } }); 0`); // 終わりの 0: 絵の返事を待たない
+    await want(7);
+    let asked = 0;
+    while (waiting.length) {
+        assert.ok(waiting.length <= 2, `同時に ${waiting.length} 枚`);
+        asked += 1;
+        waiting.shift()();
+        await p.run('0');
+    }
+    assert.equal(asked, 7);
+    assert.deepEqual([p.page.pics.length, p.page.pics.every((u) => u.startsWith('data:image/png'))], [7, true]);
+    await want(7);
+    await p.run('closeReleaseView()');
+    for (const free of waiting.splice(0)) free();
+    await p.run('0');
+    assert.equal(waiting.length, 0);
+});
+
+test('切れたまま別の確認の画面を開くと、［つなぎ直して送る］は、いま開いている画面の答えを送る', async () => {
+    const { mon, p, draft, press } = await look();
+    await draft();
+    await p.later();
+    mon.up = false;
+    await press();
+    await p.run("keepPut('look', 8, keepGet('look', 7)); relViewIssue = 8; tellView()");
+    mon.send = () => new Promise(() => {});
+    const bar = p.page.document.getElementById('relviewoff');
+    bar.kids.flatMap((k) => k.kids).find((b) => b.textContent === 'つなぎ直して送る').on.click();
+    assert.deepEqual([await p.run('pressed.has(7)'), await p.run('pressed.has(8)')], [false, true]);
+});
+
+test('残した確認の答えを送る途中で切れても、もう届いていた分の画面は「受け取りました」に替わる', async () => {
+    const { mon, p, draft, press } = await look();
+    await draft();
+    await p.later();
+    mon.up = false;
+    await press();
+    await p.run("closeReleaseView(); for (const n of [8, 9]) keepPut('look', n, { ...keepGet('look', 7), id: 'x' + n }); openLook(7)");
+    assert.match(p.text(), /まだ送れていません/);
+    mon.up = true;
+    const real = mon.send;
+    const id = await p.run("keepGet('look', 7).id");
+    mon.send = async (body) => {
+        if (body.door !== 'GET /board') throw new Error('offline');
+        const out = await real(body);
+        out.data.deliveredAnswers = [{ issue: 7, round: 5, ids: [id] }];
+        return out;
+    };
+    await p.poll();
+    assert.match(p.text(), /答えを受け取りました/);
+});
+
+test('待つボタンは、途中で失敗しても、押せる形に戻る', async () => {
+    const { p } = await start();
+    const b = await p.run("waitButton('', 'つなぐ', 'つないでいます…', async () => { throw new Error('x'); })");
+    await assert.rejects(b.on.click());
+    assert.deepEqual([b.disabled, b.textContent], [false, 'つなぐ']);
+});
