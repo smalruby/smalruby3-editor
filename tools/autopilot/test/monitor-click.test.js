@@ -7,6 +7,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { AWAY_EVENTS, AWAY_SCRIPT } = require('../src/monitor-away');
 const { MONITOR_HTML } = require('../src/monitor');
+const { scriptsOf } = require('./helpers/page-script');
 
 const START = "// まとめてクリックを受ける（行は 5 秒ごとに作り直すので、要素ごとに付けない）\ndocument.addEventListener('click', ";
 
@@ -51,7 +52,9 @@ const press = (click, target) => click({ target, stopPropagation() {} });
 
 /** 画面の HTML にはじめからある、data-act の無いボタンとリンク */
 function plainOnes() {
-    const html = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<body')).replace(/<script\b[\s\S]*?<\/script>/g, '');
+    const body = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<body'));
+    const scripts = ['<script>', '<script data-panel="blocked">'].flatMap((open) => scriptsOf(body, open));
+    const html = scripts.reduce((rest, script) => rest.split(script).join(''), body);
     return Array.from(html.matchAll(/<(button|a)\b([^>]*)>/g), (m) => {
         const attrs = {};
         for (const a of m[2].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) attrs[a[1]] = a[2] || '';
