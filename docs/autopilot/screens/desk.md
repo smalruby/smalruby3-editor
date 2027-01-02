@@ -121,6 +121,10 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 
 記録は daemon の `tmp/autopilot-state/away.json`。起動し直しても、同じ番をもう一度知らせない。時間は設定で変えられる（[`worker.md`](../worker.md)の `away`）。
 
+窓の下の**［スマホの入口］**（`monitor-phone.js`・`data-testid="phone-door"`）を押すと、Mac で動く中継のページ（`http://localhost:8790/`）が別のタブで開く。
+モニターはコンテナから来るので、iPhone を覚えさせる・忘れさせる・入口を閉じる操作は、モニターには置かない（[`phone-gate.md`](../phone-gate.md)）。
+その下の「スマホをなくしたとき・スマホで開くとき」（`phone-help`）に、手順と、スマホの画面では秘密の値を聞かないことを書く。
+
 ![お知らせの窓（ライト）](../screenshots/monitor-away-light.png)
 ![お知らせの窓（ダーク）](../screenshots/monitor-away-dark.png)
 ![お知らせの窓（スマホの幅）](../screenshots/monitor-away-phone.png)

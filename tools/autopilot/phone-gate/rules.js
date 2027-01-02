@@ -1,6 +1,6 @@
 'use strict';
 /**
- * rules.js — スマホの入口（phone-gate）の決まりの**純粋関数**（#6123・EPIC #6007 の J12・J14・D31〜D52）。
+ * rules.js — スマホの入口（phone-gate）の決まりの**純粋関数**（#6123・#6125・EPIC #6007 の J11〜J14・D31〜D52）。
  * 時計・乱数・通信・ファイルを持ち込まない（時刻は ms epoch を引数で受ける）。秘密の値は、引数で受けて比べるだけ。
  *
  * License: MIT（tools/autopilot/LICENSE）
@@ -17,6 +17,8 @@ const DEFAULT_LIMITS = Object.freeze({
     rememberMs: 180 * DAY, // 覚えている長さ（J12）
     rootWarnMs: 30 * DAY, // もとの証明書の期限の、何日前から案内するか（D52）
     leafRenewMs: 30 * DAY, // Mac の証明書を、期限の何日前に作り直すか
+    mistakeMs: 10 * MIN, // まちがいを数える長さ（D46）
+    mistakeMax: 5, // この数で入口を閉じる（f9）
     nonceMs: MIN, // 署名に使う 1 回だけの番号が使える長さ
     rootDays: 1826, // もとの証明書は 5 年（D52）
     leafDays: 365, // Mac の証明書は 1 年（D52）
@@ -28,6 +30,7 @@ const SETTINGS = {
     approveMinutes: ['approveMs', MIN, 60],
     rememberDays: ['rememberMs', DAY, 365],
     rootWarnDays: ['rootWarnMs', DAY, 365],
+    mistakeMinutes: ['mistakeMs', MIN, 24 * 60],
 };
 
 /**
@@ -87,7 +90,7 @@ function currentPairing(pairing, now, limits) {
 /**
  * iPhone が QR コードを読んだ。まだ覚えない（Mac で押すまで待つ）。
  * @returns {{ok: true, pairing: object}|{ok: false, reason: 'expired'|'used'|'unknown', mistake: boolean}}
- *   mistake は「まちがい」に数えるか（D45。数えて入口を閉じるのは次の子）
+ *   mistake は「まちがい」に数えるか（D45）
  */
 function claimPairing({ pairing, code, secret, keyId, publicKey, label, digits, now, limits }) {
     if (!isIssuedCode(secret, code)) return { ok: false, reason: 'unknown', mistake: true };
@@ -131,12 +134,48 @@ function phoneState({ devices, pairing, keyId, now, limits }) {
     return liveDevices(devices, now, limits).some((d) => d.keyId === keyId) ? 'known' : 'unknown';
 }
 
-/** 入口を開けるか。1 台も覚えていないあいだは、QR コードを出しているあいだだけ（D48） */
-function gatePlan({ devices, pairing, cert, address }) {
-    if (!cert.usable) return { open: false, reason: 'cert' };
-    if (!devices.length && !pairing) return { open: false, reason: 'empty' };
-    if (!address) return { open: false, reason: 'network' };
-    return { open: true, reason: '' };
+/** いまのルーターが、家のものか（f8） */
+const isHome = (door, router) => Boolean(router) && door.homes.some((h) => h.router === router);
+
+/**
+ * 入口を開けるか。閉じるわけがいくつもあるときは、人間が自分でしたこと → 人間が見て決めること → 自動で直ること の順に 1 つ出す（D40）。
+ * 家が 1 つも無いのは、はじめて覚えさせるときと、家を全部外したとき。QR コードを出しているあいだだけ開く（D48・D49）。
+ * @returns {{open: boolean, reason: ''|'human'|'mistakes'|'cert'|'network'|'router'|'away'|'empty'|'nohome'}}
+ */
+function gatePlan({ devices, pairing, cert, address, router, door }) {
+    const why = door.human ? 'human'
+        : door.mistakes ? 'mistakes'
+            : !cert.usable ? 'cert'
+                : !address ? 'network'
+                    : !router ? 'router'
+                        : door.homes.length && !isHome(door, router) ? 'away'
+                            : pairing ? ''
+                                : !devices.length ? 'empty'
+                                    : !door.homes.length ? 'nohome' : '';
+    return { open: !why, reason: why };
+}
+
+/**
+ * まちがいを 1 つ数える。端末をまたいで数え、正しく開いても 0 に戻さない（D46）。
+ * @param {number[]} list これまでのまちがいの時刻
+ * @returns {{list: number[], shut: boolean}} shut は、入口を閉じるか
+ */
+function addMistake(list, now, limits) {
+    const next = [...list.filter((at) => now - at < limits.mistakeMs), now];
+    return { list: next, shut: next.length >= limits.mistakeMax };
+}
+
+const PAST_MAX = 200;
+
+/**
+ * QR コードを読んだことのある鍵の覚え。まちがいに数えないため（D45）と、忘れさせた iPhone に書きかけを消してよいと伝えるため（D29）。
+ * 多すぎれば、古いものから忘れる。
+ * @param {{keyId: string, forgotten: boolean}[]} past
+ */
+function rememberPast(past, keyId, forgotten) {
+    const old = past.find((p) => p.keyId === keyId);
+    if (old && old.forgotten === forgotten) return past;
+    return [...past.filter((p) => p !== old), { keyId, forgotten }].slice(-PAST_MAX);
 }
 
 /**
@@ -163,17 +202,36 @@ function certPlan({ name, root, leaf, now, limits }) {
 
 /**
  * 待つ番地を選ぶ。Mac の Wi-Fi・有線（en<番号>）の、家の中だけで使う番地に限る。
- * VPN（utun）・仮想マシン（bridge・vmnet）では待たない。家の Wi-Fi かどうかの見分けは次の子。
+ * VPN（utun）・仮想マシン（bridge・vmnet）では待たない。
  * @param {object} interfaces os.networkInterfaces() の形
- * @returns {string} IPv4 の番地。無ければ空
+ * @returns {{name: string, address: string}} 口の名前と IPv4 の番地。無ければ空
  */
-function lanAddress(interfaces) {
+function lanPort(interfaces) {
     const home = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
     const names = Object.keys(interfaces).filter((n) => /^(en|eth)\d+$/.test(n))
         .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })); // en2 は en10 より先
     for (const n of names) {
         const found = (interfaces[n] || []).find((a) => a.family === 'IPv4' && !a.internal && home.test(a.address));
-        if (found) return found.address;
+        if (found) return { name: n, address: found.address };
+    }
+    return { name: '', address: '' };
+}
+const lanAddress = (interfaces) => lanPort(interfaces).address;
+
+/** `route -n get default` の文から、ルーターの番地（IPv4）と口の名前を読む */
+function parseRoute(text) {
+    const of = (key) => (new RegExp(`^[ \\t]*${key}: (\\S+)`, 'm').exec(text) || ['', ''])[1];
+    const gateway = of('gateway');
+    return { gateway: /^\d{1,3}(\.\d{1,3}){3}$/.test(gateway) ? gateway : '', name: of('interface') };
+}
+
+/** `arp -n <番地>` の文から、ルーターの機械の番地（MAC）を読む。まだ分からない・相手を指さない番地なら空 */
+function parseArp(text, name) {
+    for (const line of String(text).split('\n')) {
+        const found = / at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5}) on (\S+)/i.exec(line);
+        if (!found || found[2] !== name) continue;
+        const mac = found[1].toLowerCase().split(':').map((v) => v.padStart(2, '0')).join(':');
+        if (mac !== '00:00:00:00:00:00' && mac !== 'ff:ff:ff:ff:ff:ff') return mac;
     }
     return '';
 }
@@ -197,5 +255,6 @@ function isTrustRefusal(code) {
 
 module.exports = {
     DEFAULT_LIMITS, limitsFrom, makeCode, newPairing, pairingEndsAt, currentPairing, claimPairing, approvePairing,
-    liveDevices, useDevice, learnedAtOf, phoneState, gatePlan, certPlan, lanAddress, localName, isTrustRefusal,
+    liveDevices, useDevice, learnedAtOf, phoneState, isHome, gatePlan, addMistake, rememberPast, certPlan, lanPort, lanAddress, parseRoute, parseArp,
+    localName, isTrustRefusal,
 };

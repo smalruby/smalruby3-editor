@@ -34,7 +34,7 @@ autopilot は、複数の GitHub Issue を Claude が**並行**して
 | [`prompts.md`](prompts.md) | 手順書・決まり・スキルの地図 ／ worker が起動時に読み込むもの ／ トークンの測り方 ／ ブラッシュアップの手順 |
 | [`worktree.md`](worktree.md) | worktree（Issue ごとの隔離作業場） |
 | [`daemon.md`](daemon.md) | daemon（常駐・本番運用） ／ 起動 ／ 監視（Web モニタ） ／ 書き込みの守り（127.0.0.1・合言葉・Origin / Host） ／ 停止 ／ 認証の無人運用（auto-pause と回復） ／ 人間の一時停止は再起動をまたいで残る ／ Claude 使用量の auto-pause と強制再開 ／ CLI（単発フェーズ実行・動作確認） ／ テスト |
-| [`phone-gate.md`](phone-gate.md) | スマホの入口（家の中の iPhone を覚えさせて、暗号の通信で見分ける） ／ 使い方 ／ 守りと、Mac で待つ口 ／ 置き場 |
+| [`phone-gate.md`](phone-gate.md) | スマホの入口（家の中の iPhone を覚えさせ、決めた操作だけをモニターへ通す） ／ なくしたとき ／ 使い方 ／ 通す口と足し方 ／ 守りと、Mac で待つ口 ／ 置き場 |
 
 見出しではない名前は、次の所にある。
 

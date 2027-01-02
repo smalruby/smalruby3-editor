@@ -6,6 +6,7 @@
  * 載せる「番が来た時刻」で見分ける（ブラウザで決め直さない）。判断の関数はモニターへ `fn.toString()` で埋め込むので、
  * モジュールの外を参照しない。
  */
+const { PHONE_HELP_HTML } = require('./monitor-phone');
 
 /**
  * タブの題。
@@ -35,6 +36,8 @@ const AWAY_CLIENT_FNS = [tabTitle, macNews];
 const AWAY_CSS = `
   /* 窓は見出しの帯の右端にそろえる（札にそろえると、スマホの幅で画面の外に出る） */
   #inbox-body > .panel-h { position: relative; }
+  /* 縦に並ぶ幅では、下の欄の見出し（同じ高さに重なる帯）が窓の上に出るので、開いているあいだだけ上げる */
+  #inbox-body > .panel-h:has(.aw[open]) { z-index: 3; }
   .aw > summary { list-style: none; cursor: pointer; }
   .aw > summary::-webkit-details-marker { display: none; }
   .aw[open] > summary { border-color: var(--ap-ink); }
@@ -52,7 +55,7 @@ const AWAY_HTML = `<details class="aw" id="away" data-testid="away"><summary cla
       <div class="aw-pop"><p>ほかの仕事をしていても、タブの数字で気づけます。</p>
       <div class="aw-sw"><button type="button" class="ibtn" data-away="mac" aria-pressed="false" data-testid="away-mac">Mac の通知を出す</button>
       <button type="button" class="ibtn" data-away="phone" aria-pressed="false" data-testid="away-phone">席を離れたら、スマホに知らせる</button></div>
-      <p class="aw-note" id="awaynote" data-testid="away-note"></p></div></details>`;
+      <p class="aw-note" id="awaynote" data-testid="away-note"></p>${PHONE_HELP_HTML}</div></details>`;
 
 const AWAY_SCRIPT = `
 // ---- お知らせ（monitor-away.js・#6122） ----

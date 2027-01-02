@@ -58,6 +58,7 @@ const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
+const { PHONE_CSS } = require('./monitor-phone');
 const { AWAY_CLIENT_FNS, AWAY_CSS, AWAY_HTML, AWAY_SCRIPT, AWAY_EVENTS } = require('./monitor-away');
 const { TURN_CLIENT_FNS } = require('./release-turn');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
@@ -749,7 +750,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${AWAY_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${AWAY_CSS}${PHONE_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>

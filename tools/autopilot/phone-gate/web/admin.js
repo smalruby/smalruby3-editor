@@ -13,8 +13,15 @@ const NOTICES = {
     'claim-expired': '［この iPhone を覚える］を押さないまま時間が過ぎたので、取り消しました。もう一度［スマホを足す］を押してください。',
     'network-changed': 'Wi-Fi が替わったので、QR コードを取り消しました。',
     learned: 'iPhone を覚えました。',
+    forgotten: '忘れさせました。そのスマホからは、もう開けません。',
+    'not-saved': 'Mac に書けなかったので、中継を起動し直すと、いま押した分が元に戻ります。Mac の空き容量を確かめて、もう一度押してください。',
 };
 const REASONS = {
+    human: '人間が閉じました。開くまで、家の Wi-Fi でも開きません。',
+    mistakes: 'まちがった QR コードや鍵で開こうとした端末が続いたので、閉じました。人間が開くまで、閉じたままです。',
+    away: '家の Wi-Fi ではないので、自動で閉じました。家の Wi-Fi に戻ると、自動で開きます。',
+    nohome: '家の Wi-Fi が 1 つも無いので、開けません。',
+    router: 'つないでいる Wi-Fi が家のものか、まだ確かめられません。確かめられると、自動で開きます。',
     empty: 'まだ 1 台も覚えていません。QR コードを出しているあいだだけ、入口が開きます。',
     network: 'Mac が Wi-Fi につながっていないので、開けません。つなぐと、自動で開きます。',
     cert: '証明書が使えないので、開けません。下の案内を見てください。',
@@ -25,6 +32,12 @@ const CERTS = {
     expired: () => '証明書の期限が切れました。作り直して、どの iPhone にも入れ直してください。',
     name: () => 'Mac の名前が変わったので、いまの証明書は使えません。作り直して iPhone に入れ、もう一度覚えさせてください。',
     noname: () => 'Mac の名前を読めないか、使えない形です。Mac の［システム設定］→［一般］→［共有］の［ローカルホスト名］を、英数字と「-」だけの 50 字までにしてください。',
+};
+
+const HINTS = {
+    mistakes: () => `閉じたのは ${clock(state.shutAt, state.now)} です。心あたりが無ければ、しばらく閉じたままにしてください。iPhone で答えるものは、GitHub で答えられます。`,
+    away: () => 'いまの Wi-Fi も家として使うときだけ、押してください。',
+    nohome: () => 'いまの Wi-Fi を家として使うなら、押してください。',
 };
 
 const clock = (ms, now) => {
@@ -47,6 +60,7 @@ function drawPair(p) {
     text('digits', p.digits);
     text('label', p.label || 'iPhone');
     $('approve').disabled = busy || !p.digits;
+    $('will-home').hidden = !state.willBeHome;
 }
 
 const whyShut = () => (state.open ? '' : REASONS[state.reason] || `入口を開けませんでした（${state.reason}）。`);
@@ -56,19 +70,40 @@ function drawDoor() {
     $('tag').classList.toggle('on', state.open);
     text('tag', state.open ? '開いています' : '閉じています');
     text('reason', whyShut());
-    const rows = state.devices.map((d) => {
-        const at = new Date(d.learnedAt);
-        return [d.label, `覚えた日 ${at.getMonth() + 1}/${at.getDate()}・最後に開いた ${clock(d.usedAt, state.now)}`];
-    });
-    if ($('phones').dataset.shown !== JSON.stringify(rows)) {
-        $('phones').dataset.shown = JSON.stringify(rows);
-        $('phones').replaceChildren(...rows.map(([name, sub]) => {
+    const why = state.open ? '' : state.reason;
+    text('door-name', state.open && state.atHome ? 'スマホの入口（家の Wi-Fi）' : 'スマホの入口');
+    note('hint', HINTS[why] ? HINTS[why]() : '');
+    $('open').hidden = !['human', 'mistakes'].includes(why);
+    $('add-home').hidden = !state.canAddHome; // 閉じてあるあいだも足せる。足しても、入口は開かない（D44）
+    $('fix').hidden = $('open').hidden && $('add-home').hidden;
+    drawRows('phones', state.devices.map((d) => [d.id, d.label, `覚えた日 ${day(d.learnedAt)}・最後に開いた ${clock(d.usedAt, state.now)}`]), '忘れさせる', '/api/device/forget');
+    drawRows('homes', state.homes.map((h) => [h.id, `${day(h.addedAt)} に足した Wi-Fi`, h.here ? 'いまつないでいます' : 'いまはつないでいません']), '家から外す', '/api/home/remove');
+    $('homes-box').hidden = !state.homes.length;
+    text('home-note', !state.open || !state.atHome ? '' : '家の Wi-Fi: 覚えています。ほかの Wi-Fi につなぐと、自動で閉じます。');
+    $('add').hidden = ['human', 'mistakes', 'away'].includes(why); // 先に、入口を開くか、家に足す
+    $('tools').hidden = ['human', 'mistakes'].includes(why);
+    $('add').disabled = busy || ['name', 'expired', 'noname'].includes(state.cert.root) || ['network', 'router'].includes(why);
+}
+
+const day = (ms) => `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()}`;
+
+/** 名前・説明・ボタンの行。変わったときだけ描き直す（押そうとしたボタンを、読み直しで消さない） */
+function drawRows(id, rows, label, path) {
+    const list = $(id);
+    if (list.dataset.shown !== JSON.stringify(rows)) {
+        list.dataset.shown = JSON.stringify(rows);
+        list.replaceChildren(...rows.map(([key, name, sub]) => {
+            const words = document.createElement('div');
+            words.append(Object.assign(document.createElement('strong'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: sub }));
+            const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+            button.setAttribute('aria-label', `${name}（${sub}）を${label}`);
+            button.addEventListener('click', () => act(path, { id: key }));
             const li = document.createElement('li');
-            li.append(Object.assign(document.createElement('strong'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: sub }));
+            li.append(words, button);
             return li;
         }));
     }
-    $('add').disabled = busy || ['name', 'expired', 'noname'].includes(state.cert.root) || state.reason === 'network';
+    for (const b of list.querySelectorAll('button')) b.disabled = busy;
 }
 
 function drawCert() {
@@ -89,11 +124,12 @@ function draw() {
     endsAt = state.pairing ? Date.now() + state.pairing.leftMs : 0;
     // QR コードを出しているのに入口が開いていなければ、読んでもつながらないので、わけを出す
     note('notice', (state.pairing && whyShut()) || NOTICES[state.notice] || '');
-    $('notice').className = state.notice === 'learned' ? 'note ok' : 'note warn';
+    $('notice').className = ['learned', 'forgotten'].includes(state.notice) ? 'note ok' : 'note warn';
     drawPair(state.pairing);
     drawDoor();
     drawCert();
-    for (const id of ['cancel', 'renew']) $(id).disabled = busy;
+    for (const id of ['cancel', 'renew', 'open', 'add-home']) $(id).disabled = busy;
+    for (const b of document.querySelectorAll('.shut')) { b.disabled = busy; b.hidden = !state.open && ['human', 'mistakes'].includes(state.reason); }
     countdown();
 }
 
@@ -148,5 +184,17 @@ $('approve').addEventListener('click', () => state.pairing && act('/api/qr/appro
 // 4 けたが合わずにやめたときは、新しい QR コードを出す（D36）。だれも読んでいなければ、一覧に戻る
 $('cancel').addEventListener('click', () => state.pairing && act(state.pairing.digits ? '/api/qr/new' : '/api/qr/cancel', { id: state.pairing.id }));
 $('renew').addEventListener('click', () => act('/api/cert/renew'));
+$('open').addEventListener('click', () => act('/api/door/open'));
+$('add-home').addEventListener('click', () => act('/api/home/add'));
+for (const b of document.querySelectorAll('.shut')) b.addEventListener('click', () => act('/api/door/shut'));
+// このページをさわったことも、モニターを「さわった」に数える（D11）
+let touchedAt = 0;
+for (const type of ['pointerdown', 'keydown', 'wheel']) {
+    document.addEventListener(type, (ev) => {
+        if (!ev.isTrusted || Date.now() - touchedAt < 20000) return;
+        touchedAt = Date.now();
+        fetch('/api/touch', { method: 'POST', headers: { 'x-autopilot-token': token }, body: '{}' }).catch(() => {});
+    }, { passive: true, capture: true });
+}
 setInterval(countdown, 250);
 poll();

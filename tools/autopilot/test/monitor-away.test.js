@@ -30,3 +30,8 @@ test('入切の画面: 合意した絵の文言。モニターに組みこまれ
     assert.ok(MONITOR_HTML.includes(AWAY_HTML));
     assert.match(MONITOR_HTML, /document\.title = tabTitle\(/);
 });
+
+test('［スマホの入口］: 1 回押すと別のタブで開く。なくしたときの手順と、秘密の値を聞かないことを書く（J11・D1・f2）', () => {
+    assert.match(MONITOR_HTML, /<a class="ibtn phone-door" href="http:\/\/localhost:8790\/" target="_blank" rel="noopener noreferrer"/);
+    for (const s of ['［忘れさせる］', '［入口を閉じる］', 'パスワードや秘密の値を聞きません']) assert.ok(AWAY_HTML.includes(s), s);
+});

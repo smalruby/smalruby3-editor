@@ -1,0 +1,107 @@
+'use strict';
+/**
+ * allow.js — iPhone からモニターへ通す口の一覧と、返す中身の選び方の**純粋関数**（#6125・EPIC #6007 の J6・f1）。
+ *
+ * **ここに書いてないものは、口も、送る項目も、返す項目も通さない。** モニターに口や項目が増えても、ここに足すまで iPhone からは使えない。
+ * 足し方は docs/autopilot/phone-gate.md の「通す口」。次のものは足さない: 割りこみ・停止・記録・autopilot を止める操作・優先度・
+ * マージやリリースを進める口・ホストの作業を認める答え。
+ *
+ * License: MIT（tools/autopilot/LICENSE）
+ */
+
+/** 板の 1 件のうち、番の一覧に要るもの */
+const ITEM = [
+    'issue', 'title', 'url', 'waitReason', 'waitUrl', 'status', 'aiStatus', 'continuationRemaining', 'hitl', 'kind', 'size', 'priority', 'effectivePriority',
+    'assignees', 'tracker', 'waiting', 'waitingOn', 'waitingLoop', 'lookDate', 'labels', 'later', 'owner', 'subIssues', 'prs', 'parent', 'agreed', 'previewUrl',
+    'releasePageUrl', 'releaseMerge', 'releaseHandover', 'epicCloseOffer', 'turn', 'releaseReply', 'designBlock', 'host', 'hitlAnswered',
+];
+const QUESTION = ['issue', 'phase', 'round', 'reason', 'askedAt', 'status', 'answeredAt', 'questions', 'answers', 'answered', 'total'];
+/** 頼みの中身。指示書の場所と照らし合わせの値は、Mac の前で使うものなので渡さない */
+const ASSIST = ['kind', 'what', 'doneSay', 'fallback', 'estimateMin'];
+/** 書きこみの口の返事 */
+const RESULT = [
+    'ok', 'issue', 'round', 'action', 'ng', 'saved', 'proceed', 'answered', 'total', 'released', 'held', 'recheck', 'unchanged', 'turn', 'code', 'message',
+    'notNow', 'answers', 'version', 'change', 'lacking', 'long', 'error',
+];
+
+const isMap = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const pick = (v, keys) => (isMap(v) ? Object.fromEntries(keys.filter((k) => Object.hasOwn(v, k)).map((k) => [k, v[k]])) : v);
+const rows = (v, keys) => (Array.isArray(v) ? v.map((x) => pick(x, keys)) : []);
+
+function boardForPhone(b) {
+    const out = pick(b, ['updatedAt', 'booting', 'paused', 'boardRefreshing', 'finished', 'aside', 'deskNeeds', 'humanWait']);
+    if (b.boardError) out.boardError = true; // 文には、手元の場所やコマンドが入ることがある
+    if (b.designOrder) out.designOrder = pick(b.designOrder, ['view', 'url', 'numbers']);
+    if (b.running) out.running = rows(b.running, ['issue', 'phase', 'since']);
+    if (b.items) out.items = rows(b.items, ITEM);
+    if (b.away) out.away = pick(b.away, ['turns']);
+    if (b.monitorQuestions) {
+        out.monitorQuestions = rows(b.monitorQuestions, [...QUESTION, 'assist']).map((q) => (q.assist ? { ...q, assist: pick(q.assist, ASSIST) } : q));
+    }
+    return out;
+}
+
+/**
+ * 通す口。query・data は、送ってよい項目の名前。
+ * `notHost: true` は、答える前に「ホストの作業の頼みでない」ことを確かめる口（gate.js が isHostAsk で見る）。
+ */
+const DOORS = Object.freeze({
+    'GET /board': { kind: 'board' },
+    'POST /answer': { kind: 'result', data: ['issue', 'answers', 'proceed'], notHost: true },
+    'GET /release-check/page': { kind: 'page', query: ['issue', 'theme'] },
+    'GET /release-check/shot': { kind: 'picture', query: ['issue', 'round', 'version', 'file', 'kind'] },
+    'POST /release-check/draft': { kind: 'result', data: ['issue', 'round', 'results', 'decisions', 'comment', 'notYet', 'event', 'from', 'current'] },
+    // 確認の画面からの送り方だけ。results・source をじかに書く送り方（セッションの AI 用）は通さない
+    'POST /release-check/review': { kind: 'result', data: ['issue', 'round', 'seen', 'resume', 'notYet'] },
+});
+
+const only = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
+
+/**
+ * iPhone から来た頼みを、モニターへの要求にする。一覧と 1 つでも合わなければ断る。
+ * @param {{door: string, query?: object, data?: object}} ask
+ * @returns {{ok: false}|{ok: true, door: string, method: string, path: string, data: (object|undefined), notHost: boolean}}
+ */
+function planDoor({ door, query, data }) {
+    const no = { ok: false };
+    if (typeof door !== 'string' || !Object.hasOwn(DOORS, door)) return no;
+    const d = DOORS[door];
+    const [method, to] = door.split(' ');
+    if (d.data ? !isMap(data) || !only(data, d.data) : data !== undefined) return no;
+    if (query !== undefined && (!isMap(query) || !only(query, d.query || []))) return no;
+    const values = Object.entries(query || {});
+    if (!values.every(([, v]) => typeof v === 'string' && v.length <= 200)) return no;
+    const tail = values.length ? `?${new URLSearchParams(values)}` : '';
+    return { ok: true, door, method, path: to + tail, data: d.data ? data : undefined, notHost: Boolean(d.notHost) };
+}
+
+/** この Issue の、いまの問いが、ホストの作業の頼みか（答えは Mac の前で書く） */
+function isHostAsk(board, issue) {
+    return rows(board.monitorQuestions, ['issue', 'assist']).some((q) => q.issue === Number(issue) && Boolean(q.assist) && q.assist.kind === 'host');
+}
+
+/**
+ * モニターの返事を、iPhone に渡す形にする。ページと絵は文字の中に入れる（中継の名前の、動くページとして出さない）。
+ * @param {string} door 口の名前
+ * @param {{status: number, type: string, body: Buffer}} reply モニターの返事
+ * @returns {{status: number, data: object}|null} 決めた形でなければ null
+ */
+function shapeReply(door, { status, type, body }) {
+    const { kind } = DOORS[door];
+    const mime = String(type || '').split(';')[0].trim().toLowerCase();
+    if (kind === 'page' && mime === 'text/html') return { status, data: { html: body.toString('utf8') } };
+    if (kind === 'picture' && status === 404) return { status, data: {} };
+    if (kind === 'picture' && /^image\/(png|jpeg|webp)$/.test(mime)) return { status, data: { type: mime, base64: body.toString('base64') } };
+    if ((kind !== 'board' && kind !== 'result') || mime !== 'application/json') return null;
+    let json;
+    try {
+        json = JSON.parse(body.toString('utf8'));
+    } catch {
+        return null;
+    }
+    if (!isMap(json)) return null;
+    if (kind === 'board') return status === 200 ? { status, data: boardForPhone(json) } : null;
+    return { status, data: pick(json, status >= 500 ? RESULT.filter((k) => k !== 'error') : RESULT) };
+}
+
+module.exports = { DOORS, planDoor, isHostAsk, shapeReply };
