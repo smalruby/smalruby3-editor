@@ -57,8 +57,10 @@ async function opened(t, board) {
     return { env, monitor, phone };
 }
 
-test('通すのは 9 つの口だけ。増やすときは、docs/autopilot/phone-gate.md の表も直す', () => {
-    const names = ['GET /board', 'GET /design/page', 'GET /release-check/page', 'GET /release-check/shot', 'POST /answer', 'POST /design/answer', 'POST /design/draft', 'POST /release-check/draft', 'POST /release-check/review'];
+test('通すのは 25 の口だけ。増やすときは、docs/autopilot/phone-gate.md の表も直す', () => {
+    const names = ['GET /board', 'GET /design/page', 'GET /release-check/page', 'GET /release-check/shot', 'GET /talks/one', 'POST /answer', 'POST /design/answer', 'POST /design/draft', 'POST /release-check/draft', 'POST /release-check/review', 'POST /talks',
+        ...['add', 'again', 'answer', 'choose', 'close', 'draft', 'first', 'make', 'mark', 'pick', 'propose', 'split', 'stop', 'unknown'].map((x) => `POST /talks/${x}`)];
+    assert.equal(names.length, 25);
     assert.deepEqual(Object.keys(DOORS).sort(), names);
     const doc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'autopilot', 'phone-gate.md'), 'utf8');
     for (const n of names) assert.ok(doc.includes(`| \`${n}\` |`), n);

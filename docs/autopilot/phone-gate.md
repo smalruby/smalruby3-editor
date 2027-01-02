@@ -7,7 +7,7 @@ Mac の前を離れて家の中にいるとき、iPhone で autopilot を使う�
 
 iPhone では、人間の番を見て、質問に答え、画面を確かめ、設計の相談に答えるところまでを、1 件ずつ終わりまで進められる（画面は [`screens/phone.md`](./screens/phone.md)）。
 書いた答えは、切れても iPhone に残り、つながると 1 回だけ届く。
-**まだ無いもの**: 新しいアイデアを話すこと。設計を頼む・やめる・戻す・順番を替える・ホストへの頼みの操作は、Mac で行う。
+**Mac でするもの**: 話したことに画像を付ける・ホストの Claude に文を貼る・定期タスクの予定を決める。設計を頼む・やめる・戻す・順番を替える・ホストへの頼みの操作は、Mac で行う。
 
 ## スマホをなくしたとき
 
@@ -94,9 +94,25 @@ iPhone からモニターへ届けられるのは、`phone-gate/allow.js` の `D
 | `GET /design/page` | 設計の相談のページ | ページの文字（JSON の中） |
 | `POST /design/draft` | 相談の書きかけ。欄ごとに、書いてから何ミリ秒たったか（`ages`）も送る | 結果と、いまの書きかけ（`form`）・先に答えが送られていたか（`late`） |
 | `POST /design/answer` | 相談の答えを送る | 結果。送れなかったときは、訳と、いまの書きかけ |
+| `GET /talks/one` | 開いた話を 1 件読む（`id`） | 話 1 件。人間の言葉・AI の見分け・欄・印・公開される文を作る材料だけ。AI が調べたこと・ホストに貼る文・失敗のわけ・分ける前の言葉の全部・ほかの話の中身は渡さない |
+| `POST /talks` | 新しいアイデアを渡す（言葉と、2 度届いても 1 つにする番号 `key` だけ。画像は通さない） | 結果と、いまの話 1 件 |
+| `POST /talks/answer` | AI が聞いたことに答える（言葉と `key`。画像は通さない） | 結果と、いまの話 1 件 |
+| `POST /talks/draft` | 欄の書きかけを写す（`ages` は、書いてからのミリ秒） | 結果と、いまの話 1 件 |
+| `POST /talks/choose` | 案を選ぶ | 結果と、いまの話 1 件 |
+| `POST /talks/pick` | 種類を替える | 結果と、いまの話 1 件 |
+| `POST /talks/unknown` | 「まだ分からない（設計で決める）」にする | 結果と、いまの話 1 件 |
+| `POST /talks/mark` | 公開しないほうがよい言葉を、言い換えるか「出してよい」にする | 結果と、いまの話 1 件 |
+| `POST /talks/split` | 2 つ以上の頼みを分ける | 結果と、いまの話 1 件 |
+| `POST /talks/first` | 作る前に案を見るかを選ぶ | 結果と、いまの話 1 件 |
+| `POST /talks/propose` | 案を頼む | 結果と、いまの話 1 件 |
+| `POST /talks/again` | 返事が来ないとき、もう一度頼む | 結果と、いまの話 1 件 |
+| `POST /talks/close` | 言い直すために閉じる | 結果と、いまの話 1 件 |
+| `POST /talks/stop` | やめる | 結果と、いまの話 1 件 |
+| `POST /talks/make` | 見えていた文のまま、GitHub に作る。公開してよいかは、Mac から押したときと同じくモニターが決める | 結果と、いまの話 1 件。断ったときは、訳 |
+| `POST /talks/add` | 見えていた文のまま、設計を待つ EPIC に足す | 結果と、いまの話 1 件。断ったときは、訳 |
 | `POST /release-check/review` | 確認の結果を送る・［まだ出さない］ | 結果。画面からの送り方だけ（`results`・`source` をじかに書く形は断る） |
 
-**足さないもの**: 割りこみ・停止・記録・autopilot を止める操作・優先度・マージやリリースを進める口（`/release-check/merge-check`・`/release-check/close` など）・
+**足さないもの**: 話の全部の一覧・話の画像・ホストに渡した印・定期タスクの作成・話を消すこと（`GET /talks`・`/talks/image`・`/talks/images`・`/talks/handed`・`/talks/task`・`/talks/remove`）・割りこみ・停止・記録・autopilot を止める操作・優先度・マージやリリースを進める口（`/release-check/merge-check`・`/release-check/close` など）・
 設計を頼む・やめる・戻す・順番を替える・ホストへの頼みを取り下げる口（`/design/ask`・`/design/back` など）・
 ホストの作業を認める答え。Approve とマージは GitHub で人間が行う。
 
@@ -277,7 +293,7 @@ node tools/playwright-verify/verify-phone-turns.mjs <撮った画面を置くフ
 | `tools/autopilot/phone-gate/x509.js`・`qr.js` | 証明書・QR コードを作る（依存なし） |
 | `tools/autopilot/phone-gate/store.js` | 置き場 |
 | `tools/autopilot/phone-gate/turns.js` | 人間の番の一覧・行き先・答えの純粋関数と、`/shared.js` |
-| `tools/autopilot/phone-gate/web/` | Mac のページ（`admin.*`）・iPhone のページ（`phone.*`）・番の画面（`desk.js`）・設計の相談（`design.js`）・確認の画面の枠（`view-frame.html`） |
+| `tools/autopilot/phone-gate/web/` | Mac のページ（`admin.*`）・iPhone のページ（`phone.*`）・番の画面（`desk.js`）・設計の相談（`design.js`）・新しいアイデア（`talk.js`）・確認の画面の枠（`view-frame.html`） |
 
 ## License
 

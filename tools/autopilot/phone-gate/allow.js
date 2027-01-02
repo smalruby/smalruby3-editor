@@ -27,7 +27,14 @@ const DESIGN_HOST = ['n', 'state', 'what', 'why', 'check', 'text'];
 /** 小さな PR の画面の確認。分けた理由・見る点・AI の返事は渡さない（#6296） */
 const SCREEN_SORT = ['pr', 'kind', 'shot', 'before', 'fix', 'fixKind'];
 /** 話したことの行。言葉は題（作業机の行に出すもの）だけ（#6296） */
-const TALK_ROW = ['title', 'late', 'ready', 'host', 'asks'];
+const TALK_ROW = ['title', 'late', 'ready', 'host', 'asks', 'task'];
+/**
+ * 開いた話の 1 件（#6298）。人間の言葉と、公開される文を Mac と同じ関数で作るのに要るものだけ。
+ * AI が調べたこと・ホストに貼る文・失敗のわけ（手元の場所が入ることがある）・分ける前の言葉の全部・ほかの話の中身は渡さない
+ */
+const TALK = ['id', 'seq', 'rev', 'text', 'at', 'state', 'phase', 'etaAt', 'making', 'creating', 'first', 'fields', 'unknown', 'publish', 'imageBase', 'searched', 'afterIssue', 'afterNote'];
+const TALK_REPLY = ['kind', 'form', 'title', 'first', 'ask', 'second', 'cannot', 'mismatch'];
+const TALK_FIELDS = ['who', 'when', 'what', 'joy', 'screen', 'act', 'happens', 'want', 'from', 'every'];
 const QUESTION = ['issue', 'phase', 'round', 'reason', 'askedAt', 'status', 'answeredAt', 'questions', 'answers', 'answered', 'total'];
 /** 頼みの中身。指示書の場所と照らし合わせの値は、Mac の前で使うものなので渡さない */
 const ASSIST = ['kind', 'what', 'doneSay', 'fallback', 'estimateMin'];
@@ -58,6 +65,30 @@ function itemForPhone(it) {
 function taskForPhone(t) {
     const x = pick(t, ['issue', 'title', 'state', 'type', 'builtin', 'waitingOn', 'nextRunAt']);
     return isMap(t) && isMap(t.lasts) ? { ...x, lasts: { rows: rows(t.lasts.rows, ['who', 'what']).slice(0, 1) } } : x;
+}
+
+function talkForPhone(t) {
+    const out = pick(t, TALK);
+    const put = (k, keys) => { if (isMap(t[k])) out[k] = pick(t[k], keys); };
+    const list = (k, keys) => { if (Array.isArray(t[k])) out[k] = rows(t[k], keys); };
+    if (isMap(t.fields)) out.fields = pick(t.fields, TALK_FIELDS);
+    put('picked', ['kind', 'form']);
+    put('chosen', ['title', 'what']);
+    put('made', ['issue', 'kind']);
+    put('result', ['issue', 'kind', 'talks']);
+    put('split', ['n', 'of']);
+    put('proposal', ['state', 'phase', 'text', 'basis', 'etaAt']);
+    list('marks', ['words', 'why', 'instead', 'state', 'to']);
+    list('images', ['n', 'type']);
+    list('answers', ['ask', 'text']);
+    if (Array.isArray(t.near)) out.near = t.near.filter(isMap).map((x) => (x.issue ? pick(x, ['issue', 'title', 'label', 'why', 'can', 'note']) : pick(x, ['label'])));
+    if (isMap(t.reply)) {
+        out.reply = pick(t.reply, TALK_REPLY);
+        if (isMap(t.reply.fields)) out.reply.fields = pick(t.reply.fields, TALK_FIELDS);
+        if (t.reply.options) out.reply.options = rows(t.reply.options, ['title', 'what', 'kind']);
+        if (Array.isArray(t.reply.parts)) out.reply.parts = t.reply.parts.filter(isMap).map((p) => ({ ...pick(p, ['title', 'text', 'kind', 'after']), reply: isMap(p.reply) ? pick(p.reply, ['form']) : null }));
+    }
+    return { ...out, host: Boolean(t.paste), opening: Boolean(t.opening) };
 }
 
 function boardForPhone(b) {
@@ -99,6 +130,23 @@ const DOORS = Object.freeze({
     'GET /design/page': { kind: 'page', query: ['issue', 'run', 'phone'] },
     'POST /design/draft': { kind: 'result', data: ['issue', 'run', 'patch', 'ages'], reply: ['form', 'late'] },
     'POST /design/answer': { kind: 'result', data: ['issue', 'run', 'seen', 'hosts', 'key'], reply: ['form'] },
+    // 新しいアイデアを話す（#6298）。全部の話・画像・ホストに渡したこと・定期タスクの作成・消すことは通さない。公開してよいかは、Mac と同じくモニターが決める
+    'GET /talks/one': { kind: 'result', query: ['id'], reply: ['talk'] },
+    'POST /talks': { kind: 'result', data: ['text', 'key'], reply: ['talk'] },
+    'POST /talks/answer': { kind: 'result', data: ['id', 'rev', 'text', 'key'], reply: ['talk'] },
+    'POST /talks/draft': { kind: 'result', data: ['id', 'fields', 'ages'], reply: ['talk'] },
+    'POST /talks/choose': { kind: 'result', data: ['id', 'rev', 'n'], reply: ['talk'] },
+    'POST /talks/pick': { kind: 'result', data: ['id', 'rev', 'to'], reply: ['talk'] },
+    'POST /talks/unknown': { kind: 'result', data: ['id', 'rev', 'field'], reply: ['talk'] },
+    'POST /talks/mark': { kind: 'result', data: ['id', 'rev', 'words', 'to'], reply: ['talk'] },
+    'POST /talks/split': { kind: 'result', data: ['id', 'rev'], reply: ['talk'] },
+    'POST /talks/first': { kind: 'result', data: ['id', 'rev', 'on'], reply: ['talk'] },
+    'POST /talks/propose': { kind: 'result', data: ['id', 'rev'], reply: ['talk'] },
+    'POST /talks/again': { kind: 'result', data: ['id', 'rev'], reply: ['talk'] },
+    'POST /talks/close': { kind: 'result', data: ['id', 'rev'], reply: ['talk'] },
+    'POST /talks/stop': { kind: 'result', data: ['id', 'rev'], reply: ['talk'] },
+    'POST /talks/make': { kind: 'result', data: ['id', 'rev', 'title', 'text'], reply: ['talk', 'warn'] },
+    'POST /talks/add': { kind: 'result', data: ['id', 'rev', 'issue', 'text'], reply: ['talk', 'warn'] },
 });
 
 const only = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
@@ -149,6 +197,7 @@ function shapeReply(door, { status, type, body }) {
     if (!isMap(json)) return null;
     if (kind === 'board') return status === 200 ? { status, data: boardForPhone(json) } : null;
     const data = pick(json, [...(status >= 500 ? RESULT.filter((k) => k !== 'error') : RESULT), ...(DOORS[door].reply || [])]);
+    if (data.talk !== undefined) data.talk = isMap(data.talk) ? talkForPhone(data.talk) : null;
     return { status, data: isMap(data.form) ? { ...data, form: pick(data.form, DESIGN_FORM) } : data };
 }
 

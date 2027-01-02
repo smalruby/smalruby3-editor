@@ -75,11 +75,12 @@ test('作業机が番を決めるのに読む item の項目は、全部 iPhone 
 test('話だけ・設計だけ・定期タスクの最後だけ・小さな PR だけが残っても、iPhone に出る。できないものは「Mac でします」と、Mac で押すものを出す', async (t) => {
     const only = async (kinds) => { const { mac, phone } = await look(t, kinds); assert.equal(phone.count, mac.total); return phone.rows; };
     const talks = await only({ talks: Object.values(K.talkKinds(NOW)) });
-    assert.deepEqual(talks.map((r) => [r.name, r.go, r.title, r.sub]).sort(), [
-        ['話 t-ask', 'mac', '話したことについて、AI が聞いています', 'Mac のモニターで［中を見て答える］を押します'],
-        ['話 t-host', 'mac', 'ホストの Claude に渡す文があります', 'Mac のモニターで［貼る文を見る］を押します'],
-        ['話 t-late', 'mac', '話したことの返事が、AI から来ていません', 'Mac のモニターで［もう一度頼む］を押します'],
-        ['話 t-read', 'mac', '話したことを決める番です', 'Mac のモニターで［中を見て答える］を押します'],
+    assert.deepEqual(talks.map((r) => [r.name, r.go, r.talk, r.title, r.sub]).sort(), [
+        ['話 t-ask', 'talk', 't-ask', '話したことについて、AI が聞いています', '答えると、AI がもう一度読みます'],
+        ['話 t-host', 'mac', 't-host', 'ホストの Claude に渡す文があります', 'Mac のモニターで［貼る文を見る］を押します'],
+        ['話 t-late', 'talk', 't-late', '話したことの返事が、AI から来ていません', 'もう一度頼むか、種類を自分で選べます'],
+        ['話 t-read', 'talk', 't-read', '話したことを決める番です', '中を見て、作るかを決めます'],
+        ['話 t-task', 'mac', 't-task', '定期タスクの予定を決める番です', 'Mac のモニターで［中を見て答える］を押します'],
     ]);
     const designs = await only(K.designKinds());
     assert.deepEqual(designs.map((r) => [r.issue, r.go, r.title, r.sub]), [

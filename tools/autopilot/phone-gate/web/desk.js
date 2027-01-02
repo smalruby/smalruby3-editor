@@ -2,7 +2,7 @@
  * iPhone のページの、人間の番: 一覧 → 質問に答える・画面を確かめる（#6127・J5・J6）。中継（ホスト用の clone）が出す。
  * 番の並びと数・行き先は /shared.js（phone-gate/turns.js と、モニターと同じ関数）が決める。ここは、描くことと送ることだけ。
  * モニターから来た文字は、textContent で入れる（HTML として読まない）。確認の画面は、鍵に触れない枠（/view-frame.html）の中で動かす。
- * 設計の相談は design.js。新しい画面（新しいアイデア）は、turns.js の行き先と GO、allow.js の口に足す。MIT License
+ * 設計の相談は design.js、新しいアイデアは talk.js。新しい画面は、turns.js の行き先と GO、allow.js の口に足す。MIT License
  */
 'use strict';
 const READ_MS = 10000;
@@ -115,11 +115,13 @@ async function readOnce(use) {
         syncReleaseView(lastBoard);
     }
     if (deskScreen === 'list') drawList(ok);
+    else if (deskScreen === 'talk') drawTalk();
     else if (!viewNow()) tellOffline();
     if (!ok) { pressed.clear(); mayReread(); return ok; }
     await settleAnswers();
     await settleDesigns();
     await settleLooks();
+    await settleTalks();
     syncDesign();
     rereadView();
     if (deskOn && deskScreen === 'list' && !(online && boardOld)) drawList(online);
@@ -132,15 +134,29 @@ const GO = {
     ask: (r) => button('main', r.label, () => openAsk(r.issue)),
     look: (r) => button('', r.label, () => openReleaseView(r.issue)),
     design: (r) => button('main', r.label, () => openDesign(r.issue)),
+    talk: (r) => button(r.label === '答える' ? 'main' : '', r.label, () => openTalk(r.talk)),
     link: (r) => linkTo('btn', r.label, r.url),
     mac: (r) => make('span', 'on-mac', r.label),
 };
+/**
+ * 一覧は、上・アイデアの欄・下の 3 つに分け、欄だけは作り直さない（書いている途中のフォーカスとキーボードを消さない）。
+ * ほかの画面を描くと 3 つとも外れるので、戻ったときに置き直す
+ */
+const listTop = make('div', 'lay');
+const listEnd = make('div', 'lay');
+function layList(top, end) {
+    listTop.replaceChildren(...top);
+    listEnd.replaceChildren(...end);
+    const box = ideaBox();
+    if ($('desk').children[1] !== box) $('desk').replaceChildren(listTop, box, listEnd);
+}
 function drawList(connected) {
     const note = deskReadNote(lastBoard, !connected);
     const { count, rows } = turnsNow();
     say(note && note.blind ? '人間の番' : `人間の番 ${count} 件`, connected);
     const kept = keptRows();
     const now = JSON.stringify([note, rows, kept]);
+    fillIdea();
     if (now === drawn) return;
     drawn = now;
     const out = [];
@@ -155,8 +171,8 @@ function drawList(connected) {
         for (const k of kept) {
             const row = make('div', 'turn');
             const words = make('div');
-            words.append(make('strong', '', `#${k.issue}　${k.title}`), make('small', 'clip', k.words));
-            row.append(words, button('', '見る', () => (k.as ? openLook(k.issue, k.as) : openAsk(k.issue))));
+            words.append(make('strong', '', k.talk ? k.title : `#${k.issue}　${k.title}`), make('small', 'clip', k.words));
+            row.append(words, button('', '見る', () => (k.talk ? openTalk(k.talk) : k.as ? openLook(k.issue, k.as) : openAsk(k.issue))));
             list.append(row);
         }
         out.push(list);
@@ -176,6 +192,7 @@ function drawList(connected) {
             const acts = make('div', 'turn-acts');
             acts.append(GO[r.go](r));
             if (r.look) acts.append(button('', '見る', () => openReleaseView(r.issue)));
+            if (r.talk && r.go === 'mac') acts.append(button('', '見る', () => openTalk(r.talk)));
             row.append(words, acts);
             list.append(row);
         }
@@ -184,8 +201,7 @@ function drawList(connected) {
     }
     const less = make('section', 'pt');
     less.append(make('h2', '', 'スマホでは出さないもの'), make('p', 'sub', '作業の割りこみ・停止・記録（ログ）・autopilot を止める操作。Mac の前で行います。'));
-    out.push(less);
-    $('desk').replaceChildren(...out);
+    layList(out, [less]);
 }
 function openList() {
     if (asked) saveAnswers(asked.issue);
@@ -235,7 +251,8 @@ function keptKind(d) {
     return d.pending ? 'wait' : d.why ? 'failed' : null;
 }
 const keptRows = () => keepAll('answer').map((d) => ({ issue: d.issue, title: KEPT_TITLES[keptKind(d)], words: d.why || draftWords(d).join(' / ') })).filter((k) => k.title)
-    .concat(['look', 'design'].flatMap((as) => keepAll(as).map((k) => ({ issue: k.issue, as, title: lookTitle(k, as), words: k.why || lookWords(k).join(' / ') }))));
+    .concat(['look', 'design'].flatMap((as) => keepAll(as).map((k) => ({ issue: k.issue, as, title: lookTitle(k, as), words: k.why || lookWords(k).join(' / ') }))))
+    .concat(keptTalks());
 
 /** 書きかけを Mac のモニターにも写す。Mac のほうが新しければ、そちらを受け取る */
 async function saveAnswers(issue, use = 'act') {
@@ -831,6 +848,7 @@ function leaveDesk() {
     tellView();
     viewPage = null;
     asked = null;
+    leaveTalks();
     deskScreen = 'list';
     drawn = '';
     online = true;
@@ -845,6 +863,7 @@ function keepDesk() {
     mayReread();
     tellView();
     if (deskScreen === 'list') drawList(false);
+    else if (deskScreen === 'talk') drawTalk();
     else tellOffline();
     return true;
 }
@@ -859,6 +878,7 @@ function startDesk() {
         if (document.hidden && relViewIssue != null) flushReleaseDraft(relViewIssue);
         if (document.hidden && designOpen) flushDesign(designOpen.issue);
         if (document.hidden && deskOn && asked) saveAnswers(asked.issue);
+        if (document.hidden && deskOn && talkOpen) flushTalk(talkOpen);
     });
     setInterval(() => { if (deskOn && !document.hidden) refresh(); }, READ_MS);
 }

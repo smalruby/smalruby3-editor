@@ -15,6 +15,7 @@ const { HUMAN_ACTION_CLIENT_FNS, forYouModel } = require('../src/human-action');
 const { DESK_CLIENT_FNS, deskModel } = require('../src/monitor-desk');
 // 作業机の計算（deskModel）が呼ぶ。無いと、番の一覧を開いたときに落ちる
 const { TALK_CLIENT_FNS } = require('../src/monitor-talk');
+const { TALK_PUBLIC_CLIENT_FNS } = require('../src/talk-public');
 const { TASK_LAST_CLIENT_FNS } = require('../src/monitor-task-last');
 const { DEFAULT_LIMITS } = require('./rules');
 const { TURN_CLIENT_FNS } = require('../src/release-turn');
@@ -45,8 +46,8 @@ function phoneMergeLink(item) {
  * 作業机の 1 行を、iPhone の 1 行にする。
  * @param {object} r deskModel の行
  * @param {object} item 板の item（無ければ空）
- * @returns {{issue:(number|null), name:string, title:string, sub:string, go:('ask'|'look'|'design'|'link'|'mac'), label:string, url:(string|null), look:boolean, clip:boolean}}
- *   go は行き先: ask = 質問の画面・look = 確認の画面・design = 設計の相談のページ・link = 別のページ・mac = iPhone ではできない。
+ * @returns {{issue:(number|null), name:string, title:string, sub:string, go:('ask'|'look'|'design'|'talk'|'link'|'mac'), label:string, url:(string|null), look:boolean, clip:boolean, talk:(string|undefined)}}
+ *   go は行き先: ask = 質問の画面・look = 確認の画面・design = 設計の相談のページ・talk = 話したことの画面（#6298。talk は話の id）・link = 別のページ・mac = iPhone ではできない。
  *   clip は、sub が頼みの文（長さが決まらない）で、途中で切ってよいか。ほかの文は、次にすることが最後に来るので切らない
  */
 function phoneRow(r, item) {
@@ -68,8 +69,14 @@ function phoneRow(r, item) {
     const press = (button) => 'Mac のモニターで［' + button + '］を押します';
     if (r.type === 'talk') {
         const t = r.talk.row || {};
-        return mac(t.late ? '話したことの返事が、AI から来ていません' : t.host ? 'ホストの Claude に渡す文があります' : t.asks ? '話したことについて、AI が聞いています' : '話したことを決める番です',
-            press(r.button), { name: r.title });
+        const more = { name: r.title, talk: r.talk.id };
+        const go = (title, sub, label) => row('talk', title, sub, Object.assign({ label }, more));
+        const late = '話したことの返事が、AI から来ていません';
+        if (t.task && !t.asks) return mac(t.late ? late : '定期タスクの予定を決める番です', press(r.button), more);
+        if (t.late) return go(late, 'もう一度頼むか、種類を自分で選べます', '開く');
+        if (t.host) return mac('ホストの Claude に渡す文があります', press(r.button), more);
+        if (t.asks) return go('話したことについて、AI が聞いています', '答えると、AI がもう一度読みます', '答える');
+        return go('話したことを決める番です', '中を見て、作るかを決めます', '開く');
     }
     if (r.type === 'last') return mac(r.tag.label === '人間の作業' ? '人間の作業があります' : 'ホストに渡すものがあります', press(r.button) + '。' + r.now, { clip: true });
     if (w.act === 'design-open' && item.design && item.design.page) return row('design', '設計の番が来ています', '相談のページを読んで答えると、AI が続きを始めます', { label: '答える' });
@@ -141,7 +148,7 @@ const PHONE_CLIENT_FNS = [phoneMergeLink, phoneRow, phoneTurns, phoneAnswer];
 
 /** iPhone のページに渡すスクリプト（`/shared.js`）。モニターと同じ判断の関数と、確認の画面の窓の共通の部分 */
 function sharedScript(limits = DEFAULT_LIMITS) {
-    return [...INBOX_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...DESK_CLIENT_FNS, ...TURN_CLIENT_FNS, ...ANSWER_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...PHONE_CLIENT_FNS]
+    return [...INBOX_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...DESK_CLIENT_FNS, ...TURN_CLIENT_FNS, ...ANSWER_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...PHONE_CLIENT_FNS]
         .map(String).concat(`const ASK_AGAIN_MS = ${Number(limits.askAgainMs)};`, RELEASE_VIEW_CORE).join('\n');
 }
 

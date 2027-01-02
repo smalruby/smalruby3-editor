@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {designScenes} from './phone-design-scenes.mjs';
+import {talkScenes} from './phone-talk-scenes.mjs';
 
 const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
@@ -88,6 +89,7 @@ const token = crypto.randomBytes(16).toString('hex');
 const got = []; // モニターに届いた書きこみ
 let down = false;
 let daemon = null; // 番の全部の種類を入れた板の、本物の daemon（#6296）
+let onMake = null; // 話したことを作る所。GitHub の代わりを入れた本物の talk-make.js（#6298）
 let slowMs = 0; // GitHub に書き終わるまでの時間
 let loseReply = false; // 届いたのに、返事だけが戻らない（true なら質問の答え。口の名前なら、その口）
 const proceeded = []; // 先へ進んだ答え（1 回だけのはず）
@@ -114,14 +116,17 @@ const monitor = http.createServer((req, res) => {
         res.end = () => { down = true; req.socket.destroy(); return res; };
     }
     if (url.pathname === '/') { send(200, MONITOR_HTML.replace('name="autopilot-token" content=""', `name="autopilot-token" content="${token}"`), 'text/html'); return; }
+    const cut = () => req.socket.destroy(); // daemon を閉じる所に読み直しが重なったら、モニターが切れたのと同じにする（道具ごと落とさない）
     if (daemon && req.method === 'GET' && ['/board', '/talks', '/tasks', '/learnings'].includes(url.pathname)) {
-        fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`).then(async r => send(r.status, await r.json()));
+        fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`).then(async r => send(r.status, await r.json())).catch(cut);
         return;
     }
-    if (daemon && url.pathname.startsWith('/design')) {
+    if (daemon && /^\/(design|talks)(\/|$)/.test(url.pathname)) {
         const parts = [];
         req.on('data', d => parts.push(d)).on('end', async () => {
-            const r = await fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`, {method: req.method, headers: {'content-type': 'application/json', 'x-autopilot-token': DAEMON_TOKEN}, ...(req.method === 'POST' ? {body: Buffer.concat(parts)} : {})});
+            if (url.pathname === '/talks/make') { const r = await onMake(JSON.parse(Buffer.concat(parts).toString())); send(r.status, r.body); return; }
+            const r = await fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`, {method: req.method, headers: {'content-type': 'application/json', 'x-autopilot-token': DAEMON_TOKEN}, ...(req.method === 'POST' ? {body: Buffer.concat(parts)} : {})}).catch(() => null);
+            if (!r) { cut(); return; }
             res.writeHead(r.status, Object.fromEntries(r.headers));
             res.end(await r.text());
         });
@@ -780,6 +785,11 @@ try {
         monitorUrl: () => `http://localhost:${monitor.address().port}`, loseReply: p => { loseReply = p; }, up: () => { down = false; },
         reopen: async () => { phone = await newPhone(); await phone.goto(`https://${NAME}:${GATE}/`); }
     });
+    await talkScenes({
+        ok, shot, tall, look, startDaemon, errors, token, home, phone: () => phone, monitorUrl: () => `http://localhost:${monitor.address().port}`,
+        loseReply: p => { loseReply = p; }, setDown: x => { down = x; }, onMake: f => { onMake = f; },
+        reopen: async () => { phone = await newPhone(); await phone.goto(`https://${NAME}:${GATE}/`); }
+    });
     daemon.close();
     daemon = null;
     await look();
@@ -798,7 +808,7 @@ try {
     await phone.getByText('の様子です').waitFor();
     await assert.rejects(phone.reload(), '忘れさせたあとは、開き直せない');
     ok('幅 320 でもはみ出さない。つながらないときは、いつの様子かを出す。忘れさせたあとは開き直せない');
-    assert.deepEqual([...new Set(got.filter(x => typeof x === 'string'))].sort(), ['/answer', '/away', '/design/answer', '/design/draft', '/release-check/draft', '/release-check/review']);
+    assert.deepEqual([...new Set(got.filter(x => typeof x === 'string'))].sort(), ['/answer', '/away', '/design/answer', '/design/draft', '/release-check/draft', '/release-check/review', '/talks', ...['answer', 'choose', 'draft', 'make', 'mark', 'pick', 'split', 'stop'].map(x => `/talks/${x}`)]);
     assert.deepEqual(errors, []);
     console.log(`撮った画面: ${out}`);
 } catch (e) {
