@@ -3589,7 +3589,7 @@ async function tickInScope(cfg, state, log) {
     // 非終端 item に 🤖 autopilot / 🧭 tracking ラベルを担保（問い合わせのラベル限定の前提）
     await applyLabelHealing(items, cfg, state, log);
     // In Progress + AI 作業中のまま止まった item を検知して Blocked へ（#816）
-    await detectStuck(items.filter((it) => !talkFixIo.isHeld(state, it, 'verify')), cfg, state, log);
+    await detectStuck(items.filter((it) => !(it.aiStatus === 'Running DoD' && talkFixIo.isHeld(state, it, 'verify'))), cfg, state, log);
     // Status=DoD の leaf に headful 検証の引き継ぎコメントを 1 回だけ投稿（#821・冪等）
     await applyDodHandoffs(items, cfg, state, log);
     // PR/Issue の面（ラベル/Draft/sticky）は低優先: レート残量が僅少ならこの tick はスキップ

@@ -11,6 +11,7 @@ const { hostPasteOf } = require('../src/talk-host');
 const { boardNeeds } = require('../src/aside');
 const { talkNeedFacts } = require('../src/aside-io');
 const { selectReleaseCheckEntries } = require('../src/release-check');
+const { phaseForItem } = require('../src/phases');
 
 const MIN = 60_000;
 const limits = T.talkLimits({});
@@ -108,7 +109,7 @@ test('直しの子がもう動いていれば合流し、閉じたら次の子�
 
 test('確かめの番で止まっているものは引き戻す。人間が GitHub で止めたものは動かさない（D96）', () => {
     const at = (x) => route(request({ issue: 20 }), [small(x)]);
-    for (const x of [{ status: 'Review', hitl: true }, { status: 'DoD' }, { status: 'In Progress', aiStatus: 'Running DoD' }]) assert.deepEqual(at(x), { to: 'worker', issue: 20, pull: true });
+    for (const x of [{ status: 'Review', hitl: true }, { status: 'DoD', hitl: true }, { status: 'DoD', aiStatus: 'Running DoD' }, { status: 'In Progress', aiStatus: 'Running DoD' }]) assert.deepEqual(at(x), { to: 'worker', issue: 20, pull: true });
     for (const x of [{ status: 'Blocked' }, { status: 'Icebox' }, { hitl: true }, { hitlLabel: true }, { labels: ['🙋 HITL'] }]) assert.equal(at(x).to, 'hold', JSON.stringify(x));
     const child = (x) => route(request({ about: 11 }), [EPIC, kid(11, x)]);
     assert.deepEqual(child({ status: 'Review' }), { to: 'worker', issue: 11, pull: true }, '自動マージの前に引き戻す');
@@ -116,8 +117,44 @@ test('確かめの番で止まっているものは引き戻す。人間が GitH
     assert.equal(route(request(), [{ ...EPIC, status: 'Blocked' }]).to, 'hold');
 });
 
+test('小さなタスクで人間が差し戻した（🙋 を外した・［気になる］を送った）ときは、引き戻さずに address-review に渡す（差し戻しを読み落とさない）', () => {
+    for (const status of ['Review', 'DoD']) {
+        const item = small({ status, aiStatus: null });
+        assert.equal(phaseForItem(item, {}), 'address-review');
+        assert.deepEqual(route(request({ issue: 20 }), [item]), { to: 'worker', issue: 20, pull: false });
+        assert.equal(route(take(ask({ issue: 20 }), { kind: 'maker', request: 'x' }), [item]).to, 'worker');
+    }
+});
+
+test('小さなタスクのフォローアップ（親が EPIC でない）も、小さなタスクと同じに引き戻す', () => {
+    const items = [small(), small({ issue: 21, status: 'Review', hitl: true, parent: { number: 20 } })];
+    assert.deepEqual(route(request({ issue: 21 }), items), { to: 'worker', issue: 21, pull: true });
+});
+
+test('前の直しの子が済んで一覧から消えたあとの頼みも、次の直しの子を作る', () => {
+    const a = request({ id: 't-a' });
+    const done = F.settleFix(F.giveFix({ ...a, fix: { ...a.fix, child: 13 } }, 13), { did: 'fixed', text: 'x' }, { issue: 13, now: 9 });
+    const b = request({ id: 't-b' });
+    assert.deepEqual(F.fixRoute(b, { items: [EPIC], talks: [done, b] }), { to: 'child' });
+    // 自分の直しの子が、直さないまま閉じた
+    const mine = F.sawChild({ ...b, fix: { ...b.fix, child: 14 } }, [EPIC, kid(14)]);
+    assert.deepEqual(F.fixRoute(mine, { items: [EPIC], talks: [mine] }), { to: 'child' });
+    // 一度も一覧に出ないまま閉じた子も、もう一度頼むと外れる
+    const lost = F.askFixAgain({ ...b, fix: { ...b.fix, child: 14 } }, b.fix.etaAt + 1, limits);
+    assert.equal(lost.fix.child, null);
+    assert.equal(F.askFixAgain(mine, mine.fix.etaAt + 1, limits).fix.child, 14, '動いている子は外さない');
+});
+
+test('公開しない言葉の印が残っていても、作っている AI には渡す。印の言葉を GitHub に書かないことを添える（D53）', () => {
+    const t = { ...request({ about: 11, text: '山田さんの題名を短く' }), marks: [{ words: '山田さん', why: '名前', state: 'open' }] };
+    assert.ok(F.canGiveFix(t));
+    const text = W.talksForWorker([t], 10, null, [t]);
+    assert.match(text, /公開しないほうがよい言葉[^\n]*「山田さん」/);
+    assert.equal(W.talksForWorker([t], 10), null, '直す worker のほかには渡さない');
+});
+
 test('設計待ちの EPIC は、合意に収まるかを問わず、本文に足す文を見せる（D18）', () => {
-    const epic = { issue: 10, kind: 'EPIC', title: 'E', status: 'Icebox', labels: [], agreed: false };
+    const epic = { issue: 10, kind: 'EPIC', title: 'E', status: 'Backlog', labels: [], agreed: false };
     assert.equal(route(request(), [epic]).to, 'add');
     const t = F.placeFix(request({}, { fits: false, changes: 'x' }), { to: 'add' });
     assert.equal(T.talkPhase(t, 9e9), 'add');
@@ -187,6 +224,7 @@ test('確かめに進まないのは、読まれていない話・直しを待�
     assert.equal(held(fixed, [kid(13, { status: 'Close' })]), 0);
     assert.equal(held(fixed, [kid(13, { status: 'Icebox' })]), 0);
     assert.equal(M.workHold([ask()], 20, []).length, 0, 'ほかの作業は止めない');
+    assert.equal(held(fixed, null), 1, '板をまだ読んでいなければ、入ったとみなさない');
     assert.match(M.workHoldText(M.workHold([ask()], 10, [])), /確かめ/);
     assert.equal(M.workHoldText([]), '');
 });

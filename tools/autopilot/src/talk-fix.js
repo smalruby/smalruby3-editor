@@ -34,11 +34,12 @@ const adoptFix = (t, now, limits) => (wantsFix(t) && !t.fix ? { ...t, fix: newFi
 const hold = (why) => ({ to: 'hold', why });
 const none = (why) => ({ to: 'none', why });
 
-/** 1 つの作業（子か小さなタスク）に渡せるか */
-function workerRoute(it, t) {
-    const isChild = Boolean(it.parent);
+/** 1 つの作業（EPIC の子か小さなタスク）に渡せるか。小さなタスクのフォローアップにも親はあるので、子かは呼ぶ側が渡す */
+function workerRoute(it, t, isChild) {
     const gate = it.status === 'Review' || it.status === 'DoD';
-    const checking = gate || it.aiStatus === 'Running DoD';
+    // 小さなタスクで 🙋 が外れていれば、人間が差し戻したところ。次に動く address-review に渡す（引き戻すと、差し戻しを読まずに確かめの番へ戻ってしまう）
+    const sentBack = gate && !isChild && !isHitl(it) && it.aiStatus !== 'Running DoD';
+    const checking = !sentBack && (gate || it.aiStatus === 'Running DoD');
     // 子の 🙋 と、確かめの番でない 🙋 は、人間が止めているか人間の用（D96）
     if (['Blocked', 'Icebox'].includes(it.status) || it.aiStatus === 'Discussing' || (isHitl(it) && (isChild || !gate))) return hold(`#${it.issue} は GitHub で止まっています`);
     if (checking && t.reply.kind === 'maker') return none(`#${it.issue} を作っていた AI は、もう手を離れています`);
@@ -58,19 +59,20 @@ function fixRoute(t, { items, finished = [], talks = [] }) {
     const place = find(t.issue);
     if (!place) return gone(t.issue) ? none(`#${t.issue} はもう済んでいます`) : hold(`#${t.issue} は、いまの一覧にありません`);
     const over = () => none(`#${t.issue} はもう済んでいます`);
-    if (!isEpicLike(place)) return isOver(place) ? over() : workerRoute(place, t);
+    if (!isEpicLike(place)) return isOver(place) ? over() : workerRoute(place, t, false);
     if (isOver(place)) return over();
     if (epicState(place).can) return { to: 'add' };
     const ofEpic = (n) => { const x = n ? find(n) : null; return x && x.parent && x.parent.number === t.issue ? x : null; };
     const own = ofEpic(t.about) || (find(t.about) && find(t.about).parent ? find(t.about) : null) || ofEpic(t.reply.child);
-    if (own && !isOver(own)) return workerRoute(own, t);
+    if (own && !isOver(own)) return workerRoute(own, t, true);
     if (t.reply.kind === 'maker') return none('作っていた AI は、もう終わっています');
     if (!(place.subIssues && place.subIssues.total > 0)) return hold(`#${t.issue} を分けるのを待っています`);
     if (place.status !== 'In Progress') return hold(`#${t.issue} は GitHub で止まっています`);
-    const kids = [...new Set([t, ...talks.filter((x) => x.purpose === 'work' && x.issue === t.issue)].map((x) => x.fix && x.fix.child).filter(Boolean))].filter((n) => !gone(n));
-    const open = kids.map(find).find((x) => x && !isOver(x));
-    if (open) return workerRoute({ ...open, parent: open.parent || { number: t.issue } }, t);
-    return kids.some((n) => !find(n)) ? hold('直す作業を、作ったところです') : { to: 'child' };
+    const made = [t, ...talks.filter((x) => x.purpose === 'work' && x.issue === t.issue)].filter((x) => x.fix && x.fix.child);
+    const open = made.map((x) => find(x.fix.child)).find((x) => x && !isOver(x));
+    if (open) return workerRoute(open, t, true);
+    // 一覧に無い子は、作ったばかりか、済んで外れたもの。一度でも一覧で見たもの・頼みが済んだものは、外れたとみなす
+    return made.some((x) => wantsFix(x) && !x.fix.seen && !find(x.fix.child)) ? hold('直す作業を、作ったところです') : { to: 'child' };
 }
 
 /** 決まった先を話に写す（画面の様子に使う）。変わらなければ同じものを返す */
@@ -81,10 +83,13 @@ function placeFix(t, route) {
     return add === t.fix.add && error === t.fix.error ? t : { ...t, ...T.pressed(t), fix: { ...t.fix, add, error } };
 }
 
+/** 直しの子を一覧で見たことを残す。見たあとで一覧から消えたら、済んだか閉じたもの */
+const sawChild = (t, items) => (t.fix && t.fix.child && !t.fix.seen && (items || []).some((x) => x && x.issue === t.fix.child) ? { ...t, fix: { ...t.fix, seen: true } } : t);
+
 /** worker に渡した */
 const giveFix = (t, issue) => ({ ...t, fix: { ...t.fix, state: 'given', to: issue } });
-/** 渡してよいか */
-const canGiveFix = (t) => wantsFix(t) && Boolean(t.fix) && !t.fix.add && !t.fix.error && ['waiting', 'given'].includes(t.fix.state) && !T.openMarks(t).length;
+/** 渡してよいか。公開しない言葉の印は、GitHub に書くときだけ止める（D53）ので、ここでは見ない */
+const canGiveFix = (t) => wantsFix(t) && Boolean(t.fix) && !t.fix.add && !t.fix.error && ['waiting', 'given'].includes(t.fix.state);
 
 /**
  * worker が終わった。返事があれば付け、無ければ待ちに戻す。
@@ -106,10 +111,13 @@ function settleFix(t, r, { issue, now, finished }) {
     return { ...T.endTalk(told, 'done', now), fix: { ...t.fix, state: 'done', did: r.did, said: r.text, at: now }, result: r.did === 'fixed' ? { kind: 'fixed', by: issue } : { kind: 'answer' } };
 }
 
-/** めやすを過ぎた・直せなかった頼みを、もう一度頼む。渡してある worker がまだ動いていれば、めやすだけを延ばす（2 回直させない） */
+/**
+ * めやすを過ぎた・直せなかった頼みを、もう一度頼む。渡してある worker がまだ動いていれば、めやすだけを延ばす（2 回直させない）。
+ * 直しの子が一度も一覧に出ていなければ、作り直せるように外す（開いていれば、作る前に目印で見つかる）。
+ */
 function askFixAgain(t, now, limits) {
     if (!t.fix || T.talkPhase(t, now) !== 'late' || t.state !== 'read') return null;
-    return { ...t, ...T.pressed(t), fix: { ...t.fix, try: t.fix.try + 1, misses: 0, askedAt: now, etaAt: now + limits.fixMinutes * MIN_MS, error: null, child: t.fix.error ? null : t.fix.child } };
+    return { ...t, ...T.pressed(t), fix: { ...t.fix, try: t.fix.try + 1, misses: 0, askedAt: now, etaAt: now + limits.fixMinutes * MIN_MS, error: null, child: t.fix.error || (t.fix.state !== 'given' && !t.fix.seen) ? null : t.fix.child } };
 }
 
 /** 結果ファイルの `talkReplies` を読む。形の悪いものだけを捨て、結果の全体は生かす */
@@ -136,4 +144,4 @@ function fixChild(t, { epic, base, words }) {
     };
 }
 
-module.exports = { FIX_PHASES, DIDS, wantsFix, newFix, adoptFix, fixRoute, placeFix, giveFix, canGiveFix, settleFix, askFixAgain, readTalkReplies, fixChild };
+module.exports = { FIX_PHASES, DIDS, wantsFix, newFix, adoptFix, fixRoute, placeFix, sawChild, giveFix, canGiveFix, settleFix, askFixAgain, readTalkReplies, fixChild };

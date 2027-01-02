@@ -15,6 +15,11 @@ const { isEpicLike } = require('./epic-design-gate');
 const { AUTOPILOT_LABEL, HITL_LABEL } = require('./phases');
 
 const itemsOf = (state) => (state.board && state.board.items) || [];
+/** EPIC の topic。子が全部済むと、板の子からは数えられないので、topic → develop の PR と一緒に覚えたものを先に見る */
+function topicOf(state, epic, items) {
+    const known = state.epicTopicPrs && state.epicTopicPrs[epic];
+    return (known && known.topic) || epicTopicBranch(epic, items, (n) => { const d = state.directives && state.directives.get(n); return d ? d.base : null; });
+}
 const finishedOf = (state) => Object.values((state.finished && state.finished.items) || {});
 const isRunning = (state, n) => Boolean(state.running && state.running.has(n));
 
@@ -38,7 +43,7 @@ function routeTalks(state, cfg, log, items = itemsOf(state)) {
     const limits = T.talkLimits(cfg.settings);
     const out = [];
     for (const was of state.talkStore.list().filter(F.wantsFix)) {
-        let t = F.adoptFix(was, now, limits);
+        let t = F.sawChild(F.adoptFix(was, now, limits), items);
         // 渡した worker が、返事を受け取る前にいなくなった（daemon の起動し直しなど）
         if (t.fix.state === 'given' && !isRunning(state, t.fix.to)) t = F.settleFix(t, null, { issue: t.fix.to, now, finished: false });
         const route = F.fixRoute(t, { items, finished: finishedOf(state), talks: state.talkStore.list() });
@@ -93,7 +98,7 @@ async function pullBack(item, cfg, state, log, io) {
 /** 直しの子を作る（途中で止まっていれば、続きから）。番号を覚えてから結ぶので、2 つできない */
 async function makeChild(t, items, cfg, state, log, io) {
     const epic = t.issue;
-    const base = epicTopicBranch(epic, items, (n) => { const d = state.directives && state.directives.get(n); return d ? d.base : null; });
+    const base = topicOf(state, epic, items);
     if (!base) { log(`#${epic}: 枝が分からないので、直しの子を作れない`); return; }
     const token = await io.botToken();
     let child = await io.findMade(t, cfg, io, token);
@@ -105,7 +110,7 @@ async function makeChild(t, items, cfg, state, log, io) {
         child = await io.createIssue(cfg.repo, { ...F.fixChild(t, { epic, base, words }), labels: [AUTOPILOT_LABEL] }, token);
     }
     const cur = state.talkStore.get(t.id);
-    if (cur && cur.fix) save(state, { ...cur, fix: { ...cur.fix, child, linked: false } }, log);
+    if (cur && cur.fix) save(state, { ...cur, fix: { ...cur.fix, child, linked: false, seen: false } }, log);
     log(`#${epic}: 直しの子 #${child} を作った`);
     await linkChild(epic, child, base, cfg, state, log, io);
 }
@@ -138,7 +143,9 @@ async function applyTalkFixes(cfg, state, items, log, deps) {
     const io = { ...defaultIo(), ...deps };
     // 合意したか・子の数は、板を読み直したときにだけ付く
     const board = new Map(itemsOf(state).map((x) => [x.issue, x]));
-    const merged = items.map((it) => ({ ...(board.get(it.issue) || {}), ...it }));
+    // モニターで人間が差し戻したばかりのものは、一覧の 🙋 がまだ古い。外れたものとして見る
+    const off = (it) => (state.monitorReleases && state.monitorReleases[it.issue] ? { hitl: false, hitlLabel: false, labels: (it.labels || []).filter((l) => l !== HITL_LABEL) } : {});
+    const merged = items.map((it) => ({ ...(board.get(it.issue) || {}), ...it, ...off(it) }));
     const failed = (issue, what) => (e) => log(`#${issue}: ${what}に失敗（次の巡回でやり直す）: ${e.code || e.name}`);
     const pulled = new Set();
     const made = new Set();
@@ -151,7 +158,7 @@ async function applyTalkFixes(cfg, state, items, log, deps) {
         if (made.has(t.issue)) continue;
         if (t.fix.child && t.fix.linked === false) {
             made.add(t.issue);
-            const d = epicTopicBranch(t.issue, merged, (n) => { const x = state.directives && state.directives.get(n); return x ? x.base : null; });
+            const d = topicOf(state, t.issue, merged);
             if (d) await linkChild(t.issue, t.fix.child, d, cfg, state, log, io).catch(failed(t.issue, '直しの子を結ぶの'));
         } else if (route.to === 'child') {
             made.add(t.issue);
@@ -160,7 +167,8 @@ async function applyTalkFixes(cfg, state, items, log, deps) {
     }
 }
 
-const holdOf = (state, issue) => (state.talkStore ? workHold(state.talkStore.list(), issue, itemsOf(state)) : []);
+// 起動し直したすぐあとで板をまだ読んでいなければ、直した子が入ったとみなさない（null）
+const holdOf = (state, issue) => (state.talkStore ? workHold(state.talkStore.list(), issue, state.board ? itemsOf(state) : null) : []);
 /**
  * 確かめの段を待たせるか（D87）。リリースの確認と、小さなタスクの画面の確かめだけ。子の段・直す段は止めない。
  * @param {object} state

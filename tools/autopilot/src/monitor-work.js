@@ -92,10 +92,10 @@ function workState(t) {
  * daemon（talk-fix-io.js）と画面が同じものを使う。
  * @param {object[]} talks
  * @param {number} issue
- * @param {object[]} items 板の item
+ * @param {object[]|null} items 板の item。まだ読んでいなければ null（直した子は、まだ入っていないとみなす）
  */
 function workHold(talks, issue, items) {
-    const open = (n) => (items || []).some((x) => x && x.issue === n && ['Done', 'Close', 'Icebox'].indexOf(x.status) < 0);
+    const open = (n) => items === null || (items || []).some((x) => x && x.issue === n && ['Done', 'Close', 'Icebox'].indexOf(x.status) < 0);
     return (talks || []).filter((t) => {
         if (t.purpose !== 'work' || t.issue !== issue || t.state === 'stopped' || t.state === 'closed') return false;
         if (t.state === 'done') return Boolean(t.result && t.result.kind === 'fixed' && t.result.by !== issue && open(t.result.by));

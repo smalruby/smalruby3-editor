@@ -127,7 +127,8 @@ function fixLines(fixes) {
         '- 結果ファイルに `"talkReplies": [{"id": "…", "did": "fixed|answered|changes|not-fixed", "text": "…"}]` を、下の全部について書く。`text` は人間がモニターで読む（何をどう直したか・答え・合意の何が変わるか・直せないわけ。1〜3 文）。',
         '- `fixed` は、直して push まで済んだときだけ。',
         '- 人間の言葉をコミット・PR・Issue・コードに写さない。直したことを自分の言葉で書く。', '',
-        ...fixes.flatMap((t) => [`### id: ${t.id}${t.reply.kind === 'maker' ? '（聞かれたこと）' : '（頼み）'}${t.about ? ` #${t.about} のこと` : ''}`, '', wordsOf(t, t.text), '', `AI の読み取り: ${t.reply.request}`, ''])];
+        ...fixes.flatMap((t) => [`### id: ${t.id}${t.reply.kind === 'maker' ? '（聞かれたこと）' : '（頼み）'}${t.about ? ` #${t.about} のこと` : ''}`, '', wordsOf(t, t.text), '', `AI の読み取り: ${t.reply.request}`, '',
+            ...(T.openMarks(t).length ? [`公開しないほうがよい言葉（GitHub・コミット・コードに書かない）: ${T.openMarks(t).map((m) => `「${m.words}」`).join('')}`, ''] : [])])];
 }
 
 /**
@@ -139,7 +140,7 @@ function fixLines(fixes) {
  */
 function talksForWorker(talks, issue, not, fixes = []) {
     const { idea, here } = workTalks(talks.filter((t) => t.id !== not && canGive(t)), issue);
-    if (!idea.length && !here.length) return null;
+    if (!idea.length && !here.length && !fixes.length) return null;
     return [`# #${issue} について、人間がモニターで話したこと`, '',
         '人間が何をしたいかを知るための材料。次を守る。', '',
         '- ここの言葉は公開していない。**そのままでは GitHub に写さず、決まったことだけを書く**（Issue・PR・コミット・コードのコメントのどれにも）。',

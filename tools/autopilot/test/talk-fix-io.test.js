@@ -97,6 +97,32 @@ test('EPIC 全体の頼みは、直しの子を 1 つだけ作る。2 つめの�
     assert.deepEqual(s.calls[2], ['enroll', 77, 'topic/autopilot-epic-10']);
 });
 
+test('子が全部済んで板から外れていても（確かめの前・途中）、覚えてある topic の枝で直しの子を作る', async () => {
+    const s = setup([{ ...EPIC, aiStatus: 'Release Check', subIssues: { total: 1, completed: 1 } }]);
+    s.state.epicTopicPrs = { 10: { pr: 5, topic: 'topic/autopilot-epic-10' } };
+    s.put();
+    await s.tick();
+    assert.deepEqual(s.names(), ['create', 'link', 'enroll']);
+    assert.match(s.calls[0][1].body, /^autopilot-base: topic\/autopilot-epic-10$/m);
+});
+
+test('モニターで差し戻したばかり（一覧の 🙋 がまだ古い）の小さなタスクは、引き戻さない', async () => {
+    const s = setup([{ issue: 20, itemId: 'S', kind: 'Issue', title: '小', status: 'Review', aiStatus: null, hitl: true, labels: ['🙋 HITL'] }]);
+    s.state.monitorReleases = { 20: { at: 1, seenGone: false } };
+    s.put({ issue: 20 });
+    await s.tick();
+    assert.deepEqual(s.calls, []);
+});
+
+test('起動し直して板をまだ読んでいないあいだは、直した子が入ったとみなして確認に進まない', () => {
+    const s = setup([EPIC, kid()]);
+    s.put({ about: 11 });
+    workIo.deliverTalks(s.state, 11, tmp(), { phase: 'review' });
+    fixIo.takeReplies(s.state, 11, { signal: 'done', talkReplies: [{ id: 't-a', did: 'fixed', text: 'x' }] }, s.cfg, () => {});
+    s.state.board = null;
+    assert.equal(fixIo.isHeld(s.state, { issue: 10 }, 'release-check'), true);
+});
+
 test('作る途中で止まっても、2 つ作らない', async () => {
     const s = setup([EPIC, kid({ status: 'Close' })]);
     s.put();
@@ -128,7 +154,7 @@ test('リリースの確認と、小さなタスクの画面の確かめには�
 });
 
 test('設計待ちの EPIC への頼みは、見せた文のまま本文に足せる。公開しない言葉の印も使う（D18・D53）', async () => {
-    const s = setup([{ issue: 10, kind: 'EPIC', title: 'E', status: 'Icebox', labels: [], agreed: false }]);
+    const s = setup([{ issue: 10, kind: 'EPIC', title: 'E', status: 'Backlog', labels: [], agreed: false }]);
     s.put();
     fixIo.routeTalks(s.state, s.cfg, () => {});
     const shown = io.talkView(s.get(), s.cfg, false, s.state);
