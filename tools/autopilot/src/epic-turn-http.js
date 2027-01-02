@@ -166,4 +166,4 @@ function handleEpicTurnHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { attachTurn, dropCheckMarks, takeFreshTurn, writeTurnMark, turnAnsweredOnce, handleEpicTurnHttp };
+module.exports = { staleMsOf, attachTurn, dropCheckMarks, takeFreshTurn, writeTurnMark, turnAnsweredOnce, handleEpicTurnHttp };

@@ -7,6 +7,7 @@ const { answerTurn, talkTurn, TURN_CLIENT_FNS } = require('../src/release-turn')
 
 const it = (o = {}) => ({ issue: 7, status: 'In Progress', aiStatus: 'Release Check', hitl: true, ...o });
 const mark = (state, o = {}) => ({ state, at: 50, stale: false, pr: null, note: null, ...o });
+const reply = (left, o = {}) => ({ round: 5, left, fix: [{ id: 'R2', issue: 1234, pr: null }], stale: false, ...o });
 // [名前, 板の行, ほかの材料, 鍵, 開いているか, 断りのコード]
 const TABLE = [
     ['人間の番', it(), {}, 'human', true, null],
@@ -21,6 +22,12 @@ const TABLE = [
     ['CI が落ちた・コンフリクト（D22）', it({ prs: [{ number: 9, state: 'OPEN', mergeable: 'CONFLICTING', ci: 'FAILURE' }] }), {}, 'human', true, null],
     ['🙋 が無い', it({ hitl: false }), {}, 'checking', false, 'not-release-check'],
     ['直しの子を作っている', it({ hitl: false, aiStatus: 'EPIC Decomposed' }), {}, 'fixing', false, 'not-release-check'],
+    // 返事（#6079・D18・D33）: 全部に付くまでは、worker が終わっていても「読んでいます」
+    ['返事が残ったまま worker が終わった', it({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: reply(['R2']) }), {}, 'reading', false, 'ai-turn'],
+    ['返事を書いているところ（渡した記録が消えている）', it({ hitl: false, releaseReply: reply(['C']) }), { running: 'release-check' }, 'reading', false, 'ai-turn'],
+    ['返事がそろって、直している', it({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: reply([]) }), {}, 'fixing', false, 'not-release-check'],
+    ['返事がそろって、次の確かめ', it({ hitl: false, releaseReply: reply([]) }), { running: 'release-check' }, 'checking', false, 'ai-turn'],
+    ['返事が無いまま、人間の番に戻した', it({ releaseReply: reply(['R2']) }), {}, 'human', true, null],
     ['子の段で 🙋', it({ aiStatus: 'EPIC Decomposed' }), {}, 'other', false, 'not-release-check'],
     ['時間切れで区切った', it({ aiStatus: 'Awaiting Continuation' }), {}, 'other', false, 'not-release-check'],
     ['全部よいと届いた', it({ releaseMerge: { pr: 9 } }), {}, 'approve', false, 'already-answered'],
@@ -43,6 +50,9 @@ test('閉じた訳の文: 合意した絵の言葉', () => {
     assert.match(note(it({ turn: mark('fixing', { pr: 1234 }) })), /直しています（PR #1234）/);
     // 止まっているかもしれないものに「することはありません」と言わない（作業机の行と同じ）
     assert.match(note(it({ hitl: false, releaseHandover: { at: 1, stale: true } })), /止まっているかもしれません/);
+    assert.strictEqual(note(it({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: reply([]) })), 'R2 を直しています（#1234）。終わるまで、答える所は閉じています。画面は見られます。');
+    assert.match(note(it({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: reply([], { fix: [{ id: 'R2', issue: 1, pr: 1240 }, { id: 'C', issue: 2, pr: null }] }) })), /^R2・気づいたこと を直しています（PR #1240・#2）。/);
+    assert.match(note(it({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: reply(['R2'], { stale: true }) })), /止まっているかもしれません/);
     const f = (o) => ({ finished: { mergedAt: 1, doneAt: null, toProd: true, ...o } });
     assert.match(note(null, f()), /マージに気づきました。授業の時間の外に、本番に出ます。することはありません。/);
     assert.strictEqual(note(null, f({ doneAt: 2 })), '本番に出ました。することはありません。');

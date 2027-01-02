@@ -1339,7 +1339,7 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
-                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
+                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName headRefOid baseRefName}} }',
         ).join(' ');

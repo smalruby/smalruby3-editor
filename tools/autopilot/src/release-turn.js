@@ -34,9 +34,18 @@ function answerTurn(item, o) {
         return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いていますが、読み取りが止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。', 'ai-turn');
     }
     if (!item.hitl && item.releaseHandover) return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いています。AI が読んで、先へ進めます。することはありません。', 'ai-turn');
+    // 全部に返事が付くまでは、worker が終わっていても「読んでいます」のまま（#6079・D18・D33）
+    const reply = item.hitl ? null : item.releaseReply;
+    if (reply && reply.left.length) {
+        return shut('reading', 'AI が答えを読んでいます', 'ai', reply.stale && !running
+            ? '答えは届いていますが、まだ返事の無い所があります。止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。'
+            : '答えは届いています。AI が読んで、1 つずつ返事を書いています。することはありません。', 'ai-turn');
+    }
     if (running) return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'ai-turn');
     if (!item.hitl && item.aiStatus === 'Release Check') return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'not-release-check');
-    if (!item.hitl) return shut('fixing', 'AI が直し中', 'ai', 'AI が直しています。' + closing, 'not-release-check');
+    const fix = (reply && reply.fix) || [];
+    const what = fix.length ? fix.map((x) => (x.id === 'C' ? '気づいたこと' : x.id)).join('・') + ' を直しています（' + fix.map((x) => (x.pr ? 'PR #' + x.pr : '#' + x.issue)).filter((x, i, all) => all.indexOf(x) === i).join('・') + '）。' : 'AI が直しています。';
+    if (!item.hitl) return shut('fixing', 'AI が直し中', 'ai', what + closing, 'not-release-check');
     if (item.aiStatus !== 'Release Check') return shut('other', '人間の番', 'human', 'いまは、この画面では答えられません。作業机の #' + item.issue + ' の行のボタンから進めてください。', 'not-release-check');
     if (item.releaseMerge) return shut('approve', '人間の番', 'human', '全部「よい」と届いています。残りは Approve とマージです。作業机の #' + item.issue + ' の行のボタンから進めてください。', 'already-answered');
     return { key: 'human', label: '人間の番', tone: 'human', note: '', open: true, code: null, at: null };

@@ -25,6 +25,10 @@
      **人間に開けない URL を「確かめる場所」として渡さない**。結果の `previewUrl` は null にする。
    - `state:"conflict"` のときは、daemon が develop を topic に取り込む PR を作る（`applyEpicTopicSync`）。
      自分で merge・push しない。
+2.5 **前の人間の回の返事がそろっているか**（#6079）: 前の round が人間の回なら、`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply check "$N" --round "<前の round>"` を流す。
+   `left` が残っていれば（前の run が途中で終わった）、先に `parts/release-check-result.md` の 4.2 のとおり、残りの返事を書く。
+   書いたあと、［気になる］が前の回に 1 つも無く、見直す観点も無い（気づきの返事だけが残っていた）なら、新しい観点を書かずに、
+   2. の 5.・6. の「人間の回で全部 OK」の形で返す（前の round の結果のコメントの目印を `allOk` つきに PATCH する）。
 3. **観点を集める**（読むだけ）:
    - EPIC の本文と、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`）の決めたこと。まとめに書けなかった分の
      コメント（`<!-- autopilot-decisions-unsaved -->`・Bot が書いたもの）があれば、下書きに入らないので、その中身を観点に入れる
@@ -93,7 +97,13 @@
        モニターの確認の画面は「前の版で、よいと答えた」と出してたたむ。claude.ai の確認ページは、初めから OK で埋める。
      - **OK だが `carry:false`** → **変わった条件だけ**を確かめる観点にする（観点の全文を載せ直さない）。
        `- 出どころ:` に、触れた直しの sub-issue と PR を書く。引き継ぎの行は書かない。
-     - **NG だった** → 直しが効いたかの条件だけを観点にする。セッションの AI や worker が直しを確かめた結果
+     - **NG だった** → **いつも、もう一度観点に出す**（直したファイルに関わらず。「直さない」と返事したものも）。**題は 1 字も変えない**
+       （やりとりと直す前の絵は、題でつながる）。引き継ぎの行は書かない。書く前に、次が終了コード 0（`"missing":[]`）になることを確かめる:
+       `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply again --comments "tmp/release-check-comments-$N.json" --round "<これから書く round>" --body <本文のファイル>`。
+       `fix` と返事したものは、いまの版で画面を撮り直して置く（`release-shots add`。直す前の絵と並ぶ。前の絵は消さない）。直し切れていなければ、
+       `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply add "$N" --round "<人間が答えた round>" --point <そのときの番号> --kind left --text "<直っていない所>"` を足してから返す。
+       直した PR の番号が分かれば、`--kind fix` の返事を `--pr` つきで書き直す。
+       観点の本文は、直しが効いたかの条件だけにする。セッションの AI や worker が直しを確かめた結果
        （直しの Issue・PR のコメント。信用する書き手のものだけ）があれば、`- 確かめた結果: <要約と URL>` の行で観点に添える。
      - 道具が `carry:false` にしたものを、手で引き継ぎに変えない。`carry:true` でも、直しで動きが変わると分かっているなら、見直す側に入れてよい。
      - 前の round で答えた決定待ちは、もう聞かない。確認ページは前の答えを初めの値にし、「↩ round R で答え済み」の札を付ける

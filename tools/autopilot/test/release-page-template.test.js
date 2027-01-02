@@ -920,3 +920,59 @@ test('モニターの中: 前の版で書いた印と言葉は、いま書いた
     p.type('R2', 'いまの言葉'); p.press(p.card('R1'), 'よい');
     assert.ok(!/前の版（a1b2c3d）/.test(p.card('R2').textContent));
 });
+
+// ---- AI の返事と、直す前・直したあと（#6079・B8・B9） ----
+const PINNED = { src: shotUrlOf('m.png'), caption: '戻り先', version: 'a1b2c3d', pins: [{ n: 1, x: 88, y: 42 }, { n: 2, x: 10, y: 90 }] };
+const SAID = { who: 'human', round: 2, text: '1 行が出ていない', version: 'a1b2c3d', wordsFrom: null, marks: 2, shots: [PINNED] };
+const AI = (o = {}) => ({ who: 'ai', round: 2, kind: 'fix', text: '直します。', issue: 1234, pr: null, ...o });
+function backed(r1 = {}, mon = {}) {
+    const d = markable();
+    return hosted({ decisions: [], monitor: { ...d, ...mon, points: { ...d.points, R1: { ...d.points.R1, chip: '直した所', fixed: true, before: { shots: [{ src: shotUrlOf('b.png'), caption: '前', round: 2, version: 'a1b2c3d' }], version: 'a1b2c3d', why: '' }, unchanged: false, talk: [SAID, AI()], ...r1 } } } });
+}
+test('戻ってきた観点: 合意した絵・直す前・直したあとが並び、印とやりとりが出る（B8・D10）', async () => {
+    const p = await backed({}, { change: { text: 'R1 を直しました。R1 だけ、もう一度見てください。' } });
+    const c = p.card('R1');
+    assert.deepEqual([...c.walk()].filter((n) => n.tagName === 'IMG').map((n) => n.src), ['a.png', 'b.png', 'n.png'].map(shotUrlOf));
+    for (const t of ['直した所', '直す前', '撮った版 a1b2c3d', '直したあと', '撮った版 1234567', '人間', '1 行が出ていない', 'AI', '直します。', '#1234']) assert.ok(c.textContent.includes(t), t);
+    assert.ok(!c.textContent.includes('画面は変わっていません'));
+    assert.match(p.box('release-page-changed').textContent, /R1 を直しました/);
+    // 直す前の絵には印が付かず、直したあとの絵には付く
+    p.press(c, '気になる');
+    at(pics(p.card('R1'))[1], 50, 50);
+    assert.equal(pins(p.card('R1')).length, 0);
+    p.doc.dispatchKey('Escape');
+    at(pics(p.card('R1'))[2], 50, 50);
+    assert.equal(pins(p.card('R1')).length, 1);
+    assert.equal(p.card('R2').textContent.includes('直す前'), false, 'まだ答えていない観点には出さない（D36）');
+});
+test('画面が変わっていなければ、そう書く（D42）。直していない観点の並びでは「直す前」と言わない', async () => {
+    assert.match((await backed({ unchanged: true })).card('R1').textContent, /画面は変わっていません/);
+    const t = (await backed({ chip: 'もう一度見る', fixed: false })).card('R1').textContent;
+    assert.ok(t.includes('もう一度見る') && t.includes('前に答えたときの画面') && !t.includes('直す前'));
+});
+test('やりとり: 「印 2 つ」を押すと、印を付けた絵が開く。返事の種類と、返事の無い所が分かる（D18・D21・D39）', async () => {
+    const p = await backed({ talk: [SAID, AI({ kind: 'later', text: '別の EPIC で直します。' }), { ...SAID, text: '', marks: 1, shots: [{ ...PINNED, src: null, pins: [PINNED.pins[0]] }] }, { who: 'none', round: 3, text: '' }] });
+    const talk = () => all(p.card('R1'), 'release-page-talk')[0];
+    for (const t of ['ここでは直さない', '別の EPIC で直します。', '印の所が気になる', 'まだ返事がありません', '絵は残っていません']) assert.ok(talk().textContent.includes(t), t);
+    p.press(talk(), '印 2 つ');
+    const big = p.doc.getElementById('viewer');
+    assert.equal([...big.walk()].find((n) => n.tagName === 'IMG').src, shotUrlOf('m.png'));
+    assert.deepEqual(pins(big).map((n) => [n.textContent, n.style.left]), [['1', '88%'], ['2', '10%']]);
+    assert.match(big.textContent, /印 1: 右の中ほど/);
+    p.doc.dispatchKey('Escape');
+    assert.equal(big.hidden, true);
+});
+test('気づきへの返事と、いまは無い観点のやりとりは、AI の番・マージを待つあいだも読める（D4）', async () => {
+    const more = [{ ...SAID, text: '戻ると遅い', marks: 0, shots: [] }, AI({ kind: 'answer', text: '読み直すためです。', issue: null })];
+    for (const turn of [undefined, { key: 'approve', label: '人間の番', tone: 'human', note: '全部よい', open: false }]) {
+        const d = markable();
+        const p = await hosted({ decisions: [], monitor: { ...d, more, gone: [{ title: '前の観点', talk: [SAID] }], ...(turn ? { turn } : {}) } });
+        for (const t of ['戻ると遅い', '読み直すためです。', '前の観点']) assert.ok(p.text().includes(t), t);
+    }
+});
+test('まだ返事がありません: AI が読んでいるあいだは出さない（帯が「読んでいます」と書く）', async () => {
+    const d = markable();
+    const p = await hosted({ decisions: [], monitor: { ...d, points: { ...d.points, R1: { ...d.points.R1, talk: [SAID, { who: 'none', round: 3, text: '' }] } } } }, null, { key: 'reading', label: 'AI が答えを読んでいます', tone: 'ai', note: '読んでいます', open: false });
+    assert.ok(p.card('R1').textContent.includes('1 行が出ていない'));
+    assert.ok(!p.text().includes('まだ返事がありません'));
+});

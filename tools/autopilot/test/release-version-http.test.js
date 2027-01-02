@@ -223,7 +223,7 @@ test('次の回: 引き継いだ観点は前の版と一緒に出し、送る答
     Object.assign(w.item, { hitl: true, turn: null, releaseHandover: null }); w.ctx.state.releaseHandovers = {}; w.to(V2); w.change = own('src/sound/a.js');
     const page = await w.open();
     assert.deepStrictEqual([page.points[0].carriedFrom, page.points[0].carriedVersion, page.points[1].before.version], [5, 'aaaaaaa', 'aaaaaaa']);
-    assert.match(page.monitor.change.text, /答えたあとで、関わる所が変わりました（aaaaaaa → bbbbbbb）。R2 だけ、もう一度見てください/);
+    assert.match(page.monitor.change.text, /R2 には、まだ返事がありません。R2 だけ、もう一度見てください/);
     w.save({ round: 6, results: { R2: { verdict: 'ok', title: '音が鳴る' } } });
     const r = await w.send({ round: 6, seen: { results: { R1: page.monitor.answers.results.R1, R2: { verdict: 'ok', note: '' } }, decisions: {}, comment: '', version: 'bbbbbbb' } });
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));

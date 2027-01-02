@@ -22,6 +22,7 @@ const { releaseCheckView, isHumanReleaseRound } = require('./release-check');
 const { answerTurn, talkTurn } = require('./release-turn');
 const { visibleAnswers } = require('./release-draft');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
+const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
 const { reviewOf, topicPrOf } = require('./release-review-http');
 const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
@@ -106,6 +107,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
         data, issue, pictures: meta ? parseAgreedPictures(meta.body) : null, records: listShots(shotsRoot(cfg.repoRoot, ctx.env), issue),
         hasPicture: (file) => Boolean(readAgreed(cfg.repoRoot, { issue, file })), head: head && head.headSha,
         note, turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES,
+        talk: talkOf(comments, data.round),
     }));
 }
 
