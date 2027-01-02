@@ -171,3 +171,16 @@ test('右の流れのカードも、並びと同じことを言う。作って�
     assert.deepStrictEqual([done.design, done.c.who], [1, 'wait']);
     assert.match(done.c.now, /設計の順番 1 番め。ストーリーの案ができています/);
 });
+
+test('案だけを頼んだ行の文は、枠の中で折り返す。いつ始まるかを切らない。ほかの短い札の形は変えない（#6229）', () => {
+    const p = page();
+    const note = 'ストーリーの案を頼んであります。いまは #5 の「見本と基準」を進めています。その区切りが済むと、自動で始まります。';
+    p.render(board([epic(2, { designAhead: { state: 'making', note, ask: null } }), epic(3, { designKept: { label: 'ストーリー' } })]));
+    const [, cls] = p.queue().match(/<span class="([^"]*)" data-testid="design-ahead"/);
+    assert.deepStrictEqual(cls.split(' '), ['kind', 'dq-ahead', 'c-ai']);
+    assert.ok(p.queue().includes(note));
+    assert.strictEqual(p.queue().split('dq-ahead').length - 1, 1);
+    // 作業机の札の「折り返さない」（.dk-meta > .kind）より強い指定で、折り返す
+    const [, rule] = MONITOR_HTML.match(/\.dk-meta > \.kind\.dq-ahead \{([^}]*)\}/) || [null, ''];
+    for (const d of ['flex: 0 1 auto', 'min-width: 0', 'white-space: normal', 'overflow-wrap: anywhere']) assert.ok(rule.includes(d), d);
+});

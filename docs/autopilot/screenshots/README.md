@@ -32,6 +32,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-design-host-compare.png` | 合意した絵（左）と実装した枠（右）（#6139） |
 | `monitor-design-queue-compare.png` | 合意した絵（上）と実装した欄（下）（#6124） |
 | `monitor-design-ahead-ask.png` / `monitor-design-ahead-light.png` / `monitor-design-ahead-dark.png` / `monitor-design-ahead-phone.png` | 相談中の並び（［ストーリーの案まで頼む］）と、案ができたとき（1470×830・スマホの幅）（#6141） |
+| `monitor-design-ahead-wait-light.png` / `monitor-design-ahead-wait-dark.png` / `monitor-design-ahead-wait-phone.png` | 頼んだ案が始まるのを待っているとき。長い文が折り返す（1470×830・スマホの幅）（#6229） |
+| `monitor-design-ahead-wait-compare.png` | 同じ札の直す前と直したあと。3 つの文 × 4 つの幅 × ライト・ダーク（#6229） |
 | `monitor-design-ahead-turn.png` / `monitor-design-both.png` | 相談が終わって人間の番に出たとき / 相談のページが 2 つあるとき（#6141） |
 | `monitor-design-ahead-compare.png` | 合意した絵（上）と実装した欄（下）（#6141） |
 | `monitor-d-phone.png` | 幅 400px のとき。欄をタブに切りかえる（#2404） |

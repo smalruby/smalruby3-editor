@@ -13,6 +13,8 @@ const DESIGN_QUEUE_CSS = `
   .dq-head h3 { flex: 1 0 100%; margin: 0; font-size: var(--ap-font-md); font-weight: 700; color: var(--ap-ink); }
   .dq-head .ibtn { min-height: 34px; text-decoration: none; }
   .dq-empty { padding: 10px 16px; font-size: var(--ap-font-sm); color: var(--ap-muted); border-bottom: 1px solid var(--ap-line-soft); }
+  /* 札の中で、ここだけは長い文が入る（いつ始まるかまで読めるように折り返す・#6229）。角の 9px は 1 行の高さの半分で、1 行なら .kind の丸い形と同じ */
+  .dk-meta > .kind.dq-ahead { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; border-radius: 9px; }
   @media (max-width: 899px) { .dq-head .ibtn { min-height: 36px; } }
 `;
 
@@ -25,7 +27,7 @@ function designQueueRow(r, top) {
     + '<div class="dk-meta">' + ilink(r.issue, r.url) + (r.place ? '<span class="dk-now">' + esc(r.place) + '</span>' : '')
     // やめた・閉じられた設計の作りかけ（#6137）
     + (r.kept ? '<span class="kind c-idle" data-testid="design-kept">作りかけあり（' + esc(r.kept.label) + '）</span>' + (r.kept.hostBack ? '<span class="kind c-human">ホストの結果が届いています</span>' : '') : '')
-    + (r.ahead ? '<span class="kind ' + (r.ahead.state === 'ready' ? 'c-done' : 'c-ai') + '" data-testid="design-ahead" data-state="' + r.ahead.state + '">' + esc(r.ahead.note) + '</span>' : '')
+    + (r.ahead ? '<span class="kind dq-ahead ' + (r.ahead.state === 'ready' ? 'c-done' : 'c-ai') + '" data-testid="design-ahead" data-state="' + r.ahead.state + '">' + esc(r.ahead.note) + '</span>' : '')
     // 押せないわけ。全部の行に同じもの（slot）は、並びの上に 1 回だけ出す
     + (ask && ask.why && ask.code !== 'slot' ? '<span class="small" data-testid="design-ask-why">' + esc(ask.why) + '</span>' : '')
     + '<span class="acts-r">' + (r.ahead && !ask ? '' : designAskBtn(r.issue, top && !ask, ask ? ask.label : r.kept ? '続きから頼む' : '', ask && ask.why))
