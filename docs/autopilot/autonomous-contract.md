@@ -112,6 +112,7 @@ Blocked にしない・#6240）。値があって、動かしたものと違う�
 | key | 型 | 説明 |
 |---|---|---|
 | `followUps` | object[] \| 省略 | worker が作った follow-up の Issue（レビューで見送った指摘など・#3785）。daemon が**人間の操作なしで** Project #4 に入れ、autopilot に乗せる（`phases.js` の `followUpEnrollPlan`・`daemon.js` の `applyFollowUpEnroll`）。decompose 専用の `createdSubIssues` とは分ける。下の表 |
+| `talkReplies` | object[] \| 省略 | 人間がモニターで頼んだこと・聞いたことへの返事（implement・review・address-review・#6274）。渡されたファイル（`tmp/autopilot-talks-<番号>.md`）に「この作業で直す頼み・答えること」の節があるとき、その全部について書く。1 件は `{id, did:"fixed"\|"answered"\|"changes"\|"not-fixed", text}`（`talk-fix.js` の `readTalkReplies`）。`text` は人間がモニターで読む 1〜3 文で、GitHub には出ない。`fixed` は直して push まで済んだときだけ。合意した内容が変わるなら直さずに `changes`。形の悪い 1 件は捨て、結果の全体は生かす。返事の無い頼みは、次の worker にもう一度渡る |
 | `learningDrafts` | object[] \| 省略 | worker が扱った人間のレビュー・行コメント（address-review・#4512）。daemon が下書きの学び（出どころ `address-review`）としてためる（`learnings.js` の `draftsFromResult`・`learn-tasks.js` の `recordResultDrafts`）。1 件は `{ref:"review:<id>"\|"comment:<id>", text, areas?, reason?}`（`contract.js` の `validateLearningDrafts`）。同じ ref は 2 度ためない |
 | `screenSort` | object \| 省略 | develop 宛ての PR の review / address-review: 画面をだれが確かめるかの材料（#6117）。`{kind:"human"\|"ai"\|"none", adds, fixes, student, reason, points:[{title, files?}]}`（`contract.js` の `screenSortErrors`。理由と題は改行なし・120 字まで）。形が違っても結果は不正にせず、daemon が「人間が先に見る」にする。書き方は `prompts/parts/screen-sort.md`、決まりは [`small-pr-check.md`](small-pr-check.md) |
 

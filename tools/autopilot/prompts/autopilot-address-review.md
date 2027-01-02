@@ -365,6 +365,9 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 
 ### 4. 終了する（3 つの出口）
 
+人間がモニターで話したことのファイル（起動の文にある `tmp/autopilot-talks-<番号>.md`）に「この作業で直す頼み・答えること」の節があれば、結果に `talkReplies` も書く（形はファイルの中と契約 §2.3）。無ければ書かない。
+その節の頼みは、レビューの指摘が無い回でも直す。
+
 **develop 宛ての PR（`AUTOPILOT_EPIC_FLOW` が `1` でない）では、どの出口でも結果に `screenSort` を足す**（画面をだれが確かめるかの分け直し）。
 結果を書く前に、この手順書と同じフォルダの `parts/screen-sort.md` を Read する。コードを直さなかったときも書く。
 
