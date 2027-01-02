@@ -11,6 +11,7 @@ const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = requi
 const { isWebpackServerProcess } = require('./dev-server');
 const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
 const { latestTurn } = require('./epic-turn');
+const { epicHalted } = require('./human-action');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -6162,6 +6163,7 @@ function hitlAnsweredAfter(activity) {
  *
  * - Project に無い・worker が実行中・答え待ちの質問がある → 受けない（4xx）
  * - Kind=Task → 受けない（409 `task`・#4642）。Sprint Backlog へ動かしても 🙋 を外しても、進む段が無い
+ * - 止まった EPIC（🧭 tracking。`epicHalted` か、In Progress でない Release Check）→ 受けない（409 `halted`・#6089）
  * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
  *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
@@ -6185,6 +6187,10 @@ function planDelegate(item, opts = {}) {
     const no = (status, code, error) => ({ ok: false, status, code, error });
     if (!item) return no(404, 'unknown-item', 'not a board item');
     if (isTaskItem(item)) return no(409, 'task', 'Kind=Task is not handled by issue phases');
+    // 止まった EPIC（#6089）。🙋 を外しても phaseForItem が null なので、「もう進んでいる」と取り違えない
+    const resting = TERMINAL_STATUSES.has(item.status) || ['In Progress', 'Backlog', 'Icebox'].includes(item.status);
+    if (!opts.running && !opts.openQuestions && hasTrackingLabel(item)
+        && (epicHalted(item) || (itemHasHitl(item) && !resting && item.aiStatus === RELEASE_CHECK_AI_STATUS))) return no(409, 'halted', 'the EPIC is stopped');
     if (!itemHasHitl(item) && !isBacklogEpic(item) && !isBacklogIssue(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
     if (opts.running) return no(409, 'running', 'worker is running');
     if (opts.openQuestions) return no(409, 'open-questions', 'has questions to answer: use POST /answer');
@@ -6228,6 +6234,7 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'open-questions': '答え待ちの質問があります。作業机のその行で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
     tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
+    halted: 'EPIC が止まっているので、AI に渡せません。作業机のその行から進めてください（理由は Issue のコメントにあります）',
     'human-work': '人間がする作業（🙋 の付いた Backlog の Issue）です。AI に渡すなら、行の ⋯ の「AI に始めてもらう」で確かめてから渡してください',
     undesigned: '設計がまだの EPIC なので始められません。受け入れ基準を人間と合意して、EPIC の本文に「合意:」の行を書いてから始めてください',
     'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',

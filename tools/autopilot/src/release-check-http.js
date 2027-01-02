@@ -230,6 +230,12 @@ async function releaseAiRedoOnce(ctx, issueRaw, deps = {}) {
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
         return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
     }
+    // 止まった EPIC は 🙋 を外しても AI が動かない（#6089）。番の判断は、ほかの口と同じものを使う
+    const turn = require('./release-draft-io').turnFor(state, issue);
+    if (turn.code === 'halted') {
+        log(`#${issue}: release AI redo refused (halted)`);
+        return { status: 409, body: { error: 'the EPIC is stopped', code: 'halted', issue, notNow: true, message: turn.note, turn } };
+    }
     if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
     inFlight.add(issue);
     try {
@@ -375,6 +381,8 @@ async function mergeCheck(ctx, issueRaw, deps) {
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
         return no('busy', 'a worker is running on this EPIC', turnNow().note);
     }
+    const now = turnNow();
+    if (now.code === 'halted') return no('halted', 'the EPIC is stopped', now.note);
     if (inFlight.has(issue)) return no('in-flight', 'already sending', 'いま、ほかの操作を送っています。終わるまで待ってください');
     inFlight.add(issue);
     try {

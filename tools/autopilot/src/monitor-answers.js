@@ -190,7 +190,7 @@ const inFlight = new Set();
  * 「AI に任せる」の断りのうち、「いまはできない」もの（待てば通る・GitHub でもう済んでいた・#6028）の code（#3026）。
  * 応答に `notNow: true` を付け、失敗の一覧に載せない（monitor-actions.js の `isNotNowRefusal`）。
  */
-const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight', 'ai-turn', 'already-closed', 'already-released']);
+const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight', 'ai-turn', 'halted', 'already-closed', 'already-released']);
 
 /** 合意ずみの EPIC では「もう進んでいる」ことを表す断り（#6029・D19） */
 const ALREADY_GOING_CODES = new Set(['tracker', 'not-human-wait', 'running', 'in-flight', 'no-ai-phase']);

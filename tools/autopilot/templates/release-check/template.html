@@ -1409,7 +1409,7 @@ function hostedBand() {
   b.append(linked('p', null, turn.note || ''));
   const kept = points().filter((p) => !Number.isInteger(p.carriedFrom) && (verdictOf(p) === 'ok' || (HOSTED.kept || []).includes(p.id))).map((p) => p.id);
   if (turn.key === 'fixing' && kept.length) b.append(el('p', null, 'よいと答えた ' + kept.join('・') + ' は、そのまま残ります。'));
-  if (hasWords() && !['done', 'waiting', 'closed'].includes(turn.key)) b.append(el('p', 'small', '書きかけは残しています。人間の番に戻ると、続きを書けます。'));
+  if (hasWords() && !['done', 'waiting', 'closed'].includes(turn.key)) b.append(el('p', 'small', ['halted', 'parked'].includes(turn.key) ? '書きかけは残しています。止まったのが解けると、続きから送れます。' : '書きかけは残しています。人間の番に戻ると、続きを書けます。'));
   if (turn.resume) { const r = button(sending ? '送っています…' : '続きを送る', 'go', null, () => sendHosted(true)); r.disabled = sending; r.dataset.testid = 'release-page-resume-send'; b.append(r); }
   if (notice) b.append(noticeLine());
   return b;

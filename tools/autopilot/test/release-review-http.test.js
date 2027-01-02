@@ -9,7 +9,7 @@ const rc = require('../src/release-check');
 const { releaseReviewOnce } = require('../src/release-review-http');
 const { draftOnce, loadDrafts, reconcileDrafts } = require('../src/release-draft-io');
 const { releaseViewOnce } = require('../src/release-view-http');
-const { postReleasePageAnswer } = require('../src/release-check-http');
+const { postReleasePageAnswer, releaseMergeCheckOnce } = require('../src/release-check-http');
 const { delegateOnce } = require('../src/monitor-answers');
 const { renderTurnComment } = require('../src/epic-turn');
 const { HITL_LABEL } = require('../src/phases');
@@ -58,6 +58,7 @@ test('番 × 経路: 人間の番でなければ、どの経路でも断って�
         ['確かめ中', { item: { turn: mark('checking') } }, 'ai-turn'], ['直し中', { item: { turn: mark('fixing') } }, 'ai-turn'],
         ['答えを読んでいる', { item: { hitl: false, releaseHandover: { at: 1 } } }, 'ai-turn'], ['worker が動いている', { running: 'release-check' }, 'ai-turn'],
         ['全部よいと届いた', { item: { releaseMerge: { pr: 9 } } }, 'already-answered'],
+        ['止まった', { item: { status: 'Blocked' } }, 'halted'], ['ほかの Status に動かした', { item: { status: 'Review' } }, 'halted'],
         ['済み', { item: { status: 'Close', hitl: false }, finished: { issue: 7, mergedAt: 1, doneAt: 2, toProd: true } }, 'merged'],
     ];
     for (const [name, o, code] of CASES) {
@@ -77,6 +78,33 @@ test('番 × 経路: 人間の番でなければ、どの経路でも断って�
         const r = await delegateOnce(w.ctx, { issue: 7 }, w.deps);
         assert.deepStrictEqual([r.status, r.body.code, r.body.notNow, w.released.length], [409, 'ai-turn', true, 0], state);
     }
+});
+test('止まった EPIC では、［まだ出さない］・答えを AI に渡す・マージの確かめも断り、解けたら書きかけの続きから送れる（#6089）', async () => {
+    const page = { releasePageUrl: 'https://claude.ai/artifact/x' };
+    for (const status of ['Blocked', 'Review']) {
+        const w = world({ item: { status, ...page } });
+        const r = await delegateOnce(w.ctx, { issue: 7 }, w.deps);
+        assert.deepStrictEqual([r.status, r.body.code, r.body.notNow], [409, 'halted', true], status);
+        assert.match(r.body.message, /止まって.*作業机/);
+        const ok = world({ item: { status, releaseMerge: { pr: 9, round: 5 } } });
+        const ask = await releaseReviewOnce(ok.ctx, { issue: 7, round: 5, notYet: { reason: 'まだ早い' } }, ok.deps);
+        assert.deepStrictEqual([ask.status, ask.body.code], [409, 'halted'], status);
+        assert.match(ask.body.message, /作業机の #7 の行から.*書いた理由は残っています/);
+        const check = await releaseMergeCheckOnce(ok.ctx, 7, ok.deps);
+        assert.deepStrictEqual([check.status, check.body.code, check.body.turn.key, ok.reads], [409, 'halted', 'halted', []], status);
+        for (const x of [w, ok]) assert.deepStrictEqual([x.posted, x.released, x.item.hitl], [[], [], true], status);
+    }
+    // 🙋 の無い止まった EPIC に「もう進んでいます」と言わない
+    const off = world({ item: { status: 'Blocked', hitl: false, labels: ['🧭 tracking'] } });
+    assert.strictEqual((await delegateOnce(off.ctx, { issue: 7 }, off.deps)).body.code, 'halted');
+    const w = world(); w.fill(); w.item.status = 'Blocked';
+    assert.strictEqual(w.save({ comment: '気づき' }).body.turn.key, 'halted');
+    assert.strictEqual((await w.send()).body.code, 'halted');
+    const data = await w.open();
+    assert.strictEqual(data.monitor.turn.key, 'halted', '画面は見られる');
+    w.item.status = 'In Progress';
+    const sent = await w.send({ seen: { ...SEEN, comment: '気づき' } });
+    assert.deepStrictEqual([sent.status, w.posted.length, w.released], [200, 1, [7]]);
 });
 test('開いたままの画面から送っても、押したときに GitHub を読み直して断る', async () => {
     const turn = renderTurnComment({ state: 'fixing', at: 1500, fixedAt: 1500, pr: null, url: null, note: null });

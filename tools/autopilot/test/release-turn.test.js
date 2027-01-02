@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 const { answerTurn, talkTurn, TURN_CLIENT_FNS } = require('../src/release-turn');
+const { epicHalted } = require('../src/human-action');
 
 const it = (o = {}) => ({ issue: 7, status: 'In Progress', aiStatus: 'Release Check', hitl: true, ...o });
 const mark = (state, o = {}) => ({ state, at: 50, stale: false, pr: null, note: null, ...o });
@@ -35,6 +36,13 @@ const TABLE = [
     ['本番に出た', it({ status: 'Close', hitl: false }), { finished: { mergedAt: 1, doneAt: 2, toProd: true } }, 'done', false, 'merged'],
     ['本番に出た（板に無い）', null, { finished: { mergedAt: 1, doneAt: 2, toProd: true } }, 'done', false, 'merged'],
     ['マージのあと開き直した', it(), { finished: { mergedAt: 1, doneAt: 2, toProd: true } }, 'human', true, null],
+    // 止まった EPIC（#6089）: 🙋 を外しても AI は動かないので、答えを受けない
+    ['止まった', it({ status: 'Blocked' }), {}, 'halted', false, 'halted'],
+    ['止まった（全部よいのあと）', it({ status: 'Blocked', releaseMerge: { pr: 9 } }), {}, 'halted', false, 'halted'],
+    ['止まったまま 🙋 を外した', it({ status: 'Blocked', hitl: false, labels: ['🧭 tracking'], releaseHandover: { at: 1 } }), {}, 'halted', false, 'halted'],
+    ['ほかの Status に動かした', it({ status: 'Review' }), {}, 'halted', false, 'halted'],
+    ['止まったが、AI が直し中', it({ status: 'Blocked', turn: mark('fixing') }), {}, 'fixing', false, 'ai-turn'],
+    ['Backlog に置いた', it({ status: 'Backlog', hitl: false, releaseHandover: { at: 1 } }), {}, 'parked', false, 'halted'],
     ['閉じた Issue', it({ status: 'Close' }), {}, 'closed', false, 'closed'],
 ];
 test('だれの番か × 答える所を開くか: 表のとおり', () => {
@@ -69,8 +77,19 @@ test('会話を読んで分かる番: AI の回は予備を案内し、もう答
     const shut = answerTurn(it({ turn: mark('fixing') }), {});
     assert.strictEqual(talkTurn(shut, { human: true, reviewed: true }), shut, '閉じているときは、そのまま');
 });
-test('モニターに埋め込んでも動く（モジュールの外を参照しない）', () => {
+test('止まった訳と進め方を出す。長く読まれていないものは、作業机と同じ人間の番（#6089）', () => {
+    const t = answerTurn(it({ status: 'Blocked' }), {});
+    assert.deepStrictEqual([t.label, t.tone, t.note], ['人間の番', 'human', '止まっています。理由は Issue のコメントにあります。作業机の #7 の行から進めてください。']);
+    assert.match(answerTurn(it({ status: 'Review' }), {}).note, /Status が Review .*作業机の #7 の行から/);
+    for (const o of [{ releaseHandover: { at: 1, stale: true } }, { releaseHandover: { at: 1, stale: true, plan: true } }, { releaseReply: reply(['R2'], { stale: true }) }, { turn: mark('checking', { stale: true }) }]) {
+        const s = answerTurn(it({ hitl: false, ...o }), {});
+        assert.deepStrictEqual([s.label, s.tone, s.open], ['人間の番', 'human', false], JSON.stringify(o));
+        assert.match(s.note, /止まっているかもしれません。作業机の #7 の行から/);
+        assert.strictEqual(answerTurn(it({ hitl: false, ...o }), { running: 'release-check' }).tone, 'ai', 'AI が動いていれば AI の番');
+    }
+});
+test('モニターに埋め込んでも動く（ほかに使うのは、一緒に埋め込む epicHalted だけ）', () => {
     const ctx = vm.createContext({});
-    vm.runInContext(TURN_CLIENT_FNS.map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
+    vm.runInContext([epicHalted, ...TURN_CLIENT_FNS].map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
     assert.strictEqual(ctx.r, 'human');
 });
