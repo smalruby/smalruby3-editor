@@ -1386,6 +1386,28 @@ test('小さな PR の「認める」: EPIC と同じ画面で、AI の一言と
     assert.deepEqual([p.box('release-page-github').disabled, p.box('release-page-not-yet').disabled], [true, false]);
 });
 
+test('小さな PR の「認める」: 返事の無い理由は、開いたまま版が変わっても「まだ返事がありません」と残る。返事のあるものは消える（#6213）', async () => {
+    const open = (asks, more = {}) => hosted(smallPr({ approve: { round: 2, pr: 9, version: 'abcdef1', words: WORDS, asks, dropped: false, reason: '', reply: '', ...more }, leftover: '' }), null, APPROVE);
+    const waiting = { n: 2, reason: '色も薄く', plan: null }; const answered = { n: 1, reason: '名前を短く', plan: { text: '短くした', issues: [] } };
+    const NEWS = { 'autopilot:approve': { result: { ok: false, message: 'x', words: WORDS, version: 'bbbbbbb' } }, 'autopilot:notyet-sent': { ok: false, message: 'x', version: 'bbbbbbb' } };
+    for (const [type, body] of Object.entries(NEWS)) {
+        let p = await open([answered, waiting], { reply: '字を 14px にした' });
+        assert.equal(p.box('release-page-approve-reply'), undefined, '返事が並んでいるときは、一言を重ねない');
+        p.hear({ type, ...body });
+        assert.match(p.box('release-page-plan').textContent, /^人間色も薄くAIまだ返事がありません$/, type);
+        assert.ok(!p.box('release-page-plan-dropped'), type);
+        assert.match(p.box('release-page-approve-reply').textContent, /14px/, '返事の無い理由が残っていても、AI の一言は読める');
+        p = await open([waiting, answered]);
+        p.hear({ type, ...body });
+        assert.ok(!p.box('release-page-plan') && p.box('release-page-plan-dropped'), type);
+        // EPIC は、いままでどおり消す
+        p = await approving({ asks: [waiting] });
+        assert.match(p.box('release-page-plan').textContent, /まだ案がありません/);
+        p.hear({ type, ...body });
+        assert.ok(!p.box('release-page-plan') && p.box('release-page-plan-dropped'), type);
+    }
+});
+
 const LAST_ASK = { round: 2, n: 2, reason: '「かかった時間」を「時間」にして', plan: { text: '「時間」にした', issues: [12] }, version: 'abcdef1' };
 test('小さな PR: もう一度見る画面の上に、［まだ出さない］の理由と AI の返事が 1 組で出る。次の「認める」にも出る（#6192）', async () => {
     const said = (p) => p.box('release-page-last-ask');

@@ -247,6 +247,24 @@ test('［まだ出さない］で AI が直した: 返事は、直したあと�
     assert.match(humanAction(await w.back({ byte: 3 }), {}).state, /R1/);
 });
 
+test('［まだ出さない］に返事が無いまま、関わらない版に変わった: 「認める」に理由が残り、案を消したとは言わない（#6213）', async () => {
+    const w = world();
+    const next = async (v) => { w.head = V(v); w.diff[`b>${v}`] = own('docs/a.md'); await w.back({}); const { turn, approve, lastAsk } = (await w.page()).monitor; return [turn.key, approve.asks.map((x) => [x.n, x.reason, x.plan && x.plan.text]), approve.dropped, lastAsk]; };
+    await w.approve();
+    await w.notYet('名前を短く');
+    assert.deepStrictEqual(await next('c'), ['approve', [[1, '名前を短く', null]], false, null]);
+    assert.strictEqual(screenTasks(w.comments).notYet.n, 1, 'AI の仕事にも残っている');
+    // 返事が付いてから版が変わったら、いままでどおり消す
+    await plan(w, 1, '短くした');
+    assert.deepStrictEqual(await next('d'), ['approve', [], true, null]);
+    // 2 回めだけ返事が無い: 最後の 1 組だけ。1 回めの返事と組み違えない
+    await w.notYet('色も薄く', sha('d'));
+    assert.deepStrictEqual(await next('e'), ['approve', [[2, '色も薄く', null]], false, null]);
+    // 1 回めの返事を、あとの版で書き直した: 返事の無い最後の理由が隠れない
+    await plan(w, 1, '短くした（書き直し）');
+    assert.deepStrictEqual((await w.page()).monitor.approve.asks.map((x) => x.n), [2]);
+});
+
 test('［まだ出さない］の直しで点がもう一度開いたら、その画面と次の「認める」に、理由と返事が 1 組で出る', async () => {
     const pair = (d) => d.monitor.lastAsk && [d.monitor.lastAsk.reason, d.monitor.lastAsk.plan && d.monitor.lastAsk.plan.text, d.monitor.lastAsk.version];
     const w = world();

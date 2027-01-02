@@ -66,6 +66,7 @@ function openNotYet(comments, mergedAt = null) {
 
 /**
  * 画面の「認める」の中身。release-approve.js の approveOf と同じ形。
+ * 最後の理由にまだ返事が無ければ、版が変わっても残す（#6213）。消すと、書いたことも、返事がまだ無いことも読めなくなる。
  * @param {object[]} comments PR の会話
  * @param {{round:number, pr:number, head:string}} m head はいまの版
  * @returns {{round:number, pr:number, version:string, words:object[], asks:object[], dropped:boolean}} dropped は、前の版への返事を消したか
@@ -74,7 +75,9 @@ function screenApproveOf(comments, { round, pr, head }) {
     const all = approveTalk(comments, round);
     const plans = (comments || []).map(parseAskComment).filter((x) => x && x.kind === 'plan' && x.round === round);
     const at = (x) => (plans.filter((p) => p.n === x.n).pop() || x).head;
-    const asks = all.filter((x) => sameVersion(at(x), head));
+    const now = all.filter((x) => sameVersion(at(x), head));
+    const last = all[all.length - 1];
+    const asks = last && !last.plan && !now.includes(last) ? [last] : now;
     return { round, pr, version: shortVersion(head), words: approveWords({ pr, head }), asks, dropped: !asks.length && all.length > 0 };
 }
 
