@@ -72,6 +72,11 @@ function workHostText(t) {
     if (t.images.length) out.push(`画像: ${t.images.length} 枚（モニターの #${t.issue} の「聞く・頼む」で見られます。要るときは人間に頼んでください）`);
     out.push('', SPLIT_LINE, `分かったこと: ${found.length ? found.map(oneLine).join(' / ') : 'めやすの時間までに、分かった所はありません'}`);
     if (!r && found.length) out.push('めやすの時間までに調べ終わらなかったので、途中までです。');
+    const asked = t.reply && ['request', 'maker'].includes(t.reply.kind) ? t.reply : null;
+    if (asked) out.push(`AI の読み取り: ${oneLine(asked.request)}`);
+    if (asked && asked.changes) out.push(`合意した内容の変わる所: ${oneLine(asked.changes)}`);
+    if (asked && t.fix && t.fix.error) out.push(`直せなかったわけ: ${oneLine(t.fix.error)}`);
+    if (asked && t.fix && t.fix.to) out.push(`#${t.fix.to} の AI が直しかけているかもしれません。先に差分を見てください。`);
     if (r) out.push(`調べ方の方針: ${r.plan.map(oneLine).join(' / ')}`);
     if (r && r.unsure.length) out.push(`確かめていないこと: ${r.unsure.map(oneLine).join(' / ')}`);
     if (r && r.saw.length) out.push(`見た所: ${r.saw.map(oneLine).join(' / ')}`);

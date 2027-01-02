@@ -130,7 +130,9 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
     making.add(id);
     const end = (r) => { making.delete(id); if (r.body.talk) r.body.talk = talkView(t, cfg, false, state); return r; };
     try {
-        if (!S.similarRows(t, { items: (state.board && state.board.items) || [], talks: store.list() }).some((x) => x.issue && x.issue === issue)) return end(no(400, 'not addable', 'この話は、そこには足せません。'));
+        // 作業の所で頼んだことは、その EPIC にだけ足せる（#6274）
+        const here = t.purpose === 'work' && t.issue === issue && T.talkPhase(t, cfg.now()) === 'add';
+        if (!here && !S.similarRows(t, { items: (state.board && state.board.items) || [], talks: store.list() }).some((x) => x.issue && x.issue === issue)) return end(no(400, 'not addable', 'この話は、そこには足せません。'));
         if (T.openMarks(t).length) return end(no(400, 'not ready', '公開しないほうがよい言葉を、どうするか選んでいないので、まだ足せません。'));
         const doc = additionOf(t, cfg);
         if (body.text !== doc.body) return end(no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。', true));

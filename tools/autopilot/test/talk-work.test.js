@@ -14,7 +14,7 @@ const limits = T.talkLimits({});
 const ask = (x = {}, now = 0, waiting = 0) => T.newTalk({ id: 't-a', text: 'この数字の出どころを教えて', issue: 10, purpose: 'work', ...x }, { now, waiting, limits });
 const ANSWER = { kind: 'answer', text: '資料の 24 ページです。', saw: ['#10 の本文', 'docs/a.md'], unsure: ['いまの版かは確かめていません'] };
 const HOST = { kind: 'host', found: ['計測は docs/analytics にある'], plan: ['計測の画面で先週を見る'] };
-const REQUEST = { kind: 'request', request: '題名を短くする' };
+const REQUEST = { kind: 'request', request: '題名を短くする', fits: true };
 const reply = (raw) => { const r = W.checkWorkReply(raw); assert.deepEqual(r.errors, []); return r.reply; };
 const take = (t, raw, now = MIN, no = 1) => W.takeWorkReply(t, { no, reply: reply(raw), now });
 const view = (t, now) => ({ ...t, phase: T.talkPhase(t, now) });
@@ -84,11 +84,11 @@ test('答えが付くと終わり、「新しい答え」になる。見ると�
     assert.equal(W.markSeen(ask(), 9), null, '返事の無いものは見たことにできない');
 });
 
-test('頼みは「受け取りました」までで、続きの子が使えるように残る。人間の番には入らない', () => {
+test('頼みは、直すのを待つあいだも残る。人間の番には入らない', () => {
     const t = take(ask({ text: '題名を短くして' }), REQUEST);
     assert.deepEqual([t.state, t.reply.kind, t.reply.request, t.result], ['read', 'request', '題名を短くする', null]);
     assert.equal(talkDeskRow(view(t, MIN)), null);
-    assert.equal(talkState(view(t, MIN)).label, '頼みを受け取りました');
+    assert.equal(talkState(view(t, MIN)).label, '直すのを待っています');
 });
 
 test('めやすを過ぎると人間の番に出て、あとから答えが来ると消える。頼み直しても先に来たほうを使う（D9・D15・D81）', () => {
@@ -177,7 +177,7 @@ test('見えたことにするのは、答えの終わりまで画面に入っ�
 });
 
 test('道具が整えた返事を、daemon がもう一度確かめても同じものになる', () => {
-    for (const raw of [{ kind: 'answer', text: '答え', saw: ['a.md'] }, { kind: 'request', request: '色を替える' }, { kind: 'host', found: ['ここまで'], plan: ['画面を見る'], outside: [3] }]) {
+    for (const raw of [{ kind: 'answer', text: '答え', saw: ['a.md'] }, { kind: 'request', request: '色を替える', fits: false, changes: '基準 A1 が変わる', child: 11 }, { kind: 'maker', request: 'なぜこの色か' }, { kind: 'host', found: ['ここまで'], plan: ['画面を見る'], outside: [3] }]) {
         const once = W.checkWorkReply(raw).reply;
         assert.deepEqual(W.checkWorkReply(JSON.parse(JSON.stringify(once))), { errors: [], reply: once });
     }

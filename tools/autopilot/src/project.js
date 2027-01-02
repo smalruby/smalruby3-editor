@@ -1118,6 +1118,20 @@ async function createIssue(repo, issue, token, deps = {}) {
 }
 
 /**
+ * Issue を親の sub-issue にする（Bot で書く・#6274）。
+ * @param {string} repo `owner/name`
+ * @param {number} parent
+ * @param {number} child
+ * @param {string} token Bot のトークン
+ * @param {{gh?: Function}} [deps]
+ */
+async function addSubIssue(repo, parent, child, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const { id } = JSON.parse(await ghFn(['api', `repos/${repo}/issues/${child}`], { token, caller: 'addSubIssue' }));
+    await ghFn(['api', '--method', 'POST', `repos/${repo}/issues/${parent}/sub_issues`, '-F', `sub_issue_id=${id}`], { token, caller: 'addSubIssue' });
+}
+
+/**
  * 開いた Issue のうち、ラベルと担当で絞ったものの番号・本文の 1 行目・書いた人を返す（読み取り・#3355）。
  * daemon の記録が無いときに、前に作った人間待ちの Issue を探して二重に作らないために使う。
  * PR は除く。本文は 1 行目（目印）だけを残す。
@@ -1959,7 +1973,8 @@ module.exports = {
     clearAiStatus,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
+    postIssueComment, createIssue,
+    addSubIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

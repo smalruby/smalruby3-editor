@@ -44,6 +44,7 @@ const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
     selectMergedReleaseEpics, selectEpicCloseOffers, planEpicClose, EPIC_CLOSE_REFUSE_TEXT, releaseMergeCandidate,
 } = require('./release-merge');
+const { isHeld, mergeCheckHeld } = require('./talk-fix-io');
 const { answerToReviewBody, planReleasePageState, releasePageUrl, releaseMonitorUrl } = require('./release-page');
 const { stateDir } = require('./current-status-job');
 const { buildTimingRecord } = require('./release-timing');
@@ -84,7 +85,8 @@ async function applyReleaseCheckEntries(boardItems, cfg, state, log, deps = {}) 
     // 親を autopilot-after で待つ子（#2459）は、dispatch の計画が既に読んだ本文のキャッシュだけで見る
     const directives = state && state.directives instanceof Map ? state.directives : null;
     const afterOf = (n) => (directives && directives.get(n) ? directives.get(n).after : null);
-    const entries = selectReleaseCheckEntries(boardItems, { afterOf });
+    // モニターで話したことが済むまで、確認に入れない（#6274）
+    const entries = selectReleaseCheckEntries(boardItems, { afterOf, held: (n) => isHeld(state || {}, { issue: n }, 'release-check') });
     if (!entries.length) return [];
     const io = { ...defaultIo(), ...deps };
     const token = await io.botToken();
@@ -385,6 +387,8 @@ async function mergeCheck(ctx, issueRaw, deps, auto) {
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
         return no('busy', 'a worker is running on this EPIC', turnNow().note);
     }
+    const held = mergeCheckHeld(state, issue);
+    if (held) return no('talk-waiting', 'waiting for what was asked on the monitor', held);
     const now = turnNow();
     if (now.code === 'halted') return no('halted', 'the EPIC is stopped', now.note);
     if (inFlight.has(issue)) return no('in-flight', 'already sending', 'いま、ほかの操作を送っています。終わるまで待ってください');

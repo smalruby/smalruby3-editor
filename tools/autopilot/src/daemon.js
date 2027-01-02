@@ -178,6 +178,7 @@ const releaseAnswerJob = require('./release-answer-job');
 const talkSortJob = require('./talk-sort-job');
 const talkIo = require('./talk-io');
 const { deliverTalks } = require('./talk-work-io');
+const talkFixIo = require('./talk-fix-io');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
@@ -1930,6 +1931,8 @@ async function dispatch(item, cfg, state, log) {
     if (isHostOnlyItem(known)) { log(`#${item.issue}: ホストで続ける Issue なので起こさない`); return undefined; }
     // モニターで設計中の EPIC を、どの入口からも一緒に動かさない（#6126）
     if (designIo.isDesignHeld(state, { ...(known || {}), ...item }, item.phase)) { log(`#${item.issue}: 設計中なので ${item.phase} を起こさない`); return undefined; }
+    // モニターで話したことが済むまで、確かめの段へ進めない（#6274）
+    if (talkFixIo.isHeld(state, item, item.phase)) { log(`#${item.issue}: モニターで話したことが済むのを待つので ${item.phase} を起こさない`); return undefined; }
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
 }
 
@@ -2104,7 +2107,7 @@ async function dispatchInScope(item, cfg, state, log) {
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
         if (answersFile) log(`#${item.issue}: monitor answers -> ${answersFile}`);
         // 人間がその作業の所で話したこと（#6273）。子には親の EPIC の話を渡す
-        const talksFile = deliverTalks(state, item.issue, cwd);
+        const talksFile = deliverTalks(state, item.issue, cwd, { phase, log });
         // address-review には、落ちた CI のまとめ（check-run の output・注釈・落ちた段）を渡す（#4258）。
         // worker はログの本文を取れないので、daemon が読める情報を先に集めて置く。失敗しても worker は起こす
         let ciFailuresFile = null;
@@ -2170,6 +2173,8 @@ async function dispatchInScope(item, cfg, state, log) {
             return;
         }
         runResult = parsed.result;
+        // 頼まれたことへの返事（#6274）。このあとの反映が失敗しても、直したことは残す
+        talkFixIo.takeReplies(state, item.issue, runResult, cfg, log);
         // 作業中に外の人の書きこみが増えていたら、次の段へ進めない。確かめられなければ、次の段の始めの門が確かめる
         if (await checkOutsideText(item, pr, cfg, state, log) === 'block') {
             record('outside-text', '作業中に外の人の文が足されたので、ホストに渡した');
@@ -2263,6 +2268,8 @@ async function dispatchInScope(item, cfg, state, log) {
         record('exception', e.message);
         await blockToHuman(`dispatch が例外で停止しました: ${e.message}`);
     } finally {
+        // 結果の無いまま終わった（失敗・止めた・例外）。渡した頼みを待ちに戻す
+        talkFixIo.takeReplies(state, item.issue, null, cfg, log);
         state.running.delete(item.issue);
         // worker が書きかえたかもしれない本文を、次の tick で取り直す（triage が autopilot-after を足すなど・#3486）
         forgetDirectives(state, directiveIssuesToForget(item.issue, runResult));
@@ -3437,6 +3444,11 @@ async function tickInScope(cfg, state, log) {
     const openItems = excludeClosedItems(items, closedSet);
     // 設計中に閉じた EPIC の AI を止めて、知らせる（#6126・#6137・D28）
     designIo.designsClosed(designContext(cfg, state, log), closedSet);
+    // モニターで頼まれたこと（#6274）。引き戻した item を、このあとの復帰・着手・自動マージが新しい様子で見る
+    await talkFixIo.applyTalkFixes(cfg, state, openItems, log, {
+        syncFaces: (it, intents) => syncFacesAfterIntents(it, intents, cfg, log),
+        enroll: (r, parent) => applyFollowUpEnroll(r, { ...parent, answerStore: state.answerStore }, cfg, log),
+    }).catch((e) => log(`talk fixes error: ${e.code || e.name}`));
     // ストール復帰（#995）: In Progress + 実作業系 AI Status のまま worker が不在の item を
     // 対応フェーズへ再ディスパッチする（#972 のデッドエンド解消）。dispatch は running を
     // 同期的に set するので、直後の running スナップショットに含まれ selectActionable /
@@ -3486,7 +3498,7 @@ async function tickInScope(cfg, state, log) {
     const directivesByIssue = new Map();
     for (const item of candidates) {
         // 設計中の EPIC は、枠を取らせずに飛ばす（#6126。dispatch でも止める）
-        if (designIo.isDesignHeld(state, item, item.phase)) continue;
+        if (designIo.isDesignHeld(state, item, item.phase) || talkFixIo.isHeld(state, item, item.phase)) continue;
         const hasWaitLabel = (item.labels || []).includes(WAITING_LABEL);
         // 空きが無い tick は、⏳ を外すための再評価が要る候補だけ本文を読む（API 削減の趣旨を維持）。
         // 空きがあるときは優先度の継承（親）と重さの推定のために全候補を読む（TTL キャッシュつき）。
@@ -3577,7 +3589,7 @@ async function tickInScope(cfg, state, log) {
     // 非終端 item に 🤖 autopilot / 🧭 tracking ラベルを担保（問い合わせのラベル限定の前提）
     await applyLabelHealing(items, cfg, state, log);
     // In Progress + AI 作業中のまま止まった item を検知して Blocked へ（#816）
-    await detectStuck(items, cfg, state, log);
+    await detectStuck(items.filter((it) => !(it.aiStatus === 'Running DoD' && talkFixIo.isHeld(state, it, 'verify'))), cfg, state, log);
     // Status=DoD の leaf に headful 検証の引き継ぎコメントを 1 回だけ投稿（#821・冪等）
     await applyDodHandoffs(items, cfg, state, log);
     // PR/Issue の面（ラベル/Draft/sticky）は低優先: レート残量が僅少ならこの tick はスキップ
