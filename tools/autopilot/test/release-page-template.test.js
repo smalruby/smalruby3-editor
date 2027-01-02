@@ -1140,6 +1140,21 @@ test('終わったあとに開き直しても、窓が持っている長い言�
     same.hear({ type: 'autopilot:pending', patch: { round: 3, results: { R2: { verdict: 'ng', note: LONG, title: '音' } }, notYet: 'まだ早い' } });
     assert.equal(areas(same.box('release-page-leftover'))[0].value, `「音」: ${LONG}\nまだ早い`);
 });
+test('終わった画面の「書きかけがあります」に、窓が持っている言葉の印も、保存した書きかけと同じ文で出る（B12・D34）', async () => {
+    const { wordsOf } = require('../src/release-draft'); const { MARK_RULES } = require('../src/release-marks');
+    const other = { version: 'aaaaaaa', file: 'R1-aaaaaaaaaaaa.png' };
+    const marks = [MARK({ n: 1, x: 10, y: 10 }), MARK({ n: 2, x: 50, y: 90 }), MARK({ n: 3, ...other })];
+    const R1 = { verdict: 'ng', note: LONG, title: '例題', marks };
+    const over = { key: 'waiting', label: 'x', tone: 'idle', note: 'x', open: false };
+    const d = overData(''); d.monitor.marks = MARK_RULES;
+    const fresh = await hosted(d, null, over);
+    fresh.hear({ type: 'autopilot:pending', patch: { round: 3, results: { R1, R2: { verdict: 'ng', note: '', title: '音', marks } } } });
+    assert.equal(areas(fresh.box('release-page-leftover'))[0].value, wordsOf(R1) + '\n' + wordsOf({ note: '', title: '音', marks }));
+    // 開いたままマージされた画面では、この画面の答えから書く
+    const open = await hosted({ monitor: { ...monitorData().monitor, marks: MARK_RULES } }, { results: { R1: { verdict: 'ng', note: '色が濃い', marks } }, decisions: {}, comment: '' });
+    open.hear({ type: 'autopilot:turn', turn: over });
+    assert.equal(areas(open.box('release-page-leftover'))[0].value, wordsOf({ note: '色が濃い', title: '例題', marks }));
+});
 test('答える所のある画面では、前の回の言葉を「書きかけがあります」にも重ねない', async () => {
     const p = await hosted({ decisions: [] });
     p.hear({ type: 'autopilot:pending', patch: { round: 2, results: { R1: { verdict: 'ng', note: '前の回', title: '例題' } }, notYet: '前の理由' } });

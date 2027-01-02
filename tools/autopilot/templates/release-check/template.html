@@ -1401,11 +1401,16 @@ function renderApprove(app) {
 // 送っていない書きかけ（D29・D34）。AI には届かないので、写せるようにして見せる
 let held = {}; // daemon が保存できず、親の窓だけが持っている言葉
 let heldApart = false; // 回が違うので、答え（ans）には重ねていない
+// 付けた印を写せる文にする。保存した書きかけの文（release-marks.js の marksLines）と同じ形
+function pinLines(marks) {
+  const by = new Map(); for (const m of marks || []) by.set(shotKey(m), (by.get(shotKey(m)) || []).concat(m));
+  return [...by.values()].map((l) => '絵 `round-' + shotKey(l[0]) + '` の' + l.map((m) => '印 ' + m.n + ': 左から ' + m.x + '%・上から ' + m.y + '%（' + placeOf(m) + '）').join('、'));
+}
 function unsentWords() {
   const approving = turn.key === 'approve' || turn.key === 'thinking';
   // 終わった画面には観点が無いので、窓が持っている言葉は、いっしょに届いた題で書く
   const of = (list, map, hidden, key) => list.concat(Object.keys(map).filter((id) => !list.some((x) => x.id === id)).map((id) => ({ id }))).map((x) => {
-    const a = map[x.id] || {}; const w = [a.alternative, a.note].filter((s) => s && s.trim()).join('\n');
+    const a = map[x.id] || {}; const w = [a.alternative, a.note].filter((s) => s && s.trim()).concat(pinLines(a.marks)).join('\n');
     return w && a[key] !== hidden ? '「' + (a.title || x.title || x.id) + '」: ' + w : '';
   });
   const words = (v) => of(points(), v.results || {}, 'ok', 'verdict').concat(of(decisions(), v.decisions || {}, 'recommended', 'choice'), (v.comment || '').trim());
