@@ -1676,7 +1676,14 @@ print(json.dumps(out))
                     'koshien-ni-chousen',
                     'koshien-ni-chousen-ruby',
                 ],
-                hs: ['koshien-ni-chousen', 'koshien-ni-chousen-ruby', 'trace-table', 'array-index'],
+                hs: [
+                    'koshien-ni-chousen',
+                    'koshien-ni-chousen-ruby',
+                    'trace-table',
+                    'array-index',
+                    'nested-loops',
+                    'time-model',
+                ],
             };
             SCHOOL_TYPES.forEach((type) => {
                 const section = lessonSection(readPage(type, 'index.html'));
