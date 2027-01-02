@@ -452,6 +452,11 @@ function onParent(e) {
     render();
   }
   if (m.type === 'autopilot:pending' && m.patch && HOSTED.approve && typeof m.patch.notYet === 'string') { HOSTED.approve.reason = m.patch.notYet; asking = Boolean(m.patch.notYet); render(); }
+  if (m.type === 'autopilot:newissue-done') {
+    making = false; madeText = m.ok ? '#' + m.number + ' を作りました。AI が続きから進めます。' : m.message || '作れませんでした'; madeUrl = m.ok ? m.url || '' : '';
+    if (m.ok) { HOSTED.leftover = ''; held = {}; heldApart = false; takeAnswers({}); told = seenAnswers(); }
+    render();
+  }
   if (m.type === 'autopilot:saved') { unsaved = m.ok ? '' : m.message || '書きかけを保存できませんでした'; setStatus(unsaved || '書きかけを保存しました', unsaved ? 'stop' : ''); updateSend(); }
   // 終わった画面（マージ済み・閉じた）は会話を読まずに作るので、回の番号が無いことがある。答える所が無いので、回を見ずに受け取り、写せるように見せる
   if (m.type === 'autopilot:pending' && m.patch && isOver() && m.patch.round !== DATA.round) { held = m.patch; heldApart = true; render(); }
@@ -842,7 +847,7 @@ function renderHostedPoint(p, a, c) {
   renderTalk(talkOf(p.id), c, p.id);
   // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
   // 小さな PR の見る点には、手順も問いも無い（#6118）
-  if (HOSTED.small) return c;
+  if (HOSTED.small) { if (turn.open) { if (Number.isInteger(p.carriedFrom)) c.append(el('p', 'small muted', '前に［よい］と答えた点です。関わる所は変わっていないので、答えなくてかまいません。')); else hostedAnswer(p, a, c); } return c; }
   const line = aiLine(p, null);
   if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
   // 相談のある観点は、読まないと答えられないので畳まず、答えるボタンより先に出す
@@ -1452,13 +1457,24 @@ function unsentWords() {
   return mine.concat(reason).filter(Boolean).join('\n');
 }
 function leftoverBox(app, over) {
-  const words = unsentWords(); if (!words) return;
+  const words = unsentWords(); if (!words) { madeLine(app); return; }
   const s = el('section', 'card leftover'); s.dataset.testid = 'release-page-leftover';
-  s.append(el('h3', null, '書きかけがあります'), el('p', 'small', 'AI には届いていません。' + (over ? '要るものは、写して、新しい Issue に書いてください。' : '伝えたいことは、写して［まだ出さない］の理由に書いてください。')));
+  s.append(el('h3', null, '書きかけがあります'), el('p', 'small', 'AI には届いていません。' + (over ? (canNewIssue() ? '要るものは、新しい Issue にできます。' : '要るものは、写して、新しい Issue に書いてください。') : '伝えたいことは、写して［まだ出さない］の理由に書いてください。')));
   const t = el('textarea'); t.value = words; t.readOnly = true; t.setAttribute('aria-label', '送っていない書きかけ');
   const b = button('全部選ぶ', 'plain', null, () => { t.focus(); t.select(); }); b.dataset.testid = 'release-page-leftover-select';
-  s.append(t, b); app.append(s);
+  s.append(t, b);
+  // 小さな PR だけ（#6119・D42）。EPIC は、残った気になる所をフォローアップに移すしくみが別にある
+  if (over && canNewIssue()) {
+    const acts = el('div', 'acts'); acts.append(b);
+    const n = button(making ? '作っています…' : '新しい Issue にする', 'go', null, () => { making = true; madeText = ''; tell({ type: 'autopilot:newissue', words }); render(); });
+    n.disabled = making; n.dataset.testid = 'release-page-new-issue'; acts.append(n); s.append(acts);
+  }
+  app.append(s);
+  madeLine(app);
 }
+let making = false; let madeText = ''; let madeUrl = '';
+function canNewIssue() { return Boolean(HOSTED && (HOSTED.small || HOSTED.newIssue)); }
+function madeLine(app) { if (!madeText) return; const p = el('p', 'sendmsg', madeText); p.dataset.testid = 'release-page-made'; p.setAttribute('role', 'status'); if (madeUrl) p.append(link(madeUrl, 'Issue を開く ↗')); app.append(p); }
 function hostedBand() {
   const b = el('div', 'band ' + (turn.tone || '')); b.dataset.testid = 'release-page-band'; b.setAttribute('role', 'status');
   b.append(linked('p', null, turn.note || ''));

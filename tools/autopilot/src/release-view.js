@@ -154,8 +154,11 @@ const pictureKeys = (x) => x.shots.map((s) => s.file.slice(s.file.indexOf('-')))
  * @returns {{now:object, before:(object|null), chip:string, fixed:boolean, unchanged:boolean}}
  */
 function pairFor(point, records, round, talk) {
-    const now = nowOf(point, records, round);
-    const before = Number.isInteger(point.carriedFrom) ? null : beforeOf(point, records);
+    return pairWith(point, nowOf(point, records, round), Number.isInteger(point.carriedFrom) ? null : beforeOf(point, records), talk);
+}
+
+/** 選んだ 2 つの画面の並べ方と、題の横の印（小さな PR は、絵を題で選んでここに渡す・#6119） */
+function pairWith(point, now, before, talk) {
     if (!before) return { now, before: null, chip: '', fixed: false, unchanged: false };
     const r = point.before.verdict === 'ng' ? replyBefore(point, talk) : null;
     const fixed = Boolean(r && r.kind === 'fix');
@@ -281,5 +284,5 @@ function shotDirsToDrop(dirs, items, now) {
 }
 
 module.exports = {
-    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, shotTitle, latestOf, nowOf, beforeOf, lastReply, pairFor, backText, changeOf, releaseViewData, shotDirsToDrop,
+    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, shotTitle, latestOf, nowOf, beforeOf, lastReply, pairFor, pairWith, backText, changeOf, releaseViewData, shotDirsToDrop,
 };
