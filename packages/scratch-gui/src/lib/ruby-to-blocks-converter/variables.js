@@ -1,4 +1,7 @@
 import { defineMessages } from 'react-intl';
+import { isNumberText } from '../ruby-generator/encoding';
+import { STRING_VALUE_MARKER } from '../ruby-markers';
+import { messages as converterMessages } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
 import {
     convertToListBlock,
@@ -10,15 +13,7 @@ import {
 } from './variable-hash-ops';
 import { registerListOperations } from './variable-list-ops';
 
-const messages = defineMessages({
-    arraySyntaxNotAvailableInV1: {
-        defaultMessage:
-            'Array syntax is only available in Ruby version 2.' +
-            '\nPlease switch to Ruby version 2 from the settings menu,' +
-            '\nor use list() syntax instead.',
-        description: 'Error message when array syntax ($a.push, $a[0], etc.) is used in Ruby version 1',
-        id: 'gui.smalruby3.rubyToBlocksConverter.arraySyntaxNotAvailableInV1',
-    },
+const variableMessages = defineMessages({
     listSyntaxNotAvailableInV2: {
         defaultMessage:
             'list() syntax is only available in Ruby version 1.' +
@@ -64,6 +59,20 @@ const messages = defineMessages({
         id: 'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock',
     },
 });
+const messages = {
+    ...variableMessages,
+    arraySyntaxNotAvailableInV1: converterMessages.arraySyntaxNotAvailableInV1,
+};
+
+/**
+ * The marker of an assignment of a string literal that reads as a number (`@a = "12"`, `@a += "12"`), so
+ * that it comes back as a string and `+` keeps its meaning (issues #5229 and #5251).
+ * @param {object} converter - The converter.
+ * @param {*} value - The converted value of the assignment.
+ * @returns {Array<string>} The marker, or an empty array.
+ */
+const stringValueMarkers = (converter, value) =>
+    converter._isString(value) && isNumberText(value.toString()) ? [STRING_VALUE_MARKER] : [];
 
 /**
  * Variables converter
@@ -81,7 +90,7 @@ const VariablesConverter = {
         };
 
         // Register onXxx handlers
-        converter.registerOnOpAsgn((lh, operator, rh) => {
+        converter.registerOnOpAsgn((lh, operator, rh, assignment) => {
             let block;
             if (!converter._isString(lh)) {
                 return block;
@@ -92,11 +101,18 @@ const VariablesConverter = {
 
             const variable = converter._lookupOrCreateVariable(lh);
 
+            // `@w = foo("q")` and `@w += "-"` (issue #5357)
+            const isJoinedWithLiteral = operator === '+' && converter._isJoinedWithStringLiteral(variable, rh);
+            // From here on, the variable has the result of the operator: a String after a join.
+            if (variable.hasMethodValue && isJoinedWithLiteral) variable.dataType = 'string';
+            variable.hasMethodValue = false;
             if (operator === '+') {
                 // Check if this is a string-typed variable: use operator_join
                 if (
                     variable.dataType === 'string' ||
-                    (converter._isStringVariable(variable) && converter._isStringOperand(rh))
+                    isJoinedWithLiteral ||
+                    (converter._isStringVariable(variable) && converter._isStringOperand(rh)) ||
+                    (assignment && converter._isJoiningAssignment(assignment, rh))
                 ) {
                     block = converter._createBlock('data_setvariableto', 'statement', {
                         fields: {
@@ -109,7 +125,7 @@ const VariablesConverter = {
                         },
                     });
 
-                    const syntaxComment = `@ruby:syntax:+=`;
+                    const syntaxComment = ['@ruby:syntax:+=', ...stringValueMarkers(converter, rh)].join(',');
                     if (variable.scope === 'local') {
                         const lvarComment = `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`;
                         block.comment = converter._createComment(`${lvarComment},${syntaxComment}`, block.id);
@@ -142,6 +158,9 @@ const VariablesConverter = {
                     );
 
                     converter._addInput(block, 'VALUE', joinBlock);
+                } else if (converter._isStringLiteral(rh)) {
+                    // A string added to a number is an error, `"#{@x}..."` too (issue #5366)
+                    return block;
                 } else if (variable.scope === 'global' || variable.scope === 'instance') {
                     if (!converter._isNumberOrBlock(rh)) return block;
 
@@ -273,7 +292,7 @@ const VariablesConverter = {
             return null;
         });
 
-        converter.registerOnVasgn((scope, variable, rh) => {
+        converter.registerOnVasgn((scope, variable, rh, node) => {
             if (
                 (scope === 'global' || scope === 'instance' || (scope === 'local' && !variable.isArgument)) &&
                 converter._isPrimitive(rh) &&
@@ -293,18 +312,11 @@ const VariablesConverter = {
                     );
                 }
                 const elements = rh.value;
-                // An element that is not a value (`[(@a = 1)]`, `[:a]`, `[nil]`, `[[1]]`, `[foo(1)]`)
+                // An element that is not a value (`[(@a = 1)]`, `[:a]`, `[nil]`, `[[1]]`)
                 // has no place in a list: it used to become `0`, with its blocks left behind. Leave the
                 // assignment to the error of a wrong instruction, as `say(@a = 1)` (issue #1865).
                 if (!elements.every((elem) => converter._isNumberOrStringOrBlock(elem))) return null;
-                let prefixedName;
-                if (variable.scope === 'global') {
-                    prefixedName = `$${variable.name}`;
-                } else if (variable.scope === 'instance') {
-                    prefixedName = `@${variable.name}`;
-                } else {
-                    prefixedName = variable.originalName;
-                }
+                const prefixedName = converter._rubyNameOfVariable(variable);
                 const listVar = converter._lookupOrCreateList(prefixedName);
 
                 // Create clear block
@@ -352,6 +364,23 @@ const VariablesConverter = {
                 return converter._linkBlocks(blocks);
             }
 
+            // `@a = "10:3".split(":")` (issue #5039): the list is set to the return value of the method block
+            // before it. The analysis decided that the name is a list.
+            if (converter._isArrayWrite(node) && converter._isArrayReturnValue(rh)) {
+                const list = converter._lookupOrCreateList(converter._rubyNameOfVariable(variable));
+                const block = converter._createBlock('smalrubyRuby_setListToReturnValue', 'statement');
+                converter._addField(block, 'LIST_NAME', list.name);
+                if (scope === 'local') {
+                    block.comment = converter._createComment(
+                        `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`,
+                        block.id,
+                    );
+                }
+                // The block reads the return value by itself: drop the reporter.
+                converter._discardValue(rh);
+                return block;
+            }
+
             if (
                 (scope === 'global' || scope === 'instance' || (scope === 'local' && !variable.isArgument)) &&
                 converter._isHash(rh)
@@ -369,8 +398,9 @@ const VariablesConverter = {
                 hashEntries.forEach((value, key) => {
                     rejectHashKeyThatIsNotSymbolOrString(converter, messages, key);
                 });
-                // A value that is a command or a call before its value (`{a: (@a = 1)}`, `{a: foo(1)}`)
-                // is the error of a wrong instruction, as an element of an array is (issue #1865).
+                // A value that is a command or an array that a method returns (`{a: (@a = 1)}`,
+                // `{a: "1:2".split(":")}`) is the error of a wrong instruction, as an element of an array
+                // is (issue #1865).
                 if (
                     Array.from(hashEntries.values()).some(
                         (value) => !converter._isPrimitive(value) && !converter._isNumberOrStringOrBlock(value),
@@ -381,14 +411,7 @@ const VariablesConverter = {
                 hashEntries.forEach((value) => {
                     rejectHashValueThatIsNotABlock(converter, messages, value);
                 });
-                let prefixedName;
-                if (variable.scope === 'global') {
-                    prefixedName = `$${variable.name}`;
-                } else if (variable.scope === 'instance') {
-                    prefixedName = `@${variable.name}`;
-                } else {
-                    prefixedName = variable.originalName;
-                }
+                const prefixedName = converter._rubyNameOfVariable(variable);
                 const keysListName = converter._hashKeysListName(prefixedName);
                 const valuesListName = converter._hashValuesListName(prefixedName);
                 const keysList = converter._lookupOrCreateList(keysListName);
@@ -530,6 +553,10 @@ const VariablesConverter = {
                             },
                         },
                     });
+                    const [stringMarker] = stringValueMarkers(converter, rh);
+                    if (stringMarker) {
+                        block.comment = converter._createComment(stringMarker, block.id);
+                    }
                     converter._addTextInput(block, 'VALUE', converter._isNumber(rh) ? rh.toString() : rh, '0');
                     variable.dataType = converter._inferDataType(rh);
                     return block;
@@ -547,7 +574,10 @@ const VariablesConverter = {
                         },
                     });
 
-                    const commentText = `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`;
+                    const commentText = [
+                        `@ruby:lvar:${variable.originalName}:${variable.scopeIndex}`,
+                        ...stringValueMarkers(converter, rh),
+                    ].join(',');
                     block.comment = converter._createComment(commentText, block.id);
 
                     converter._addTextInput(block, 'VALUE', converter._isNumber(rh) ? rh.toString() : rh, '0');

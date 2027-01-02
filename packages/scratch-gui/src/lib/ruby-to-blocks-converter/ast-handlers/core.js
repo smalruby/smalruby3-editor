@@ -152,6 +152,7 @@ const CoreHandlers = {
         throw new RubyToBlocksConverterError(
             node,
             this._translator(message, { SOURCE: this._truncateSource(this._getSource(node)) }),
+            { isGeneric: message === converterMessages.wrongInstruction },
         );
     },
 
@@ -172,14 +173,21 @@ const CoreHandlers = {
         // Only the statements directly in a block body are checked: a nested body sets it again.
         const bodyKind = this._context.statementBodyKind;
         this._context.statementBodyKind = null;
+        // The value of `(...)` in an expression: the statement outside saves the return values (#5228).
+        const isOperand = this._context.operandStatements === node;
+        this._context.operandStatements = null;
+        let leavesReturnValues = false;
         const blocks = [];
         node.body.forEach((childNode, index) => {
+            const isLast = index === node.body.length - 1;
+            this._context.currentStatement = { node: childNode, isOperand: isOperand && isLast };
             // Reset per-statement operator indices so each statement's operators are independently indexed.
             // This ensures `1 != 50\n2 != 60` produces two blocks both with index :1, while
             // `1 != 50 && 2 != 60` (a single expression) produces indices :1 and :2.
             // Note: literalCallIndices are NOT reset per-statement - they accumulate across statements.
-            this._context.methodCallIndices = Object.create(null);
-            this._context.savedReturnValueInStatement = false;
+            // The lines in `(...)` of an expression are a part of the statement outside, which still has
+            // to read the values saved before them (`foo(1) + (foo(2) + foo(3))`, issue #5228).
+            if (!isOperand) this._context.methodCallIndices = Object.create(null);
             if (bodyKind && bodyKind !== 'top' && nodeTypeName(childNode) === 'DefNode') {
                 // On any line, not only on the first one (#1554). The body of a class is not a block
                 // body (`bodyKind` is null), so a method written directly in a class is still converted;
@@ -190,9 +198,13 @@ const CoreHandlers = {
                 );
             }
             // A statement that uses two return values saves them in variables first (issue #1725).
-            const block = this._saveReturnValuesUsedTwice(this.visit(childNode), childNode);
+            const indicesBefore = this._context.methodCallIndices;
+            let block = this.visit(childNode);
+            if (isOperand) this._keepMethodCallIndices(indicesBefore);
+            leavesReturnValues = isOperand && isLast && this._isValueBlock(_.isArray(block) ? _.last(block) : block);
+            if (!leavesReturnValues) block = this._saveReturnValuesUsedTwice(block, childNode);
             if (bodyKind) {
-                this._checkStatementInBody(childNode, block, bodyKind, index === node.body.length - 1);
+                this._checkStatementInBody(childNode, block, bodyKind, isLast);
             }
             this._checkStatementHasHandler(childNode, block);
             if (_.isArray(block)) {
@@ -205,6 +217,8 @@ const CoreHandlers = {
         });
         this._context.inMyBlockDefinition = savedInMyBlockDefinition;
         this._context.statementBodyKind = bodyKind;
+        // Not linked: the statement outside has to see each block (#5228), and links them.
+        if (leavesReturnValues) return blocks;
 
         let prevBlock = null;
         const result = [];
@@ -252,6 +266,36 @@ const CoreHandlers = {
     },
 
     /**
+     * Go on counting the calls of the statement outside after a line in its `(...)`. The lines in an `if` or a
+     * loop there count theirs from 1, so the calls before and after the `(...)` got the same number, and the
+     * later one overwrote the value of the earlier one: `g(1) + (if x > 1 ... end; g(3))` (issue #5278).
+     * @param {object} before - The numbers given before the line (`methodCallIndices`).
+     */
+    _keepMethodCallIndices(before) {
+        const after = this._context.methodCallIndices;
+        Object.keys(before).forEach((name) => {
+            after[name] = Math.max(after[name] || 0, before[name]);
+        });
+    },
+
+    /**
+     * Visit the statements of `(...)` or `begin ... end`. When it is a part of an expression, the
+     * return values of its last line are read by the statement outside together with those of the other
+     * parts, so that statement saves them (`_saveReturnValuesUsedTwice`): saved here, they were given
+     * the same variables as the others (issue #5228). When it is a statement by itself, its lines are
+     * saved one by one as any other line.
+     * @param {object} node - The ParenthesesNode or the BeginNode.
+     * @param {object} statements - The StatementsNode in it.
+     * @returns {*} What visiting the statements returned.
+     */
+    _visitStatementsInExpression(node, statements) {
+        const current = this._context.currentStatement;
+        const isStatement = !!current && current.node === node && !current.isOperand;
+        this._context.operandStatements = isStatement ? null : statements;
+        return this.visit(statements);
+    },
+
+    /**
      * Throw an error for a statement in a block body (`do ... end`, `if`, ...) or a method body (`def`)
      * that cannot be placed there, instead of leaving it as a block attached to nothing (#1544):
      * - an event (hat), e.g. `when_clicked do ... end` inside `when_flag_clicked do ... end`;
@@ -265,13 +309,17 @@ const CoreHandlers = {
      * A method definition (`def`) does not come here: `visitStatementsNode` has already thrown an error
      * for it (#1554).
      * A value made by splitting one statement (e.g. the return value of `"a".reverse`, which
-     * comes as an array after its command) is not checked.
+     * comes as an array after its command) is not checked, but a value made from it (`foo(1) + 1`) is.
      * @param {object} node - The statement node.
-     * @param {object|Array} result - What visiting the statement returned.
+     * @param {object|Array} visited - What visiting the statement returned.
      * @param {string} bodyKind - 'top', 'block' or 'method' (see `statementBodyKind` of the context).
      * @param {boolean} isLast - Whether the statement is the last one in the body.
      */
-    _checkStatementInBody(node, result, bodyKind, isLast) {
+    _checkStatementInBody(node, visited, bodyKind, isLast) {
+        // The calls in a literal come before it (`[foo(1)]`, issue #5275): the literal is what is checked.
+        const { value: lastValue } = this._splitPreBlocksAndValue(visited);
+        const isArrayOrHash = this._isPrimitive(lastValue) && ['array', 'hash'].includes(lastValue.type);
+        const result = isArrayOrHash ? lastValue : visited;
         const blocks = _.isArray(result) ? result : [result];
         const isInterpolated = !result && /^Interpolated/.test(nodeTypeName(node) || '');
         if (bodyKind === 'top') {
@@ -307,6 +355,8 @@ const CoreHandlers = {
             return;
         }
         if (blocks.length !== 1) {
+            // `foo("qa").length`: the call stayed, and the value was attached to nothing (issue #5367)
+            if (this._isValueLeftByLine(_.last(blocks))) throw this._valueAsStatementError(node);
             return;
         }
         const Primitive = require('../primitive').default;
@@ -334,6 +384,17 @@ const CoreHandlers = {
         if (isValue || (bodyKind === 'method' && isLiteral)) {
             throw this._valueAsStatementError(node);
         }
+    },
+
+    /**
+     * Whether the last block of a line of several blocks is a value that no line of the Ruby would have. The
+     * return value of `"a".reverse` and the value of `foo(1)` are not: the line of the call is written back.
+     * @param {*} value - The last block of the line.
+     * @returns {boolean} true if it is.
+     */
+    _isValueLeftByLine(value) {
+        if (!this._isValueBlock(value) || value.opcode === 'data_setvariableto') return false;
+        return value.opcode !== 'smalrubyRuby_returnValue' && !this._isMethodCallValue(value);
     },
 
     /**
@@ -445,7 +506,24 @@ const CoreHandlers = {
         return new RubyToBlocksConverterError(
             node,
             this._translator(converterMessages.wrongInstruction, { SOURCE: source }),
+            { isGeneric: true },
         );
+    },
+
+    /**
+     * The error of an argument that cannot be put in the input of a My Block. A Boolean argument (`if n`)
+     * has its own message: the other one tells to use a number, which is what was wrong (issue #5286).
+     * @param {object} node - The node of the call.
+     * @param {string} name - The name of the method in the code.
+     * @param {object} procedure - The procedure that is called.
+     * @param {number} index - The index of the argument, from 0.
+     * @returns {RubyToBlocksConverterError} The error.
+     */
+    _invalidMyBlockArgumentError(node, name, procedure, index) {
+        const message = procedure.argumentVariables[index].isBoolean
+            ? converterMessages.invalidMyBlockBooleanArgument
+            : converterMessages.invalidMyBlockArgumentType;
+        return new RubyToBlocksConverterError(node, this._translator(message, { NAME: name, INDEX: index + 1 }));
     },
 
     /**
@@ -497,7 +575,12 @@ const CoreHandlers = {
         const source = this._getSource(node)
             .replace(/\s*\n\s*/g, ' ')
             .trim();
-        return new RubyToBlocksConverterError(node, this._translator(messages.cannotReturnValue, { SOURCE: source }));
+        return new RubyToBlocksConverterError(
+            node,
+            this._translator(messages.cannotReturnValue, { SOURCE: source }),
+            // An array cannot be returned even when the method called in it (`[foo]`) returns a value
+            { isGeneric: nodeTypeName(node) !== 'ArrayNode' },
+        );
     },
 
     /**
@@ -540,8 +623,7 @@ const CoreHandlers = {
      * @returns {RubyToBlocksConverterError} The error.
      */
     _jumpNotSupportedError(node, message) {
-        const line = this._getNodeStartLine(node);
-        const lineSource = line ? (this._context.sourceCode.split('\n')[line - 1] || '').trim() : '';
+        const lineSource = this._lineSourceOf(node);
         return new RubyToBlocksConverterError(
             node,
             this._translator(message, { SOURCE: lineSource || this._firstLineSource(node) }),
@@ -580,11 +662,24 @@ const CoreHandlers = {
 
     visitBeginNode(node) {
         this._checkNoExceptionHandling(node);
-        return this.visit(node.statements);
+        return this._visitStatementsInExpression(node, node.statements);
     },
 
     visitRescueModifierNode(node) {
         throw this._jumpNotSupportedError(node, messages.exceptionHandlingNotSupported);
+    },
+
+    /**
+     * The error of a condition that is not true or false.
+     * @param {object} node - The node of the condition.
+     * @returns {RubyToBlocksConverterError} The error.
+     */
+    _conditionIsNotBooleanError(node) {
+        return new RubyToBlocksConverterError(
+            node,
+            this._translator(messages.conditionIsNotBoolean, { SOURCE: this._getSource(node) }),
+            { isGeneric: !this._isOnlyCallWithoutValue(node) },
+        );
     },
 
     _processCondition(node) {
@@ -602,10 +697,7 @@ const CoreHandlers = {
             }
             // === Smalruby: End of returnValue to returnValueTruthy conversion ===
             if (!this._isFalseOrBooleanBlock(value)) {
-                throw new RubyToBlocksConverterError(
-                    node,
-                    this._translator(messages.conditionIsNotBoolean, { SOURCE: this._getSource(node) }),
-                );
+                throw this._conditionIsNotBooleanError(node);
             }
             return [...split.preBlocks, value];
         }
@@ -614,10 +706,7 @@ const CoreHandlers = {
             if (this._isBlock(cond) && cond.opcode === 'data_variable') {
                 cond = this._wrapVariableAsBooleanCondition(cond);
             } else {
-                throw new RubyToBlocksConverterError(
-                    node,
-                    this._translator(messages.conditionIsNotBoolean, { SOURCE: this._getSource(node) }),
-                );
+                throw this._conditionIsNotBooleanError(node);
             }
         }
         return cond;
@@ -629,11 +718,14 @@ const CoreHandlers = {
             this._context.inMyBlockDefinition = inMyBlockDefinition;
         }
         const savedBodyKind = this._context.statementBodyKind;
-        this._context.statementBodyKind = 'block';
+        // The `if` of `elsif` is not a body: it sets the kind for its own bodies, and the statements in the
+        // parentheses of its condition are a value, not lines of a body (`elsif @a < (2 + 1)`, issue #5285).
+        const isElsif = !!node && nodeTypeName(node) === 'IfNode';
+        this._context.statementBodyKind = isElsif ? null : 'block';
         let blocks;
         try {
             blocks = this.visit(node);
-            if (node && nodeTypeName(node) === 'IfNode') {
+            if (isElsif) {
                 // `elsif`: its condition is the statement of the `if` in `else` (issue #1725).
                 blocks = this._saveReturnValuesUsedTwice(blocks, node);
             }

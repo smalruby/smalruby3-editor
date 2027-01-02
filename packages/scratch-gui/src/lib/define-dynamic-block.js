@@ -84,26 +84,143 @@ const parseBlockText = function (text) {
 };
 
 /**
- * Disconnect all blocks from inputs and save connection info.
- * Follows the procedures_call disconnectOldBlocks_ pattern.
+ * The text of the block to show. The name of the block (`String`), which is before the first argument, is the one
+ * of the palette in the language now. The text in the mutation has the name in English, from the converter and the
+ * methods of the menu, or in the language in which the block was put. The mutation itself keeps its text.
+ * @param {object} block - the scratch-blocks Block instance.
+ * @param {string} text - the text in the mutation, with [ARG_NAME] placeholders.
+ * @param {object} categoryInfo - extension category info. Its blocks are made again when the language changes.
+ * @returns {string} the text to show.
+ */
+const textWithPaletteName = function (block, text, categoryInfo) {
+    const inPalette = ((categoryInfo && categoryInfo.blocks) || [])
+        .find(({json}) => json && json.type === block.type);
+    const paletteText = inPalette && inPalette.info.text;
+    if (typeof paletteText !== 'string' || !paletteText.includes('[') || !text.includes('[')) return text;
+    return paletteText.slice(0, paletteText.indexOf('[')) + text.slice(text.indexOf('['));
+};
+
+/**
+ * The shadow block that an argument has when its method is chosen: for a number or for a text.
+ * @param {object} arg - the argument in the blockInfo.
+ * @returns {{type: string, field: string}} the type of the block and the name of its field.
+ */
+const shadowOfArgument = function (arg) {
+    return arg.type === ArgumentType.NUMBER ? {type: 'math_number', field: 'NUM'} : {type: 'text', field: 'TEXT'};
+};
+
+/**
+ * Make the shadow block of an argument as XML. An argument from `withCurrentValues` has the type and the ID of
+ * the shadow it had. A new ID is made without it.
+ * @param {object} arg - the argument in the blockInfo.
+ * @returns {Element} the shadow element.
+ */
+const makeShadowDom = function (arg) {
+    const {type, field, id} = arg.shadow || shadowOfArgument(arg);
+    const shadowDom = document.createElement('shadow');
+    shadowDom.setAttribute('type', type);
+    if (id) shadowDom.setAttribute('id', id);
+    const fieldDom = document.createElement('field');
+    fieldDom.setAttribute('name', field);
+    fieldDom.textContent = String(arg.defaultValue);
+    shadowDom.appendChild(fieldDom);
+    return shadowDom;
+};
+
+/**
+ * The shadow block for an argument whose input stays. It is the one that the input has, with its text, or another
+ * one when that is not of the argument: a number for `*` cannot be changed to letters for `delete`.
+ * @param {object} arg - the argument in the blockInfo.
+ * @param {Element} shadowDom - the shadow element that the input has.
+ * @returns {Element} the shadow element for the argument.
+ */
+const keepShadowDom = function (arg, shadowDom) {
+    if (arg.shadow) return arg.shadow.id === shadowDom.getAttribute('id') ? shadowDom : makeShadowDom(arg);
+    if (shadowOfArgument(arg).type === shadowDom.getAttribute('type')) return shadowDom;
+    const text = shadowDom.textContent;
+    const canKeepText = arg.type !== ArgumentType.NUMBER || (text.trim() !== '' && !isNaN(Number(text)));
+    return makeShadowDom(canKeepText ? Object.assign({}, arg, {defaultValue: text}) : arg);
+};
+
+/**
+ * Get the shadow block of an input as XML, also when another block is in the input.
+ * @param {object} connection - the connection of the input.
+ * @returns {Element|null} the shadow element, or null if there is none.
+ */
+const getShadowDom = function (connection) {
+    const target = connection.targetBlock();
+    // `getShadowDom(true)` reads the shadow block itself: the stored XML does not have the text typed after it
+    return connection.getShadowDom(Boolean(target && target.isShadow())) || null;
+};
+
+/**
+ * Put the values that the block has now in the default values of its arguments, and the type and the ID of the
+ * shadow blocks beside them. A mutation with them brings back the menus and the typed texts by undo and redo.
+ * Undo and redo of typing find the shadow block by its ID.
+ * @param {object} block - the scratch-blocks Block instance.
+ * @param {object} blockInfo - the blockInfo of the block.
+ * @returns {object} a new blockInfo.
+ */
+const withCurrentValues = function (block, blockInfo) {
+    const args = {};
+    for (const [name, arg] of Object.entries(blockInfo.arguments)) {
+        const input = block.getInput(name);
+        args[name] = Object.assign({}, arg);
+        if (input && input.connection) {
+            const shadowDom = getShadowDom(input.connection);
+            const fieldDom = shadowDom && shadowDom.querySelector('field');
+            if (!fieldDom) continue;
+            args[name].defaultValue = fieldDom.textContent;
+            args[name].shadow = {
+                type: shadowDom.getAttribute('type'),
+                field: fieldDom.getAttribute('name'),
+                id: shadowDom.getAttribute('id')
+            };
+        } else {
+            const value = block.getFieldValue(name);
+            if (value !== null) args[name].defaultValue = value;
+        }
+    }
+    return Object.assign({}, blockInfo, {arguments: args});
+};
+
+/**
+ * The arguments of a method for a block that has another method now. An argument that is an input now stays
+ * an input: `reverse` to `gsub!` keeps the text (the name of a variable) instead of changing it to a menu.
+ * The VM reads the name from either of them.
+ * @param {object} block - the scratch-blocks Block instance.
+ * @param {object} methodArguments - the arguments of the chosen method.
+ * @param {string} methodFieldName - the name of the menu of the methods.
+ * @returns {object} the arguments for the block.
+ */
+const argumentsKeepingInputs = function (block, methodArguments, methodFieldName) {
+    const args = {};
+    for (const [name, arg] of Object.entries(methodArguments)) {
+        const input = name === methodFieldName ? null : block.getInput(name);
+        args[name] = (arg.menu && input && input.connection) ?
+            {type: arg.type, defaultValue: arg.defaultValue} :
+            arg;
+    }
+    return args;
+};
+
+/**
+ * Take the blocks out of the inputs, and save them and the shadow blocks.
+ * The shadow blocks are disposed of with the inputs, and made again from the saved XML with the same ID.
  * @param {object} block - the scratch-blocks Block instance.
  * @returns {object} connectionMap keyed by input name.
  */
 const disconnectOldBlocks = function (block) {
     const connectionMap = {};
-    for (let i = 0; i < block.inputList.length; i++) {
-        const input = block.inputList[i];
-        if (input.connection) {
-            const target = input.connection.targetBlock();
-            connectionMap[input.name] = {
-                shadow: input.connection.getShadowDom(),
-                block: target
-            };
-            input.connection.setShadowDom(null);
-            if (target) {
-                input.connection.disconnect();
-            }
+    for (const input of block.inputList) {
+        if (!input.connection) continue;
+        const target = input.connection.targetBlock();
+        const saveInfo = {shadow: getShadowDom(input.connection), block: null};
+        if (target && !target.isShadow()) {
+            saveInfo.block = target;
+            input.connection.disconnect();
         }
+        connectionMap[input.name] = saveInfo;
     }
     return connectionMap;
 };
@@ -121,6 +238,19 @@ const removeAllInputs = function (block) {
 };
 
 /**
+ * Make a menu field that has a value from the start, so that no change event is sent for it.
+ * @param {object} ScratchBlocks - the ScratchBlocks namespace.
+ * @param {Array} options - the items of the menu.
+ * @param {string} [value] - the value. The first item is chosen when the menu does not have it.
+ * @returns {object} the field instance.
+ */
+const makeDropdown = function (ScratchBlocks, options, value) {
+    const field = new ScratchBlocks.FieldDropdown(options);
+    if (options.some(option => option[1] === value)) field.setValue(value);
+    return field;
+};
+
+/**
  * Create all inputs from blockInfo text and arguments.
  * Uses appendValueInput/appendDummyInput instead of interpolate_.
  * Follows the procedures_call createAllInputs_ pattern.
@@ -132,9 +262,8 @@ const removeAllInputs = function (block) {
  * @param {object} categoryInfo - extension category info (for resolving dynamic menus).
  */
 const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks, skipShadows, categoryInfo) {
-    const components = parseBlockText(blockInfo.text);
+    const components = parseBlockText(textWithPaletteName(block, blockInfo.text, categoryInfo));
     let pendingLabels = [];
-    let inputIndex = 0;
 
     // Add extension icon at the start of the block (matching runtime._convertBlockForScratchBlocks)
     const iconURI = (blockInfo.blockIconURI || (categoryInfo && categoryInfo.blockIconURI));
@@ -183,7 +312,7 @@ const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks
                 if (!options) {
                     options = [[String(arg.defaultValue || ' '), String(arg.defaultValue || ' ')]];
                 }
-                pendingLabels.push({fieldDropdown: true, name: argName, options: options});
+                pendingLabels.push({fieldDropdown: true, name: argName, options: options, value: arg.defaultValue});
             } else {
                 // Value input
                 const input = block.appendValueInput(argName);
@@ -196,7 +325,7 @@ const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks
                     if (typeof label === 'string') {
                         input.appendField(label);
                     } else if (label.fieldDropdown) {
-                        input.appendField(new ScratchBlocks.FieldDropdown(label.options), label.name);
+                        input.appendField(makeDropdown(ScratchBlocks, label.options, label.value), label.name);
                     } else if (label.fieldImage) {
                         input.appendField(new ScratchBlocks.FieldImage(
                             label.src, label.width, label.height
@@ -208,29 +337,15 @@ const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks
                 }
                 pendingLabels = [];
 
-                // Reconnect saved block or create default shadow
-                if (connectionMap && connectionMap[argName]) {
-                    const saveInfo = connectionMap[argName];
-                    if (saveInfo.block) {
-                        saveInfo.block.outputConnection.connect(input.connection);
-                    }
-                    if (saveInfo.shadow) {
-                        input.connection.setShadowDom(saveInfo.shadow);
-                    }
-                    connectionMap[argName] = null;
-                } else if (!skipShadows && typeof arg.defaultValue !== 'undefined' && input.connection) {
-                    // Create shadow block with default value for new inputs.
-                    // Skip on initial domToMutation — the XML parser will create shadows from toolbox XML.
-                    const shadowDom = document.createElement('shadow');
-                    shadowDom.setAttribute('type', 'text');
-                    const fieldDom = document.createElement('field');
-                    fieldDom.setAttribute('name', 'TEXT');
-                    fieldDom.textContent = String(arg.defaultValue);
-                    shadowDom.appendChild(fieldDom);
-                    input.connection.setShadowDom(shadowDom);
-                    input.connection.respawnShadow_();
+                // Skip on initial domToMutation — the XML parser will create shadows from toolbox XML.
+                const saveInfo = connectionMap[argName];
+                if (saveInfo) {
+                    // The shadow first: the block then covers it, and it comes back when the block is taken out
+                    if (saveInfo.shadow) input.connection.setShadowDom(keepShadowDom(arg, saveInfo.shadow));
+                    if (saveInfo.block) input.connection.connect(saveInfo.block.outputConnection);
+                } else if (!skipShadows && typeof arg.defaultValue !== 'undefined') {
+                    input.connection.setShadowDom(makeShadowDom(arg));
                 }
-                inputIndex++;
             }
         }
     }
@@ -242,7 +357,7 @@ const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks
             if (typeof label === 'string') {
                 dummyInput.appendField(label);
             } else if (label.fieldDropdown) {
-                dummyInput.appendField(new ScratchBlocks.FieldDropdown(label.options), label.name);
+                dummyInput.appendField(makeDropdown(ScratchBlocks, label.options, label.value), label.name);
             } else if (label.fieldImage) {
                 dummyInput.appendField(new ScratchBlocks.FieldImage(
                     label.src, label.width, label.height
@@ -258,7 +373,7 @@ const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks
 /**
  * Rebuild the block's inputs based on new blockInfo.
  * Follows the procedures_call updateDisplay_ pattern (scratch-blocks v2):
- * disconnect → remove → create → dispose orphans. **Do NOT toggle
+ * disconnect → remove (with the shadow blocks) → create. **Do NOT toggle
  * `block.rendered` and do NOT call `block.initSvg()` / `block.render()`
  * manually** — Blockly v12's `Input.appendField` is now responsible for
  * initialising fresh fields based on the block state:
@@ -292,16 +407,6 @@ const updateBlockDisplay = function (block, newBlockInfo, ScratchBlocks, skipSha
     const connectionMap = disconnectOldBlocks(block);
     removeAllInputs(block);
     createAllInputs(block, newBlockInfo, connectionMap, ScratchBlocks, skipShadows, categoryInfo);
-
-    // Clean up orphaned shadow blocks
-    if (connectionMap) {
-        for (const id in connectionMap) {
-            const saveInfo = connectionMap[id];
-            if (saveInfo && saveInfo.block && saveInfo.block.isShadow()) {
-                saveInfo.block.dispose();
-            }
-        }
-    }
 
     // For freshly-built blocks (block.initialized === false), the
     // appendField calls above did NOT trigger field.init() because
@@ -338,51 +443,64 @@ const setupMethodValidator = function (block, blockInfo, ScratchBlocks, category
     const argumentsByMethod = blockInfo.argumentsByMethod;
 
     methodField.setValidator(newValue => {
-        if (!argumentsByMethod[newValue]) return newValue;
-
         const newConfig = argumentsByMethod[newValue];
+        // The method is also set while the block is loaded: a number of the Ruby stays as it is
+        if (!newConfig || newValue === methodField.getValue()) return newValue;
+        // Undo and redo: the event of the mutation rebuilds the block (`domToMutation`)
+        if (!ScratchBlocks.Events.getRecordUndo()) return newValue;
+
         const currentBlockInfo = JSON.parse(block.blockInfoText);
+        const newArguments = argumentsKeepingInputs(block, newConfig.arguments, methodFieldName);
 
-        // If text hasn't changed, no rebuild needed
-        if (currentBlockInfo.text === newConfig.text) return newValue;
-
-        ScratchBlocks.Events.setGroup(true);
-        const oldMutation = ScratchBlocks.utils.xml.domToText(block.mutationToDom());
-
-        // Build new blockInfo with the selected method's config
-        const newBlockInfo = Object.assign({}, currentBlockInfo, {
-            text: newConfig.text,
-            arguments: newConfig.arguments
+        // If the text and the inputs do not change, no rebuild needed
+        const isSameShape = Object.entries(newArguments).every(([name, arg]) => {
+            const input = block.getInput(name);
+            if (!input || !input.connection) return Boolean(arg.menu);
+            const shadowDom = getShadowDom(input.connection);
+            return !arg.menu && (!shadowDom || shadowDom.getAttribute('type') === shadowOfArgument(arg).type);
         });
-        block.blockInfoText = JSON.stringify(newBlockInfo);
+        if (currentBlockInfo.text === newConfig.text && isSameShape) return newValue;
 
-        // Rebuild block display using procedures_call pattern
-        updateBlockDisplay(block, newBlockInfo, ScratchBlocks, false, categoryInfo);
+        const oldGroup = ScratchBlocks.Events.getGroup();
+        if (!oldGroup) ScratchBlocks.Events.setGroup(true);
+        try {
+            const oldMethodValue = methodField.getValue();
+            block.blockInfoText = JSON.stringify(withCurrentValues(block, currentBlockInfo));
+            const oldMutation = ScratchBlocks.utils.xml.domToText(block.mutationToDom());
 
-        // Set the dropdown value on the newly created field
-        const oldMethodValue = currentBlockInfo.arguments[methodFieldName]?.defaultValue || '';
-        const newMethodField = block.getField(methodFieldName);
-        if (newMethodField) {
-            newMethodField.setValue(newValue);
+            // Rebuild block display using procedures_call pattern
+            const newBlockInfo = Object.assign({}, currentBlockInfo, {
+                text: newConfig.text,
+                arguments: Object.assign({}, newArguments, {
+                    [methodFieldName]: Object.assign({}, newArguments[methodFieldName], {defaultValue: newValue})
+                })
+            });
+            // A menu that stays keeps its value
+            for (const [name, arg] of Object.entries(newBlockInfo.arguments)) {
+                const value = arg.menu && name !== methodFieldName ? block.getFieldValue(name) : null;
+                if (value !== null) newBlockInfo.arguments[name] = Object.assign({}, arg, {defaultValue: value});
+            }
+            updateBlockDisplay(block, newBlockInfo, ScratchBlocks, false, categoryInfo);
+            block.blockInfoText = JSON.stringify(withCurrentValues(block, newBlockInfo));
+
+            // Re-attach the validator to the new dropdown field
+            setupMethodValidator(block, newBlockInfo, ScratchBlocks, categoryInfo);
+
+            // Fire field change event so the VM updates its blocks model
+            ScratchBlocks.Events.fire(new ScratchBlocks.Events.BlockChange(
+                block, 'field', methodFieldName, oldMethodValue, newValue
+            ));
+
+            // Fire mutation change event for undo/redo. The VM also takes the inputs and fields from it.
+            const newMutation = ScratchBlocks.utils.xml.domToText(block.mutationToDom());
+            ScratchBlocks.Events.fire(new ScratchBlocks.Events.BlockChange(
+                block, 'mutation', null, oldMutation, newMutation
+            ));
+        } finally {
+            ScratchBlocks.Events.setGroup(oldGroup);
         }
 
-        // Re-attach the validator to the new dropdown field
-        setupMethodValidator(block, newBlockInfo, ScratchBlocks, categoryInfo);
-
-        // Fire field change event so the VM updates its blocks model
-        ScratchBlocks.Events.fire(new ScratchBlocks.Events.BlockChange(
-            block, 'field', methodFieldName, oldMethodValue, newValue
-        ));
-
-        // Fire mutation change event for undo/redo
-        const newMutation = ScratchBlocks.utils.xml.domToText(block.mutationToDom());
-        ScratchBlocks.Events.fire(new ScratchBlocks.Events.BlockChange(
-            block, 'mutation', null, oldMutation, newMutation
-        ));
-
-        ScratchBlocks.Events.setGroup(false);
-
-        // Return null to prevent default setValue (we already set it above)
+        // Return null to prevent default setValue (the new field has the value already)
         return null;
     });
 };

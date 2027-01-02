@@ -68,7 +68,10 @@ const ClassVisitor = {
                     this._translator(messages.includeNotSupportedInStage),
                 );
             }
-            if (!this._context.modules[statement.name] && !this._importModuleFromOtherSprites(statement.name)) {
+            if (
+                !this._context.modules[statement.name] &&
+                !this._importModuleFromOtherSprites(statement.name, statement.node)
+            ) {
                 throw new RubyToBlocksConverterError(
                     statement.node,
                     this._translator(messages.undefinedModule, { NAME: statement.name }),
@@ -163,7 +166,6 @@ const ClassVisitor = {
             const blockToStmt = new Map();
             for (const stmt of filteredStatements) {
                 this._context.methodCallIndices = Object.create(null);
-                this._context.savedReturnValueInStatement = false;
                 const block = this.visit(stmt);
                 // A statement that has no block (`alias`, `undef`, ...) was dropped (issue #1814).
                 this._checkStatementHasHandler(stmt, block, messages.wrongInstructionInClass);

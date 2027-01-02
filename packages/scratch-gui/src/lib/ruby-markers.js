@@ -2,6 +2,12 @@
 
 const MARKER_PREFIX = '@ruby:';
 
+/**
+ * The marker of an assignment whose value is a string literal that reads as a number (`@a = "12"`, or
+ * `@a += "12"` that joins): the input of the block does not tell the text 12 from the number 12 (issue #5229).
+ */
+const STRING_VALUE_MARKER = '@ruby:argument:1:type:String';
+
 /** The markers that tell where the comment of the user goes, not how the block is written in Ruby. */
 const COMMENT_POSITION_PREFIX = '@ruby:comment_position:';
 
@@ -153,7 +159,8 @@ const registerRubyMarkers = (Generator) => {
     /**
      * The markers of a block that tell how it is written in Ruby. The comment position markers are
      * left out: they are about the comment of the user (read by `scrub_`), and leaving them out
-     * keeps "the block has only this marker" true when the user adds a comment.
+     * keeps "the block has only this marker" true when the user adds a comment. The markers of a variable
+     * that the block does not have any more are left out too (`currentMarkersOf`, issue #5315).
      * @param {?object} block - The block.
      * @returns {Array<string>} The markers.
      */
@@ -161,7 +168,10 @@ const registerRubyMarkers = (Generator) => {
         if (!block) {
             return [];
         }
-        return rubyMarkersOf(this.getCommentText(block)).filter((marker) => !isCommentPositionMarker(marker));
+        const markers = rubyMarkersOf(this.getCommentText(block)).filter(
+            (marker) => !isCommentPositionMarker(marker),
+        );
+        return this.currentMarkersOf(block, markers);
     };
 
     /**
@@ -209,6 +219,7 @@ const registerRubyMarkers = (Generator) => {
 };
 
 export {
+    STRING_VALUE_MARKER,
     isRubyV2Comment,
     rubyMarkersOf,
     rubyMarkerValueOf,

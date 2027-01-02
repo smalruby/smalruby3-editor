@@ -771,16 +771,22 @@ export default {
         '「{ SOURCE }」はめいれいがまちがっています。\nつづりをかくにんするか、たいおうしているブロックをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while のなかにそれだけをかいたときにしかつかえません。\nuntil ... / while ... のなかにそれだけをかくか、10.times.with_screen_refresh do / loop.with_screen_refresh do をつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver':
+        '「{ METHOD }」はへんすうやリストのなかみをかえるめいれいなので、へんすうかリストにだけつかえます（れい: @a.{ METHOD }）。\nブロックでは、らんにブロックをいれずに、へんすうかリストのなまえ（れい: a）をもじでいれてください。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         'はいれつ（[...]）にちょくせつ「{ METHOD }」はつかえません。\nさきにはいれつをへんすうにいれてから（れい: a = [1, 2]）、a.{ METHOD } のようにつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
         '「{ SOURCE }」はハッシュのあたいにできません。\nハッシュのあたいにできるのは、かず・もじれつ・シンボル・しき（れい: @x や 1 + 2）です。\nハッシュ・はいれつ・nil はハッシュのなかにいれられません。',
     'gui.smalruby3.rubyToBlocksConverter.hashKeyNotSupported':
         '「{ SOURCE }」はハッシュのキーにできません。\nハッシュのキーは、シンボル（れい: :a）かもじれつ（れい: "a"）にしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.methodValueAsList':
+        '「{ SOURCE }」は、メソッドのあたいをリストかハッシュとしてつかっています。\nブロックでは、メソッドのあたいはかずかもじれつなので、リストやハッシュとしてはつかえません。\nリストやハッシュはへんすう（れい: @a）にいれて、そのへんすうをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock':
         'もじれつ（テキスト）の「{ METHOD }」はブロックにできません。\nリストにつかうか、ほかのブロックでかきかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         'ハッシュにちょくせつ「{ METHOD }」はつかえません。\nさきにハッシュをへんすう（れい: @h）にいれてから、@h.{ METHOD } のようにつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.methodWithoutValue':
+        '「{ NAME }」はあたいをかえさないメソッドです。\nあたいをつかうときは、「{ NAME }」のなかに、あたいをかえす return をかいてください（れい: return 1）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '「{ SOURCE }」はclassていぎのなかにちょくせつおくことはできません。\nイベントブロック（れい: when_flag_clicked）やメソッドていぎ（def）のなかでつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeVariableScope':
@@ -845,6 +851,8 @@ export default {
         '「{NAME}」の{INDEX}ばんめのひきすうには、ほかのよびだしではいれつをわたしています。\nここでも、はいれつをいれたへんすうをわたしてください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロックていぎ「{NAME}」のひきすう#{INDEX}のかたがまちがっています。\nすうち、もじれつ、または「はい」か「いいえ」でこたえられるしき（れい: x > 3）をつかってください。',
+    'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument':
+        'ブロックていぎ「{NAME}」のひきすう#{INDEX}は、「はい」か「いいえ」でこたえられるしき（れい: x > 3）をつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」はひきすうなので、あたいをかえられません。\nべつのへんすうにうつしてから、そのへんすうをかえてください（れい: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':

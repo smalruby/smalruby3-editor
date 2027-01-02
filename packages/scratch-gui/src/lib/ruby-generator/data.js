@@ -1,4 +1,6 @@
+import { STRING_VALUE_MARKER, rubyMarkersOf } from '../ruby-markers';
 import DataListBlocks from './data-list.js';
+import { caseSubjectCallCode } from './scrub.js';
 
 // === Smalruby: Start of return variable read without its marker ===
 const RETURN_VARIABLE_PATTERN = /^_return_(.+)_$/;
@@ -31,6 +33,9 @@ const returnCallKeyOfVariable = (cache, name) => {
  */
 export default function (Generator) {
     Generator.data_variable = function (block) {
+        const subjectCall = caseSubjectCallCode(Generator, block);
+        if (subjectCall) return subjectCall;
+
         let variable = Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
         const comment = Generator.getRubyMarkerText(block);
 
@@ -92,9 +97,9 @@ export default function (Generator) {
         }
         // === Smalruby: Start of attr_accessor getter ===
         // If the variable is an instance variable with a known accessor, output without @
-        if (variable.startsWith('@') && Generator._attrAccessorNames) {
+        if (variable.startsWith('@') && Generator._attrReaderNames) {
             const baseName = variable.slice(1);
-            if (Generator._attrAccessorNames.has(baseName)) {
+            if (Generator._attrReaderNames.has(baseName)) {
                 return [baseName, Generator.ORDER_ATOMIC];
             }
         }
@@ -102,8 +107,23 @@ export default function (Generator) {
         return [variable, Generator.ORDER_ATOMIC];
     };
 
+    // === Smalruby: Start of attr_accessor operator assignment ===
+    // `@w += 1` of `attr_accessor :w` is `self.w += 1`. It reads and sets the attribute, so an attribute of
+    // attr_reader or attr_writer alone stays `@w` (issue #5368).
+    const operatorTargetOf = (variable) => {
+        if (!variable.startsWith('@') || !Generator._attrReaderNames || !Generator._attrWriterNames) return variable;
+        const baseName = variable.slice(1);
+        const isAccessor = Generator._attrReaderNames.has(baseName) && Generator._attrWriterNames.has(baseName);
+        return isAccessor ? `self.${baseName}` : variable;
+    };
+    // === Smalruby: End of attr_accessor operator assignment ===
+
     Generator.data_setvariableto = function (block) {
-        const comment = Generator.getRubyMarkerText(block);
+        // `@a = "12"` keeps a marker, as the input does not tell the text 12 from the number 12 (issue #5229).
+        // It is about the value only: the other markers are read without it.
+        const markers = Generator.getRubyMarkers(block);
+        const comment = markers.filter((marker) => marker !== STRING_VALUE_MARKER).join(',');
+        const assignedCode = (value) => (markers.includes(STRING_VALUE_MARKER) ? value : Generator.nosToCode(value));
         const hasValueInput = block.inputs && block.inputs.VALUE && block.inputs.VALUE.block;
 
         // === Smalruby: Start of bare literal generation ===
@@ -141,9 +161,22 @@ export default function (Generator) {
                     return '';
                 }
                 const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || '0';
-                return `${originalName} = ${Generator.nosToCode(value)}\n`;
+                return `${originalName} = ${assignedCode(value)}\n`;
             }
         }
+
+        // === Smalruby: Start of another variable that keeps a return value ===
+        // The block after a call that keeps its value (`_return_foo_1_`) was changed to another variable
+        // (issue #5315): the call that waits is the value of this one, as the block runs just after it.
+        const kept = rubyMarkersOf(Generator.getCommentText(block))
+            .map((marker) => marker.match(/^@ruby:return:([^:,\s]+):(\d+)$/))
+            .find(Boolean);
+        const keptKey = kept && `${kept[1]}:${kept[2]}`;
+        if (kept && !markers.includes(kept[0]) && Generator.returnCallCache_?.[keptKey]) {
+            Generator.returnCallCache_[kept[1]] = Generator.returnCallCache_[keptKey];
+            delete Generator.returnCallCache_[keptKey];
+        }
+        // === Smalruby: End of another variable that keeps a return value ===
 
         // Check if this is a return value assignment
         if (comment && comment.includes('@ruby:return:')) {
@@ -187,14 +220,14 @@ export default function (Generator) {
 
             // Check if this is the last block in procedure definition
             if (block._isLastReturnInProcedure) {
-                // Check if there's a cached super call for this method
+                // Check if there's a cached super call for this method. Another call can wait there: one that a
+                // changed `case` does not read any more (issue #5219), which is not the value of the method.
                 const returnMethodMatch = comment.match(/@ruby:return:([^:,\s]+)/);
-                if (
+                const cachedCall =
                     returnMethodMatch &&
                     Generator.returnCallCache_ &&
-                    Generator.returnCallCache_[returnMethodMatch[1]]
-                ) {
-                    const cachedCall = Generator.returnCallCache_[returnMethodMatch[1]];
+                    Generator.returnCallCache_[returnMethodMatch[1]];
+                if (cachedCall && /^super\b/.test(cachedCall)) {
                     delete Generator.returnCallCache_[returnMethodMatch[1]];
                     return `${cachedCall}\n`;
                 }
@@ -213,13 +246,15 @@ export default function (Generator) {
             const lvarMatch = comment.match(/@ruby:lvar:([^:,\s]+):\d+/);
             const variable = lvarMatch
                 ? lvarMatch[1]
-                : Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
+                : operatorTargetOf(Generator.variableName(Generator.getFieldId(block, 'VARIABLE')));
             const operatorBlock = Generator.getBlock(block.inputs.VALUE.block);
             if (operatorBlock) {
                 // For operator_join (string +=), use STRING2 input; for numeric operators, use NUM2
-                const rhInput = operatorBlock.opcode === 'operator_join' ? 'STRING2' : 'NUM2';
+                const isJoin = operatorBlock.opcode === 'operator_join';
+                const rhInput = isJoin ? 'STRING2' : 'NUM2';
                 const rh = Generator.valueToCode(operatorBlock, rhInput, Generator.ORDER_NONE) || '0';
-                return `${variable} ${op}= ${Generator.nosToCode(rh)}\n`;
+                // `@a += "12"` keeps the marker of a text too (issue #5251). An addition always takes a number.
+                return `${variable} ${op}= ${isJoin ? assignedCode(rh) : Generator.nosToCode(rh)}\n`;
             }
         }
 
@@ -240,18 +275,22 @@ export default function (Generator) {
 
         const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || '0';
         // === Smalruby: Start of attr_accessor setter ===
-        if (variable.startsWith('@') && Generator._attrAccessorNames) {
+        if (variable.startsWith('@') && Generator._attrWriterNames) {
             const baseName = variable.slice(1);
-            if (Generator._attrAccessorNames.has(baseName)) {
-                return `self.${baseName} = ${Generator.nosToCode(value)}\n`;
+            if (Generator._attrWriterNames.has(baseName)) {
+                return `self.${baseName} = ${assignedCode(value)}\n`;
             }
         }
         // === Smalruby: End of attr_accessor setter ===
-        return `${variable} = ${Generator.nosToCode(value)}\n`;
+        return `${variable} = ${assignedCode(value)}\n`;
     };
 
     Generator.data_changevariableby = function (block) {
-        const variable = Generator.variableName(Generator.getFieldId(block, 'VARIABLE'));
+        // A local when the block was changed to it (issue #5315): the converter makes another block for `t += 1`
+        const local = Generator.rubyMarkerValue(block, '@ruby:lvar:');
+        const variable = local
+            ? local.split(':')[0]
+            : operatorTargetOf(Generator.variableName(Generator.getFieldId(block, 'VARIABLE')));
         const value = Generator.valueToCode(block, 'VALUE', Generator.ORDER_NONE) || 0;
         return `${variable} += ${Generator.nosToCode(value)}\n`;
     };

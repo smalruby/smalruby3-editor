@@ -5,6 +5,8 @@
 // 「戻り値」は最後に動いたメソッドの値なので、すぐ次のブロックだけが読むときにまとめる。
 
 const METHOD_OPCODES = ['smalrubyRuby_stringMethod', 'smalrubyRuby_arrayMethod', 'smalrubyRuby_hashMethod'];
+// 「リスト [a] を戻り値にする」（`$a = "10:3".split(":")`・#5039）。「戻り値」の穴が無く、ブロックそのものが戻り値を読む
+export const SET_LIST_OPCODE = 'smalrubyRuby_setListToReturnValue';
 const RETURN_VALUE_OPCODES = ['smalrubyRuby_returnValue', 'smalrubyRuby_returnValueTruthy'];
 
 /**
@@ -41,16 +43,18 @@ const substackIds = (block) =>
         .map((name) => block.inputs[name].block);
 
 /**
- * ブロックの値の穴にある「戻り値」（穴の中の穴も見る）。
+ * ブロックの値の穴にある「戻り値」（穴の中の穴も見る）。戻り値をリストに入れるブロックは、そのブロック。
  * @param {object} blocks - id → VM 形式のブロック。
  * @param {object} block - 見るブロック。
  * @returns {Array<string>} 「戻り値」の id。
  */
-export const returnValueIdsIn = (blocks, block) =>
-    valueInputIds(block).flatMap((id) => {
+export const returnValueIdsIn = (blocks, block) => {
+    if (block.opcode === SET_LIST_OPCODE) return [block.id];
+    return valueInputIds(block).flatMap((id) => {
         if (!blocks[id]) return [];
         return isReturnValueBlock(blocks[id]) ? [id] : returnValueIdsIn(blocks, blocks[id]);
     });
+};
 
 // 並びの中で、次のメソッドが動く前に「戻り値」を読むブロックがあるか（中に入れたブロックも見る）
 const readsReturnValue = (blocks, firstId, seen = new Set()) => {

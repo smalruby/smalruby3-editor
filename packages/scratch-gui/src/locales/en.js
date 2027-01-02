@@ -1658,18 +1658,26 @@ export default {
         '"{NAME}" is used as a list on line {LIST_LINE} and as a variable on line {VARIABLE_LINE}.\nIn Ruby, one name cannot be both a variable and a list. Rename one of them.',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstruction':
         '"{ SOURCE }" is the wrong instruction.\nCheck the spelling or use a supported block.',
+    'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument':
+        'My Block "{NAME}" argument #{INDEX} must be an expression that is true or false (e.g. x > 3).',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end can only be the only command in the body of until or while.\nPut it in a loop (until ... / while ...) with nothing else, or use 10.times.with_screen_refresh do / loop.with_screen_refresh do.',
+    'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver':
+        '"{ METHOD }" changes a variable or a list, so it can only be used on one (e.g. @a.{ METHOD }).\nIn the block, type the name of the variable or the list (e.g. a) instead of putting a block in it.',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '"{ METHOD }" cannot be used directly on an array literal ([...]).\nPut the array in a variable first (e.g. a = [1, 2]), then use a.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
         '"{ SOURCE }" cannot be a value in a hash.\nA value in a hash can be a number, a string, a symbol, or an expression (e.g. @x or 1 + 2).\nA hash, an array, or nil cannot be put in a hash.',
     'gui.smalruby3.rubyToBlocksConverter.hashKeyNotSupported':
         '"{ SOURCE }" cannot be a key of a hash.\nA key of a hash must be a symbol (e.g. :a) or a string (e.g. "a").',
+    'gui.smalruby3.rubyToBlocksConverter.methodValueAsList':
+        '"{ SOURCE }" uses the value of a method as a list or a hash.\nIn blocks, the value of a method is a number or a string, so it cannot be a list or a hash.\nPut the list or the hash in a variable (e.g. @a) and use the variable.',
     'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock':
         'A string (text) has no block for "{ METHOD }".\nUse it on a list, or write it with other blocks.',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
+    'gui.smalruby3.rubyToBlocksConverter.methodWithoutValue':
+        '"{ NAME }" is a method that does not return a value.\nTo use its value, write return with a value in "{ NAME }" (e.g. return 1).',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':

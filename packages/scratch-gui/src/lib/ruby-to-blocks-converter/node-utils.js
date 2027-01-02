@@ -5,6 +5,38 @@ import { nodeTypeName, parentIndexOf } from './node-walk';
 const VARIABLE_CONDITION_MARKER = '@ruby:variable_condition';
 
 /**
+ * The char offset of each UTF-8 byte offset of a source. Prism WASM returns UTF-8 byte offsets, but
+ * JavaScript strings use UTF-16 char indices.
+ * @param {string} source - The source.
+ * @returns {Int32Array} The char offsets, with that of the end of the source last.
+ */
+const byteToCharMapOf = (source) => {
+    if (!source) return new Int32Array(1);
+    const sourceBytes = new TextEncoder().encode(source);
+    const byteToChar = new Int32Array(sourceBytes.length + 1);
+    let ci = 0;
+    let bi = 0;
+    while (ci < source.length) {
+        const cp = source.codePointAt(ci);
+        const charLen = cp > 0xffff ? 2 : 1; // surrogate pair in UTF-16
+        const byteLen = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+        for (let b = 0; b < byteLen; b++) {
+            byteToChar[bi + b] = ci;
+        }
+        bi += byteLen;
+        ci += charLen;
+    }
+    byteToChar[bi] = ci; // end sentinel
+    return byteToChar;
+};
+
+const charOffsetIn = (byteToChar, source, byteOffset) => {
+    if (byteOffset < 0) return 0;
+    if (byteOffset >= byteToChar.length) return source ? source.length : 0;
+    return byteToChar[byteOffset];
+};
+
+/**
  * Node and block judgment utilities for RubyToBlocksConverter.
  * @mixes RubyToBlocksConverter
  */
@@ -141,32 +173,11 @@ const NodeUtils = {
     },
 
     /**
-     * Build a byte-offset → char-offset mapping for the current source code.
-     * Prism WASM returns UTF-8 byte offsets, but JavaScript strings use
-     * UTF-16 char indices. This mapping must be built once after setting sourceCode.
+     * Build a byte-offset → char-offset mapping for the current source code (`byteToCharMapOf`).
+     * This mapping must be built once after setting sourceCode.
      */
     _buildByteToCharMap() {
-        const sourceCode = this._context.sourceCode;
-        if (!sourceCode) {
-            this._context.byteToChar = new Int32Array(1);
-            return;
-        }
-        const sourceBytes = new TextEncoder().encode(sourceCode);
-        const byteToChar = new Int32Array(sourceBytes.length + 1);
-        let ci = 0;
-        let bi = 0;
-        while (ci < sourceCode.length) {
-            const cp = sourceCode.codePointAt(ci);
-            const charLen = cp > 0xffff ? 2 : 1; // surrogate pair in UTF-16
-            const byteLen = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
-            for (let b = 0; b < byteLen; b++) {
-                byteToChar[bi + b] = ci;
-            }
-            bi += byteLen;
-            ci += charLen;
-        }
-        byteToChar[bi] = ci; // end sentinel
-        this._context.byteToChar = byteToChar;
+        this._context.byteToChar = byteToCharMapOf(this._context.sourceCode);
     },
 
     /**
@@ -179,20 +190,56 @@ const NodeUtils = {
         if (!this._context.byteToChar) {
             this._buildByteToCharMap();
         }
-        const map = this._context.byteToChar;
-        if (!map || byteOffset < 0) return 0;
-        if (byteOffset >= map.length) return this._context.sourceCode ? this._context.sourceCode.length : 0;
-        return map[byteOffset];
+        return charOffsetIn(this._context.byteToChar, this._context.sourceCode, byteOffset);
+    },
+
+    /**
+     * The module read from another sprite (`_importModuleFromOtherSprites`) whose code a node is in.
+     * The location of the node is a place of that code, not of the code being converted (issue #5107).
+     * @param {?object} node - The node.
+     * @returns {?object} The entry of `importedModules`, or null for a node of this code.
+     */
+    _importedModuleOf(node) {
+        const modules = this._context.importedModules;
+        if (!node || !modules || modules.length === 0) return null;
+        return modules.find(({ root, parentOfNode }) => node === root || parentOfNode.has(node)) || null;
+    },
+
+    /**
+     * The code that a node is in, and the places in it of the first character of the node and of the
+     * end of another node.
+     * @param {object} node - The node.
+     * @param {object} [lastNode] - The node of the end, in the same code. The node itself by default.
+     * @returns {{code: string, start: number, end: number}} The code and the char offsets.
+     */
+    _sourceRangeOf(node, lastNode = node) {
+        const imported = this._importedModuleOf(node);
+        const code = imported ? imported.code : this._context.sourceCode;
+        const offsetOf = (byteOffset) =>
+            imported ? charOffsetIn(imported.byteToChar, code, byteOffset) : this._byteOffsetToCharOffset(byteOffset);
+        return {
+            code,
+            start: offsetOf(node.location.startOffset),
+            end: offsetOf(lastNode.location.startOffset + lastNode.location.length),
+        };
+    },
+
+    /**
+     * The source from the start of a node to the end of another node.
+     * @param {object} node - The first node.
+     * @param {object} [lastNode] - The last node. The node itself by default.
+     * @returns {string} The source.
+     */
+    _sourceBetween(node, lastNode = node) {
+        const { code, start, end } = this._sourceRangeOf(node, lastNode);
+        return code.slice(start, end);
     },
 
     _getSource(node) {
         if (!node || !node.location) {
             return '';
         }
-        const { startOffset, length } = node.location;
-        const startChar = this._byteOffsetToCharOffset(startOffset);
-        const endChar = this._byteOffsetToCharOffset(startOffset + length);
-        return this._context.sourceCode.slice(startChar, endChar);
+        return this._sourceBetween(node);
     },
 
     /**
@@ -224,8 +271,9 @@ const NodeUtils = {
      * @returns {object} The statement node that holds it, or the node itself when there is none.
      */
     _statementNodeOf(node) {
-        const root = this._context.rootNode;
-        const parents = this._parentIndex();
+        const imported = this._importedModuleOf(node);
+        const root = imported ? imported.root : this._context.rootNode;
+        const parents = imported ? imported.parentOfNode : this._parentIndex();
         if (!root || !parents || !node || !node.location) {
             return node;
         }
@@ -279,11 +327,10 @@ const NodeUtils = {
      * @returns {string} The line.
      */
     _lineSourceOf(node) {
-        const source = this._context.sourceCode;
-        if (!source || !node || !node.location) {
+        if (!this._context.sourceCode || !node || !node.location) {
             return '';
         }
-        const start = this._byteOffsetToCharOffset(node.location.startOffset);
+        const { code: source, start } = this._sourceRangeOf(node);
         const lineStart = source.lastIndexOf('\n', start - 1) + 1;
         const newline = source.indexOf('\n', start);
         return source.slice(lineStart, newline < 0 ? source.length : newline).trim();
@@ -359,10 +406,12 @@ const NodeUtils = {
         return low + 1;
     },
 
+    // The lines are those of the code being converted: a node of a module read from another sprite has
+    // none (null), so its lines are not taken for the lines of this code (the comments, the line maps).
     _getNodeStartLine(node) {
         // The location of prism has the byte offsets (`startOffset` / `length`). The `startLine()` of
         // the location of prism 2.x is a method, so the line is computed from the offset here.
-        if (!node || !node.location) return null;
+        if (!node || !node.location || this._importedModuleOf(node)) return null;
         if (typeof node.location.startOffset === 'number') {
             return this._getLineForOffset(node.location.startOffset);
         }
@@ -370,14 +419,75 @@ const NodeUtils = {
     },
 
     _getNodeEndLine(node) {
-        if (!node || !node.location) return null;
+        if (!node || !node.location || this._importedModuleOf(node)) return null;
         if (typeof node.location.startOffset === 'number' && typeof node.location.length === 'number') {
             return this._getLineForOffset(node.location.startOffset + node.location.length);
         }
         return null;
     },
 
+    /**
+     * The first and the last line of a node in the code that it is in: this code, or the code of the
+     * module read from another sprite.
+     * @param {object} node - The node.
+     * @returns {{startLine: ?number, endLine: ?number}} The lines, or null for a node without a place.
+     */
+    _linesInOwnCode(node) {
+        const linesOf = () => {
+            const startLine = this._getNodeStartLine(node);
+            return { startLine, endLine: this._getNodeEndLine(node) || startLine };
+        };
+        const imported = this._importedModuleOf(node);
+        return imported ? this._withImportedCode(imported, linesOf) : linesOf();
+    },
+
+    /**
+     * Run a function with a module read from another sprite as the code being converted: the lines and
+     * the parents are those of the module, and the nodes of the other codes have no line. The blocks and
+     * the comments are the same ones.
+     * @param {object} imported - The entry of `importedModules`.
+     * @param {Function} callback - The function.
+     * @returns {*} What the function returns.
+     */
+    _withImportedCode(imported, callback) {
+        const context = this._context;
+        const { sourceCode, byteToChar, rootNode, lineToNodeMap, containerNodeRanges, importedModules } = context;
+        const { newlineBytes, newlineBytesSource } = context;
+        const parentOfNode = this._parentIndex();
+        const thisCode = { code: sourceCode, byteToChar, root: rootNode, parentOfNode: parentOfNode || new Map() };
+        Object.assign(context, {
+            sourceCode: imported.code,
+            byteToChar: imported.byteToChar,
+            newlineBytes: imported.newlineBytes,
+            newlineBytesSource: imported.code,
+            rootNode: imported.root,
+            parentOfNode: imported.parentOfNode,
+            lineToNodeMap: imported.lineToNodeMap,
+            containerNodeRanges: imported.containerNodeRanges,
+            importedModules: [thisCode, ...importedModules.filter((entry) => entry !== imported)],
+        });
+        try {
+            return callback();
+        } finally {
+            imported.newlineBytes = context.newlineBytes;
+            Object.assign(context, {
+                sourceCode,
+                byteToChar,
+                newlineBytes,
+                newlineBytesSource,
+                rootNode,
+                parentOfNode,
+                lineToNodeMap,
+                containerNodeRanges,
+                importedModules,
+            });
+        }
+    },
+
     _getLoc(node) {
+        // A module read from another sprite is not in this code: its place is the `include`
+        const imported = this._importedModuleOf(node);
+        if (imported) return this._getLoc(imported.includeNode);
         if (!node || !node.location) {
             return { line: 1, column: 0 };
         }
@@ -422,4 +532,4 @@ const NodeUtils = {
     },
 };
 
-export default NodeUtils;
+export { byteToCharMapOf, NodeUtils as default };

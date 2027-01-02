@@ -95,21 +95,28 @@ describe('RubyGenerator/SmalrubyRuby', () => {
         });
     });
 
-    describe('returnValue', () => {
-        test('should return _rv_ placeholder', () => {
-            const block = { opcode: 'smalrubyRuby_returnValue' };
-            const result = RubyGenerator.smalrubyRuby_returnValue(block);
-            expect(result[0]).toEqual('_rv_');
-        });
-    });
+    describe('return value after a method block', () => {
+        const method = {
+            id: 'method',
+            opcode: 'smalrubyRuby_stringMethod',
+            fields: { METHOD: { value: 'reverse' } },
+            next: 'reader',
+        };
+        const reader = { id: 'reader', opcode: 'looks_say', parent: 'method' };
 
-    describe('returnValueTruthy', () => {
-        test('should return _rv_truthy_ placeholder', () => {
-            const block = {
-                opcode: 'smalrubyRuby_returnValueTruthy',
-            };
-            const result = RubyGenerator.smalrubyRuby_returnValueTruthy(block);
-            expect(result[0]).toEqual('_rv_truthy_');
+        beforeEach(() => {
+            RubyGenerator.returnSources_ = new Map();
+            RubyGenerator.getBlock = (id) => ({ method, reader })[id] || null;
+        });
+
+        test('returnValue should return the _rv_ placeholder with the number of the method block', () => {
+            const block = { opcode: 'smalrubyRuby_returnValue', parent: 'reader' };
+            expect(RubyGenerator.smalrubyRuby_returnValue(block)[0]).toEqual('_rv_1_\uE000');
+        });
+
+        test('returnValueTruthy should return the _rv_truthy_ placeholder with the number of the method block', () => {
+            const block = { opcode: 'smalrubyRuby_returnValueTruthy', parent: 'reader' };
+            expect(RubyGenerator.smalrubyRuby_returnValueTruthy(block)[0]).toEqual('_rv_truthy_1_\uE000');
         });
     });
 
@@ -154,6 +161,19 @@ describe('RubyGenerator/SmalrubyRuby', () => {
             const input = '  "Jimmy" * 5\n  say(_rv_, 2)\n';
             const result = RubyGenerator.finishTargets(input, {});
             expect(result).toEqual('  say("Jimmy" * 5, 2)\n');
+        });
+
+        test.each(['say("Jimmy (1)" * 5)', 'list("@a").push(("a" * 2).length * 5)', 'say("a * b")'])(
+            'should not inline a line whose * is in a call: %s',
+            (line) => {
+                const input = `  ${line}\n  say(_rv_)\n`;
+                expect(RubyGenerator.finishTargets(input, {})).toEqual(input);
+            },
+        );
+
+        test('should inline * after and before parentheses', () => {
+            const input = '  ("a" * 2) * (1 + 2)\n  say(_rv_)\n';
+            expect(RubyGenerator.finishTargets(input, {})).toEqual('  say(("a" * 2) * (1 + 2))\n');
         });
     });
 });

@@ -100,11 +100,56 @@ describe('RubyToBlocksConverter/Analysis', () => {
                 hash: false,
                 string: true,
                 notString: false,
+                unknown: false,
+                input: false,
             });
             expect(analysis.variables.uses['@b'].list).toBe(true);
             expect(analysis.variables.uses['@c'].hash).toBe(true);
             expect(analysis.variables.rubyNames).toEqual(['@a', '@b', '@c']);
             expect(analysis.variables.firstUses['@a'].scalar.line).toBe(4);
+        });
+
+        test('does not know the kind of the value of a method of the program (#5357)', () => {
+            const { uses } = analyzeRuby(dedent`
+                @a = foo(1)
+                @b = @a
+                @c = foo(1) + 1
+                @d = rand(5)
+                def foo(n)
+                  return n
+                end
+            `).variables;
+            expect(uses['@a']).toMatchObject({ unknown: true, notString: false });
+            expect(uses['@b']).toMatchObject({ unknown: true, notString: false });
+            expect(uses['@c']).toMatchObject({ unknown: false, notString: true });
+            expect(uses['@d']).toMatchObject({ unknown: false, notString: true });
+        });
+
+        test('counts a number of `initialize` only when nothing else sets the variable (#5357)', () => {
+            const { uses } = analyzeRuby(dedent`
+                class Sprite1
+                  def initialize
+                    @a = 0
+                    @b = 0
+                    @c = 0
+                    @d = 0
+                    @e = 0
+                  end
+
+                  when_flag_clicked do
+                    @a = "x"
+                    @b += 1
+                    self.d = "x"
+                    self.e = 5
+                    show_variable("@c")
+                  end
+                end
+            `).variables;
+            expect(uses['@a']).toMatchObject({ string: true, notString: false });
+            expect(uses['@b']).toMatchObject({ string: false, notString: true });
+            expect(uses['@c']).toMatchObject({ string: false, notString: true });
+            expect(uses['@d']).toMatchObject({ string: false, notString: false });
+            expect(uses['@e']).toMatchObject({ string: false, notString: true });
         });
 
         test('reports one `@a` used as both a variable and a list', () => {
@@ -192,6 +237,25 @@ describe('RubyToBlocksConverter/Analysis', () => {
             });
         });
 
+        test.each([
+            ['@_t_1_ = 1', 2, 3, 4],
+            ['@_t_2_ = 1', 1, 3, 4],
+            ['$_t_1_ = @_t_3_', 2, 4, 5],
+            ['@__hash_t_keys__2_ = []', 1, 3, 4],
+            // Not the name of a local of this code
+            ['@_u_1_ = @_return_foo_2_', 1, 2, 3],
+        ])(
+            'does not use the number of an instance variable with the name of a local: %s',
+            (line, script, foo, bar) => {
+                const source = `${line}\nt = 2\ndef foo\n  t = 1\nend\ndef bar\nend`;
+                expect(analyze(parse(source), { source }).locals.scopeIndexOfScript).toBe(script);
+                expect(scopeIndexesOf(source).indexes).toEqual([
+                    ['def foo', foo],
+                    ['def bar', bar],
+                ]);
+            },
+        );
+
         test('numbers the methods of a module where a class includes it, and not def initialize', () => {
             expect(
                 scopeIndexesOf(dedent`
@@ -257,6 +321,31 @@ describe('RubyToBlocksConverter/Analysis', () => {
             expect(converter._context.analysis.procedures.valueCallCounts.foo).toBe(3);
         });
 
+        test('counts the calls in an array or hash literal, also on a line alone', () => {
+            const { valueCallCounts } = analyzeRuby('[foo(1), foo(2)]\n@h = {a: foo(3)}\n{a: foo(4)}').procedures;
+            expect(valueCallCounts.foo).toBe(4);
+        });
+
+        test('counts the calls on the right of a compound assignment (#5271)', () => {
+            const analysis = analyzeRuby(dedent`
+                @a += foo(1)
+                $a -= foo(1)
+                a *= foo(1)
+                self.size += foo(1)
+            `);
+            expect(analysis.procedures.valueCallCounts.foo).toBe(4);
+        });
+
+        test('counts the calls in the arguments of a super that is a command (issue #5267)', () => {
+            const analysis = analyzeRuby(dedent`
+                def bar(n, m)
+                  super(foo(1), foo(2))
+                  move(1)
+                end
+            `);
+            expect(analysis.procedures.valueCallCounts.foo).toBe(2);
+        });
+
         test('collects the methods made with `def`', () => {
             const analysis = analyzeRuby(dedent`
                 def foo(a, b = 1)
@@ -276,7 +365,10 @@ describe('RubyToBlocksConverter/Analysis', () => {
                     optionals: ['b'],
                     returnsValue: true,
                     hasReturn: true,
+                    returnsArray: false,
+                    endsWithValue: false,
                     usesSuper: false,
+                    calls: [],
                 },
                 {
                     name: 'bar',
@@ -286,10 +378,52 @@ describe('RubyToBlocksConverter/Analysis', () => {
                     optionals: [],
                     returnsValue: false,
                     hasReturn: false,
+                    returnsArray: false,
+                    endsWithValue: false,
                     usesSuper: false,
+                    calls: ['say'],
                 },
             ]);
             analysis.procedures.definitions.forEach((d) => expect(analysis.procedures.ofNode.get(d.node)).toBe(d));
+        });
+
+        test('collects the names that a method calls without a receiver', () => {
+            const { definitions } = analyzeRuby(dedent`
+                def f(n)
+                  3.times do
+                    @a = g(h(1)) + self.k
+                  end
+                  g(2)
+                  @b.push(n)
+                end
+                m(1)
+            `).procedures;
+            expect([...definitions[0].calls].sort()).toEqual(['g', 'h', 'k']);
+        });
+
+        test.each([
+            ['x + 1', true],
+            ['(x)', true],
+            ['@a', true],
+            ['"a#{x}"', true],
+            ['nil', true],
+            ['x.to_s', true],
+            ['x == 1', true],
+            ['@a.first', true],
+            ['Math.sin(x)', true],
+            ['say(x)', false],
+            ['@a.push(x)', false],
+            ['@a = x', false],
+            ['g(x)', false],
+            ['if x == 1\n  2\nend', false],
+            ['return x', false],
+        ])('whether the last line is a value: %s (issue #5230)', (line, expected) => {
+            const { definitions } = analyzeRuby(`def f(x)\n  move(1)\n  ${line}\nend`).procedures;
+            expect(definitions[0].endsWithValue).toBe(expected);
+        });
+
+        test('a method without a line has no value (issue #5230)', () => {
+            expect(analyzeRuby('def f\nend').procedures.definitions[0].endsWithValue).toBe(false);
         });
 
         test('a bare `return` and a `return` in a block are returns of the method', () => {
@@ -547,5 +681,58 @@ describe('parentIndexOf', () => {
             'StatementsNode',
             'ProgramNode',
         ]);
+    });
+});
+
+describe('arrays that a method returns (#5039)', () => {
+    const analyzeV2 = (source, projectLists = []) =>
+        analyze(parse(source), { source, isProjectList: (name) => projectLists.includes(name) });
+    const kindOf = (use) => ['list', 'scalar', 'hash'].filter((kind) => use && use[kind]).join('+');
+
+    test.each([
+        ['@a = "1:2".split(":")', 'list'],
+        ['@a = ("1:2".split(":"))', 'list'],
+        ['@a = @b.sort', 'list'],
+        ['@a = "x".lines', 'list'],
+        ['@a = "1:2".split(":").reverse', 'list'],
+        ['@b = [1]\n@a = @b.reverse', 'list'],
+        ['@a = @c.reverse\n@c = @b.reverse\n@b = [1]', 'list'],
+        ['@a = "1:2".split(":")\n@a = @a.reverse', 'list'],
+        ['@a = "1:2".split(":")\n@a.push(1)', 'list'],
+        // As before
+        ['@a = @a.reverse', 'scalar'],
+        ['@a = @c.reverse\n@c = @a.reverse', 'scalar'],
+        ['@a = @b.reverse\n@b = "x"', 'scalar'],
+        ['@a = @c.reverse\n@c = "1:2".split(":")\n@c = "x"', 'scalar'],
+        ['@a = "1:2".split(":")\n@a = "abc".reverse', 'scalar'],
+        ['@a = "1:2".split(":")\nself.a = "x"', 'scalar'],
+        ['@a = "1:2".split(":")\nhide_variable("@a")', 'scalar'],
+        ['@a ||= "1:2".split(":")', 'scalar'],
+        ['@a = "1:2".split', 'scalar'],
+    ])('%s', (source, kind) => {
+        expect(kindOf(analyzeV2(source).variables.uses['@a'])).toBe(kind);
+    });
+
+    test('reverse of a name that only the project has', () => {
+        expect(kindOf(analyzeV2('@a = @b.reverse', ['@b']).variables.uses['@a'])).toBe('list');
+        expect(kindOf(analyzeV2('@a = @a.reverse', ['@a']).variables.uses['@a'])).toBe('list');
+        expect(kindOf(analyzeV2('@a = @b.reverse').variables.uses['@a'])).toBe('scalar');
+    });
+
+    test('a local is decided where it is the same local', () => {
+        const { locals } = analyzeV2(
+            'def foo\n  a = "1:2".split(":")\nend\n\ndef bar\n  a = "1:2".split(":")\n  a = "x"\nend',
+        );
+        expect([1, 2].map((unit) => kindOf(locals.uses[unit].a))).toEqual(['list', 'scalar']);
+        // The script and its blocks share a local, so a string in one makes it a string in the other
+        const shared = analyzeV2('a = "x"\n3.times do\n  a = "1:2".split(":")\nend').locals;
+        expect(shared.splitNames).toEqual([]);
+        expect(kindOf(shared.uses[1].a)).toBe('scalar');
+    });
+
+    test('without isProjectList (Ruby version 1) it is a variable', () => {
+        const { variables } = analyzeRuby('@a = "1:2".split(":")');
+        expect(kindOf(variables.uses['@a'])).toBe('scalar');
+        expect(variables.arrayWrites.size).toBe(0);
     });
 });

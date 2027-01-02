@@ -10,6 +10,7 @@ import ConverterRegistry from './converter-registry';
 import Finish from './finish';
 import InitializeHandler from './initialize-handler';
 import LineMappingUtils from './line-mapping';
+import MethodWithoutValue from './method-without-value';
 import ModuleVisitor from './module-visitor';
 import NodeUtils from './node-utils';
 import ParseStage from './parse-stage';
@@ -40,6 +41,7 @@ const STAGES = Object.freeze([
             VariableUtils,
             ScopeManager,
             ReturnValueTemps,
+            MethodWithoutValue,
         },
     },
     // After the conversion: the checks of the whole code, the comments of the source, writing into

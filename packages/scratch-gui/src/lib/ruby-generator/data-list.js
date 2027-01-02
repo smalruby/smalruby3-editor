@@ -13,7 +13,12 @@ export default function (Generator) {
                 return lvarMatch[1];
             }
         }
-        return Generator.listName(Generator.getFieldId(block, 'LIST'));
+        // A block without the marker that has the list of a local: the length in `a.delete_at(-1)`, an element of
+        // `a = [1, 2]` written by itself
+        return (
+            Generator.localVariableNameOf(Generator.getFieldValue(block, 'LIST')) ||
+            Generator.listName(Generator.getFieldId(block, 'LIST'))
+        );
     };
 
     /**
@@ -149,7 +154,11 @@ export default function (Generator) {
             const localMatch = String(Generator.getFieldValue(block, 'LIST')).match(
                 /^__hash_(.+)_(?:keys|values)__(\d+)_$/,
             );
-            if (localMatch && Generator.hasLocalVariableComment(localMatch[1], localMatch[2])) {
+            if (
+                localMatch &&
+                Generator.hasLocalVariableComment(localMatch[1], localMatch[2]) &&
+                !Generator.isUnsetLocal(localMatch[1], localMatch[2])
+            ) {
                 return localMatch[1];
             }
         }
@@ -162,22 +171,8 @@ export default function (Generator) {
             return '';
         }
         // === Smalruby: End of bare literal suppression ===
-        const comment = Generator.getRubyMarkerText(block);
-        if (comment && comment.includes('@ruby:array:literal:element')) {
-            // Suppressed: handled by data_deletealloflist array literal pattern
-            return '';
-        }
-        if (
-            comment &&
-            (comment.includes('@ruby:hash:literal:key:') || comment.includes('@ruby:hash:literal:value'))
-        ) {
-            // Suppressed: handled by data_deletealloflist hash literal pattern
-            return '';
-        }
-        if (comment && (comment === '@ruby:hash:set:push:key' || comment === '@ruby:hash:set:push:value')) {
-            // Suppressed: handled by data_deleteoflist hash set pattern
-            return '';
-        }
+        // An element of an array or a hash literal, or the key and the value of `h[:a] = 1`
+        if (Generator.isWrittenInLiteral(block)) return '';
 
         const item = Generator.valueToCode(block, 'ITEM', Generator.ORDER_NONE) || '0';
         const list = getListName(block);
@@ -187,13 +182,13 @@ export default function (Generator) {
     Generator.data_deleteoflist = function (block) {
         const comment = Generator.getRubyMarkerText(block);
 
+        // The key of `h[:a] = 1` is handled by the first delete block
+        if (Generator.isWrittenInLiteral(block)) return '';
         // Hash set: delete+push pattern
-        if (comment && comment.includes('@ruby:hash:set:')) {
-            if (comment.includes('@ruby:hash:set:delete:key')) {
-                // Suppressed: handled by the first delete block
-                return '';
-            }
-
+        const isHashSet = Boolean(comment) && /@ruby:hash:set:(?:sym|str)/.test(comment);
+        const setBlocks = isHashSet ? Generator.blocksOfListLiteral(block) : null;
+        if (setBlocks) {
+            Generator.setWrittenInLiteral(setBlocks);
             // This is the first block of the delete+push pattern
             // Extract variable name: use @ruby:lvar if present, else derive from list name
             const lvarMatch = comment.match(/@ruby:lvar:([^:,\s]+)/);
@@ -215,16 +210,8 @@ export default function (Generator) {
                 }
             }
 
-            // Skip to the push:value block (3 blocks ahead: delete:key, push:key, push:value)
-            let nextId = block.next;
-            // delete:key
-            const deleteKeyBlock = Generator.getBlock(nextId);
-            nextId = deleteKeyBlock.next;
-            // push:key
-            const pushKeyBlock = Generator.getBlock(nextId);
-            nextId = pushKeyBlock.next;
-            // push:value
-            const pushValueBlock = Generator.getBlock(nextId);
+            // delete:key, push:key, push:value
+            const pushValueBlock = setBlocks[2];
             const value = Generator.valueToCode(pushValueBlock, 'ITEM', Generator.ORDER_NONE) || '0';
 
             if (comment.includes('@ruby:hash:set:sym')) {
@@ -298,48 +285,35 @@ export default function (Generator) {
         }
         // === Smalruby: End of bare array literal ===
 
-        const arrayLiteralMatch = comment ? comment.match(/@ruby:array:literal:(\d+)/) : null;
-        if (arrayLiteralMatch) {
-            const count = parseInt(arrayLiteralMatch[1], 10);
-            const values = [];
-            let nextId = block.next;
-            for (let i = 0; i < count; i++) {
-                const pushBlock = Generator.getBlock(nextId);
-                const value = Generator.valueToCode(pushBlock, 'ITEM', Generator.ORDER_NONE) || '0';
-                values.push(Generator.nosToCode(value));
-                nextId = pushBlock.next;
-            }
+        // The clear block of the values of a hash literal is handled by the clear block of its keys
+        if (Generator.isWrittenInLiteral(block)) return '';
+
+        const literalMatch = comment ? comment.match(/@ruby:(array|hash):literal:\d+/) : null;
+        // Null when a block of the literal was changed to another list: the blocks are written one by one (issue #5315)
+        const literalBlocks = literalMatch ? Generator.blocksOfListLiteral(block) : null;
+        if (literalBlocks) Generator.setWrittenInLiteral(literalBlocks);
+        if (literalBlocks && literalMatch[1] === 'array') {
+            const values = literalBlocks.map((pushBlock) =>
+                Generator.nosToCode(Generator.valueToCode(pushBlock, 'ITEM', Generator.ORDER_NONE) || '0'),
+            );
             return `${list} = [${values.join(', ')}]\n`;
         }
 
-        if (comment && comment === '@ruby:hash:literal:values') {
-            // Suppressed: handled by the keys clear block above
-            return '';
-        }
-
-        const hashLiteralMatch = comment ? comment.match(/@ruby:hash:literal:(\d+)/) : null;
-        if (hashLiteralMatch) {
-            const count = parseInt(hashLiteralMatch[1], 10);
-            // Skip the next block (clear values list)
-            let nextId = block.next;
-            const clearValuesBlock = Generator.getBlock(nextId);
-            nextId = clearValuesBlock.next;
-
+        if (literalBlocks) {
             // Derive the variable name from the keys list name
             const hashVarName = getHashVarName(list);
 
             const entries = [];
-            for (let i = 0; i < count; i++) {
+            // The first one clears the values
+            for (let i = 1; i < literalBlocks.length; i += 2) {
                 // Read key block - get raw text value from ITEM input
-                const keyBlock = Generator.getBlock(nextId);
+                const keyBlock = literalBlocks[i];
                 const keyComment = Generator.getRubyMarkerText(keyBlock);
                 const rawKey = getTextInputValue(keyBlock, 'ITEM');
-                nextId = keyBlock.next;
 
                 // Read value block
-                const valueBlock = Generator.getBlock(nextId);
+                const valueBlock = literalBlocks[i + 1];
                 const value = Generator.valueToCode(valueBlock, 'ITEM', Generator.ORDER_NONE) || '0';
-                nextId = valueBlock.next;
 
                 if (keyComment && keyComment.includes('@ruby:hash:literal:key:sym')) {
                     // Symbol key: ":name" -> generate {name: value} syntax
@@ -404,7 +378,7 @@ export default function (Generator) {
         }
 
         // Hash get: data_itemoflist with @ruby:hash:get:sym or @ruby:hash:get:str comment
-        if (comment && comment.includes('@ruby:hash:get:')) {
+        if (comment && comment.includes('@ruby:hash:get:') && Generator.isHashValueRead(block)) {
             // Extract variable name: use @ruby:lvar if present, else derive from list name
             const lvarMatch = comment.match(/@ruby:lvar:([^:,\s]+)/);
             let hashVarName;

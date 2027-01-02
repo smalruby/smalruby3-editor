@@ -15,6 +15,15 @@ const INLINE_LAST_MARKER = '@ruby:comment_position:inline:last';
  */
 const START_MARKER = '@ruby:comment_position:start';
 
+/** The blocks whose Ruby is written in the line of another block, which reads their value. */
+const CALL_OPCODE_PATTERN = /^(?:smalrubyRuby_(?:string|array|hash)Method|procedures_call)$/;
+
+/** The nodes that have the commands of a definition: a comment in them is not of the definition. */
+const DEFINITION_NODE_PATTERN = /^(?:Program|Def|Class|Module|SingletonClass)Node$/;
+
+/** The nodes whose block is only the first block of the commands in them. */
+const LIST_NODE_PATTERN = /^(?:Statements|Block|Else|When|Begin|Parentheses)Node$/;
+
 /**
  * The markers of the blocks that the block before them writes in Ruby (see `_isWrittenByPreviousBlock`).
  * @type {Array<RegExp>}
@@ -104,16 +113,33 @@ const CommentHandler = {
     /**
      * Associate extracted source comments with blocks or create workspace comments.
      * Called after all blocks have been created in targetCodeToBlocks.
+     * The comments in the modules read from other sprites go to the blocks of the modules, as when the
+     * module is written in this code (issue #5114). Without them `syncModules` would take the comments
+     * away from the sprite that has the module too.
      * @param {object} parseResult - The prism parse result
      * @param {string} sourceCode - The original source code
      */
     _associateSourceComments(parseResult, sourceCode) {
+        this._associateCommentsOfCode(parseResult, sourceCode);
+        this._context.importedModules.forEach((imported) => {
+            this._withImportedCode(imported, () =>
+                this._associateCommentsOfCode({ value: imported.root, comments: imported.comments }, imported.code),
+            );
+        });
+    },
+
+    /**
+     * Associate the comments of one code (this code, or that of a module read from another sprite).
+     * @param {object} parseResult - The prism parse result
+     * @param {string} sourceCode - The source code
+     */
+    _associateCommentsOfCode(parseResult, sourceCode) {
         const sourceComments = this._extractSourceComments(parseResult, sourceCode);
         if (sourceComments.length === 0) {
             return;
         }
 
-        const { lineStartBlockMap, lineEndBlockMap } = this._commentLineBlockMaps(parseResult.value);
+        const { lineStartBlockMap, lineEndBlockMap, nodeBlocks } = this._commentLineBlockMaps(parseResult.value);
         const findBlockForLine = (line) => {
             const entry = lineStartBlockMap.get(line);
             return entry ? entry.blockId : null;
@@ -150,7 +176,7 @@ const CommentHandler = {
                 let atStart = false;
                 if (!blockId) {
                     const entry = lineStartBlockMap.get(comment.line);
-                    blockId = entry ? entry.blockId : null;
+                    blockId = entry ? this._blockOfLine(entry, comment.line, nodeBlocks) : null;
                     atStart = !!entry && this._hasCommandInput(blockId);
                 }
                 if (!blockId) {
@@ -231,7 +257,8 @@ const CommentHandler = {
      * By the line where a node over more lines ends (`lineEndBlockMap`): the smallest such node, for a
      * trailing comment on `end` (`end # c`, `end while x < 1 # c`).
      * @param {?object} rootNode - The ProgramNode of the parse result.
-     * @returns {{lineStartBlockMap: Map, lineEndBlockMap: Map<number, string>}} The maps.
+     * @returns {{lineStartBlockMap: Map, lineEndBlockMap: Map<number, string>, nodeBlocks: Map<object, string>}}
+     *     The maps, and the block of each node.
      */
     _commentLineBlockMaps(rootNode) {
         const map = new Map();
@@ -261,7 +288,7 @@ const CommentHandler = {
             if (type === 'CaseNode') caseNodes.push({ node, startLine, anchorId });
             const existing = map.get(startLine);
             if (!existing || range < existing.range) {
-                map.set(startLine, { blockId: anchorId, range });
+                map.set(startLine, { blockId: anchorId, range, node });
             }
             const existingEnd = ends.get(endLine);
             // The block of `else` is only the first command in it, and the block of `elsif` writes only
@@ -284,7 +311,7 @@ const CommentHandler = {
             const line = this._getNodeStartLine(node);
             if (!own && blockId && line !== null && !map.has(line)) {
                 const anchorId = this._commentAnchorOf(blockId);
-                if (anchorId) map.set(line, { blockId: anchorId, range: Infinity });
+                if (anchorId) map.set(line, { blockId: anchorId, range: Infinity, node });
             }
         };
         const parents = this._parentIndex();
@@ -301,7 +328,34 @@ const CommentHandler = {
         }
         const lineEndBlockMap = new Map();
         for (const [line, entry] of ends.entries()) lineEndBlockMap.set(line, entry.blockId);
-        return { lineStartBlockMap: map, lineEndBlockMap };
+        return { lineStartBlockMap: map, lineEndBlockMap, nodeBlocks };
+    },
+
+    /**
+     * The block to put the trailing comment of a line on.
+     *
+     * The smallest node of `r = x.reverse` is `x`, and its block is in the method block that comes before the
+     * assignment. The Ruby of a method block, and of a call of a method of the program (`y = foo(x)`), is written
+     * in the line that reads its value, so the comment goes to the block of the largest node that starts on the
+     * line: the assignment (issue #5356). A line of only the call (`x.reverse`) has no other block.
+     * @param {{blockId: string, node: ?object}} entry - The entry of the line in `lineStartBlockMap`.
+     * @param {number} line - The line.
+     * @param {Map<object, string>} nodeBlocks - The block of each node.
+     * @returns {string} The block ID.
+     */
+    _blockOfLine({ blockId, node }, line, nodeBlocks) {
+        const blocks = this._context.blocks;
+        const parents = this._parentIndex();
+        if (!node || !parents || !CALL_OPCODE_PATTERN.test(blocks[blockId].opcode)) return blockId;
+        let found = blockId;
+        for (let n = parents.get(node); n && this._getNodeStartLine(n) === line; n = parents.get(n)) {
+            const type = nodeTypeName(n);
+            if (DEFINITION_NODE_PATTERN.test(type)) break;
+            const id = LIST_NODE_PATTERN.test(type) ? null : this._commentAnchorOf(nodeBlocks.get(n));
+            // The value of a line of only a call at the top level is by itself, not in another block
+            if (id && !this._isValueBlock(blocks[id])) found = id;
+        }
+        return found;
     },
 
     /**

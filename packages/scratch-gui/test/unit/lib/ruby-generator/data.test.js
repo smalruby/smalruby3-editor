@@ -22,8 +22,14 @@ describe('RubyGenerator/Data', () => {
                 id: 'operator-block-id',
                 opcode: opcode,
                 inputs: {
+                    NUM1: { block: 'num1-block-id' },
                     NUM2: { block: 'num2-block-id' },
                 },
+            };
+            const readBlock = {
+                id: 'num1-block-id',
+                opcode: 'data_variable',
+                fields: { VARIABLE: { id: 'var-id', value: 'a' } },
             };
             const block = {
                 id: 'block-id',
@@ -43,7 +49,7 @@ describe('RubyGenerator/Data', () => {
             RubyGenerator.cache_.comments['block-id'] = { text: `@ruby:syntax:${operator}=` };
             RubyGenerator.variableName = jest.fn().mockReturnValue('@a');
             RubyGenerator.getFieldId = jest.fn().mockReturnValue('var-id');
-            RubyGenerator.getBlock = jest.fn().mockReturnValue(operatorBlock);
+            RubyGenerator.getBlock = jest.fn((id) => (id === 'num1-block-id' ? readBlock : operatorBlock));
             RubyGenerator.valueToCode = jest.fn().mockReturnValue(String(rhValue));
             RubyGenerator.nosToCode = jest.fn((v) => v);
             return block;
@@ -333,7 +339,7 @@ describe('RubyGenerator/Data', () => {
             expect(RubyGenerator.data_deletealloflist(clearBlock)).toEqual('@my_list = []\n');
         });
 
-        test('data_addtolist with @ruby:array:literal:element returns empty string', () => {
+        test('data_addtolist of an element written in the line of the literal returns empty string', () => {
             const block = {
                 id: 'push-id',
                 opcode: 'data_addtolist',
@@ -342,6 +348,8 @@ describe('RubyGenerator/Data', () => {
             };
             RubyGenerator.cache_.comments['push-id'] = { text: '@ruby:array:literal:element' };
             RubyGenerator.valueToCode = jest.fn().mockReturnValue('"thing"');
+            // data_deletealloflist, the block before it, wrote it
+            RubyGenerator.setWrittenInLiteral([block]);
             expect(RubyGenerator.data_addtolist(block)).toEqual('');
         });
     });

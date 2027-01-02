@@ -1,12 +1,14 @@
 import { defineMessages } from 'react-intl';
 import * as Blockly from 'scratch-blocks';
 import { blockNameOfRubyMethodName, rubyMethodNameOfProccode } from '../ruby-method-name';
+import { attrNamesOfKinds, EMPTY_USE, isJoinOfKinds, mergeUses, stringKindOf, stringKindOfUse } from './analysis';
 import { Variable } from './constants';
 import { RubyToBlocksConverterError } from './errors';
+import { METHODS_RETURNING_ARRAY } from './smalruby-ruby-definitions';
 
-// How the code uses a name (`variables.uses` of the analysis, `analysis.js`). `string` / `notString`:
-// set to a String / to another value.
-const EMPTY_USE = { list: false, scalar: false, hash: false, string: false, notString: false };
+// The variables that save the values of the methods of one statement (`@_ret1`, `return-value-temps.js`)
+const RETURN_VALUE_TEMP_PATTERN = /^_ret\d+$/;
+
 // List blocks of Ruby that a String also has (`length` / `[i]` / `include?`), and the read of a list.
 const LIST_OPCODES_ALSO_FOR_STRINGS = new Set([
     'data_lengthoflist',
@@ -39,6 +41,16 @@ const messages = defineMessages({
         defaultMessage: 'already defined My Block "{NAME}".\nUse a different name.',
         description: 'Error message when defining a My Block with a name that already exists',
         id: 'gui.smalruby3.rubyToBlocksConverter.alreadyDefinedMyBlock',
+    },
+    methodValueAsList: {
+        defaultMessage:
+            '"{ SOURCE }" uses the value of a method as a list or a hash.' +
+            '\nIn blocks, the value of a method is a number or a string, so it cannot be a list or a hash.' +
+            '\nPut the list or the hash in a variable (e.g. @a) and use the variable.',
+        description:
+            'Error message when the value of a method of the program is used as a list or a hash ' +
+            '(e.g. foo(1).push(2), foo(1)["a"])',
+        id: 'gui.smalruby3.rubyToBlocksConverter.methodValueAsList',
     },
     variableAndListSameName: {
         defaultMessage:
@@ -238,8 +250,9 @@ const VariableUtils = {
      * @returns {?object} The list in the converter's stores, or null when no `def` has the parameter.
      */
     _listOfParameter(name, index) {
-        const analysis = this._context.analysis;
-        const definition = analysis && analysis.procedures.definitions.find((d) => d.name === name);
+        const definition = this._analyses()
+            .flatMap(({ procedures }) => procedures.definitions)
+            .find((d) => d.name === name);
         if (!definition || index >= definition.requireds.length) return null;
         const originalName = this._toSnakeCaseLowercase(definition.requireds[index]);
         const scopeIndex = this._scopeIndexOfDef(definition.node);
@@ -365,7 +378,7 @@ const VariableUtils = {
         });
         procedure.declaredBeforeDefinition = true;
         procedure.callNodesBeforeDefinition = [];
-        procedure.valueCallNodesBeforeDefinition = [];
+        procedure.valueCallNodesToCheck = [];
         return procedure;
     },
 
@@ -460,7 +473,15 @@ const VariableUtils = {
         if (!variable) {
             return false;
         }
+        this._makeArgumentBoolean(variable);
+        return true;
+    },
 
+    /**
+     * Make an argument of a method a Boolean one, with the blocks that read it.
+     * @param {object} variable - The variable of the argument.
+     */
+    _makeArgumentBoolean(variable) {
         variable.isBoolean = true;
 
         if (Object.prototype.hasOwnProperty.call(this._context.argumentBlocks, variable.id)) {
@@ -470,7 +491,6 @@ const VariableUtils = {
                 this._setBlockType(b, 'value_boolean');
             });
         }
-        return true;
     },
 
     /**
@@ -543,13 +563,11 @@ const VariableUtils = {
         const [, prefix, name, number] = match;
         const n = number ? Number(number) : 1;
         const scope = prefix === '$' ? 'global' : 'instance';
-        const analysis = this._variableAnalysis();
-        const names = analysis ? analysis.variables.rubyNames : [];
-        const uses = analysis ? analysis.variables.uses : {};
+        const names = this._usedRubyNames();
         // A name is the user's own when the sprite has it or the code sets it to a number or a string.
         const isTaken = (k) => {
             const aliasName = listAliasName(prefix, name, k);
-            const use = uses[aliasName];
+            const use = this._usesOfRubyName(aliasName);
             return Boolean(use && use.scalar && !use.list) || this._ownerHasVariable(scope, aliasName.slice(1), null);
         };
         let listName = null;
@@ -565,6 +583,24 @@ const VariableUtils = {
     },
 
     /**
+     * The names of the instance and global variables that the code reads or sets, with those of the
+     * modules read from other sprites.
+     * @returns {Array<string>} The Ruby names (`@a`, `$a`).
+     */
+    _usedRubyNames() {
+        return this._analyses().flatMap(({ variables }) => variables.rubyNames);
+    },
+
+    /**
+     * How the code and the modules read from other sprites use `@a` (`$a`).
+     * @param {string} rubyName - The Ruby name (`@a`, `$a`).
+     * @returns {?object} The use (`EMPTY_USE`), or null when nothing sets the name.
+     */
+    _usesOfRubyName(rubyName) {
+        return mergeUses(this._analyses().map(({ variables }) => variables.uses[rubyName]));
+    },
+
+    /**
      * Whether `@a` (`$a`) is a variable or a list, from everything that is known (issue #1622):
      * `@_a_list_` is a list; then how the code uses the name (`@a = []` / `push` are a list,
      * `@a = 0` / `+= 1` a variable); then what the sprite (or the stage) has: a variable (even
@@ -577,8 +613,7 @@ const VariableUtils = {
         const prefix = rubyName[0];
         if (prefix !== '$' && prefix !== '@') return null;
         if (this._listNameOfAlias(rubyName) !== null) return 'list';
-        const analysis = this._variableAnalysis();
-        const use = analysis && analysis.variables.uses[rubyName];
+        const use = this._usesOfRubyName(rubyName);
         if (use && use.list) return 'list';
         if (use && use.hash) return null;
         if (use && use.scalar) return 'scalar';
@@ -586,13 +621,10 @@ const VariableUtils = {
         const name = rubyName.slice(1);
         // The code also uses `@_a_list_` for the list `a` beside: `@a` is the variable `a`, even when
         // the code only reads it (`say(@a)` and `say(@_a_list_)`).
-        if (analysis) {
-            const names = analysis.variables.rubyNames;
-            for (const other of names) {
-                const match = other.match(LIST_BESIDE_VARIABLE_PATTERN);
-                if (match && match[1] === prefix && match[2] === name && this._listNameOfAlias(other) === name) {
-                    return 'scalar';
-                }
+        for (const other of this._usedRubyNames()) {
+            const match = other.match(LIST_BESIDE_VARIABLE_PATTERN);
+            if (match && match[1] === prefix && match[2] === name && this._listNameOfAlias(other) === name) {
+                return 'scalar';
             }
         }
         if (this._ownerHasVariable(scope, name, Variable.SCALAR_TYPE)) return 'scalar';
@@ -632,40 +664,79 @@ const VariableUtils = {
     },
 
     /**
+     * The Ruby name of a variable of the converter's stores (`$a`, `@a`, or `a` of a local).
+     * @param {object} variable - The variable.
+     * @returns {string} The Ruby name.
+     */
+    _rubyNameOfVariable(variable) {
+        if (variable.scope === 'global') return `$${variable.name}`;
+        if (variable.scope === 'instance') return `@${variable.name}`;
+        return variable.originalName;
+    },
+
+    /**
+     * Whether an assignment sets a list to the array that a method returns, decided by the analysis stage
+     * of this code or of a module read from another sprite (issue #5039).
+     * @param {?object} node - The node of the assignment.
+     * @returns {boolean} true if it does.
+     */
+    _isArrayWrite(node) {
+        return this._analyses().some(({ variables }) => variables.arrayWrites.has(node));
+    },
+
+    /**
+     * Whether a converted value is the return value of a method that returns an array (issue #5039).
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isArrayReturnValue(value) {
+        if (!this._isBlock(value) || value.opcode !== 'smalrubyRuby_returnValue') return false;
+        const source = this._context.blocks[(this._context.returnValueSources || {})[value.id]];
+        const methods = source && METHODS_RETURNING_ARRAY[source.opcode];
+        return Boolean(methods && source.fields.METHOD) && methods.includes(source.fields.METHOD.value);
+    },
+
+    /**
      * Enter the unit of local variables (see `_variableAnalysis`) that a node starts.
      * @param {object} node - The prism node being converted.
-     * @returns {?number} The unit to go back to after the node, or null when the node starts none.
+     * @returns {?{unit: number, analysis: ?object}} The unit to go back to after the node
+     *     (`_leaveLocalUnit`), or null when the node starts none.
      */
     _enterLocalUnit(node) {
-        const analysis = this._variableAnalysis();
-        const units = analysis && analysis.locals;
-        if (!units || !units.unitOfNode.has(node)) return null;
-        const previous = this._context.currentLocalUnit || 0;
-        this._context.currentLocalUnit = units.unitOfNode.get(node);
+        const analysis = this._analyses().find(({ locals }) => locals.unitOfNode.has(node));
+        if (!analysis) return null;
+        const previous = { unit: this._context.currentLocalUnit || 0, analysis: this._context.currentLocalAnalysis };
+        this._context.currentLocalUnit = analysis.locals.unitOfNode.get(node);
+        this._context.currentLocalAnalysis = analysis;
         return previous;
+    },
+
+    /**
+     * Go back to the unit of local variables before `_enterLocalUnit`.
+     * @param {?{unit: number, analysis: ?object}} previous - What `_enterLocalUnit` returned.
+     */
+    _leaveLocalUnit(previous) {
+        if (previous === null) return;
+        this._context.currentLocalUnit = previous.unit;
+        this._context.currentLocalAnalysis = previous.analysis;
     },
 
     /**
      * The scope index of a local variable being made (the `1` of `_a_1_`). A method has its own
      * (`_enterScope`). In the script, a local that blocks use as different things gets one for
-     * each block (issue #1630); any other local of the script is `1`, shared by its blocks. The
+     * each block (issue #1630); any other local of the script has that of the script
+     * (`1`, or the next number when the code has `@_a_1_`, issue #5338), shared by its blocks. The
      * indexes are decided by the analysis stage (`locals.scopeIndexOfDef` / `scopeIndexOfUnit`).
      * @param {string} varName - The Ruby name of the local.
      * @returns {number} The scope index.
      */
     _localScopeIndex(varName) {
-        const scopeIndex = this._getScopeIndex();
         const analysis = this._variableAnalysis();
         const units = analysis && analysis.locals;
         const unit = this._context.currentLocalUnit || 0;
-        if (
-            this._context.scopeStack.length > 0 ||
-            !units ||
-            unit === 0 ||
-            units.groups[unit] !== 0 ||
-            !units.splitNames.includes(varName)
-        ) {
-            return scopeIndex;
+        if (this._context.scopeStack.length > 0 || !units) return this._getScopeIndex();
+        if (unit === 0 || units.groups[unit] !== 0 || !units.splitNames.includes(varName)) {
+            return units.scopeIndexOfScript;
         }
         return units.scopeIndexOfUnit[unit];
     },
@@ -675,14 +746,13 @@ const VariableUtils = {
      * it is the same variable: in its method, or in the script and its blocks (only in its block
      * when the blocks use the name as different things).
      * @param {object} variable - The variable (or list) in the converter's stores.
-     * @returns {?object} `{list, scalar, hash}`, or null when the code does not set the name.
+     * @returns {?object} The use (`EMPTY_USE`), or null when the code does not set the name.
      */
     _variableUsesOf(variable) {
-        const analysis = this._variableAnalysis();
-        if (!variable || !analysis) return null;
-        const uses = analysis.variables.uses;
-        if (variable.scope === 'global') return uses[`$${variable.name}`] || null;
-        if (variable.scope === 'instance') return uses[`@${variable.name}`] || null;
+        if (!variable || !this._variableAnalysis()) return null;
+        if (variable.savedValueUse) return variable.savedValueUse;
+        if (variable.scope === 'global') return this._usesOfRubyName(`$${variable.name}`);
+        if (variable.scope === 'instance') return this._usesOfRubyName(`@${variable.name}`);
         return this._localUsesOf(variable.originalName || variable.name, this._context.currentLocalUnit || 0);
     },
 
@@ -690,23 +760,16 @@ const VariableUtils = {
      * How the code uses a local in a unit of locals (see `_variableUsesOf`).
      * @param {string} name - The name of the local.
      * @param {number} unit - The unit where the local is read.
-     * @returns {?object} `{list, scalar, hash}`, or null when the code does not set the name.
+     * @param {object} [analysis] - The analysis that has the unit. That of the node being converted by
+     *     default: a module read from another sprite has units of its own.
+     * @returns {?object} The use (`EMPTY_USE`), or null when the code does not set the name.
      */
-    _localUsesOf(name, unit) {
-        const units = this._variableAnalysis().locals;
+    _localUsesOf(name, unit, analysis = this._context.currentLocalAnalysis || this._variableAnalysis()) {
+        const units = analysis.locals;
         if (units.groups[unit] !== 0 || (unit !== 0 && units.splitNames.includes(name))) {
             return units.uses[unit][name] || null;
         }
-        let found = null;
-        Object.keys(units.uses).forEach((u) => {
-            const use = units.groups[u] === 0 && units.uses[u][name];
-            if (!use) return;
-            if (!found) found = { ...EMPTY_USE };
-            Object.keys(EMPTY_USE).forEach((kind) => {
-                found[kind] = found[kind] || use[kind];
-            });
-        });
-        return found;
+        return mergeUses(Object.keys(units.uses).map((u) => units.groups[u] === 0 && units.uses[u][name]));
     },
 
     /**
@@ -729,7 +792,7 @@ const VariableUtils = {
     _isUsedOnlyAsString(variable) {
         if (!variable || variable.isArgument) return false;
         const use = this._variableUsesOf(variable);
-        return Boolean(use) && use.string && !use.notString && !use.list && !use.hash;
+        return Boolean(use) && use.string && !use.notString && !use.unknown && !use.list && !use.hash;
     },
 
     /**
@@ -746,16 +809,20 @@ const VariableUtils = {
 
     /**
      * Whether `x + "..."` is the string `+` although nothing tells that `x` is a String: the right
-     * side is a string literal and the code sets `x` to nothing else (a number, a list or a hash).
+     * side is a string literal (`"#{@y}..."` too, issue #5366) and the code sets `x` to nothing else
+     * (a number, a list or a hash).
      * In Ruby `x + "..."` runs only when `x` is a String (a number raises a TypeError), so the join
      * is the only block it can be. A name the code never sets, as `namae` of a program in the
-     * Japanese mode that shows a name, was the wrong instruction (issue #2168).
+     * Japanese mode that shows a name, was the wrong instruction (issue #2168). Nothing tells what a method of
+     * the program returns either, so `@w + "..."` joins where `@w` was last set to such a value, even when the
+     * code sets `@w` to a number in another place (issue #5357).
      * @param {object} variable - The variable in the converter's stores.
      * @param {object} operand - The right-hand side of `+` (a value or a block).
      * @returns {boolean} true if `+` on the variable joins strings.
      */
     _isJoinedWithStringLiteral(variable, operand) {
-        if (!variable || variable.dataType || !this._isString(operand)) return false;
+        if (!variable || variable.dataType || !this._isStringLiteral(operand)) return false;
+        if (variable.hasMethodValue) return true;
         const use = this._variableUsesOf(variable);
         return !use || (!use.notString && !use.list && !use.hash);
     },
@@ -781,22 +848,189 @@ const VariableUtils = {
     },
 
     /**
-     * Leave out the variables that were made only to be set to a hash literal and that no block uses.
+     * How the code uses the variable of a node that reads it, with what the converter has seen it holding.
+     * @param {object} readNode - The prism node that reads a variable.
+     * @returns {?object} The use (`EMPTY_USE`), or null when the code does not set the variable.
+     */
+    _useOfReadNode(readNode) {
+        const name = String(readNode.name);
+        let variable;
+        if (/^[@$]/.test(name)) {
+            const found = this._context.variables[name.slice(1)];
+            const scope = name[0] === '$' ? 'global' : 'instance';
+            variable = found && found.scope === scope ? found : { name: name.slice(1), scope };
+        } else {
+            const currentScope = this._getCurrentScope();
+            const local = currentScope && currentScope.localVars[this._toSnakeCaseLowercase(name)];
+            variable = local ? local.variable : { name, scope: 'local' };
+            if (variable.isArgument) return null;
+        }
+        const use = this._variableUsesOf(variable);
+        if (variable.dataType) {
+            const kind = variable.dataType === 'string' ? 'string' : 'notString';
+            return { ...EMPTY_USE, [kind]: true, input: Boolean(use) && use.input };
+        }
+        if (!use && this._kindOfVariable(variable) === 'list') return { ...EMPTY_USE, list: true };
+        return use;
+    },
+
+    /**
+     * The names of the methods that the code and the modules read from other sprites make with `def`.
+     * @returns {Set<string>} The names.
+     */
+    _programMethodNames() {
+        return new Set(this._analyses().flatMap(({ procedures }) => procedures.definitions.map(({ name }) => name)));
+    },
+
+    /**
+     * What `stringKindOf` of the analysis needs to know, with what the converter has seen.
+     * @returns {object} `{useOf, methodNames, attrReaders}`.
+     */
+    _factsOfStrings() {
+        return {
+            useOf: (readNode) => this._useOfReadNode(readNode),
+            methodNames: this._programMethodNames(),
+            attrReaders: attrNamesOfKinds(Object.entries(this._context.attrAccessors || {})).readers,
+        };
+    },
+
+    /**
+     * What is known about one side of `+` as a String (`stringKindOf` of the analysis).
+     * @param {*} operand - The converted side (a value or a block).
+     * @param {object} node - The prism node of the side.
+     * @returns {?string} 'string', 'input', or another value when it is not known to be a String.
+     */
+    _stringKindOfOperand(operand, node) {
+        // A `+` that was made into a join
+        if (this._isString(operand) || (this._isBlock(operand) && operand.opcode === 'operator_join'))
+            return 'string';
+        return stringKindOf(node, this._factsOfStrings());
+    },
+
+    /**
+     * Whether both sides of `+` are Strings, so that it is a join (issue #5153). Two values made from `gets` or
+     * `answer` are not joined: see `isJoinOfKinds`.
+     * @param {Array<*>} operands - The converted sides (values or blocks).
+     * @param {Array<object>} nodes - The prism nodes of the sides.
+     * @returns {boolean} true if they are.
+     */
+    _areJoinedStrings(operands, nodes) {
+        return isJoinOfKinds(...operands.map((operand, i) => this._stringKindOfOperand(operand, nodes[i])));
+    },
+
+    /**
+     * Whether `@a += x` joins two Strings (see `_areJoinedStrings`).
+     * @param {object} assignment - The Ruby name of the variable (`name`) and the prism node of `x` (`value`).
+     * @param {*} operand - The converted value (a value or a block).
+     * @returns {boolean} true if it does.
+     */
+    _isJoiningAssignment(assignment, operand) {
+        return isJoinOfKinds(
+            stringKindOfUse(this._useOfReadNode(assignment)),
+            this._stringKindOfOperand(operand, assignment.value),
+        );
+    },
+
+    /**
+     * Whether a value is what a method of the program returned: the call (`foo("q")`), or a variable that was
+     * last set to one (issue #5357).
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isMethodValue(value) {
+        if (this._isMethodCallValue(value)) return true;
+        if (!this._isBlock(value) || !this.isVariableBlock(value)) return false;
+        const variable = this.lookupVariableFromVariableBlock(value);
+        return Boolean(variable && variable.hasMethodValue);
+    },
+
+    /**
+     * Whether a value is the call of a method of the program (`foo("qa")`, issue #5367).
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isMethodCallValue(value) {
+        return this._isBlock(value) && this.isVariableBlock(value) && this._returnCallMarkerOf(value) !== null;
+    },
+
+    /**
+     * Whether a value is the call of a method (or `super`) that returns the array of another method
+     * (`return n.split(" ")`). The value is the items joined into a text, so its letters and its length are not
+     * those of the array.
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isMethodCallValueOfArray(value) {
+        if (!this._isMethodCallValue(value)) return false;
+        const calledName = this._returnCallNameOf(value);
+        // `super` calls the method of the module by another name (`_super_foo_1_`)
+        const superMethod = Object.entries(this._context.superMethodMap || {}).find(
+            ([, { renamedProcName }]) => renamedProcName === calledName,
+        );
+        const name = superMethod ? superMethod[0] : calledName;
+        return this._analyses().some(({ procedures }) =>
+            procedures.definitions.some((d) => d.name === name && d.returnsArray),
+        );
+    },
+
+    /**
+     * Reject the call of a method used as a list or a hash (`foo("qa").push("b")`, `foo("qa")["a"]`): the list
+     * would be named after the variable that keeps the value, which is not in the program (issue #5367).
+     * @param {*} value - The converted value.
+     */
+    _rejectMethodCallAsList(value) {
+        if (!this._isMethodCallValue(value)) return;
+        const node = this._context.currentNode;
+        throw new RubyToBlocksConverterError(
+            node,
+            this._translator(messages.methodValueAsList, { SOURCE: this._firstLineSource(node) }),
+        );
+    },
+
+    /**
+     * Remember what `@_ret1 = "ab".reverse` sets the variable to. The generator uses the same names in every
+     * statement and sets them just before the statement that reads them, so the last value tells the kind, not
+     * all the values that the code sets the name to (issue #5153). Nothing tells the kind of the value of a method
+     * of the program: `@_ret1 + "a"` joins, as `foo(0) + "a"` does (issue #5353).
+     * @param {object} variable - The variable in the converter's stores.
+     * @param {object} valueNode - The prism node of the value.
+     * @param {*} value - The converted value.
+     */
+    _rememberSavedValue(variable, valueNode, value) {
+        if (variable.scope === 'local' || !RETURN_VALUE_TEMP_PATTERN.test(variable.name)) return;
+        const kind = stringKindOf(valueNode, this._factsOfStrings());
+        variable.savedValueUse = null;
+        const use = this._variableUsesOf(variable);
+        const isString = kind === 'string' || kind === 'input';
+        const isOfProgramMethod = this._isBlock(value) && this._returnCallMarkerOf(value) !== null;
+        variable.savedValueUse = {
+            ...EMPTY_USE,
+            ...use,
+            string: isString,
+            notString: !isString && !isOfProgramMethod,
+            unknown: isOfProgramMethod,
+            input: kind === 'input',
+        };
+    },
+
+    /**
+     * Leave out the variables marked `droppedIfUnused` that no block uses: those made only to be set to a
+     * hash literal, and those that keep a return value that is kept in another one (`return-value-temps.js`).
      * A hash is kept in two lists (`_hash_h_keys_` / `_hash_h_values_`), but `_onVasgn` makes the
      * variable `h` before it sees that the value is a hash, and the variable would be left in the
      * project, unused (issue #1666). A variable that the project already has stays as it is.
      */
-    _dropUnusedHashVariables() {
-        const madeForHash = [];
+    _dropUnusedVariables() {
+        const candidates = [];
         ['variables', 'localVariables'].forEach((storeName) => {
             Object.keys(this._context[storeName]).forEach((name) => {
                 const variable = this._context[storeName][name];
-                if (variable.madeForHash && !variable.fromTarget && !variable.isArgument) {
-                    madeForHash.push({ storeName, name, id: variable.id });
+                if (variable.droppedIfUnused && !variable.fromTarget && !variable.isArgument) {
+                    candidates.push({ storeName, name, id: variable.id });
                 }
             });
         });
-        if (madeForHash.length === 0) return;
+        if (candidates.length === 0) return;
 
         const usedIds = new Set();
         Object.values(this._context.blocks).forEach((block) => {
@@ -804,7 +1038,7 @@ const VariableUtils = {
                 if (field && field.id) usedIds.add(field.id);
             });
         });
-        madeForHash.forEach(({ storeName, name, id }) => {
+        candidates.forEach(({ storeName, name, id }) => {
             if (!usedIds.has(id)) {
                 this._context.store.deleteVariable(storeName, name);
             }

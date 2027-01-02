@@ -1874,16 +1874,22 @@ export default {
         '「{ SOURCE }」は命令がまちがっています。\nつづりを確認するか、対応しているブロックを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end は、until / while の中にそれだけを書いたときにしか使えません。\nuntil ... / while ... の中にそれだけを書くか、10.times.with_screen_refresh do / loop.with_screen_refresh do を使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver':
+        '「{ METHOD }」は変数やリストの中身を変える命令なので、変数かリストにだけ使えます（例: @a.{ METHOD }）。\nブロックでは、欄にブロックを入れずに、変数かリストの名前（例: a）を文字で入れてください。',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
         '配列（[...]）に直接「{ METHOD }」は使えません。\n先に配列を変数に入れてから（例: a = [1, 2]）、a.{ METHOD } のように使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.hashValueNotSupported':
         '「{ SOURCE }」はハッシュの値にできません。\nハッシュの値にできるのは、数・文字列・シンボル・式（例: @x や 1 + 2）です。\nハッシュ・配列・nil はハッシュの中に入れられません。',
     'gui.smalruby3.rubyToBlocksConverter.hashKeyNotSupported':
         '「{ SOURCE }」はハッシュのキーにできません。\nハッシュのキーは、シンボル（例: :a）か文字列（例: "a"）にしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.methodValueAsList':
+        '「{ SOURCE }」は、メソッドの値をリストかハッシュとして使っています。\nブロックでは、メソッドの値は数か文字列なので、リストやハッシュとしては使えません。\nリストやハッシュは変数（例: @a）に入れて、その変数を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.stringMethodHasNoBlock':
         '文字列（テキスト）の「{ METHOD }」はブロックにできません。\nリストに使うか、ほかのブロックで書きかえてください。',
     'gui.smalruby3.rubyToBlocksConverter.hashLiteralReceiver':
         'ハッシュに直接「{ METHOD }」は使えません。\n先にハッシュを変数（例: @h）に入れてから、@h.{ METHOD } のように使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.methodWithoutValue':
+        '「{ NAME }」は値を返さないメソッドです。\n値を使うときは、「{ NAME }」の中に、値を返す return を書いてください（例: return 1）。',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '「{ SOURCE }」はclass定義の中に直接置くことはできません。\nイベントブロック（例: when_flag_clicked）やメソッド定義（def）の中で使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeVariableScope':
@@ -1947,6 +1953,8 @@ export default {
         '「{NAME}」の{INDEX}番目の引数には、ほかの呼び出しで配列を渡しています。\nここでも、配列を入れた変数を渡してください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、または「はい」か「いいえ」で答えられる式（例: x > 3）を使ってください。',
+    'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument':
+        'ブロック定義「{NAME}」の引数#{INDEX}は、「はい」か「いいえ」で答えられる式（例: x > 3）を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '「{NAME}」は引数なので、値を変えられません。\n別の変数に写してから、その変数を変えてください（例: x = {NAME}）。',
     'gui.smalruby3.rubyToBlocksConverter.spriteAndCostumesSoundsExclusive':

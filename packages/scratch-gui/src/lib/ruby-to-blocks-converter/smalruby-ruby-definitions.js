@@ -179,7 +179,7 @@ const stringMethodArgs = {
                 menu: 'stringMethodMenu',
                 defaultValue: '*',
             },
-            ARG1: { type: 'string', defaultValue: '3' },
+            ARG1: { type: 'number', defaultValue: 3 },
         },
     },
 };
@@ -395,7 +395,15 @@ const hashMethodMenuItems = {
     ],
 };
 
+// The methods whose return value is an array, by the block of the method (issue #5039).
+const METHODS_RETURNING_ARRAY = {
+    smalrubyRuby_stringMethod: ['split', 'lines'],
+    smalrubyRuby_arrayMethod: ['sort', 'reverse'],
+    smalrubyRuby_hashMethod: ['keys', 'values'],
+};
+
 export {
+    METHODS_RETURNING_ARRAY,
     buildMutation,
     stringMethodArgs,
     stringMethodMenuItems,

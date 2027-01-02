@@ -90,6 +90,26 @@ Scratch のブロックだけでは元の Ruby の形がわからないことが
 | `findRubyMarker(block, '@ruby:syntax:case:')` / `rubyMarkerValue(block, '@ruby:symbol:')` | その形で始まる最初の注釈 / そのあとの値 |
 | `getRubyMarkerText(block)` | 注釈を `,` でつないだ文字列（注釈の組み合わせ全体を正規表現で見る古い読み方のため） |
 
+この 4 つは、**いまの変数と合わない注釈も除く**（`ruby-generator/current-markers.js` の `currentMarkersOf`）。コードタブのメニューで変数・リストを変えると、ブロックのフィールドだけが変わり、変換器が付けた注釈は残る。注釈の名前だけを読むと、変える前の変数が Ruby に出て、もう 1 度変換したときに変えた分が消える。変数・リストの名前を値に持つ注釈を足すときは、`isAboutVariable` に「どの名前のときに正しいか」を足す。
+
+| 注釈 | 使うのは、ブロックの変数・リストがいま次の名前のとき | 合わないとき |
+|---|---|---|
+| `@ruby:lvar:t:1` | `_t_1_`（ハッシュは `__hash_t_keys__<番号>_` / `__hash_t_values__<番号>_`） | ふつうの変数・リスト（`@b`）。ほかのローカル変数を選んだら、その `@ruby:lvar` として読む |
+| `@ruby:return:foo`・`:initialize` / `@ruby:return:foo:1` | `_return_foo_` / `_return_foo_1_` | ふつうの変数。`return x` の代入なら `@b = x` と `stop("this script")` |
+| `@ruby:syntax:+=` など | 代入する変数と、足す式の左の変数が同じ | `@b = t + 1` |
+| `@ruby:array:literal` / `@ruby:hash:literal` / `@ruby:hash:set` / `@ruby:hash:get` | 1 行にまとめるブロックのリストが全部そろっている（`blocksOfListLiteral`・`isHashValueRead`） | ブロックを 1 つずつ書く（`t.clear`・`t.push(3)`・`@b.push(4)`） |
+| `@ruby:literal` / `@ruby:symbol`（リストのブロック） / `@ruby:case_subject_call`（代入のブロック） | `__lit_<番号>__1_` / `_symbols_` / `_ret<番号>` か `_return_..._` | ふつうの変数・リスト |
+
+- メニューで変えたあと、ローカル変数が Ruby のローカル変数でなくなることがある（`isUnsetLocal`）。代入の前に読むことになった（代入を全部、または最初の代入だけ変えた・`do … end` の中の代入だけが残った）ときと、別のメソッド・別のスクリプトのローカル変数を選んだとき（読むブロックでも、代入するブロックでも。メニューには `_t_1_` と、メソッドの `_t_2_` が並ぶ）。`t` と書くと、変えた分が消えるか、変換できない Ruby になる。
+    - 代入するスクリプトが 2 つ以上あり、その中にメソッド（`def`）があるときも、Ruby では別々の変数になる（`isSharedLocal`）。イベントどうしは同じ番号のローカル変数を共有するので、`t` のまま書く。同じ名前を違う種類の値に使い、イベントごとに番号が分かれているときは共有しない。
+    - そのローカル変数は、**どのブロックでも `@_t_1_` と書く**（代入もメソッドの中も）。変換器は `t` と `@_t_1_` を別の変数にするので、混ぜて書くと 1 つの変数が 2 つに割れる。
+    - 調べるのは、メニューで変えたと分かるローカル変数だけ（`changedLocals`: 注釈といまの名前が合わないブロック・ローカル変数を代入するのに注釈の無いブロック（`[1]`・`split` を入れるリストも）・別のメソッドか別のイベントだけが代入するローカル変数を読む、注釈の無いブロック）。変えていない作品の Ruby は変わらない。
+    - 調べるのは、Ruby を作りはじめるとき（`init` の `findUnsetLocals`）。メソッドの Ruby を作っているあいだは、定義ブロックの `next` が外れていて、中が見えない。
+    - `@_t_1_` と `t` が同じコードにあるとき、変換器は `t` に 1 を付けず、次の番号にする（→ 下の「番号」）。同じ番号だと、2 つが 1 つの変数になる。
+    - そのハッシュは `h` という名前を持たないので、`{a: 1}`・`h[:a]` の形にせず、2 つのリストのブロックを 1 つずつ書く（`hasHashName`）。
+- `@b = 5`・`@b += 1` の変数をローカル変数に変えたら、`t = 5`・`t += 1` と書く（`currentMarkersOf` が、そのローカル変数の注釈を足して読む）。
+- テスト: `test/unit/lib/ruby-roundtrip/variable-changed-in-menu.test.js`、ブロックを動かした値まで比べる `variable-changed-to-method-local-vm.test.js`。
+
 `getCommentText(block)` の文字列を `startsWith` / `===` / `split` で直接読まない。利用者の文が先に来ると注釈を見落とす。
 
 ### 注釈は「形が同じなら戻す」ための手がかり
@@ -98,6 +118,7 @@ Scratch のブロックだけでは元の Ruby の形がわからないことが
 
 - 例: `nil` を返すメソッドは、返す値を文字列 `""` のブロックにして `@ruby:nil` を付ける。生成器は値がまだ `""` のときだけ `nil` と書く（`data.js` の `data_setvariableto`）。
 - 例: `a >= b` の 3 つのブロックには同じ `@ruby:operator:>=:<番号>` を付け、生成器は内側の 2 つが同じ番号の目印を返したときだけ `a >= b` と書く（`operators.js`）。
+- 例: `t = 5` の変数をメニューで `b` に変えたら、`@ruby:lvar:t:1` が残っていても `@b = 5` と書く（`current-markers.js`。上の「読み方」）。
 
 ## 変換器が使う名前（予約された名前）
 
@@ -107,8 +128,9 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 |---|---|---|---|
 | `_<名前>_<番号>_`（例: `_a_1_`） | ローカル変数 `a` | スプライト（ステージ）の変数・リスト | `constants.js` の `LOCAL_VARIABLE_PATTERN`、`variable-utils.js` の `_lookupOrCreateVariableOrList` |
 | `_return_<メソッド>_` | メソッドの戻り値 | スプライトの変数 | `my-blocks.js`、`expressions.js` の `visitReturnNode` |
-| `_return_<メソッド>_<番号>_` | 同じ行の 2 回目より前の呼び出しの戻り値の控え | スプライトの変数 | `my-blocks.js` |
-| `_ret<番号>`（Ruby では `@_ret1`） | メソッドブロック（`"ab".reverse` など）の戻り値の控え | スプライト（ステージ）の変数 | `return-value-temps.js` |
+| `_return_<メソッド>_<番号>_` | 同じ行の 2 回目より前の呼び出しの戻り値の控えと、読む前に同じメソッドがもう一度動くときの控え | スプライトの変数 | `my-blocks.js`、`return-value-temps.js` |
+| `last_value`（`last_value2` ...）（Ruby では `@last_value`、ステージでは `$last_value`） | くり返しの引数の最後の値。くり返しの外で「ブロックパラメーター」を読むときだけ、生成器が書く（P13）。変換のあとはふつうの変数 | スプライト（ステージ）の変数 | 生成器 `block-params.js` |
+| `_ret<番号>`（Ruby では `@_ret1`） | メソッドブロック（`"ab".reverse` など）の戻り値の控え。`if` になった `case` の式のメソッドの値（P12）と、離れた所で読むまでに変わりうる戻り値（P3）、あとに別の行が書かれる自分で作ったメソッドの値（P3）にも使う | スプライト（ステージ）の変数（配列の戻り値はリスト） | `return-value-temps.js`、`ruby-generator/control.js`、`ruby-generator/kept-return-values.js`、`ruby-generator/kept-call-values.js` |
 | `_hash_<名前>_keys_` / `_hash_<名前>_values_` | ハッシュ `@<名前>` のキーと値 | リスト 2 つ | `variable-utils.js` の `_hashKeysListName` / `_hashValuesListName` |
 | `_<名前>_list_`（`_<名前>_list2_` ...）（Ruby では `@_a_list_`） | 同じ名前の変数のとなりにあるリスト `a` | リスト | 生成器 `variables.js` の `rubyBaseNameOfVariable`、変換器 `variable-utils.js` の `_listNameOfAlias` |
 | `_symbols_`（ステージ） | 使われたシンボル | ステージのリスト | `variable-utils.js` の `_symbolToBlock` |
@@ -122,8 +144,8 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 
 | 目印 | 意味 | 決めているところ |
 |---|---|---|
-| `_bp_<番号>_` | ブロック引数の値ブロック。最後に `@ruby:block_param` の名前に置きかえる | `ruby-generator/smalruby-ruby.js` |
-| `_rv_` / `_rv_truthy_` | 戻り値ブロック（`smalrubyRuby_returnValue`）。直前の行のメソッド呼び出しを埋めこむ | `ruby-generator/smalruby-ruby.js` |
+| `_rv_<番号>_` / `_rv_truthy_<番号>_` | 戻り値ブロック（`smalrubyRuby_returnValue` / `smalrubyRuby_returnValueTruthy`）。番号は、値を返すメソッドブロックのもの。生徒が書いた文字列 `"_rv_1_"` と見分けるため、番号の後ろに私用領域の文字（`U+E000`）が付く。直前の行のメソッド呼び出しを埋めこむ（→ P3） | `ruby-generator/smalruby-ruby.js` |
+| `U+E002`（コメントの前） | メソッドブロックの行末のコメント。呼び出しを埋めこむ先の行末へ移す（→ P3） | `ruby-generator/scrub.js`（`CALL_COMMENT_MARK`）、`ruby-generator/smalruby-ruby.js` |
 | `@ruby:operator:>=:<番号>` などの文字列 | 2 つ以上のブロックで 1 つの演算子を表すとき、内側のブロックが外側へ返す目印 | `ruby-generator/operators.js` |
 
 ## パターン
@@ -136,7 +158,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 
 **Scratch での表し方**: Scratch にローカル変数は無い。スプライトの変数を `_<名前>_<番号>_` の名前で作り、それを読み書きするブロックに `@ruby:lvar:<名前>:<番号>` を付ける。生成器は注釈から元の名前 `a` を戻す。
 
-- **番号（スコープ番号）**: スクリプトの一番上と、その中のイベントのブロックは 1 を共有する。`def` はそれぞれ新しい番号になる。スクリプトの外側で使わない名前を、イベントごとに別のもの（文字列とリストなど）として使うときは、その名前を使うイベントごとに番号を分ける。番号は変換の前に分析の段（`analysis.js` の `locals.scopeIndexOfDef` / `scopeIndexOfUnit`）がコードの順に決め、変換はそれを読むだけ（`_scopeIndexOfDef`・`_localScopeIndex`）。順番は変換がブロックを作る順と同じにする: module のメソッドは module を書いた所ではなく、class が `include` した所（class の本体より前）で番号を取り、`def initialize` と `self` 以外を受け手にする `def` は番号を取らない。ほかのスプライトから読みこんだ module のメソッドは、この作品のコードの番号の後ろの番号になる。
+- **番号（スコープ番号）**: スクリプトの一番上と、その中のイベントのブロックは 1 を共有する。`def` はそれぞれ新しい番号になる。スクリプトの外側で使わない名前を、イベントごとに別のもの（文字列とリストなど）として使うときは、その名前を使うイベントごとに番号を分ける。コードにローカル変数 `t` と `@_t_1_`（番号の付いた、同じ名前のインスタンス変数・グローバル変数。リストやハッシュの `@__hash_h_keys__1_` も）の両方があるときは、その番号をどこにも使わず次へ進める（スクリプトの番号も 1 でなくなる。`scopeIndexOfScript`）。番号は変換の前に分析の段（`analysis.js` の `locals.scopeIndexOfDef` / `scopeIndexOfUnit`）がコードの順に決め、変換はそれを読むだけ（`_scopeIndexOfDef`・`_localScopeIndex`）。順番は変換がブロックを作る順と同じにする: module のメソッドは module を書いた所ではなく、class が `include` した所（class の本体より前）で番号を取り、`def initialize` と `self` 以外を受け手にする `def` は番号を取らない。ほかのスプライトから読みこんだ module のメソッドは、この作品のコードの番号の後ろの番号になる。
 - **メソッドの引数**: 番号を付けない。値は引数のブロック（`argument_reporter_string_number`）で読む。
 - **変換のたびに作り直す**: スプライトにある `_x_1_` の形の変数は、変換の前に消してから作り直す（`target-applier.js`）。
 - **生成器が名前だけで判断しない理由**: `_x_1_` は利用者が作った `@_x_1_` かもしれない。フィールドに名前しか残らないブロック（`reverse!` の受け手など）では、ほかのブロックに同じ `@ruby:lvar:x:1` があるときだけローカル変数とみなす（`variables.js` の `hasLocalVariableComment`）。
@@ -172,10 +194,18 @@ end
 
 - **定義側**: 最後の式は `_return_foo_ = <値>` のブロックになる（`@ruby:return:foo`）。明示の `return x` は `_return_foo_ = x`（`@ruby:syntax:return @ruby:return:foo`）と「このスクリプトを止める」（`@ruby:syntax:return`）の 2 つになり、定義の先頭に `_return_foo_ = ""`（`@ruby:return:foo:initialize`）が入る（前の呼び出しの値が残らないように）。
 - **呼び出し側**: 値として使う呼び出しは、呼び出しのブロック（`procedures_call`）を文の前に置き、値の場所では変数 `_return_foo_` を読む。両方に `@ruby:return:foo` を付ける。
-- **同じ行で 2 回以上呼ぶとき**（`foo(1) + foo(2)`）: 先の呼び出しの値はあとの呼び出しで上書きされるので、`_return_foo_1_ = _return_foo_` のブロックで控えておき、控えを読む。最後の 1 回より前の呼び出しは `@ruby:return:foo:<番号>` になる。
+- **メソッドの中身が呼び出し 1 行だけ**（`def bar(n)` の中が `foo(n)` だけ）: `foo` が値を返すメソッドなら、その値が `bar` の戻り値になる。ブロックは `foo` の呼び出し → `_return_bar_ = _return_foo_`（`@ruby:return:bar`）。この呼び出しと、値の場所の変数ブロックには `@ruby:return:foo` を付けない（`super` だけの行は `@ruby:super`。→ P6）。
+  - 生成器は、注釈の無い呼び出し（と `super`）の次が戻り値の代入で、その代入が呼び出しの値を読むとき（`kept-call-values.js` の `readsCall`）だけ、呼び出しをキャッシュに入れて値の場所に書く。読まないとき（`foo(n)`・`super(n)` の次の行が `1`）は、呼び出しを 1 行で書く。次が代入かどうかだけで決めると、呼び出しか値の行が Ruby から消える。
+  - 注釈を付けると、コードタブで代入を消した・呼び出しを離したときに、値を読むブロックを待ったまま Ruby から消える。注釈が無ければ 1 行で書かれるので、この形には付けない。
+  - 行末のコメント（`foo(n) # メモ`）は呼び出しのブロックに付く。呼び出しの行は書かれないので、生成器が次の代入の行末に書く（`callReturnedBy`）。
+- **代入の右**（`@r = foo(1)`・`@r += foo(1)`・`self.size += foo(1)`）: 呼び出しだけを書いても値として使う呼び出し（`assignments.js` が `_visitAsValue` で変換する）。呼び出しのブロックを、代入のブロック（`+=` なら「変数を変える」など）の前に置く。そのため、呼び出しの中で左の変数を書きかえると、書きかえたあとの値に足す（`@r = @r + foo(1)` と同じ。Ruby は呼ぶ前の値に足す。言語仕様の「Ruby との違い（注意）」と「戻り値」に書いてある）。
+- **値に続けて文字列のメソッドを書く形**（`foo("qa").length`・`foo("qa")[0]`・`.include?("q")`・`.empty?`）: 文字列にも配列にもあるメソッドだが、ブロックではメソッドの値は数か文字列なので、文字列のブロック（「（ ）の長さ」`operator_length`・「（ ）番目（ ）の文字」`operator_letter_of`・`operator_contains`）にする（`variable-hash-ops.js` の `isKnownStringReceiver`）。リストとみなすと、内部の名前 `_return_foo_` のリストを作ってしまう。`foo("qa")[0]` の値は文字列とみなすので、`foo("qa")[0] + foo("b")[0]` はつなぐ（`analysis.js` の `stringKindOf`）。
+- **同じ行で 2 回以上呼ぶとき**（`foo(1) + foo(2)`）: 先の呼び出しの値はあとの呼び出しで上書きされるので、`_return_foo_1_ = _return_foo_` のブロックで控えておき、控えを読む。最後の 1 回より前の呼び出しは `@ruby:return:foo:<番号>` になる。番号は文ごとに 1 から数え、メソッド `foo_2` があれば 2 を飛ばす（`_return_foo_2_` は `foo_2` の戻り値の変数なので。`return-value-temps.js` の `_returnValueNumber`）。式の中のかっこに `if` やループがあるとき（`foo(1) + (if … end; foo(3))`）は、その中の文は 1 から数え、かっこのあとは外の文の続きから数える（`core.js` の `_keepMethodCallIndices`）。
+- **値を読む前に、同じメソッドがほかの所でもう一度動くとき**（`g(1) + h(2)` で、`h` が中で `g` を呼ぶ）: `_return_g_` も控えの `_return_g_1_` も、`h` の中の文が上書きする。そのときだけ、`g(1)` の値を、ほかの文が使わない番号の控え（`_return_g_<番号>_`・`@ruby:return:g:<番号>`）に入れる（`return-value-temps.js` の `_keepReturnValuesNotOverwritten`）。番号はコードの中で `g` を値として呼ぶ数から始め（文ごとの番号はそれより前）、同じようにメソッドの名前と重なる番号を飛ばす。ループの条件のように同じ呼び出しを 2 回変換しても、同じ番号になる。あいだに `g` が動くかどうかは、分析の段の `procedures.definitions` の `calls`（本体が呼ぶ名前）をたどって決める（`analyze-stage.js` の `_methodsRunInBodiesOf`）。式の中のかっこの `if` の中身（`g(1) + (if … @z = g(2) … end; 1)`）が同じ控えに入れるときも同じ。生成器は番号の控えを書かないので、Ruby には書いたとおりに戻る（呼び出しのあとに別の行が書かれるときだけ、`@_ret<番号>` に控えて書く。→ P3）。
 - **呼び出しのキャッシュ（生成器）**: 生成器は `@ruby:return:foo` の `procedures_call` を書くとき、出力せずに `Generator.returnCallCache_['foo']` へ `foo(3)` を入れる。あとで同じ注釈の変数ブロック（`data_variable`）を書くときにキャッシュから取り出し、変数の代わりに `foo(3)` を書く（`procedure.js` / `data.js`）。控えのブロック（`@ruby:return:foo:1`）と初期化のブロック（`:initialize`）は何も書かない。
 - **保存すると変数ブロックの注釈は外れる**: sb3 は入力の中の変数ブロック（`data_variable`）をブロックにせず値（primitive）として保存し、読み込むときに別の ID のブロックを作り直す。そのため、値の場所の `_return_foo_` に付けた `@ruby:return:foo` は読み込み直すと無くなる（呼び出しのブロックの注釈は残る）。生成器は、注釈の無い変数ブロックでも、名前が `_return_foo_` ならキャッシュの `foo` を、`_return_foo_1_` なら `foo:1` を取り出して呼び出しを書く（`data.js` の `returnCallKeyOfVariable`）。名前は Ruby の名前ではなく変数そのものの名前で見る（Ruby の名前は、ステージでは `$_return_foo_`、`even?` のような `?` / `!` は `_` に置きかわって `@_return_even__` になり、キャッシュの名前と合わない）。値の場所の変数ブロックの注釈だけに頼る橋渡しは、保存と読み込みで壊れる。
 - **`return` があるか**: 定義の中に `return` が 1 つでもあるか（値の無い `return`、`do ... end` や `if` の中の `return` も数える）は、変換の前に分析の段（`procedures.definitions` の `hasReturn`）で `def` ごとに決める。変換の途中に、それまでに作ったブロックの注釈を文字列で探して決めてはいけない（`@ruby:return:foo` を部分一致で探すと、`return` のある `foo_bar` の後に書いた `foo` まで値を返すメソッドになり、初期化のブロックと変数 `_return_foo_` が増えていた）。
+- **自分を呼ぶメソッド**（`x = f(n - 1)` のあとに `return 2`）: 値を返すメソッドかどうかは、`def` の本体を変換する前に決めておく。値付きの `return` は分析の `returnsValue`、最後の行の値（`x + 1` など）は `endsWithValue` で分かる。`endsWithValue` は構文木だけで分かる形（変数・リテラル・計算・比べる・`to_s` など）にかぎり、`def` の終わりで本当に値を返したかを確かめ、返していなければ `methodWithoutValue` のエラーにする。どちらでもないメソッド（値の無い `return` だけのものなど）の値を、メソッドの中で使うとエラーになる。
 - **`nil` / シンボル / 引数なしの `return` / かっこ**: ブロックに無い値は文字列（入力の文字そのもの。文字列のブロックを別に作らない）にして、`,@ruby:nil` / `,@ruby:symbol:a` / `,@ruby:return-bare` / `,@ruby:return-paren` を `@ruby:return` に足す。
 
 **往復の例**:
@@ -191,15 +221,20 @@ end
 ```
 
 - ブロック: 定義に `_return_foo_ = ""`（`:initialize`）・`_return_foo_ = n + 1`・止める。呼び出し側は `foo(1)`（`@ruby:return:foo:1`）→ `_return_foo_1_ = _return_foo_`（控え）→ `foo(2)`（`@ruby:return:foo`）→ `say(_return_foo_1_ + _return_foo_)`。Ruby に戻すと同じコードになる。
-- **`def` より前の呼び出し**（`@a = foo(3)` のあとに `def foo(n)`）: 分析の段が `def` を先に集める（`procedures.definitions`）。ほかのブロックにならない呼び出しで、同じ名前の `def` が 1 つだけ・引数が必須だけで数が合い・`super` を使わず・module の中でないとき、変換器はその表から手続きを先に用意して、呼び出しを My Block の呼び出しにする（`_declareProcedureDefinedLater`）。値として使ったときは値を返すものとして変換し、`def` まで来て値を返さないとわかったら、`def` が先のときと同じ「命令がまちがっています」にする。引数が真偽値かどうかも `def` で決まり、それより前の呼び出しを直す（自分を呼ぶ呼び出しと同じ）。Ruby に戻すと、生成器は `def` を先に書く。`move(10)` のように、ほかのブロックになる呼び出しは今までどおり（`def` のあとに書いた `move(10)` だけが My Block の呼び出し）。
+- 控えの番号は文ごとに 1 から数える。式の中のかっこ（`foo(1) + (foo(2) + foo(3))`）と `begin ... end` は外の文の一部なので、番号を 1 に戻さない（戻すと、外の `foo(1)` の控えが上書きされる）。
+- **`def` より前の呼び出し**（`@a = foo(3)` のあとに `def foo(n)`）: 分析の段が `def` を先に集める（`procedures.definitions`）。ほかのブロックにならない呼び出しで、同じ名前の `def` が 1 つだけ・引数が必須だけで数が合い・`super` を使わず・module の中でないとき、変換器はその表から手続きを先に用意して、呼び出しを My Block の呼び出しにする（`_declareProcedureDefinedLater`）。値として使ったときは値を返すものとして変換し、`def` まで来て値を返さないとわかったら、`def` が先のときと同じ `methodWithoutValue` のエラーにする。引数が真偽値かどうかも `def` で決まり、それより前の呼び出しを直す（自分を呼ぶ呼び出しと同じ）。呼び出し元の引数をそのまま渡していたら（`def bar(x)` の中の `foo(x)`）、`def` が先のときと同じく `x` も真偽値の引数に変え、`bar` の定義と、それより前の `bar` の呼び出しも直す（`updateBooleanArguments`）。真偽値の引数に、それより前で真偽値でない値を渡していたら（`foo(5)`）、`def` が先のときと同じ `invalidMyBlockBooleanArgument` のエラー（「はい」か「いいえ」で答えられる式だけをすすめる文。ほかの引数は `invalidMyBlockArgumentType`）を、その呼び出しの行に出す。Ruby に戻すと、生成器は `def` を先に書く。`move(10)` のように、ほかのブロックになる呼び出しは今までどおり（`def` のあとに書いた `move(10)` だけが My Block の呼び出し）。
 
 **できないこと**（エラーになる形）:
 
+- 値を返さないメソッド（`def foo` の中が `move(1)` だけ）の値を使う形（`@r = foo`・`say(foo + 1)`・`if foo == 1`）。使った行に「「foo」は値を返さないメソッドです。…「foo」の中に、値を返す return を書いてください」（`methodWithoutValue`）を出す。変換器は、値の場所で命令になった呼び出しを控えておき（`my-blocks.js` の `_noteCallWithoutValue`）、変換が「命令がまちがっています」・「条件に使えません」（`conditionIsNotBoolean`）・「メソッドから返せません」（`cannotReturnValue`。別のメソッドの中の `return foo`）のどれか（`isGeneric` の付いたエラー）で止まったとき、エラーの場所の中に控えた呼び出しがあれば、その文に差しかえる（`method-without-value.js`）。エラーになる・ならないは変えない。`return` を足しても直らない形（`if foo` だけの条件・`"a#{foo}"`・`rand(1..foo)`・`return [foo]`）は、元の文のまま。同じ行にほかのまちがいもあるとき（`foo + fooo`・`foo.bar`）は、`def` が先なら `foo` の文が先に出て、`return` を足すともう 1 つのエラーが出る。
 - 2 つ以上の値を返す `return 1, 2`、配列・ハッシュ・`self` など、ブロックで値にできないものを返す `return [1]`。
-- 同じ行で値を控えたあとに、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`）。中の呼び出しが控えを上書きするので、Ruby と同じ値にならない。
+- メソッドの値を、リストやハッシュとして使う形（`foo("qa").push("b")`・`.first`・`.sort`・`.each`・`foo("qa")[0] = "b"`・`foo("qa")["a"]`・`.key?`・`.keys`）。書いた式を示して「メソッドの値をリストかハッシュとして使っています」（`methodValueAsList`。`variable-utils.js` の `_rejectMethodCallAsList`）を出し、内部の名前 `@_return_foo_` は出さない。変数に入れてもメソッドの値はリストにならないので、「変数に入れてから」とは案内せず、リストそのものを変数に入れるよう案内する。`foo("qa").reverse!` は「変数かリストにだけ使えます」（`bangMethodReceiver`）、`foo("qa").index("a")` は文字列の `index` と同じエラー（`stringMethodHasNoBlock`）。
+- 配列を返すメソッドの値（`return n.split(" ")`、最後の行の `n.split(" ")`、`@a` がリストのときの `return @a.reverse`、そのようなメソッドを呼ぶ `super(n)`）の `length`・`[0]`・`include?`・`index`。値は項目を空白でつないだ文字列なので、文字を数えると Ruby と違う値になる。`methodValueAsList` のエラーにする（分析の段の `procedures.definitions` の `returnsArray`）。`say(foo("a b"))` のように文字列として読む形は今までどおり。別のメソッドや変数をとおした値（`return foo(n)`・`@w = foo("a b")` のあとの `@w[0]`）は見分けず、文字列として扱う。配列を返すメソッドの値の `.reverse` もエラーにせず、つないだ文字列を逆にする（`foo("ab cd").reverse` は `dc ba`。Ruby は `["cd", "ab"]`）。
+- メソッドの値を使った値だけの行（`foo("qa").length`・`foo(1) + 1`）。呼び出しのブロックだけが残って、書いた行が Ruby から消えるので、`@s.length` だけの行と同じ「…は値なので、それだけを命令として書くことはできません」のエラーにする（`valueAsStatement`。`core.js` の `_isValueLeftByLine`）。`foo("qa")`・`foo("qa").upcase` だけの行は、書いたとおりに戻るのでエラーにしない。
+- 値を返す呼び出しと、その値を読むブロックのあいだで、メソッドがそのメソッド自身を呼ぶ形（`return fib(n - 1) + fib(n - 2)`、`f` の中の `return g(n) + f(n - 1)`）。中の呼び出しが同じ文をもう一度動かし、`_return_g_`（控えの `_return_g_1_` も）を上書きするので、Ruby と同じ値にならない。ほかのメソッドを通して自分に戻る形（`f` の中の `return g(n) + h(n - 1)` で、`h` が `f` を呼ぶ）も、ほかの文と重ならない控えまで上書きするので、同じエラーにする（`_selfCallBetween`）。文ごとに、値を読む変数ブロックと、同じ印（`@ruby:return:g`）の呼び出しのあいだを調べる（`return-value-temps.js` の `_keepReturnValuesNotOverwritten`）。値をメソッド自身の引数の中だけで読む形（`f(g(n))`・`f(f(n - 1))`）は、呼ぶ前に読むのでエラーにしない。
 - 1 行の中で値として使う `super` が 2 つ以上ある形。
 
-**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`。
+**テスト**: `ruby-to-blocks-converter/method-return/method-return1.test.js`〜`method-return5.test.js`、`ruby-generator/method-return.test.js`、`ruby-roundtrip/my_blocks.test.js`、`ruby-roundtrip/method-return-value-shapes.test.js`、`ruby-roundtrip/return-literal-no-orphan.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`ruby-roundtrip/return-call-paren-list-and-self-line.test.js`、`ruby-roundtrip/call-before-def.test.js`、`ruby-roundtrip/method-return-from-analysis.test.js`、`ruby-roundtrip/self-call-before-return.test.js`、`ruby-roundtrip/self-call-after-another-call.test.js`、`ruby-roundtrip/return-value-overwritten-in-method.test.js`、`ruby-roundtrip/compound-assignment-call.test.js`、`ruby-roundtrip/last-line-call-of-method.test.js`、`ruby-to-blocks-converter/method-without-return-value.test.js`、`ruby-roundtrip/string-method-of-method-value.test.js`。
 
 ### P3. メソッドブロックの戻り値（文字列・配列・ハッシュのメソッド）
 
@@ -207,8 +242,92 @@ end
 
 **Scratch での表し方**: Smalruby Ruby 拡張のメソッドブロック（`smalrubyRuby_stringMethod` / `smalrubyRuby_arrayMethod` / `smalrubyRuby_hashMethod`）を文として前に置き、値の場所には「戻り値」ブロック（`smalrubyRuby_returnValue`）を置く。戻り値ブロックは、最後に動いたメソッドブロックの値を返す。
 
-- 生成器は戻り値ブロックを `_rv_` と書き、最後に直前の行のメソッド呼び出しを `_rv_` の場所へ埋めこむ（`ruby-generator/smalruby-ruby.js` の後処理）。
+- 生成器は戻り値ブロックを `_rv_<番号>_` と書き（番号は、前にあるいちばん近いメソッドブロックのもの）、最後に直前の行のメソッド呼び出しをその場所へ埋めこむ（`ruby-generator/smalruby-ruby.js` の後処理 `inlineReturnValues`）。あいだに `#` のコメントの行があっても埋めこみ、コメントは上に残す。
+  - **行末のコメント**（`@r = @x.reverse # メモ`）は、変換器がメソッドブロックではなく、値を読む文のブロック（`@r` の代入・`if`・`until` など）に付ける（P14 の `_blockOfLine`）。値を `@_ret<番号>` に控える行では、控えを読む行（`@y = ...`）の行末に 1 回だけ書く。生徒が控えの行に書いたコメント（`@_ret1 = @x.reverse # メモ`）は、その代入のブロックに付くので、書いた行に残る。
+  - メソッドブロックに `@ruby:comment_position:inline` のコメントが付いている形（前に保存した作品）は、生成器がコメントの前に目印 `U+E002`（`scrub.js` の `CALL_COMMENT_MARK`）を書き、`inlineReturnValues` が呼び出しといっしょに、埋めこんだ先の行末へ移す。値を読む行が無いとき（`@x.reverse # メモ` だけの行）は、その行の行末のまま。コードタブで付けたコメント（注釈が無い）は、これまでどおり行の上に書く。
+  - 埋めこむのはメソッドブロックの行だけ。`say("ab" * 3)`・`list("@a").push("ab" * 3)` のように `*` がかっこの中にある行は、値をもう読んだ行なので埋めこまない（次の行の戻り値は、メソッドの呼び出しをもう一度書く）。
+- **コードタブで、メソッドブロックのすぐ後ろでない所に戻り値ブロックを置いた形**も、目印の `_rv_` を Ruby に出さない。
+  - メソッドブロックが前にあるが離れている・2 回読む: そのメソッドの呼び出しをもう一度書く（`"ab".reverse` → `move(10)` → `say("ab".reverse)`）。`reverse!` などは、もう一度呼ぶと変数がまた変わるので、変数を書く（`say(@x)`）。`say(@x.reverse!)` は変換できないので、すぐ後ろで読むときも同じ（`@x.reverse!` の行を残して `say(@x)`）。リストの `sort!`・`reverse!` の値は `@b.join(" ")`。「戻り値が真?」は `@x != ""` と書く（ブロックでは空の文字列が「偽」だが、`if @x` のブロックでは「真」になるため）。
+  - あいだで、その呼び出しの読むものが変わりうるとき: もう一度書くと値が変わるので、メソッドブロックの行で `@_ret<番号>` に控え、読む所では控えを書く（`ruby-generator/kept-return-values.js`。コードを作る前に決める）。
+
+    ```ruby
+    @_ret1 = @x.upcase
+    @x = "zz"
+    @a = [@_ret1]
+    ```
+
+    - `reverse!` などは、変えたあとの変数を次の行で控える（`@x.reverse!` と `@_ret1 = @x`）。
+    - 配列を返すメソッドは、項目に空白があっても分かれないように、リストに控える（`@_ret1 = @b.sort`、v1 は `list("@_ret1").replace(list("@b").sort)`）。文字として読む所は `@_ret1.join(" ")`、「リスト [a] を戻り値にする」は `@a = @_ret1.reverse.reverse`（`@a = @_ret1` は文字の変数への代入になるため。2 回逆にすると同じ配列に戻る）。
+    - 「戻り値が真?」は `@_ret1 != ""`、`empty?` の値なら `@_ret1 == true`。
+    - 「変わりうる」と数えるもの（迷うものは控える側にする）:
+
+      | 呼び出しが読むもの | 控えるとき |
+      |---|---|
+      | 変数・リスト | あいだに、それを変えるブロックがある（代入・`+=`・リストを変えるブロック・`reverse!` など・「リスト [a] を戻り値にする」・拡張機能の、名前で結果を入れるブロック）。C 型のブロックの中と、呼び出す自分で作ったメソッドの中（その先の呼び出しも）も見る |
+      | 変数・リスト（ほかのスクリプトが変えるもの） | あいだに、ほかのスクリプトが動けるもの（「待つ」「質問する」・くり返し・拡張機能のブロックなど）があり、それを変えるスクリプトが作品にある。同じスクリプトは、メソッドの中か、クローンがあって全部のスプライト用の変数のときだけ数える |
+      | 座標・大きさ・音量など | あいだに、同じ分類のブロックか、ほかのスクリプトが動けるものがある |
+      | 「答え」 | あいだに「質問する」か、ほかのスクリプトが動けるものがある |
+      | 乱数・タイマー・マウス・拡張機能の値・自分で作ったメソッドの値 | 次の行で 1 回だけ読むとき以外、いつも（同じ行で 2 回読むときも。2 回呼ぶと、別の値になるため） |
+
+    - 戻り値を読むブロックがくり返しの中にあり、メソッドブロックが外にあるときは、くり返しの中のブロックを全部「あいだ」に数える（1 つ前の回に動くため）。「～まで繰り返す」の条件で読むときも同じ。
+    - 1 行の Ruby になるブロックの列（`@b = [@b.first, 3]`・`@h[:a] = ...`）の中は「あいだ」に数えない。Ruby タブで書いたコードは、書いたとおりに戻る。
+    - `case` の式のメソッドの値を、`case` のあとや `when` の中で「戻り値」で読む所も同じ（P12）。変わりうるときは、`case` の行に書かずに、前の行で控える。
+
+      ```ruby
+      @_ret1 = @x.reverse
+      case @_ret1
+      when "ba"
+        @x = "zz"
+      end
+      say(@_ret1)
+      ```
+
+      `case` の式の中で読む分（`when` ごとにある、比べるブロックの左）は、`case` の行の 1 回と数える（`isInSubjectOfCase`）。ほかに読む所が無ければ、`case @x.reverse` のまま。
+    - `begin ... end while` の中のメソッドの値を、くり返しのあとや条件で読む所も同じ。中身のブロックは、くり返しの前と中に 2 つあり（P12）、Ruby に書くのは中の分だけなので、2 つの同じメソッドブロックに同じ名前の控えを付ける（`sameMethodBlocksOf`）。前の分だけに付けると、代入の行の無い `@_ret1` を読んでしまう。
+    - くり返しの条件のためにもう一度呼ぶ形（`until @x.reverse == "ab"` と、中でも `@_ret<番号>` に入れ直す形）のメソッドは、生成器では控えない。くり返しの前で控えると、条件の値が変わらなくなり、くり返しが終わらない。この値を**くり返しのあとで**「戻り値」で読む所は、メソッドの呼び出しをもう一度書く。そこまでに変数が変わっていると、VM の値と違う。
+    - 控えても VM の値と違うことがある形: `split` の値の控えに配列の `[]` を使うと、空白のある項目が分かれる。`lines` の控えを文字として読むと末尾の改行 1 つが、数の文字（`"03"`）を並べた `sort` の控えを文字として読むと頭の 0 が違う。
+    - どれも当てはまらなければ、これまでどおり呼び出しをもう一度書く。
+  - メソッドブロックが前に無い: 値はまだ無いので、VM が返す値を書く。戻り値は `""`（数と音符の欄では `0`、色の欄では `"#000000"`。`move("")` はエラーになる）、「戻り値が真?」は `false`、「リスト [a] を戻り値にする」は空の配列（`@a = []`、v1 は `list("@a").clear`）。「リスト [ ] を戻り値にする」のリストが空白のときと、「戻り値」「戻り値が真?」だけを単独で置いたとき（何の欄にも入れていないとき）は、何もしないので何も書かない（`false` の行を書くと、変換し直したときに「0 < 0」のブロックになる）。
+  - 「前」は、同じ列の上のブロックと、それを囲む C 型のブロックの上のブロックだけを見る。前の C 型のブロックの中・くり返しの 1 つ前の回・ほかの定義の中で動いたメソッドの値は見ない。
+- **`!` の付くメソッド（`reverse!`・`delete!`・`gsub!`・`sort!`）の受け手**は、変える変数・リストの**名前**。変換器が作るブロックは名前をフィールド `RECEIVER` に持つが、**パレットから置いてメニューで `reverse!` を選んだブロックは、`RECEIVER` が文字の欄（入力）のまま**。VM はどちらの形も、名前で変数（`String`）・リスト（`Array`）を探す（スプライトのものが先、次にステージ）。生成器（`changedReceiverOf`）も同じ探し方で書く。
+  - その名前のものがある: `@r.reverse!`・`@a.sort!`。変換し直すと、フィールドの形になる。同じ名前の変数があるリストは `@_a_list_.sort!`（v1 でも、フィールドの名前は `a` に戻す）。
+  - 無い（`hello` のまま置いた）: ブロックは何もしないので、何も書かない。戻り値を読むブロックには、VM と同じ空の値を書く（上の「メソッドブロックが前に無い」と同じ `""`・`0`・`false`。「リスト [a] を戻り値にする」は `@a = [""]`）。
+  - 欄にブロックを入れた（変数のブロックなど）: VM はブロックの**値**を名前として探すので、Ruby では書けない。`@r.reverse!` と書くと `@r` が変わってしまうため、`@r.to_s.reverse!` と書き、変換器が直し方の分かるエラーにする（`bangMethodReceiver`）。
 - 1 つの文の中で 2 つ以上の値を使うとき（`("ab" * 3).length + "cd".reverse.length`）は「最後に動いた」が正しくないので、それぞれの値をスプライトの変数 `@_ret1` / `@_ret2` に控える（`return-value-temps.js`）。コードで使っている `@_retN` の番号は飛ばす。
+  - **`>=` / `<=` では、値を読む「戻り値」が 2 つになる**: 式を写して「>」と「=」の両方に入れるため（P10）。写したほうにも、どのメソッドブロックの値かを覚えておき（`_copyReturnValueSource`。`_cloneBlock` が呼ぶ）、控えるときは両方を同じ控えに替える。写したほうを替え忘れると、「=」だけが最後に動いたメソッドの値を読み、Ruby に戻して変換し直すと値が変わる。
+    - メソッドが 1 つだけで、そのメソッドブロックが文のすぐ前にあるとき（`"ab".reverse.length >= 2`）は、「=」の側は「戻り値」のままで正しい。Ruby は `@_ret1 = "ab".reverse` と `@_ret1.length >= 2` になる。
+  - **くり返しの条件で控えるとき**（`until @x.reverse.length + @x.upcase.length > 4`）は、控える行をくり返しの前と、くり返しの中の最後の両方に書く。条件は控えを読むだけなので、中で入れ直さないと値が変わらず、くり返しが終わらない（P12 の「ループの条件の中のメソッド呼び出し」）。
+
+    ```ruby
+    @_ret1 = @x.reverse
+    @_ret2 = @x.upcase
+    until @_ret1.length + @_ret2.length > 4
+      @x = "abc"
+      @_ret1 = @x.reverse
+      @_ret2 = @x.upcase
+    end
+    ```
+
+    - `begin ... end while` では、控える行は `begin` の中の最後にだけ書く（`begin` の中身は条件の前に必ず動くため）。
+    - `wait until` で控えるときは、中に行が入るので `until ... end` になる。
+  - **控える行より前に、自分で作ったメソッドを呼ぶとき**（`@x.reverse.length + foo(0) + @x.upcase.length`）: 呼び出しは値を読む行に書くので、そのままでは `@_ret2 = @x.upcase` の行が `foo(0)` より先に並び、`foo` が `@x` を変えると、変換し直したときに値が変わる。そこで、呼び出しの値も呼び出しのブロックの所で `@_ret<番号>` に控えて書き、動く順番と行の順番をそろえる（`ruby-generator/kept-call-values.js`。コードを作る前に決める）。**ブロックは変えない**（生成器だけの控えなので、前に保存した作品も正しい Ruby になる）。
+
+    ```ruby
+    @_ret1 = @x.reverse
+    @_ret3 = foo(0)
+    @_ret2 = @x.upcase
+    @y = @_ret1.length + @_ret3 + @_ret2.length
+    ```
+
+    - 控えるのは、呼び出しのブロックと値を読む文のあいだに、行になるブロックがあるときだけ。式の中のかっこの行（`foo(10) + (@z = @x; 5)`）も同じ。あいだに行が無い形（`foo(0) + 1`・`foo(1) + foo(2)`・`foo(0) + @x.upcase.length`）は、書いたとおりに戻る。
+    - 控えた呼び出しの引数の中の呼び出し（`bar(foo(0)) + ...`）は、控えの行に書く（`@_ret3 = bar(foo(0))`）。
+    - `case foo(4)` で、`when` の値の行があとに書かれるときも控え、`case @_ret3` になる。
+    - `case` の式のメソッドブロック（`case @x.reverse`）は `case` の行に書くので、`when` の値の `foo("q")` を控えた行や、かっこの行（`when (@x = "b"; 1)`）が先に並ぶと、式の値が変わる。そのあいだに値を変えうる行があるときだけ、式の値も `@_ret1 = @x.reverse` の行に書き、`case @_ret1` にする（`kept-call-values.js` の `subjectCallsInLines`）。`when` の値のメソッドを控えただけの行（`@_ret2 = @x.upcase`）は値を変えないので、式は `case` の行のまま。
+    - 控えた変数に文字列をつなぐ形（`foo("q") + "-" + ...` が `@_ret3 + "-" + ...` になる）も変換しなおせるように、変換器は、自分で作ったメソッドの値を入れた `@_ret<番号>` を「文字列かもしれない」とみなす（`variable-utils.js` の `_rememberSavedValue`）。ふつうの変数（`@w = foo("q")` のあとの `@w + "-"`）も同じ（P15）。
+    - くり返しの条件では、くり返しの前と中の最後の両方に、同じ名前で書く。中の呼び出しのブロックにはメソッドの注釈が無い（`@ruby:loop_condition_call` だけ）ので、くり返しの前の呼び出しと、並びの順とブロックの定義で対にする。画面で変えて対にならないときは控えず、条件の行に書く。
+- 式の中のかっこ（`"ab".reverse + ("cd".reverse + "ef".reverse)`）と `begin ... end` の値は、かっこの中では控えず、外の文がまとめて控える（`core.js` の `_visitStatementsInExpression`）。中と外を別々に控えると、同じ番号が重なって値が上書きされる。番号は文ごとに `@_ret1` から使う。
+- 配列・ハッシュのリテラルの要素の呼び出し（`@a = [foo(1), "ab".reverse]`）は、リテラルを作るブロックの列の前に置く（`expressions-literals.js` の `_visitElement`）。リテラルと `@h[:a] = ...` は 1 つの文が続きのブロックの列になるので、値を 2 つ以上使うかは列の全部のブロックを見て決める（`_valueBlocksIn`）。`@a = ["ab".reverse, "cd".reverse]` は `@a = [@_ret1, @_ret2]` になる。
+- 自分で作ったメソッドの引数の中の値（`foo("ab".reverse.length)`）は、呼び出しのブロックのすぐ前にメソッドブロックがあるので「戻り値」のままでよい。ただし、生成器は `foo(...)` をその値を読む行に書くので、呼び出しからその行までのあいだに別の行を書くとき（`foo("ab".reverse.length) + "abc".reverse.length`）は `"ab".reverse` を埋めこめない。そのときだけ `@_ret<番号>` に控える（`_isCallWrittenAfterAnotherLine`）。あとに行が書かれるときは、生成器が呼び出しも控える（上の「控える行より前に、自分で作ったメソッドを呼ぶとき」）。行を書かないブロック（値を返す呼び出しとその控え・`case` の式の呼び出し・配列の引数の写し）は数えない。`case` の式の中の値は `case` の行に書くので、`when` の値を控える行があっても控えない。引数は呼び出しが動く前に読むので、`f` の中の `f("ab".reverse.length) + "abc".reverse.length` と `f("ab".reverse.length + "abc".reverse.length)` は「自分を呼ぶ」エラーにしない。
 
 **往復の例**:
 
@@ -232,9 +351,22 @@ say(@_ret1.length + @_ret2.length)
 
 **split**: `"8:9".split(":")` は文字列のメソッド `split`（区切りは 1 つ。`split` だけはエラー）。値は項目を空白でつないだ文字列（配列のメソッドが読む形）で、VM は分けた項目をスレッドにも控える。分けたものの `[n]`（`"10:3".split(":")[0]`）は、文字の添字（`operator_letter_of`）ではなく配列のメソッド `[]` にする（受け手が `split` の戻り値ブロックのときだけ。`returnValueSources` で見分ける）。VM の `[]` は控えた項目の n 番目を返すので、項目に空白があっても 1 つの項目のまま。生成器は `受け手[n]` と書き、後処理はメソッドのあとの `[n]` も 1 つの呼び出しとして埋めこむので、`koshien.goal.split(":")[0].to_i` は書いたとおりに戻る。
 
-**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。`@b = "8:9".split(":")` は項目を空白でつないだ文字列の変数になり、リストにはならない。
+**配列を変数に入れる**: `$a = "10:3".split(":")` は、メソッドブロックと「リスト [a] を戻り値にする」（`smalrubyRuby_setListToReturnValue`）になり、`$a` はリストになる。`sort`・`reverse`（配列のとき）・`lines`・`keys`・`values` も同じ。
 
-**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`。
+- 変数かリストかは、変換の前に分析が決める（`analysis.js` の `decideArrayResults`）。その名前への代入が全部、配列を返すメソッド（か配列リテラル）のときだけリストにする。文字列や数も入れる（`@a = ""`）・`+=` を使う・`show_variable("@a")` がある・`self.a =` がある名前は、項目を空白でつないだ文字列の変数にする。`reverse` は受け手がリストかどうかで決まる。
+- 右辺は配列リテラルのようにブロックを項目の数だけ並べられない（項目の数は動かすまで分からない）ので、専用のブロックが要る。ローカル変数には、ほかの代入と同じく `@ruby:lvar:<名前>:<番号>` を付ける。
+- 前からあった同じ名前の変数は、どのブロックも使っていなければ反映のときに消す（`target-applier.js` の `_deleteVariablesReplacedByLists`）。残すと、Ruby に戻したときに `$_a_list_`（→ P4）になってしまうため。コードが `$_a_list_ = ...` と、並んだリストのほうを名指ししているときは消さない。
+- v1 は配列が無いので文字列の変数のまま。このブロックは `list("$a").replace("10:3".split(":"))` と書き、読み戻せる。
+- **コードタブで、配列を返さないメソッド（`upcase`・`first`・`empty?` など）のあとに「リスト [a] を戻り値にする」を置いた形**は、値を 1 つの項目にして書く: `@a = ["ab".upcase]`、v1 は `list("@a").clear` と `list("@a").push("ab".upcase)`。`@a = "ab".upcase` と書くと変数への代入になり、`a` をリストとして使うほかの行とぶつかってエラーになる。
+  - 配列を返すかは、変換器と同じ表 `METHODS_RETURNING_ARRAY`（`smalruby-ruby-definitions.js`）で決める。文字列の `reverse` は、受け手がリストか配列のときだけ配列とみなす。
+  - VM（`returnValueItems`）も、配列でない値は空の文字でも 1 項目にする（Ruby の `["".upcase]` と同じ）。空のリストになるのは、前にメソッドが動いていないときだけ。
+  - 項目を入れる前にリストを空にするので、同じリストから作った値は先に `@_ret<番号>` に控える（`@_ret1 = @a.empty?` と `@a = [@_ret1]`）。v2 で控えるのは、値の欄に入るブロックになる `empty?` と `[]` だけ。ほかのメソッドは、リストを空にする前に動く。
+  - `reverse!` などの変えるメソッドは、その行を残し、変えたあとの変数を項目にする（`@x.reverse!` と `@a = [@x]`）。リストの `sort!`・`reverse!` の値は項目を空白でつないだ文字列なので、`@b.join(" ")` を項目にする。
+- **コードタブで、配列の `reverse` と `[]` の受け手に文字列を入れた形**: VM は文字列を空白で分けた項目として読む。`"ab cd".reverse`・`"ab cd"[0]` と書くと文字列のメソッドになるので、`"ab cd".split(" ").reverse`・`"ab cd".split(" ")[0]` と書く（`split` でない配列のあとの `[]` は `.join(" ").split(" ")[0]`）。
+
+**できないこと**: 配列 `[...]` やハッシュ `{...}` に直接メソッドを使う形（`[1, 2].first`、`{a: 1}.keys`）はエラー。先に変数に入れる。値に `!` の付くメソッドを使う形（`"ab".reverse!`、`@x.to_s.reverse!`）もエラー（`bangMethodReceiver`）。メソッドの引数に入った配列の `reverse` を変数に入れる形（`a = data.reverse`）と、値を返すメソッドが返した配列（`@a = foo`）は、リストにならず文字列の変数のまま。
+
+**テスト**: `ruby-to-blocks-converter/interpolation-and-split.test.js`、`ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/return-value-used-twice.test.js`、`comparison-with-two-methods.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`ruby-roundtrip/array-result-to-list.test.js`（VM で動かすテストも）、`ruby-roundtrip/return-value-without-method.test.js`、`ruby-roundtrip/bang-method-from-palette.test.js`（VM で動かす）、`ruby-roundtrip/return-value-variable-changed.test.js`（VM で動かす）、`ruby-roundtrip/case-return-value-changed.test.js`（VM で動かす）、`ruby-roundtrip/trailing-comment-of-method-line.test.js`（行末のコメント）。
 
 ### P4. 配列とリスト
 
@@ -277,9 +409,9 @@ say(@_a_list_[0])
 
 - 「a の（a の長さ）番目を削除する」になり、動かすと `a` は `1, 2` になる。同じコードに戻る。
 
-**できないこと**: 1 つの名前を変数とリストの両方に使う形（`@a = 0` と `@a.push(1)`）はエラー（`variableAndListSameName`）。配列リテラルに直接メソッドを使う形もエラー（`arrayLiteralReceiver`）。要素は数・文字列・値のブロック（`@x`、`1 + 2`、`true` など）だけで、ほかの要素（代入などの命令 `[(@a = 1)]`、シンボル・`nil`・配列・ハッシュ・`self`、値を返すメソッドの呼び出し `[foo(1)]`）はその行の「命令がまちがっています」のエラー（`wrongInstruction`）。リストに入れられないので、黙って `0` にしない。保存済みのプロジェクトの前の形（添字 `1` に `@ruby:array:delete_at:last`）は、読みこんでもブロックは直らず、動かすと 1 番目の項目が消える（Ruby に戻すと `delete_at(-1)` なので、Ruby とブロックの動きが合わない）。Ruby タブで変換し直すと「（リストの長さ）番目」になる。`-1` 以外の負の添字（`@a[-1]`、`@a.delete_at(-2)`）は「`-1 + 1` 番目」のように数えるので、往復はするが、ブロックとして動かすと Ruby と同じ項目にならない。
+**できないこと**: 1 つの名前を変数とリストの両方に使う形（`@a = 0` と `@a.push(1)`）はエラー（`variableAndListSameName`）。配列リテラルに直接メソッドを使う形もエラー（`arrayLiteralReceiver`）。要素は数・文字列・値のブロック（`@x`、`1 + 2`、`true` など）・値を返すメソッドの呼び出し（`[foo(1)]`、`["ab".reverse]`）だけで、ほかの要素（代入などの命令 `[(@a = 1)]`、シンボル・`nil`・配列（配列を返すメソッド `["1:2".split(":")]` も）・ハッシュ・`self`）はその行の「命令がまちがっています」のエラー（`wrongInstruction`）。リストに入れられないので、黙って `0` にしない。保存済みのプロジェクトの前の形（添字 `1` に `@ruby:array:delete_at:last`）は、読みこんでもブロックは直らず、動かすと 1 番目の項目が消える（Ruby に戻すと `delete_at(-1)` なので、Ruby とブロックの動きが合わない）。Ruby タブで変換し直すと「（リストの長さ）番目」になる。`-1` 以外の負の添字（`@a[-1]`、`@a.delete_at(-2)`）は「`-1 + 1` 番目」のように数えるので、往復はするが、ブロックとして動かすと Ruby と同じ項目にならない。
 
-**テスト**: `ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-to-blocks-converter/variables/variables-array-global.test.js`、`variables-array-local.test.js`、`ruby-roundtrip/variables-v2-array.test.js`、`ruby-roundtrip/list-index-parens.test.js`、`ruby-roundtrip/list-as-argument.test.js`、`ruby-roundtrip/variable-and-list-same-name.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-letter-index.test.js`、`ruby-roundtrip/list-index-minus-one-table.test.js`、`ruby-roundtrip/list-item-number-table.test.js`、`ruby-roundtrip/list-delete-at-last-vm.test.js`、`ruby-generator/data.test.js`。
+**テスト**: `ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-roundtrip/call-in-literal.test.js`、`ruby-to-blocks-converter/variables/variables-array-global.test.js`、`variables-array-local.test.js`、`ruby-roundtrip/variables-v2-array.test.js`、`ruby-roundtrip/list-index-parens.test.js`、`ruby-roundtrip/list-as-argument.test.js`、`ruby-roundtrip/variable-and-list-same-name.test.js`、`ruby-roundtrip/variable-or-list-kind.test.js`、`ruby-roundtrip/string-letter-index.test.js`、`ruby-roundtrip/list-index-minus-one-table.test.js`、`ruby-roundtrip/list-item-number-table.test.js`、`ruby-roundtrip/list-delete-at-last-vm.test.js`、`ruby-generator/data.test.js`。
 
 ### P5. ハッシュ
 
@@ -309,7 +441,7 @@ say(@h.length)
 
 - 同じコードに戻る。
 
-**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。値が代入などの命令（`{a: (@a = 1)}`）や値を返すメソッドの呼び出し（`{a: foo(1)}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。
+**できないこと**（エラーになる形）: キーがシンボルでも文字列でもない（`hashKeyNotSupported`）、値がハッシュ・配列・`nil`（`@h = {a: {b: 1}}`、`hashValueNotSupported`）、ハッシュのリテラルに直接メソッドを使う（`{a: 1}.keys`、`hashLiteralReceiver`）。ほかのハッシュの展開（`{**@b}`）は、黙って捨てずに「命令がまちがっています」のエラー（`wrongInstruction`）。値が代入などの命令（`{a: (@a = 1)}`）や配列を返すメソッド（`{a: "1:2".split(":")}`）のときは、配列の要素と同じく「命令がまちがっています」のエラー（`wrongInstruction`）。`@h[:a] = (@a = 1)` のように、代入する値が命令やブロックにできない呼び出し（`@h[:a] = @x.bar`）のときも、キーのシンボルではなく、その行の「命令がまちがっています」のエラー。
 
 **テスト**: `ruby-to-blocks-converter/variables/variables-hash-global.test.js`、`ruby-roundtrip/variables-v2-hash.test.js`、`variables-v2-hash-methods.test.js`、`variables-v2-hash-methods-vm.test.js`、`variables-v2-hash-unused-variable.test.js`。
 
@@ -326,13 +458,15 @@ say(@h.length)
   - `attr_accessor=hp+mp` / `attr_reader=...` / `attr_writer=...`
   - `include=<module 名>`（順に）
   - 何も無いときは `@ruby:class` だけ。
-- **attr_accessor**: 生成器は注釈の名前を `_attrAccessorNames` に入れ、`@hp` を `hp`、`@hp = 1` を `self.hp = 1` と書く。
+- **attr_accessor**: 変換器は `hp`・`self.hp` を `@hp`、`self.hp = 1` を `@hp = 1`、`self.hp += 1`（`-=`・`*=`・`/=`・`%=` も）を `@hp += 1` と同じブロックにする。生成器は注釈の名前を見て、`@hp` を `hp`、`@hp = 1` を `self.hp = 1`、`@hp += 1` を `self.hp += 1` と書く。
+  - `attr_reader` は読むだけ、`attr_writer` は入れるだけ。`self.hp += 1` は読んで入れるので、`attr_accessor` でなければ「命令がまちがっています」のエラー。生成器も、できない側は `@hp` のまま書く（`attr_reader :hp` なら `@hp = 1`・`@hp += 1` と `hp`。`_attrReaderNames`・`_attrWriterNames`）。同じ名前を `attr_reader` と `attr_writer` の両方に書くと `attr_accessor` になる。
+  - `attr_accessor :x` のように、もとからある命令と同じ名前のときは、`self.x = 1` も `self.x += 1` も変数 `@x` を変える。属性に無い名前の `self.x += 10` は、もとからある命令のまま。
 - **initialize**: 中の `@x = 10`（ステージは `$x`）は、ブロックではなく変数の初期値になる（`initialize-handler.js`）。引数と `super` はスプライトのコメント `@ruby:initialize:args=(a, b),super` / `super=(1, 2)` に残す。
   - attr_accessor（`attr_reader` / `attr_writer`）の変数は、initialize に書かなくても変数ができるので、生成器はふだん initialize に書かない。initialize で値を入れた attr_accessor の変数だけ、名前を `@ruby:initialize:attr=hp+mp` に残し、生成器はその変数を initialize に書く。
   - 注釈の部分は、かっこの外の `,` で区切って読む（`super=(foo(1)),attr=hp` の `super(foo(1))` もそのまま戻る）。
 - **class の中の順**: 生成器は class の中を `set_xxx`・`def initialize`・`include`・`attr_accessor`・スクリプトの順に書く。変換器は書いた順を持たないので、ほかの順に書いたコード（`attr_accessor` を `def initialize` より先に書くなど）は、往復するとこの順になる。この順に書いたコードは同じコードに戻る。
-- **module**: module のメソッドは、include したスプライトの定義ブロックとして作り、`@ruby:module_source:<module 名>` を付ける。生成器はこの注釈の定義ブロックを `module ... end` にまとめて書く。ほかのスプライトの同じ module は `module-sync.js` が同じ内容にそろえる（v2）。そろえるのは、編集した Ruby をブロックへ変える HOC（`ruby-to-blocks-converter-hoc.jsx`）が apply したあと。Ruby タブを離れるときだけでなく、保存・緑の旗など HOC を通る変換のどれでもそろう。module の前の `#` コメントは、スプライトのコメントに `\n@ruby:module:<module 名>` を付けて残す。
-- **super**: スプライトのメソッドが module の同じ名前のメソッドを `super` で呼ぶとき、module 側の定義を `_super_<メソッド>_<番号>_` に名前を変えて作り、`@ruby:module_source:<module 名>:super_of:<元の名前>` を付ける。`super` はその定義の呼び出しブロックになり、`@ruby:super`（引数あり）か `@ruby:super:forwarding`（引数なし）を付ける。値として使う `super` は `,@ruby:return:<名前>` も付く（→ P2）。
+- **module**: module のメソッドは、include したスプライトの定義ブロックとして作り、`@ruby:module_source:<module 名>` を付ける。生成器はこの注釈の定義ブロックを `module ... end` にまとめて書く。ほかのスプライトの同じ module は `module-sync.js` が同じ内容にそろえる（v2）。そろえるのは、編集した Ruby をブロックへ変える HOC（`ruby-to-blocks-converter-hoc.jsx`）が apply したあと。Ruby タブを離れるときだけでなく、保存・緑の旗など HOC を通る変換のどれでもそろう。この code に無い module を `include` すると、ほかのスプライトのブロックから module の Ruby を作って読みこみ、同じスプライトに書いたときと同じブロックにする（`_importModuleFromOtherSprites`）。名前（メソッドの呼び出し・`@a`・`$a`）の使われ方は、いまのコードと読みこんだ module の両方の分析から見る（`_analyses`）。読みこんだ module のノードの位置は、その module のコードの位置（`_importedModuleOf`）。エラーの文には module のコードを出し、エラーの行は `include` の行にする。module の中の `#` コメントも、同じスプライトに書いたときと同じブロックに付ける（→ P14）。module の前の `#` コメントは、スプライトのコメントに `\n@ruby:module:<module 名>` を付けて残す。
+- **super**: スプライトのメソッドが module の同じ名前のメソッドを `super` で呼ぶとき、module 側の定義を `_super_<メソッド>_<番号>_` に名前を変えて作り、`@ruby:module_source:<module 名>:super_of:<元の名前>` を付ける。`super` はその定義の呼び出しブロックになり、`@ruby:super`（引数あり）か `@ruby:super:forwarding`（引数なし）を付ける。値として使う `super` は `,@ruby:return:<名前>` も付く（→ P2）。引数の中の呼び出し（`super(foo(1))`・`super("ab".reverse.length)`）のブロックは、ふつうの呼び出しと同じく `super` の呼び出しの前に置く。値でない引数（`super(@x = 1)`・`super(move(1))`）、module のメソッドより多い引数（`super(1, 2)`）、ブロック（`super(1) { ... }`・`super(&a)`）は「命令がまちがっています」にする。入力に入らない値（`super([1, 2])`・`super(:a)`・`super(nil)`）は、ふつうの呼び出しと同じ `invalidMyBlockArgumentType` のエラーにする。足りない引数は既定の値で埋める（`super()` → `super("")`）。module のメソッドの引数が真偽値（`if n` のように使う）のときは、ふつうの呼び出しと同じく、真偽値のブロックを影なしで入れる。`super`・`super(n)` は呼び出し元の引数も真偽値にし、`super(false)` と足りない引数は空の穴にし（`super()` → `super(false)`）、真偽値でない値（`super(5)`・`super("a")`・`super(nil)`・`super([1, 2])`）は `invalidMyBlockBooleanArgument` のエラーにする（真偽値の入力に文字のブロックが入ると、コードタブがブロックを表示できない）。
 - **Ruby v1 に戻せない**: `@ruby:class` / `@ruby:module_source` があるプロジェクトは、設定で Ruby v1 に切りかえられない（`settings-menu.jsx` / `mobile-drawer.jsx`）。
 
 **往復の例**:
@@ -388,7 +522,7 @@ end
 
 **できないこと**（エラーになる形）: class の中に直接書いた命令（`wrongInstructionInClass`）、ステージの class に別の親クラス（`invalidStageSuperclass`）、`initialize` の中の代入以外の文（`invalidInitializeBody`）、スプライトの `initialize` での `$x =`（`wrongVariableScopeInInitialize`）、入れ子の module、module の中の `def` 以外、`module_function`、`extend`、ステージでの module / include、Ruby v1 での class / module。
 
-**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`。
+**テスト**: `ruby-to-blocks-converter/class.test.js`、`class-error-message.test.js`、`initialize-round-trip.test.js`、`module.test.js`、`super.test.js`、`ruby-roundtrip/super-argument-call.test.js`（`super` の引数の中の呼び出し）、`ruby-roundtrip/super-boolean-argument.test.js`（`super` の真偽値の引数）、`ruby-roundtrip-class-attr-accessor.test.js`、`ruby-roundtrip/attr-operator-write.test.js`（`self.w += 1`）、`ruby-generator/class.test.js`、`class-wrapper.test.js`、`code-finisher.test.js`、`module.test.js`、`file-output-patterns.test.js`、`ruby-roundtrip/module-of-another-sprite.test.js`（ほかのスプライトの module の `include` と、変えた module をほかのスプライトにそろえること）。
 
 ### P7. シンボル
 
@@ -449,6 +583,11 @@ end
 - `nil` と比べる式（`@a == nil`・`@a != nil`・`nil == @a`）は、「(a) = ()」の右を空の文字列にし、「=」のブロックに `@ruby:nil` を付ける（`!=` は `@ruby:operator:!=:<番号>,@ruby:nil`）。左の `nil` は右へ移す（`nil == @a` は `@a == nil` に戻る）。生成器は、右がまだ空のときだけ `nil` と書く（利用者が右を書きかえたら、ふつうの「=」として書く）。注釈が無い「(a) = ()」は `@a == ""` のまま。日本語モードでは `nil` を `不定` と書く（`相手 == 不定`）。
   - 甲子園の練習ゲームは、注釈の付いた「=」を `a == nil` として動かす（左が `null`（まだ見ていない座標）か、リストの終わりより後ろの項目なら真）。Scratch の「=」は `null` と `""` を等しいとしないため（`packages/scratch-vm/src/extensions/koshien/index.js` の `_installNilComparison`）。
   - 以前は `@a == nil` の `nil` が消え、黙って `@a == 0` に変わっていた。
+- 数と読める文字列を変数に入れる代入（`@a = "12"`・`a = "-1.5"`・`self.hp = "007"`）は、「(a) を (12) にする」に `@ruby:argument:1:type:String` を付ける（ローカル変数は `@ruby:lvar:a:1,@ruby:argument:1:type:String`）。ブロックの入力は文字列の 12 と数の 12 を見分けず、注釈が無いと `@a = 12` に戻って、あとの `+`（`@a[0] + @a[1]`・`@a + "c"`）の意味が変わるため。
+  - 注釈の無いブロック（ブロックで作った「a を 12 にする」）は `@a = 12`。数と読めない文字列（`"abc"`・`""`）には付けない。「数と読めるか」は、変換器も生成器も `ruby-generator/encoding.js` の `isNumberText` で決める。
+  - 注釈は値ではなく型を覚える。利用者がブロックの 12 を 34 に変えたら `@a = "34"` と書く（`+` は「つなぐ」のブロックのままなので、数に変えると意味がずれる）。値のブロックを入れたら、そのブロックをそのまま書く。
+  - `+=` の右も同じ（`@a += "12"`）。「(a) を（(a) と (12)）にする」に `@ruby:syntax:+=,@ruby:argument:1:type:String` を付ける（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=,@ruby:argument:1:type:String`）。注釈が無いと `@a += 12` に戻り、変数の中身がコードから決められないとき（`a = answer` など）に、もう 1 度変換すると足し算に変わるため。利用者が「つなぐ」を足し算のブロックに変えたら、`@a += 12` と書く。
+  - 覚えるのは変数への代入（`=` と `+=`）だけ。リスト・ハッシュの要素（`["1", "2"]`）、メソッドの戻り値、比べる式や `when` の右（`@a == "12"`）の数字だけの文字列は、数に戻る。
 
 **往復の例**:
 
@@ -461,7 +600,7 @@ end
 
 - 戻すと `say("1")` になる（`say` の引数は文字列の入力なので）。ほかは同じ。
 
-**テスト**: `ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
+**テスト**: `ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/number-text-assignment-table.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
 
 ### P10. Scratch に無い演算子
 
@@ -488,6 +627,8 @@ end
 
 生成器は、内側のブロックを書くときに注釈の文字列（例: `@ruby:operator:>=:1`）を値として返し、外側のブロックが両方の値がその文字列のときだけ `a >= b` と書く。利用者が片方を書きかえたら、ふつうの `or` などとして書く。
 
+`>=` と `<=` は、左右の式のブロックを写して「=」の側にも入れる（`block-creation.js` の `_cloneBlock`）。ブロックの ID を鍵にして覚えていること（「戻り値」がどのメソッドブロックの値か → P3）は、写したブロックにも引きつぐ。
+
 **往復の例**:
 
 ```ruby
@@ -504,7 +645,7 @@ say("#{@x}:#{@y}")
 
 **式展開の決まり**: 変換器（`ast-handlers/expressions-literals.js` の `visitInterpolatedStringNode`）は、文字の部分と `#{ }` の値を右へ入れ子のつなぐブロックにし、すべてに `@ruby:interpolation` を付ける。生成器（`ruby-generator/operators.js`）は、注釈のあるつなぐブロックの `STRING2` を、注釈のあるつなぐブロックが続くあいだたどり、`text` の部分はそのまま、ほかの値は `#{...}` で書く。文字列を書き出す `quote_`（`ruby-generator/encoding.js`）は、式展開になる `#{`・`#@x`・`#$x` の `#` をいつも `\#` にする（式展開でない文字のブロックの `#{a}` も `"\#{a}"` になり、読みこむと文字のまま）。注釈が無いと `x + (":" + y)` になり、x が数のとき Ruby では動かないため。`#{ }` の中は値 1 つだけで、数だけの所は文字にまとめる（`"#{1}"` は `"1"`、`"#{1.0}"` は Ruby と同じ `"1.0"` に戻る）。2 つの文（`#{a; b}`）・命令は、その文の「命令がまちがっています」（P17）。シンボル・正規表現・コマンドの式展開は、これまでどおり P17。
 
-**テスト**: `ruby-to-blocks-converter/operators/comparison-compound.test.js`、`comparison-not-equals.test.js`、`type-conversion.test.js`、`string.test.js`、`ruby-generator/operators/operators1.test.js`、`operators2.test.js`、`ruby-roundtrip/operators.test.js`、`operator-order.test.js`、`unary-minus.test.js`、`rand-integer.test.js`、`rand-value-and-float.test.js`。
+**テスト**: `ruby-to-blocks-converter/operators/comparison-compound.test.js`、`comparison-not-equals.test.js`、`type-conversion.test.js`、`string.test.js`、`ruby-generator/operators/operators1.test.js`、`operators2.test.js`、`ruby-roundtrip/operators.test.js`、`operator-order.test.js`、`comparison-with-two-methods.test.js`、`unary-minus.test.js`、`rand-integer.test.js`、`rand-value-and-float.test.js`。
 
 ### P11. Scratch に無いメソッド（`@ruby:method`・`@ruby:argument`）
 
@@ -551,12 +692,35 @@ puts("a")
 | `while cond` | 「（〜ではない）まで繰り返す」 | `@ruby:syntax:while` |
 | `begin ... end while cond` | 中身を 1 回前に置き、「まで繰り返す」 | ループに `@ruby:syntax:begin_end`、前に置いた中身に `@ruby:begin_loop_body` |
 | `wait until cond` を値の呼び出し付きで | 「まで繰り返す」 | `@ruby:syntax:wait_until` |
-| `a += 1`（`-=` / `*=` / `/=` / `%=`） | 「`a` を `a + 1` にする」 | `@ruby:syntax:+=`（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=`） |
+| `a += 1`（`-=` / `*=` / `/=` / `%=`） | 「`a` を `a + 1` にする」 | `@ruby:syntax:+=`（ローカル変数は `@ruby:lvar:a:1,@ruby:syntax:+=`）。`a += "12"` は P9 |
 | `return x` | 戻り値の代入＋止める | `@ruby:syntax:return`（→ P2） |
 
-- **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分には `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`）。
-- **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。
+- **うしろに書く `if` / `unless`** は、中の命令が 1 つのときだけ `命令 if 条件` に戻す（`control.js` の `codeWithModifier`）。コードタブで命令を足した・`begin ... end if 条件` と書いたなどで 2 つ以上あるとき（と、命令を全部外したとき）は、`if 条件` … `end` に開く。1 行の形のままだと、先の命令が条件の外に出て、いつも動く。
+  - 命令の数は、中のメソッドの呼び出しを先に埋めこんでから（`inlineReturnValues`）数える。`@r = @x.reverse if @x.upcase == "AB"` は 1 つで、条件の `@x.upcase` も条件に埋めこまれ、余分な行が残らない。
+  - 命令がループなど 2 行以上で、条件がメソッドの値を読むとき（`3.times do ... end if @x.reverse == "ba"`）も開く。条件のメソッドの行は、すぐ次の行にだけ埋めこめるため。
+
+- **条件の中のかっこは値**（`elsif @a < (2 + 1)`）: `elsif` は「でなければ」の中の「もし」になるが、条件は `if` の条件と同じく値として変換し、中身の行としては検査しない（`ast-handlers/core.js` の `_processStatement`）。要らないかっこは戻らない（`elsif @a < 2 + 1`）。かっこの中で条件の前に命令を書いた形（`elsif (@c = 5; @a < 3)`）は、`else` の中の `@c = 5` と `if @a < 3` に戻る。
+- **ループの条件の中のメソッド呼び出し**（`while bar(@a) < 3`）: 条件の値を作るために、呼び出しを最初の 1 回はループの前、2 回目からはループの中身の最後に置く。中身の最後の分のうち、条件の行の中に書ける呼び出しには `@ruby:loop_condition_call` を付け、生成器は書かない（`scrub.js`。ただし、あとに控えの行が書かれる呼び出しは `@_ret3 = foo(0)` の行として書く。→ P3）。
+  - ループの前に**行として**書かれるもの（値を控える `@_ret1 = @x.reverse`、条件のかっこの中の先の行 `while (@c += 1; @c) < 4` の `@c += 1`）には付けず、中身の最後にもふつうの行として書く。どちらかは `return-value-temps.js` の `_blocksWrittenInCondition` が決める。付けると、Ruby に戻したときに中の行が消え、変換し直したくり返しが終わらなくなる。
+  - 前の版で保存した作品では、`@_ret<番号>` に控えるブロックにも注釈が付いている。生成器はそのブロックを書く（`scrub.js` の `isUnwrittenConditionCall`）。前の版の `begin ... end while` で控える形は、前に置いた分とループの中身がそろわないので、中身を 1 回書いてから `while` を書く（値は同じ）。
+- **`begin ... end while`**: 前に置いた中身がループの中身と同じときだけ、生成器はそれを書かない。違っていれば（利用者が片方を書きかえた）両方を書く。条件のために行として書くもの（上の `@_ret1 = ...`）は、中身の最後の行として扱う（前に置いた分にも `@ruby:begin_loop_body` を付ける）。条件の行の中に書くメソッドブロックは、`begin` の前に行を書かない。
+  - 前に置いた中身は、ループの中身と同じ番号の `@_ret<番号>` に控える（`_beginLoopBodyCopy`）。番号が違うと、条件が読む変数をループの中で入れ直さず、終わらない。
+  - 書かないブロックに付いたコメント（`end while` のすぐ上の行のコメント）は、`begin` の前に書く。
 - **`case` の式と `when` の値は値だけ**: 比べるブロック（`=`）の入力に入れるので、引数と同じく値として変換する（`_visitAsValue`）。値を返すメソッドの呼び出し（`case foo(1)` / `when foo(1)`）は、呼び出しと戻り値の変数になる（P2）。代入（`when (@a = "abc")`）や命令（`case move(1)`、値を返さないメソッド）は、`case` / `when` から値の終わりまでを 1 行にして示す「命令がまちがっています」のエラーにする（`control-flow.js` の `_rejectNonValueInCase`）。入力に命令のブロックを入れると、生成器が `when @` のような壊れた Ruby を書いていた。
+- **`case` の式のメソッドは 1 回だけ呼ぶ**（`case "ab".reverse` / `case foo(1)`）: 呼び出しは `case` の前に 1 回だけ置き、どの `when` もその値を読む（`control-flow.js` の `_caseSubjectAgain`）。式のメソッドブロック（P3）と、その値を控えるブロックには `@ruby:case_subject_call:<case の番号>` を付け、生成器は書かない（式は `case` の行に書くので。`scrub.js` の `isCaseSubjectCall`）。同じ番号の `case` が後ろに無ければ（ブロックの画面で変えた）、ふつうに書く。`case` の行までのあいだに値を変えうる行が書かれるときも、行に書く（→ P3 の「控える行より前に、自分で作ったメソッドを呼ぶとき」）。式のメソッドの値を、`case` のあとや `when` の中で「戻り値」で読み、そこまでに値が変わりうるときも、`@_ret1 = @x.reverse` と `case @_ret1` にする（→ P3 の「あいだで、その呼び出しの読むものが変わりうるとき」）。書かないブロックのコードは、そのブロックの所では作らない（引数の中の呼び出し `case @x.delete(foo("q"))` の控えを、`case` の行より先に使ってしまうため。`scrub.js` の `blockToCode`）。自分で書いた行には注釈が無いので残る。
+- **`case` の式のブロックを変えたら、変えたあとの式を書く**: 生成器（`control.js` の `controlCase`）は、比べるブロック（`=`）の左から作った式を、注釈の式と比べる。
+  - 書き方のちがい（空白・かっこ・引用符・数の書き方・`self.`・`and` と `&&` など）だけなら、変えていないとみなし、注釈の式をそのまま書く。比べるのは `same-expression.js` の `isSameExpression`（保存した作品を開いた直後は prism がまだ読み込まれていないので、prism を使わない）。`attr_accessor` の変数は、`scrub.js` の `namesInCaseSubject` で読みかえる。
+  - 数と、数に読める文字列（`1` と `"01"`）は同じとみなす（生成器が `foo("01")` を `foo(1)` と書くため）。文字列どうしは字が全部同じときだけ同じ（`"01".length` を `"1".length` に変えたら、変えたあとの式を書く）。
+  - 違っていて、どの `when` も同じ式なら、その式で `case` を書く。
+  - `when` ごとに式が違えば、`if` / `elsif` で書く。式のメソッドは、ブロックと同じく 1 回だけ呼ぶ: 前の行に `@_ret1 = foo(1)` と書き、条件では `@_ret1` を読む（`control.js` の `conditionsWithSavedCalls`）。
+    - 名前は、このスプライト・ステージ・ほかのスプライトの変数に無い番号にする（ステージでは `$_ret1`）。ブロックが値をもう `@_ret<番号>` に控えていれば、その名前を使う。
+    - 式の計算は条件に残る（`foo(1) + foo(2)` は `@_ret1 = foo(1)`・`@_ret2 = foo(2)` と `if @_ret1 + @_ret2 == 1`）。メソッドを続けて書いた形（`"ab".reverse.upcase`）と引数の中のメソッドは、1 行にまとめる。
+    - どの条件も値を読まないメソッドは書かない。1 つの `when` の値だけのメソッド（`when foo(4)`）は、その条件に書く。
+    - 控えた名前は、前の行が必ず動く所（その `if` の条件と中身）でだけ読む（`scrub.js` の `savedCaseCallName`）。`else` に残った `when` は同じ `@_ret1` を読み、2 つの `when` に入れた同じ `case` の写しは、それぞれが前の行を持つ。
+    - 前の行ができると 1 つの命令ではなくなるので、`case ... end if @c` は `if @c` ... `end` にする（`unless` も同じ）。
+  - `case` のままのときに、書かないブロック（`@ruby:case_subject_call`）の値を読む所には、呼び出しの式を書く（`scrub.js` の `caseSubjectCallCode`。値が変わりうるときは、上のとおり控えるので、控えを書く）。`_rv_` のような、書いていない名前を Ruby に出さないため。
+- **2 つ目より後の `when` の「もし」の下にブロックを足したら**、その「もし」は `when` にせず、`else` の中の `case` として書く（`when` にすると、足したブロックを書く場所が無い）。
+- **`when` の値のメソッドも、`case` の前に全部呼ぶ**: `when "x".upcase` の値は `@_ret<番号>` に控え、Ruby に戻すと `@_ret1 = "x".upcase` の行と `when @_ret1` になる（往復で形が変わる）。値を返すメソッド（`when foo(2)`）は書いたとおりに戻る。引数の中のメソッドブロック（`when foo("x".upcase)`）も控えるので、`when foo(@_ret1)` になる。`when "x".upcase + "b"` は `when @_ret1 + "b"` になる（変換しなおせる）。
 - **`when` の値は 1 つだけ**: `when 1, 2` は同じエラーにする。2 つ目より後の `when` で起きたときも、その `when` から先を黙って捨てない。
 - **できないこと**（エラーになる形）: 比べるブロックの入力に入れられるのは数・文字列・値のブロック（`@x`、`1 + 2`、`true`、式展開の文字列など）だけ。シンボル・`nil`・配列・ハッシュ・`self`・正規表現・定数を `when` の値や `case` の式に書く形（`when :sym`、`when nil`、`when [1, 2]`、`when /a/`、`when Integer`、`case :a`）は、`case` / `when` の行の「命令がまちがっています」のエラー。主語の無い `case`（`case` / `when @a > 1`）も、`case` の行の同じエラー（比べる値が無い。`if` / `elsif` で書く）。
 
@@ -581,7 +745,7 @@ end while @a < 3
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/control/`、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
+**テスト**: `ruby-to-blocks-converter/control/`、`ruby-roundtrip/modifier-with-more-commands.test.js`（うしろに書く `if` の中の命令の数）、`case-when-children.test.js`、`case-when-command.test.js`、`case-when-values.test.js`、`ruby-roundtrip/case-subject-method.test.js`（VM で動かすテストも）、`ruby-roundtrip/case-subject-changed.test.js`、`ruby-roundtrip/case-return-value-changed.test.js`、`ruby-generator/control/`、`ruby-roundtrip/control_if.test.js`、`elsif-condition-call.test.js`、`elsif-condition-parens.test.js`、`while-and-conditions.test.js`、`loop-condition-call.test.js`、`ruby-roundtrip/loop-condition-lines.test.js`、`begin-end-while.test.js`、`until-while-empty-and-wait.test.js`、`empty-loop-body.test.js`。
 
 ### P13. ブロック引数
 
@@ -590,10 +754,26 @@ end while @a < 3
 **Scratch での表し方**: Smalruby Ruby 拡張のブロック付きメソッドのブロック（`smalrubyRuby_numberMethodWithBlock` / `arrayMethodWithBlock` / `hashMethodWithBlock`）。中で使う引数は「ブロック引数」ブロック（`smalrubyRuby_blockParam`、フィールド `PARAM` = `_1` など）にする。
 
 - 引数の名前は `@ruby:block_param:<番号>:<名前>` で残す（1 行に 1 つ）。
-- 生成器はブロック引数を `_bp_<番号>_` と書き、最後に注釈の名前へ置きかえて `do |i|` を付ける。
+- 値ブロックには、変数だったときの `@ruby:lvar:<名前>:<番号>` が残る。二重のくり返しでは、どちらの引数も `_1` になるので、**どのくり返しの引数かは名前で見分ける**。
+  - いちばん内側から外へ見て、同じ番号の引数の名前（`@ruby:block_param`）が値ブロックの名前と同じくり返しを選ぶ。
+  - 同じ名前のくり返しが無い（ブロックの画面でほかのくり返しへ動かした）・値ブロックに注釈が無いときは、その番号の引数を持つ、いちばん内側のくり返しの引数とみなす。
+  - くり返しの回数や対象（`i.times do |j|` の `i`）は、そのくり返しの外にあるとみなす。
+  - 生成器（`ruby-generator/block-params.js` の `loopOfRead`）と VM（`scratch-vm/src/extensions/smalruby_ruby/block-params.js`）が同じ決まりで選ぶ。片方を変えたら、もう片方も変える。
+  - くり返しの注釈は、同じ行にほかの注釈がコンマでつながることがある（`begin ... end while` の中のくり返しは `@ruby:block_param:1:i,@ruby:begin_loop_body`）。行の完全一致で探さない。
+- **パレットから置いたくり返し**には `@ruby:block_param` が無いので、名前も無い。中で引数を読んでいるときは、生成器が名前を決めて、くり返しの行にも書く（`5.times do |i|` と `say(i)`）。名前はコードを作る前に、スクリプトごとにまとめて決める（`block-params.js` の `nameBlockParams`）。
+  - `times` は `i`・`j`・`k`（足りなければ `i2` ...）、配列の `each` は `item`（`item2` ...）、ハッシュの `each` は `key` と `value`。
+  - 外側・内側のくり返しの引数と、そのスクリプトのローカル変数・メソッドの引数・呼び出すメソッドの名前・`attr_accessor` の名前（`@i` を `i` と書く）とは、重ならないものにする。`x`・`y` は使わない（「x 座標」のブロックも Ruby では `x`）。
+  - 引数を読んでいないくり返しは `5.times do` のまま。
+  - ハッシュの `each` に名前を付けるのは、ハッシュのリスト（`_hash_h_keys_` など）が受け手に入っているときと、`@ruby:list_ref` があるときだけ。ほかのものを入れたハッシュの `each` は動かないので、中の引数は値が無いものとして書く（`"".each do |key, value|` はエラーになる）。
+- **くり返しの外**で引数を読むとき、VM は、先に動いたくり返しの最後の値を返す（まだ無ければ空の文字）。
+  - 先に動くくり返しが同じスクリプトに無ければ（`if` の中で、くり返しより前に読むときも）、値が無いものとして書く（`say("")`・`move(0)`。戻り値ブロックと同じ）。
+  - あれば、変数に控える。スクリプトの最初で空にし、その番号の引数を持つくり返しすべての最初の行で入れる。下の「往復の例」。
+  - 何も無いところに単独で置いたときは、何も書かない。
+  - 定義ブロックをまたぐ値は控えない。くり返しの中から呼んだ定義ブロックの中や、定義ブロックの中のくり返しのあとで引数を読むと、VM は値を返すが、Ruby では値が無いものになる（Ruby の引数は、ほかのメソッドからは見えない）。
+- VM は、引数の値をくり返しごとに（スタックのフレームに）持つ。内側が終わると、外側の値が読める。
 - ふつうの引数（`|i|`・`|k, v|`）だけ。既定値（`|i = 1|`）・`|*i|`・`|i; j|` などはエラー（P17 の「引数の形」）。
 - ハッシュの `each` のブロック引数は 0 個か 2 個（`|k, v|`）。0 個（`@h.each do`）も同じブロックにし、ハッシュの組の数だけくり返す（キーと値のリストの注釈も付ける）。コメントの無いブロック（パレットから置いた・コメントを消した）は生成器が `@h.each do` と書くので、変換し直すと注釈付きのブロックに戻る。1 個（`@h.each do |k|`）はその行のエラー（P17 の「ブロック引数の数」）。
-- ハッシュの `each` は、キーと値のリストの ID と名前を `@ruby:list_ref:KEYS:<ID>:<名前>` / `@ruby:list_ref:VALUES:<ID>:<名前>` に残す。隠しフィールド（`KEYS_LIST_ID` など）はワークスペースの XML を通ると消えるので、VM（`scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js`）はコメントからリストを探す。
+- ハッシュの `each` は、キーと値のリストの ID と名前を `@ruby:list_ref:KEYS:<ID>:<名前>` / `@ruby:list_ref:VALUES:<ID>:<名前>` に残す。隠しフィールド（`KEYS_LIST_ID` など）はワークスペースの XML を通ると消えるので、VM（`scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js`）はコメントからリストを探す。ID には `:` が入ることがあるので、最後の `:` で ID と名前に分ける。コメントの無いブロック（パレットから置いた）では、受け手に入れたハッシュのリストの名前から、キーと値のリストを探す。
 
 **往復の例**:
 
@@ -606,7 +786,29 @@ end
 
 - 同じコードに戻る。
 
-**テスト**: `ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/variables-v2-hash-methods.test.js`。
+```ruby
+3.times do |i|
+  3.times do |j|
+    move(i * j)
+  end
+end
+```
+
+- 同じコードに戻る。
+
+パレットから置いた「5.times do」のあとに「ブロックパラメーター _1 と言う」を置いたとき（`4` と言う）:
+
+```ruby
+@last_value = ""
+5.times do |i|
+  @last_value = i
+end
+say(@last_value)
+```
+
+- 変換し直しても同じコードになり、同じ値になる。
+
+**テスト**: `ruby-to-blocks-converter/smalruby-ruby.test.js`、`ruby-generator/smalruby-ruby.test.js`、`ruby-roundtrip/smalruby-ruby.test.js`、`ruby-roundtrip/variables-v2-hash-methods.test.js`、`ruby-roundtrip/nested-block-parameters.test.js`・`ruby-roundtrip/block-param-from-palette.test.js`（どちらも VM で動かすテストもある）、scratch-vm の `test/unit/extension_smalruby_ruby_nested_block_params.js`。
 
 ### P14. コメント
 
@@ -618,14 +820,17 @@ end
 - うしろのコメントは同じ行のブロックに付け、`@ruby:comment_position:inline` を足す。生成器はこの注釈があると行の最後に `# ...` と書く。
 - 1 つのブロックに前のコメントとうしろのコメントの両方があるときは、前のコメントの行のあとにうしろのコメントを 1 行で置き、`@ruby:comment_position:inline:last` を足す（`前\nうしろ\n@ruby:comment_position:inline:last`）。生成器は利用者の文の最後の行だけを行の最後に書き、それより前の行は前の行に `# ...` と書く。`inline` だけのときは利用者の文がすべてうしろのコメント。
 - class / module の前のコメントはスプライトのコメントにする。module のときは `@ruby:module:<module 名>` を足し、生成器はそのコメントを module の前に書く（`code-finisher.js`）。
+- module のメソッドのコメント（`# c` と `def foo`、`def foo # c`）は、メソッドといっしょに module の中に書く（`scrub.js` が、コメントを足したあとのコードを module に入れる）。
+- ほかのスプライトから読みこんだ module の中のコメントは、その module のコードの行で対応づける（`comment-handler.js` の `_associateSourceComments` が、`_withImportedCode` で module のコード・木・行の表に替えて、同じ処理をもう一度行う）。行の表は module ごとに `importedModules` に持つので、いまのコードの同じ番号の行とは混ざらない。module の前のコメントは読みこまない（module を書いたスプライトに残り、同期でも消えない）。
 - コメントを付けるのは、その行を Ruby に書くブロック。その行で始まるいちばん狭いノードのブロックから、次のように移す（`comment-handler.js` の `_commentAnchorOf`）。
   - 値のブロックは、それを入力に持つブロックへ上がる（`a += 1` は代入のブロック）。
   - 前のブロックが書くブロックは、前のブロックへ戻る。配列・ハッシュのリテラルの要素を足すブロック（`@ruby:array:literal:element` / `@ruby:hash:literal:*` / `@ruby:hash:set:push:*`）、`return` の止めるブロック（`@ruby:syntax:return`）、メソッドの最初で戻り値を初めにするブロック（`@ruby:return:<メソッド>:initialize`）。
   - `def` の行は procedures_definition。値だけの行（P18）は、その代入のブロック。ブロックの無いノードで始まる行（メソッドの最後の `1`、何行にもわたる配列の要素）は、それを囲むいちばん狭いノードのブロック。
   - `case` の行は、`case` のいちばん外の if のブロック（`when` ごとに比べる値のブロックを作り直すので、比べる値のノードは最後の `when` のブロックを指す）。
   - `when` の行は、その `when` の `==` のブロック。生成器はこのコメントを `when` の行に書き、`case` の前には書かない（`control.js`）。`elsif` の行は `elsif` の if のブロックで、生成器はそのコメントと条件の中のコメントを `elsif` の行に書く。
+- うしろのコメントは、上で決めたブロックが、値を読む行に埋めこまれる呼び出し（P3 のメソッドブロック、自分で作ったメソッドの呼び出し）のときは、その行で始まるいちばん広いノードのブロック（`@r = @x.reverse # c`・`@y = foo(@x) # c` の代入、`if @x.reverse == "a" # c` の if）に付ける（`_blockOfLine`）。呼び出しのブロックに付けると、生成器がその行を別に書く（P3）か、コメントが消える。前の行のコメントは、呼び出しのブロックのまま。
 - うしろのコメントは、生成器がブロックのコードの最後の行に書く（`end # c`）。保存済みのプロジェクトの、中に命令を入れるブロックの `inline` のコメントは `end # c` から作られたものなので、この既定は変えない。
-  - 中に命令を入れるブロック（`loop do` / `if` / `while` / `case` など）の最初の行のうしろのコメントは、変換器が `@ruby:comment_position:start` を足す。生成器はこの注釈があると最初の行に書く（`loop do # c`）。
+  - 中に命令を入れるブロック（`loop do` / `if` / `while` / `case` など）の最初の行のうしろのコメントは、変換器が `@ruby:comment_position:start` を足す。生成器はこの注釈があると最初の行に書く（`loop do # c`）。うしろに書く `if` / `unless`（`move(10) if @a # c`）は、注釈があっても最後の行に書く。`if` の前の命令のブロックに付いたコメント（`3.times do ... end if @a # c`）も、条件の後ろに書く（`control.js` の `codeWithModifier`。条件の前に書くと、条件がコメントの中に入って消える）。
   - `def` は注釈が無くても最初の行に書く（`def foo # c`）。
   - 値だけの行（`@a # c`）も行の最後に書く（`scrub.js`）。
 - 何行にもわたるノードの最後の行のうしろのコメント（`end # c`、`end while @a < 1 # c`）は、その行で終わるいちばん狭いノードのブロックに付ける。`else` と `elsif` のノードは使わない（`end` は外の if の行）。
@@ -652,7 +857,7 @@ move(30) # うしろ
 - 1 行に書いた C ブロック（中に命令を入れるブロック）は 1 行の形には戻らず、うしろのコメントの行き先も変わる。`if @a > 1 then move(1) end # c` は `if @a > 1 # c` の行に、`3.times { move(1) } # c` / `loop { move(1) } # c` は中の `move(1) # c` に移る。
 - 空行で離れた前のコメントは消える。`# a\n\n# b\nmove(10)` の `# a` は残らない。
 
-**テスト**: `ruby-to-blocks-converter/comments.test.js`、`comment-round-trip.test.js`、`ruby-generator/scrub.test.js`、`ruby-generator/ruby-markers.test.js`、`module-sync.test.js`、`ruby-roundtrip/comment-markers-table.test.js`（注釈のあるブロックに利用者のコメントがあるとき）、`ruby-roundtrip/comment-placement.test.js`（コメントを付けるブロックと、元の行に戻ること）。
+**テスト**: `ruby-to-blocks-converter/comments.test.js`、`comment-round-trip.test.js`、`ruby-generator/scrub.test.js`、`ruby-generator/ruby-markers.test.js`、`module-sync.test.js`、`ruby-roundtrip/comment-markers-table.test.js`（注釈のあるブロックに利用者のコメントがあるとき）、`ruby-roundtrip/comment-placement.test.js`（コメントを付けるブロックと、元の行に戻ること）、`ruby-roundtrip/module-of-another-sprite.test.js`（module の中のコメント）。
 
 ### P15. 変数の種類と置き場所
 
@@ -666,13 +871,21 @@ move(30) # うしろ
 | `$a` | ステージの変数 `a`（すべてのスプライト用） | `$a` |
 | `@a`（ステージのコード） | ステージの変数 `a` | `$a`（ステージの変数はいつも `$`。往復で `@a` が `$a` になる） |
 | `a` | `_a_<番号>_`（→ P1） | `a` |
-| `attr_accessor :a` の `@a` | スプライトの変数 `a` | `a` / `self.a = ...`（→ P6） |
+| `attr_accessor :a` の `@a` | スプライトの変数 `a` | `a` / `self.a = ...` / `self.a += ...`（→ P6） |
 | 定数 `FOO` | 無い | — |
 
 - 変数の注釈は `@ruby:lvar` だけ（`@ruby:variable` という注釈は無い）。変数の名前と置き場所（スプライトかステージか）で種類がわかるので、インスタンス変数とグローバル変数には注釈を付けない。
 - 変換器は、コードがその名前をどう使っているか（`@a = []` や `push` ならリスト、`@a = 0` や `+= 1` なら変数）を変換の前に調べておく（分析の段 `analysis.js` の `variables.uses`）。
 - 1 つのスプライトのコードで同じ名前を `@a` と `$a` の両方に使うことはできない。
-- 右が文字列のリテラルの `+`（`@a + "さん"`）は、コードがその名前に、いつも文字列になる値（文字列のリテラル・`gets`・`answer`・`console.gets`（日本語モードの `【外部からの入力】`）・`to_s`）のほかを入れていなければ「（ ）と（ ）」（`operator_join`）にする（`analysis.js` の `isStringValueNode`）。Ruby では左が文字列のときだけ動く（数なら TypeError）ので、ほかのブロックにはならない。一度も代入しない名前（日本語モードの `表示する(namae + "…")`）もこれで変換できる（`variable-utils.js` の `_isJoinedWithStringLiteral`）。右が数や変数の `@a + 1`・`@a + @b` は今までどおりで、`gets`・`console.gets` で入れた名前どうしは足し算のまま（`_isStringOperand`）。
+- 右が文字列のリテラルの `+`（`@a + "さん"`）は、コードがその名前に、いつも文字列になる値（文字列のリテラル・`gets`・`answer`・`console.gets`（日本語モードの `【外部からの入力】`）・`to_s`・文字列を返すメソッド）のほかを入れていなければ「（ ）と（ ）」（`operator_join`）にする（`analysis.js` の `isStringValueNode`）。文字列を返すメソッドは、`upcase`・`downcase`・`gsub`・`join`、受け手が文字列の `reverse`・`delete`・`*`・`[n]`、`split(":")[n]`。変数の写し（`@b = @a`）と変数の `reverse`（`@b = @a.reverse`）は、`@a` に文字列のほかを入れていなければ文字列とみなす。変数の `delete`（`@b = @a.delete("x")`）は、`@a` がリストでもハッシュでもなければ文字列とみなす（どちらの `delete` も取り出した値を返し、数のことがある）。ほかの変数で決まる値は、変わらなくなるまで調べる（`stringKindOf`・`decideStrings`）。配列を返すメソッド（`split`・`sort` など）と、文字列とは限らないメソッド（`max`・`first` など）の値を入れた名前はエラーのまま。Ruby では左が文字列のときだけ動く（数なら TypeError）ので、ほかのブロックにはならない。一度も代入しない名前（日本語モードの `表示する(namae + "…")`）もこれで変換できる（`variable-utils.js` の `_isJoinedWithStringLiteral`）。右が数の `@a + 1` は足し算のまま。
+  - 式展開の文字列（`@a + "#{@x}さん"`）も文字列のリテラルとして同じに扱う。変換すると注釈 `@ruby:interpolation` の付いた `operator_join` になるので、その注釈で見分ける（`node-type-checks.js` の `_isStringLiteral`）。左が数（`@w = 5` のあとの `@w + "#{@x}さん"`・`5 + "#{@x}さん"`）なら、`"さん"` と同じくエラー。右が `@x.to_s` や変数の形は、リテラルではないので足し算のまま。
+- 自分で作ったメソッドの値を入れた変数（`@w = foo("q")`・`$w`・ローカル・写しの `@v = @w`・`super(n)` の値）は「分からない」（`unknown`）とみなす。`foo("q") + "-"` と同じく、右が文字列のリテラルのとき（`@w + "-"`・`@w += "-"`・`@w + "#{@x}さん"`）だけ「（ ）と（ ）」にし、ほか（`@w + 1`・`@w + foo(2)`・`@w += 1`・`@w + @s`）は足し算のまま。
+  - ほかの所で数も入れる変数（`@w = 0` のあとに `@w = foo("q")`）は、読む所の直前に入れた値で決める（変換器の変数の `hasMethodValue`）。直前がメソッドの値ならつなぎ、数（`@w = 5`）や数の計算（`@w += 1`）ならエラーのまま。
+  - `def initialize` の数の代入は、ほかにその変数への代入が無いときだけ「数を入れている」と数える（`analysis.js` の `decideInitialNumbers`）。生成器はスプライトの変数をどれも `@w = 0` と書くので、数えると、Ruby に戻したクラスを変換しなおせない。`attr_accessor :w` の `self.w = 5` のように、属性に数だけを入れるときは「数を入れている」のまま（`self.w = foo("q")` があれば数えない）。
+- 左も右も文字列と分かる `+`（`"ab".reverse + "cd".reverse`・それを Ruby に戻した `@_ret1 + @_ret2`・`@a[0] + @a[1]`・`@a += "cd".reverse`）も「（ ）と（ ）」にする（`variable-utils.js` の `_areJoinedStrings`）。Ruby と同じく `"3".reverse + "4".reverse` は `"34"`。ただし、両方とも `gets`・`answer`・`console.gets` から作った値（`gets.split(" ")[0] + gets.split(" ")[1]`、`gets` を入れた変数どうし）は、2 つの数を聞いて足すプログラムの動きを変えないよう、足し算のままにする（`isJoinOfKinds`）。`gets` の値が引数・リスト・ほかのスプライトの変数をとおって来たときは見分けられないので、`def f(s)` の中の `s.split(" ")[0] + s.split(" ")[1]` は Ruby と同じ「つなぐ」になる。片方でも、文字列か分からない値（引数・一度も代入しない変数・`max` など）なら足し算。`@_ret<番号>` は文ごとに使い回すので、コード全体ではなく、直前に入れた値で決める（`_rememberSavedValue`）。
+- 属性の読み書きは、どの種類を調べるときも変数と同じに数える（`analysis.js` の `variableReadOf` と `enterWrite`）。`attr_accessor :w` / `attr_reader :w` の `w`・`self.w` は `@w` を読む、`attr_accessor :w` / `attr_writer :w` の `self.w = x` は `@w = x`。生成器は `@w + @v` を `w + v` と書くので、数えないと、変換しなおしたときに「つなぐ」が足し算に変わる。同じ名前の引数とローカル変数（`def f(w)` の中の `w`）は、構文木で変数になるので属性ではない。属性に無い名前の `self.x = 10` はスプライトの命令。
+  - ほかのスプライトの module を `include` したときは、その module の中の `w`・`self.w = x` を、`include` したクラスの属性で調べる。
+  - `self.w = "1:2".split(":")` はリストにせず、項目を空白でつないだ文字列の変数にする。文字列なので、そのあとの `w + "-"`・`self.w += "-"` は「つなぐ」になる（`analysis.js` では「分からない」と数える）。`w[0]` は、つないだ文字列の 1 文字目にせずエラーにする。
 
 **往復の例**:
 
@@ -744,7 +957,7 @@ foo.bar(1)
 
 **Ruby で書きたいこと**: 文字列や数だけの行（`"Jimmy"`、`42`、`[1, 2]`）。Ruby では何もしないが、書いてあれば消えないようにしたい。
 
-**Scratch での表し方**: 「何もしない値」のブロックは無いので、変数 `__lit_<番号>__1_` への代入にする（内部の名前 `_lit_<番号>_` がローカル変数の名前の形に変わるため、両側に `_` が 2 つ付く）。注釈は `@ruby:literal:string` / `integer` / `float`。配列はリスト `__lit_<番号>__1_` の「すべて削除」（`@ruby:literal:array`）と「追加する」。生成器は値だけを書く。
+**Scratch での表し方**: 「何もしない値」のブロックは無いので、変数 `__lit_<番号>__1_` への代入にする（内部の名前 `_lit_<番号>_` がローカル変数の名前の形に変わるため、両側に `_` が 2 つ付く）。注釈は `@ruby:literal:string` / `integer` / `float`。配列はリスト `__lit_<番号>__1_` の「すべて削除」（`@ruby:literal:array`）と「追加する」。生成器は値だけを書く。いちばん外側に書いたリテラルは、前の文が命令なら、その列の終わりにつなぐ。前が終わりのブロック（`loop`・`stop("all")`）・値だけの行・イベント・`def` のときはつながず、別のスクリプトにする（`finish.js` の `_convertBareLiterals`）。
 
 **往復の例**:
 
@@ -758,7 +971,7 @@ foo.bar(1)
 
 **できないこと**: シンボルだけの行はエラー（P17）。配列だけの行の要素は数・文字列・値のブロック（`[@x, 1 + 2]`）だけで、ほかの要素（`[(@a = 1)]`、`[:a]`、`[nil]`）はその行の「命令がまちがっています」のエラー。
 
-**テスト**: `ruby-to-blocks-converter/index.test.js`、`ruby-to-blocks-converter/orphan-blocks.test.js`、`ruby-to-blocks-converter/literal-element-not-a-value.test.js`。
+**テスト**: `ruby-to-blocks-converter/index.test.js`、`ruby-to-blocks-converter/orphan-blocks.test.js`、`ruby-to-blocks-converter/literal-element-not-a-value.test.js`、`ruby-roundtrip/call-in-literal.test.js`。
 
 ### P19. 拡張機能のメソッドと、標準のブロックの部品を使う引数（メッシュの値つきメッセージ）
 
@@ -893,8 +1106,8 @@ end
 
 | 種類 | 形 | 書く | 読む | 例 | パターン |
 |---|---|---|---|---|---|
-| `@ruby:lvar` | `@ruby:lvar:<名前>:<番号>` | 変換器 `variables.js` / `variable-hash-ops.js` / `smalruby-ruby.js` | 生成器 `data.js` / `data-list.js` / `variables.js` | `@ruby:lvar:a:1` | P1 |
-| `@ruby:return` | `@ruby:return:<メソッド>`、`:<番号>`（控え）、`:initialize`（初期化） | 変換器 `my-blocks.js` / `ast-handlers/expressions.js` | 生成器 `data.js` / `procedure.js` / `control.js`、変換器 `finish.js`（`ruby_*` を残してよいか） | `@ruby:return:foo:1` | P2 |
+| `@ruby:lvar` | `@ruby:lvar:<名前>:<番号>` | 変換器 `variables.js` / `variable-hash-ops.js` / `smalruby-ruby.js` | 生成器 `data.js` / `data-list.js` / `variables.js` / `current-markers.js` | `@ruby:lvar:a:1` | P1 |
+| `@ruby:return` | `@ruby:return:<メソッド>`、`:<番号>`（控え）、`:initialize`（初期化） | 変換器 `my-blocks.js` / `ast-handlers/expressions.js` | 生成器 `data.js` / `procedure.js` / `control.js` / `current-markers.js`、変換器 `finish.js`（`ruby_*` を残してよいか） | `@ruby:return:foo:1` | P2 |
 | `@ruby:return-bare` | `,@ruby:return-bare`（`@ruby:return` に足す） | 変換器 `expressions.js` | 生成器 `data.js` | `return` | P2 |
 | `@ruby:return-paren` | `,@ruby:return-paren` | 変換器 `expressions.js` | 生成器 `data.js` | `return (x + 1)` | P2 |
 | `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す。`nil` と比べる「=」には単独か `@ruby:operator:!=` に足す） | 変換器 `my-blocks.js` / `expressions.js` / `operators.js` | 生成器 `data.js` / `operators.js`、VM `koshien/index.js`（練習ゲーム） | `return nil`・`@a == nil` | P2・P9 |
@@ -912,15 +1125,16 @@ end
 | `@ruby:literal` | `true:<番号>` / `false:<番号>` / `string` / `integer` / `float` / `array` | 変換器 `ast-handlers/expressions-literals.js` / `finish.js` | 生成器 `operators.js` / `data.js` / `data-list.js`、変換器 `node-type-checks.js` / `block-utils.js` | `@ruby:literal:true:1` | P9・P18 |
 | `@ruby:variable_condition` | `@ruby:variable_condition` | 変換器 `node-utils.js` | 生成器 `operators.js` | `if @f` | P9 |
 | `@ruby:operator` | `>=:<番号>` / `<=:<番号>` / `!=:<番号>` / `=~:<番号>[:receiver]` / `!~:<番号>[:receiver]` / `+=` / `-=` | 変換器 `operators.js` / `motion.js` | 生成器 `operators.js` / `motion.js` | `@ruby:operator:>=:1` | P8・P10 |
-| `@ruby:interpolation` | `@ruby:interpolation` | 変換器 `ast-handlers/expressions-literals.js` | 生成器 `operators.js` | `"#{@x}:#{@y}"` | P10 |
+| `@ruby:interpolation` | `@ruby:interpolation` | 変換器 `ast-handlers/expressions-literals.js` | 生成器 `operators.js`、変換器 `node-type-checks.js`、scratch-vm の `extensions/koshien/ruby-type-check.js` | `"#{@x}:#{@y}"` | P10・P15 |
 | `@ruby:unary_minus` | `@ruby:unary_minus` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `-@a` | P10 |
 | `@ruby:rand` | `@ruby:rand:n` / `@ruby:rand:float` | 変換器 `operators-math.js` | 生成器 `operators-math-gen.js` | `rand(10)` / `rand(@n)` / `rand` | P10 |
 | `@ruby:method` | `@ruby:method:<名前>`（`puts` / `print` / `p` / `gets` / `clone` / `wait` / `with_screen_refresh` / `to_s` / `to_i`）、`@ruby:method:empty?:<番号>` | 変換器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `variable-list-ops.js` | 生成器 `looks.js` / `sensing.js` / `control.js` / `operators.js` / `operators-math-gen.js` / `data-list.js`、変換器 `node-utils.js`（型の推定） | `@ruby:method:puts` | P10・P11 |
-| `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float` | 変換器 `looks.js` | 生成器 `looks.js` | `puts(1)` | P11 |
+| `@ruby:argument` | `@ruby:argument:1:type:Integer\|Float`（`puts` など）、`@ruby:argument:1:type:String`（変数への代入。`@ruby:lvar`・`@ruby:syntax:+=` に足すこともある） | 変換器 `looks.js` / `smalruby-console.js` / `variables.js` | 生成器 `looks.js` / `smalruby-console.js` / `data.js` | `puts(1)`・`@a = "12"`・`@a += "12"` | P9・P11 |
 | `@ruby:syntax` | `+=` / `-=` / `*=` / `/=` / `%=` / `elsif:<番号>` / `if_modifier` / `unless` / `unless_else` / `unless_modifier` / `case:<式>:<番号>` / `while` / `wait_until` / `begin_end` / `return` | 変換器 `variables.js` / `ast-handlers/control-flow.js` / `expressions.js` | 生成器 `data.js` / `control.js` / `scrub.js`、変換器 `my-blocks.js` | `@ruby:syntax:elsif:1` | P2・P12 |
-| `@ruby:loop_condition_call` | `@ruby:loop_condition_call` | 変換器 `ast-handlers/control-flow.js` | 生成器 `scrub.js` | `while bar(@a) < 3` | P12 |
+| `@ruby:loop_condition_call` | `@ruby:loop_condition_call` | 変換器 `ast-handlers/control-flow.js` | 生成器 `scrub.js`・`kept-return-values.js`・`kept-call-values.js` | `while bar(@a) < 3` | P12 |
+| `@ruby:case_subject_call` | `@ruby:case_subject_call:<case の番号>` | 変換器 `ast-handlers/control-flow.js` / `return-value-temps.js` | 生成器 `scrub.js`・`kept-return-values.js`・`kept-call-values.js` | `case "ab".reverse` | P12 |
 | `@ruby:begin_loop_body` | `,@ruby:begin_loop_body`（ほかの注釈に足す） | 変換器 `ast-handlers/control-flow.js` | 生成器 `scrub.js` | `begin ... end while` | P12 |
-| `@ruby:block_param` | `@ruby:block_param:<番号>:<名前>`（1 行に 1 つ） | 変換器 `smalruby-ruby.js` / `control.js` | 生成器 `smalruby-ruby.js` | `@ruby:block_param:1:i` | P13 |
+| `@ruby:block_param` | `@ruby:block_param:<番号>:<名前>`（1 行に 1 つ） | 変換器 `smalruby-ruby.js` / `control.js` | 生成器 `block-params.js`、VM `scratch-vm/src/extensions/smalruby_ruby/block-params.js` | `@ruby:block_param:1:i` | P13 |
 | `@ruby:comment_position` | `<利用者の文>\n@ruby:comment_position:inline`、`<前の文>\n<うしろの文>\n@ruby:comment_position:inline:last`、中に命令を入れるブロックの最初の行なら `@ruby:comment_position:start` を足す | 変換器 `comment-handler.js` | 生成器 `scrub.js` / `control.js`（`when` / `elsif`）、`src/lib/scratch-blocks-comment-icon-patch.js` | `move(10) # ...` | P14 |
 
 - すべての注釈を読むところ: `src/lib/ruby-markers.js`（ブロックの注釈を読むただ 1 つの関数。生成器・`module-sync.js`・`settings-menu.jsx`・`mobile-drawer.jsx` の「読む」はみなこれを通す。スプライトのコメントの `@ruby:class` / `@ruby:initialize` / `@ruby:module` は生成器がコメント全体の形で読む）、`src/lib/scratch-blocks-comment-icon-patch.js`（注釈だけのコメントのアイコンを隠す）、生成器 `scrub.js`（`#` のコメントから `@ruby:` の行を捨てる）、`scratch-vm/src/engine/comment.js`（注釈のコメントの位置）。

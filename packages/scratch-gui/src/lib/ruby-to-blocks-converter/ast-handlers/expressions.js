@@ -143,6 +143,7 @@ const ExpressionHandlers = {
                     const preBlks = s.preBlocks;
                     const block = this._callConvertersHandler('onVasgn', 'instance', variable, rh);
                     if (block) {
+                        variable.hasMethodValue = this._isMethodValue(rh);
                         if (preBlks.length > 0) {
                             return [...preBlks, ...(_.isArray(block) ? block : [block])];
                         }
@@ -214,18 +215,7 @@ const ExpressionHandlers = {
         preBlocks.push(...split.preBlocks);
 
         const name = node.name;
-        const savedIsValue = this._context.isValue;
-        this._context.isValue = true;
-        const args = (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
-            const result = this.visit(childNode);
-            if (this._isMissingOperand(childNode, result)) {
-                throw this._wrongInstructionError(node);
-            }
-            const s = this._splitPreBlocksAndValue(result);
-            preBlocks.push(...s.preBlocks);
-            return s.value;
-        });
-        this._context.isValue = savedIsValue;
+        const args = this._visitArguments(node, preBlocks);
 
         let rubyBlockArgs;
         if (node.block && node.block.parameters) {
@@ -396,12 +386,6 @@ const ExpressionHandlers = {
                 }
                 parenthesized = true;
                 valueNode = statements[0];
-            }
-            // A `return` with a value makes the method one that returns a value. Mark it now, so that a call
-            // of the method itself in the value (e.g. `return fact(n - 1) * n`) is a call that returns a value.
-            const procedure = this._lookupProcedure(procedureName);
-            if (procedure) {
-                procedure.hasReturnValue = true;
             }
             // Visit the value as a value, like an argument of `say(...)`: a call of a method that returns
             // a value becomes the call followed by its return variable (issue #1556).
@@ -652,10 +636,30 @@ const ExpressionHandlers = {
     },
 
     /**
+     * Visit the arguments of a call or of `super(...)` as values.
+     * @param {object} node - The CallNode or the SuperNode.
+     * @param {Array} preBlocks - Gets what has to be put before the call (the calls in the arguments).
+     * @returns {Array} The values of the arguments.
+     */
+    _visitArguments(node, preBlocks) {
+        return (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
+            const result = this._visitAsValue(childNode);
+            // `super("a#{@x}")`: put in an input, nothing stopped with a JavaScript error (issue #1885).
+            if (this._isMissingOperand(childNode, result)) {
+                throw this._wrongInstructionError(node);
+            }
+            const split = this._splitPreBlocksAndValue(result);
+            preBlocks.push(...split.preBlocks);
+            return split.value;
+        });
+    },
+
+    /**
      * Common handler for SuperNode and ForwardingSuperNode.
      * @param {object} node - AST node
      * @param {boolean} isForwarding - true for bare super (forward all args)
-     * @returns {object} procedures_call block
+     * @returns {object|Array} The procedures_call block, after the calls in its arguments and before the
+     *     read of its value if there are any
      */
     _handleSuper(node, isForwarding) {
         // Validate: v1 not supported
@@ -688,8 +692,15 @@ const ExpressionHandlers = {
             );
         }
 
+        // A My Block has no place for a block (`super(1) { ... }`, `super(&a)`), as for any other call (issue #5274).
+        if (node.block) {
+            throw this._wrongInstructionError(node);
+        }
+
         // Build arguments
         let args;
+        // The calls in the arguments (`foo(1)` of `super(foo(1))`), which run before the call of super
+        const preBlocks = [];
         if (isForwarding) {
             // Forward all arguments from the current method
             const currentProc = this._lookupProcedure(procedureName);
@@ -703,21 +714,18 @@ const ExpressionHandlers = {
             }
         } else {
             // Explicit arguments from super(a, b, ...)
-            const savedIsValue = this._context.isValue;
-            this._context.isValue = true;
-            args = (node.arguments_ ? node.arguments_.arguments_ : []).map((childNode) => {
-                const result = this.visit(childNode);
-                // `super("a#{@x}")`: put in an input, nothing stopped with a JavaScript error (issue #1885).
-                if (this._isMissingOperand(childNode, result)) {
-                    throw this._wrongInstructionError(node);
-                }
-                return result;
-            });
-            this._context.isValue = savedIsValue;
+            args = this._visitArguments(node, preBlocks);
+            // `super(@x = 1)`: a command has no value to pass, and was lost without an error (issue #5267).
+            if (args.some((arg) => this._isCommandValue(arg)) || this._hasLostPreBlock(preBlocks)) {
+                throw this._wrongInstructionError(node);
+            }
+            // `super(1, 2)` to a method of one argument: the rest was lost without an error (issue #5274).
+            if (args.length > procedure.argumentIds.length) {
+                throw this._wrongInstructionError(node);
+            }
         }
 
-        // Create procedures_call block directly (not via callMethod) to avoid
-        // side effects like argument boolean type conversion
+        // Create procedures_call block directly (not via callMethod): the module method is renamed
         const callBlock = this._createBlock('procedures_call', 'statement', {
             mutation: {
                 argumentids: JSON.stringify(procedure.argumentIds),
@@ -731,20 +739,31 @@ const ExpressionHandlers = {
         // Add arguments as inputs
         for (let i = 0; i < procedure.argumentIds.length; i++) {
             const inputId = procedure.argumentIds[i];
+            const isBoolean = procedure.argumentVariables[i].isBoolean;
+            // `super()`: an empty Boolean input is `false`. Its default is the string "false" (issue #5282).
+            if (isBoolean && i >= args.length) continue;
             const arg = i < args.length ? args[i] : procedure.argumentDefaults[i];
-            if (this._isNumberOrBlock(arg) || this._isStringOrBlock(arg)) {
+            // A text block in a Boolean input breaks the code tab (issue #5282). As for any other call,
+            // `_isFalseOrBooleanBlock` makes an argument of the caller a Boolean one, so it is checked
+            // only for a Boolean input.
+            if (isBoolean && this._isFalseOrBooleanBlock(arg)) {
+                this._addBooleanInput(callBlock, inputId, arg);
+            } else if (!isBoolean && (this._isNumberOrBlock(arg) || this._isStringOrBlock(arg))) {
                 this._addTextInput(
                     callBlock,
                     inputId,
                     this._isNumber(arg) ? arg.toString() : arg,
                     procedure.argumentDefaults[i] || '',
                 );
-            } else if (this._isFalse(arg)) {
-                // boolean false: don't add input (default)
             } else {
-                this._addInput(callBlock, inputId, arg, null);
+                // `super([1, 2])`, `super(:a)`, `super(nil)`: no block to put in the input (issue #5274).
+                // `super(5)` for a Boolean input.
+                throw this._invalidMyBlockArgumentError(node, procedureName, procedure, i);
             }
         }
+
+        // The node of the call, as for the call of any other method (`my-blocks.js`)
+        this._context.procedureCallNodes[callBlock.id] = node;
 
         // Track this call for procedure boolean detection
         if (!this._context.procedureCallBlocks[procedure.id]) {
@@ -755,11 +774,11 @@ const ExpressionHandlers = {
         // Attach @ruby:super or @ruby:super:forwarding comment
         const commentText = isForwarding ? '@ruby:super:forwarding' : '@ruby:super';
         if (this.isValueContext()) {
-            return this._superValueBlocks(node, callBlock, commentText, superInfo, procedure);
+            return [...preBlocks, ...this._superValueBlocks(node, callBlock, commentText, superInfo, procedure)];
         }
         callBlock.comment = this._createComment(commentText, callBlock.id);
 
-        return callBlock;
+        return preBlocks.length > 0 ? [...preBlocks, callBlock] : callBlock;
     },
 
     /**

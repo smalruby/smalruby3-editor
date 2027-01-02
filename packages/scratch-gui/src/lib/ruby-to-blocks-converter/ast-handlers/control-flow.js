@@ -3,10 +3,13 @@ import { defineMessages } from 'react-intl';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
 import { nodeTypeName } from '../node-walk';
+import { CASE_SUBJECT_CALL_MARKER, isMethodBlock } from '../return-value-temps';
 import ControlFlowDef from './control-flow-def';
 
 // The marker of the blocks that call the methods of the condition of a loop again at the end of
-// its body (issue #1606). The generator does not write them (see `scrub.js` of the generator).
+// its body (issue #1606). The generator does not write them (see `scrub.js` of the generator), as the
+// calls are in the line of the condition. The blocks written as lines before the loop have no marker:
+// they are written in the body too (issue #5351).
 const LOOP_CONDITION_CALL_MARKER = '@ruby:loop_condition_call';
 
 // `begin ... end while cond` / `begin ... end until cond` run the body once before the condition is
@@ -166,16 +169,14 @@ const ControlFlowHandlers = {
      * @returns {RubyToBlocksConverterError} The error.
      */
     _caseHeadError(lineNode, lastNode) {
-        const start = this._byteOffsetToCharOffset(lineNode.location.startOffset);
-        const end = this._byteOffsetToCharOffset(lastNode.location.startOffset + lastNode.location.length);
-        const head = this._context.sourceCode
-            .slice(start, end)
+        const head = this._sourceBetween(lineNode, lastNode)
             .replace(/\s*\n\s*/g, ' ')
             .replace(/\(\s+/g, '(')
             .replace(/\s+\)/g, ')');
         return new RubyToBlocksConverterError(
             lineNode,
             this._translator(converterMessages.wrongInstruction, { SOURCE: this._truncateSource(head) }),
+            { isGeneric: true },
         );
     },
 
@@ -202,6 +203,38 @@ const ControlFlowHandlers = {
         throw this._caseHeadError(lineNode, valueNode);
     },
 
+    /**
+     * The value of the subject of a `case` for one more `when`: the same blocks as the first time, that read
+     * the values of the calls made the first time. The calls of this visit are dropped, so the methods
+     * are called once (issue #5115).
+     * @param {object} subjectNode - The node of the subject.
+     * @param {Array} subjectCalls - The blocks put before the `case` by the first visit.
+     * @param {object} callState - The state before the first visit (see `_methodCallState`).
+     * @returns {*} The value.
+     */
+    _caseSubjectAgain(subjectNode, subjectCalls, callState) {
+        const context = this._context;
+        const after = this._methodCallState();
+        // The calls get the same variables as the first time (e.g. `@_return_foo_1_`).
+        context.methodCallIndices = Object.assign({}, callState.methodCallIndices);
+        // A line of the Ruby code stays mapped to the calls that are kept.
+        const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
+        let split;
+        try {
+            split = this._splitPreBlocksAndValue(this._visitAsValue(subjectNode));
+        } finally {
+            context.methodCallIndices = after.methodCallIndices;
+        }
+        this._moveReturnValueSources(split.value, split.preBlocks, subjectCalls);
+        split.preBlocks.forEach((b) => this._discardBlock(b));
+        this._forgetRemovedBlocks();
+        if (nodeToBlockMap && subjectCalls.length > 0) {
+            context.nodeToBlockMap.clear();
+            nodeToBlockMap.forEach((blockId, n) => context.nodeToBlockMap.set(n, blockId));
+        }
+        return split.value;
+    },
+
     visitCaseNode(node) {
         const subjectNode = node.predicate;
         if (!subjectNode) {
@@ -214,20 +247,21 @@ const ControlFlowHandlers = {
         }
         const saved = this._saveContext();
 
-        const subjectResult = this._visitAsValue(subjectNode);
-        const subjectSplit = this._splitPreBlocksAndValue(subjectResult);
+        const callState = this._methodCallState();
+        const subjectSplit = this._splitPreBlocksAndValue(this._visitAsValue(subjectNode));
         this._rejectNonValueInCase(subjectSplit.value, node, subjectNode);
-        const preBlocks = subjectSplit.preBlocks;
-        // Each `when` visits the subject again (a block can be used only once), so drop this one.
-        if (this._isBlock(subjectSplit.value)) {
-            this._discardBlock(subjectSplit.value);
-        }
+        // The subject is calculated once, before the first `when`: its methods are called once, as in Ruby.
+        const subjectCalls = subjectSplit.preBlocks;
+        const preBlocks = [...subjectCalls];
 
         const subjectSource = this._getSource(subjectNode);
 
         this._context.caseCounter++;
         const caseIndex = this._context.caseCounter;
         const commentText = `@ruby:syntax:case:${subjectSource}:${caseIndex}`;
+        subjectCalls.filter(isMethodBlock).forEach((b) => {
+            b.comment = this._createComment(`${CASE_SUBJECT_CALL_MARKER}:${caseIndex}`, b.id);
+        });
 
         const whenNodes = node.conditions;
         const elseNode = node.elseClause;
@@ -247,11 +281,9 @@ const ControlFlowHandlers = {
                 throw this._caseHeadError(whenNode, whenNode.conditions[whenNode.conditions.length - 1]);
             }
 
-            // Re-process subject for each 'when' to avoid reusing the same block
-            const currentSubjectResult = this._visitAsValue(subjectNode);
-            const currentSubjectSplit = this._splitPreBlocksAndValue(currentSubjectResult);
-            const currentSubject = currentSubjectSplit.value;
-            preBlocks.push(...currentSubjectSplit.preBlocks);
+            // A block can be used only once, so each `when` after the first one has its own blocks of the value
+            const currentSubject =
+                index === 0 ? subjectSplit.value : this._caseSubjectAgain(subjectNode, subjectCalls, callState);
 
             const conditionNode = whenNode.conditions[0];
             const rhResult = this._visitAsValue(conditionNode);
@@ -259,8 +291,17 @@ const ControlFlowHandlers = {
             const currentRh = rhSplit.value;
             this._rejectNonValueInCase(currentRh, whenNode, conditionNode);
             preBlocks.push(...rhSplit.preBlocks);
+            this._keepReturnValuesInVariables(currentRh);
+            // `when foo("x".upcase)`: the call is written in the line of the `when`, not just after the method block.
+            rhSplit.preBlocks
+                .filter((b) => this._isBlock(b) && b.opcode === 'procedures_call')
+                .forEach((b) => this._keepReturnValuesInVariables(b));
 
+            // The statements in the body count their calls again; the calls of the next `when` go on from here,
+            // or they would save their values in the variables of the calls before (issue #5115).
+            const headState = this._methodCallState();
             const body = this._processStatement(whenNode.statements);
+            Object.assign(this._context, headState);
 
             // Create subject == rh block
             const condBlock = this._createBlock('operator_equals', 'value_boolean');
@@ -328,13 +369,13 @@ const ControlFlowHandlers = {
         const saved = this._saveContext();
 
         const preBlocks = [];
-        const callState = this._methodCallState();
+        const callState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         let cond = this._processCondition(node.predicate);
         const split = this._splitPreBlocksAndValue(cond);
         cond = split.value;
         preBlocks.push(...split.preBlocks);
 
-        const bodyCallState = this._methodCallState();
+        const bodyCallState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         const statement = this._processStatement(node.statements);
         const conditionCalls = this._conditionCallsAgain(node.predicate, split.preBlocks, callState);
 
@@ -345,14 +386,17 @@ const ControlFlowHandlers = {
 
             block = this._createRubyStatementBlock(this._getSource(node), node);
         } else if (this._appendConditionCalls(block, conditionCalls) === 'control_wait_until') {
-            // `wait until bar(a) == 0` became a loop that calls bar again: write it back as written.
-            this._addCommentMarker(block, '@ruby:syntax:wait_until');
+            // `wait until bar(a) == 0` became a loop that calls bar again: write it back as written, unless a
+            // line is written in the loop (issue #5351).
+            if (conditionCalls.every((b) => this._isLoopConditionCall(b))) {
+                this._addCommentMarker(block, '@ruby:syntax:wait_until');
+            }
         } else {
             bodyCopy = this._beginLoopBodyCopy(node, block, bodyCallState);
         }
 
         if (bodyCopy) {
-            preBlocks.unshift(bodyCopy);
+            return this._withBeginLoopBody(bodyCopy, preBlocks, block, node);
         }
         if (preBlocks.length > 0 && block) {
             if (_.isArray(block)) {
@@ -439,7 +483,7 @@ const ControlFlowHandlers = {
         const saved = this._saveContext();
 
         const preBlocks = [];
-        const callState = this._methodCallState();
+        const callState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         let cond = this._processCondition(node.predicate);
         const split = this._splitPreBlocksAndValue(cond);
         cond = split.value;
@@ -451,7 +495,7 @@ const ControlFlowHandlers = {
             this._addBooleanInput(notBlock, 'OPERAND', cond);
         }
 
-        const bodyCallState = this._methodCallState();
+        const bodyCallState = { ...this._methodCallState(), returnValueTemps: this._copyOfReturnValueTemps() };
         const statement = this._processStatement(node.statements);
         const conditionCalls = this._conditionCallsAgain(node.predicate, split.preBlocks, callState);
 
@@ -470,7 +514,7 @@ const ControlFlowHandlers = {
         }
 
         if (bodyCopy) {
-            preBlocks.unshift(bodyCopy);
+            return this._withBeginLoopBody(bodyCopy, preBlocks, block, node);
         }
         if (preBlocks.length > 0 && block) {
             if (_.isArray(block)) {
@@ -484,12 +528,11 @@ const ControlFlowHandlers = {
     /**
      * The state of the return values of the calls in the current line, to visit a condition again
      * as it was visited the first time (see `_conditionCallsAgain`).
-     * @returns {object} The call indices and whether a return value is saved in this line.
+     * @returns {object} The call indices.
      */
     _methodCallState() {
         return {
             methodCallIndices: Object.assign({}, this._context.methodCallIndices),
-            savedReturnValueInStatement: this._context.savedReturnValueInStatement,
         };
     },
 
@@ -498,10 +541,13 @@ const ControlFlowHandlers = {
      * called in a condition (e.g. `while bar(a) < 3`) is called by a block before the loop, and the
      * condition reads the return value; Ruby calls it before every check, so the blocks call it
      * again at the end of the body. They are marked `@ruby`:loop_condition_call so that the
-     * generator does not write them: the condition is written once, as in Ruby.
+     * generator does not write them: the condition is written once, as in Ruby. Those that are written as
+     * lines before the loop (`@_ret1 = ...`) are not marked, so that they are lines of the body
+     * too: without them, the condition of the Ruby would read the same values for ever (issue #5351).
      * @param {object} node - The condition node.
      * @param {Array} preBlocks - The blocks put before the loop by the first visit of the condition.
-     * @param {object} callState - The state before the first visit (see `_methodCallState`).
+     * @param {object} callState - The state before the first visit (see `_methodCallState`), with
+     *     `returnValueTemps` (see `_copyOfReturnValueTemps`).
      * @returns {Array} The statement blocks to put at the end of the body (none if no call).
      */
     _conditionCallsAgain(node, preBlocks, callState) {
@@ -511,34 +557,36 @@ const ControlFlowHandlers = {
         const context = this._context;
         const after = {
             methodCallIndices: context.methodCallIndices,
-            savedReturnValueInStatement: context.savedReturnValueInStatement,
         };
         // The calls get the same comments and variables as the first time (e.g. `@_return_bar_1_`).
         context.methodCallIndices = Object.assign({}, callState.methodCallIndices);
-        context.savedReturnValueInStatement = callState.savedReturnValueInStatement;
         // A line of the Ruby code stays mapped to the blocks before the loop.
         const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
         let split;
         try {
             // Two return values in the condition are saved in variables again too (issue #1725), so
             // the condition reads the values of this check, not of the first one.
+            // The lines in `(...)` save theirs in the same variables as the first time, or the condition gets
+            // other variables than the statement of the loop (issue #5228).
+            const again = this._withReturnValueTempsKept(
+                () => this._processCondition(node),
+                callState.returnValueTemps,
+            );
             split = this._splitPreBlocksAndValue(
-                this._withReturnValueTempsKept(() =>
-                    this._saveReturnValuesUsedTwice(this._processCondition(node), node),
-                ),
+                this._withReturnValueTempsKept(() => this._saveReturnValuesUsedTwice(again, node)),
             );
         } finally {
             context.methodCallIndices = after.methodCallIndices;
-            context.savedReturnValueInStatement = after.savedReturnValueInStatement;
             if (nodeToBlockMap) {
                 context.nodeToBlockMap.clear();
                 nodeToBlockMap.forEach((blockId, n) => context.nodeToBlockMap.set(n, blockId));
             }
         }
+        const calls = split.preBlocks.filter((b) => this._isBlock(b));
+        const inCondition = this._blocksWrittenInCondition(calls, split.value);
         // Only the calls are used: the loop reads the value with the condition of the first visit.
         this._discardBlock(split.value);
-        const calls = split.preBlocks.filter((b) => this._isBlock(b));
-        calls.forEach((b) => {
+        inCondition.forEach((b) => {
             if (b.comment && context.comments[b.comment]) {
                 context.comments[b.comment].text = LOOP_CONDITION_CALL_MARKER;
             } else {
@@ -546,6 +594,16 @@ const ControlFlowHandlers = {
             }
         });
         return calls;
+    },
+
+    /**
+     * Whether a block is marked as a call of the condition of a loop that is not written.
+     * @param {object} block - The block.
+     * @returns {boolean} True if it is.
+     */
+    _isLoopConditionCall(block) {
+        const comment = this._context.comments[block.comment];
+        return !!comment && comment.text === LOOP_CONDITION_CALL_MARKER;
     },
 
     /**
@@ -579,8 +637,10 @@ const ControlFlowHandlers = {
         }
         calls.forEach((b, i) => {
             if (i > 0) {
-                calls[i - 1].next = b.id;
-                b.parent = calls[i - 1].id;
+                // A line in `(...)` can be a chain of blocks (`@a = [1, 2]`)
+                const previous = this._lastBlock(calls[i - 1]);
+                previous.next = b.id;
+                b.parent = previous.id;
             }
         });
         if (last) {
@@ -662,7 +722,8 @@ const ControlFlowHandlers = {
      * and each block of it is marked so that the generator writes `begin ... end while cond` back.
      * @param {object} node - The WhileNode / UntilNode.
      * @param {object} loop - The loop block made for the node.
-     * @param {object} callState - The state before the body was visited (see `_methodCallState`).
+     * @param {object} callState - The state before the body was visited (see `_methodCallState`), with
+     *     `returnValueTemps` (see `_copyOfReturnValueTemps`).
      * @returns {?object} The first block of the body before the loop, or null if it is not needed.
      */
     _beginLoopBodyCopy(node, loop, callState) {
@@ -675,18 +736,20 @@ const ControlFlowHandlers = {
         const context = this._context;
         const after = {
             methodCallIndices: context.methodCallIndices,
-            savedReturnValueInStatement: context.savedReturnValueInStatement,
         };
         context.methodCallIndices = Object.assign({}, callState.methodCallIndices);
-        context.savedReturnValueInStatement = callState.savedReturnValueInStatement;
         // A line of the Ruby code stays mapped to the blocks in the loop.
         const nodeToBlockMap = context.nodeToBlockMap && new Map(context.nodeToBlockMap);
         let head;
         try {
-            head = this._processStatement(node.statements);
+            // The values are saved in the same variables as in the loop, or the blocks after the body get other
+            // numbers than those in the loop (issue #5351).
+            head = this._withReturnValueTempsKept(
+                () => this._processStatement(node.statements),
+                callState.returnValueTemps,
+            );
         } finally {
             context.methodCallIndices = after.methodCallIndices;
-            context.savedReturnValueInStatement = after.savedReturnValueInStatement;
             if (nodeToBlockMap) {
                 context.nodeToBlockMap.clear();
                 nodeToBlockMap.forEach((blockId, n) => context.nodeToBlockMap.set(n, blockId));
@@ -705,8 +768,7 @@ const ControlFlowHandlers = {
         }
         if (this._getBlockType(blocks[blocks.length - 1]) === 'terminate') {
             // Nothing can follow it, and Ruby never checks the condition.
-            const line = this._getNodeStartLine(node.predicate);
-            const lineSource = line ? (context.sourceCode.split('\n')[line - 1] || '').trim() : '';
+            const lineSource = this._lineSourceOf(node.predicate);
             throw new RubyToBlocksConverterError(
                 node.predicate,
                 this._translator(messages.beginLoopBodyNeverEnds, {
@@ -717,6 +779,33 @@ const ControlFlowHandlers = {
         blocks.forEach((b) => this._addCommentMarker(b, BEGIN_LOOP_BODY_MARKER));
         this._addCommentMarker(loop, BEGIN_LOOP_MARKER);
         return head;
+    },
+
+    /**
+     * Put the body of `begin ... end while cond` before the blocks of the condition and the loop. The blocks of
+     * the condition that are written as lines are the last lines of the body (issue #5351), so they are marked
+     * as a part of it.
+     * @param {object} bodyCopy - The first block of the body before the loop.
+     * @param {Array} preBlocks - The blocks put before the loop by the condition.
+     * @param {object} loop - The loop block.
+     * @param {object} node - The WhileNode / UntilNode.
+     * @returns {Array} The blocks.
+     */
+    _withBeginLoopBody(bodyCopy, preBlocks, loop, node) {
+        // Saved here, not after the loop is returned, to know which blocks are written as lines
+        const result = this._saveReturnValuesUsedTwice([bodyCopy, ...preBlocks, loop], node);
+        // The blocks made just now took the line of the loop, and its comments with it
+        if (this._context.nodeToBlockMap) this._context.nodeToBlockMap.set(node, loop.id);
+        const conditionBlocks = result.slice(1, -1);
+        const inCondition = this._blocksWrittenInCondition(conditionBlocks, loop);
+        conditionBlocks
+            .filter((b) => this._isBlock(b) && !inCondition.has(b))
+            .forEach((head) => {
+                for (let b = head; b; b = this._context.blocks[b.next]) {
+                    this._addCommentMarker(b, BEGIN_LOOP_BODY_MARKER);
+                }
+            });
+        return result;
     },
 
     /**

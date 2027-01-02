@@ -7,12 +7,6 @@ import Primitive from './primitive';
 import { convertToListBlock } from './variable-hash-ops';
 
 const messages = defineMessages({
-    invalidMyBlockArgumentType: {
-        defaultMessage:
-            'invalid type of My Block "{NAME}" argument #{INDEX}.\nUse a number, string, or boolean value.',
-        description: 'Error message when My Block argument has invalid type',
-        id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType',
-    },
     listArgumentNotArray: {
         defaultMessage:
             'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
@@ -33,7 +27,7 @@ const messages = defineMessages({
 });
 
 /** The marker of the blocks that copy an array into the list of a parameter (issue #2665). */
-const LIST_ARGUMENT_MARKER = '@ruby:list_arg';
+export const LIST_ARGUMENT_MARKER = '@ruby:list_arg';
 
 /**
  * The fields of a list block.
@@ -77,6 +71,92 @@ const copyIntoParameterList = (converter, name, list, source) => {
 };
 
 /**
+ * The mutation of the prototype of a procedure.
+ * @param {object} procedure - The procedure.
+ * @returns {object} The mutation.
+ */
+const prototypeMutation = (procedure) => ({
+    argumentdefaults: JSON.stringify(procedure.argumentDefaults),
+    argumentids: JSON.stringify(procedure.argumentIds),
+    argumentnames: JSON.stringify(procedure.argumentNames),
+    children: [],
+    proccode: procedure.procCode.join(' '),
+    tagName: 'mutation',
+    warp: procedure.warp ? 'true' : 'false',
+});
+
+/**
+ * Find the argument of a method that a block reads.
+ * @param {object} converter - The converter.
+ * @param {object} block - The block.
+ * @returns {?object} The procedure of the method and the variable of the argument, or null.
+ */
+const argumentReadBy = (converter, block) => {
+    const { procedures, argumentBlocks } = converter._context;
+    for (const procedure of Object.values(procedures)) {
+        const variable = procedure.argumentVariables.find((v) => (argumentBlocks[v.id] || []).includes(block.id));
+        if (variable) return { procedure, variable };
+    }
+    return null;
+};
+
+/**
+ * Write the Boolean arguments of a procedure into its prototype and the calls made before they were known
+ * to be Boolean ones (in the method itself, or before the `def`).
+ * @param {object} converter - The converter.
+ * @param {object} procedure - The procedure, whose `def` the converter has come to.
+ */
+const updateBooleanArguments = (converter, procedure) => {
+    const { blocks, procedureCallBlocks, procedureCallNodes, store } = converter._context;
+    const booleanIndexes = [];
+    procedure.argumentVariables.forEach((v, i) => {
+        if (v.isBoolean) {
+            booleanIndexes.push(i);
+            procedure.procCode[i + 1] = '%b';
+            procedure.argumentDefaults[i] = 'false';
+            procedure.argumentBlocks[i].opcode = 'argument_reporter_boolean';
+            converter._setBlockType(procedure.argumentBlocks[i], 'value_boolean');
+        }
+    });
+    if (booleanIndexes.length === 0) return;
+
+    (procedureCallBlocks[procedure.id] || []).forEach((id) => {
+        const call = blocks[id];
+        call.mutation.proccode = procedure.procCode.join(' ');
+        booleanIndexes.forEach((booleanIndex) => {
+            const input = call.inputs[procedure.argumentIds[booleanIndex]];
+            // `foo(false)` in the method itself after `if n` left the input empty (issue #5282)
+            if (!input) return;
+            const inputBlock = blocks[input.block];
+            if (!inputBlock) return;
+            if (converter._getBlockType(inputBlock) !== 'value_boolean') {
+                // `foo(x)` in a method before the `def` of `foo`: `x` becomes a Boolean argument, as it does
+                // after the `def`. Otherwise (`foo(5)`) it is the same error as after the `def`, as a text
+                // block in a Boolean input breaks the code tab (issue #5282).
+                const argument = argumentReadBy(converter, inputBlock);
+                if (!argument) {
+                    throw converter._invalidMyBlockArgumentError(
+                        procedureCallNodes[id],
+                        procedure.name,
+                        procedure,
+                        booleanIndex,
+                    );
+                }
+                converter._makeArgumentBoolean(argument.variable);
+                updateBooleanArguments(converter, argument.procedure);
+                const prototype = blocks[argument.procedure.argumentBlocks[0].parent];
+                // The method being converted gets its mutation at the end of its `def`
+                if (prototype.mutation) prototype.mutation = prototypeMutation(argument.procedure);
+            }
+            if (input.shadow) {
+                store.deleteBlock(input.shadow);
+                input.shadow = null;
+            }
+        });
+    });
+};
+
+/**
  * My Blocks converter
  */
 const MyBlocksConverter = {
@@ -100,41 +180,29 @@ const MyBlocksConverter = {
             });
 
             // A call before the `def` (issue #2167) used as a value: the `def` must return a value,
-            // which it checks when the converter comes to it.
+            // which it checks when the converter comes to it. So must a method that calls itself before the
+            // value of its last line (issue #5230), which it checks at the end of the `def`.
             const returnsValue =
-                converter.isValueContext() && (procedure.hasReturnValue || procedure.declaredBeforeDefinition);
-            if (returnsValue && procedure.declaredBeforeDefinition) {
-                procedure.valueCallNodesBeforeDefinition.push(converter._context.currentNode);
+                converter.isValueContext() &&
+                (procedure.hasReturnValue || procedure.declaredBeforeDefinition || procedure.endsWithValue);
+            if (returnsValue && !procedure.hasReturnValue) {
+                procedure.valueCallNodesToCheck.push(converter._context.currentNode);
             }
+            if (converter.isValueContext() && !returnsValue) converter._noteCallWithoutValue(node);
 
-            let callIndex;
-            let callCount;
+            // The number of the variable that keeps the value until the line reads it, when another call may follow
+            let keptNumber = null;
             // Add comment if procedure has return value and used as value
             if (returnsValue) {
-                // The return value of an earlier call in this line is saved in a variable of the sprite.
-                // A call of the method itself would run this line again inside and overwrite it, so
-                // `return fib(n - 1) + fib(n - 2)` would not give the value of Ruby.
-                if (
-                    name === converter._context.currentProcedureName &&
-                    converter._context.savedReturnValueInStatement
-                ) {
-                    throw new RubyToBlocksConverterError(
-                        converter._context.currentNode,
-                        converter._translator(messages.recursiveCallAfterSavedValue, {
-                            SOURCE: converter._getSource(converter._context.currentNode),
-                            NAME: name,
-                        }),
-                    );
-                }
                 // How many times the code calls it as a value, from the analysis before converting.
-                const analysis = converter._context.analysis;
-                callCount = (analysis && analysis.procedures.valueCallCounts[name]) || 0;
-                callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
+                const callCount = converter._valueCallCountOf(name);
+                const callIndex = (converter._context.methodCallIndices[name] || 0) + 1;
                 converter._context.methodCallIndices[name] = callIndex;
+                if (callIndex < callCount) keptNumber = converter._returnValueNumber(name, callIndex);
 
                 let commentText = `@ruby:return:${name}`;
-                if (callIndex < callCount) {
-                    commentText += `:${callIndex}`;
+                if (keptNumber !== null) {
+                    commentText += `:${keptNumber}`;
                 }
                 block.comment = converter._createComment(commentText, block.id);
             }
@@ -188,10 +256,7 @@ const MyBlocksConverter = {
                     converter._addTextInput(block, argumentId, converter._isNumber(arg) ? arg.toString() : arg, '');
                     return;
                 }
-                throw new RubyToBlocksConverterError(
-                    converter._context.currentNode,
-                    converter._translator(messages.invalidMyBlockArgumentType, { NAME: name, INDEX: i + 1 }),
-                );
+                throw converter._invalidMyBlockArgumentError(converter._context.currentNode, name, procedure, i);
             });
 
             // If procedure has return value and used in value context,
@@ -201,8 +266,8 @@ const MyBlocksConverter = {
                 const resultBlocks = [block];
 
                 let varSuffix = '';
-                if (callIndex < callCount) {
-                    varSuffix = `_${callIndex}`;
+                if (keptNumber !== null) {
+                    varSuffix = `_${keptNumber}`;
 
                     // Create evacuation block: @_return_name_N_ = @_return_name_
                     const targetVariable = converter._lookupOrCreateVariable(`@_return_${name}${varSuffix}_`);
@@ -238,7 +303,6 @@ const MyBlocksConverter = {
                     sourceBlock.parent = evacuationBlock.id;
                     evacuationBlock.comment = converter._createComment(commentText, evacuationBlock.id);
                     resultBlocks.push(evacuationBlock);
-                    converter._context.savedReturnValueInStatement = true;
                 }
 
                 const variable = converter._lookupOrCreateVariable(`@_return_${name}${varSuffix}_`);
@@ -309,6 +373,12 @@ const MyBlocksConverter = {
             const procedure = converter._createProcedure(procedureName);
             // `without_screen_refresh def` (issue #2114, unwrapped by the parse stage)
             procedure.warp = converter._context.warpDefNodes.has(node);
+            // Known before converting the body, so that a call of the method itself before the first
+            // `return` or the value of the last line is a call that returns a value (issue #5230).
+            const definition = converter._definitionOf(node);
+            if (definition && definition.returnsValue) procedure.hasReturnValue = true;
+            procedure.endsWithValue = Boolean(definition && definition.endsWithValue);
+            procedure.valueCallNodesToCheck = procedure.valueCallNodesToCheck || [];
 
             const customBlock = converter._createBlock('procedures_prototype', 'statement', {
                 shadow: true,
@@ -519,7 +589,6 @@ const MyBlocksConverter = {
                 // sets `@_return_name_`: the method returns a value, so callers can use it as a value,
                 // and its definition starts by resetting that variable to "" before each call, so
                 // that no stale value is left (not needed for the implicit return of the last value).
-                const definition = converter._definitionOf(node);
                 const hasExplicitReturn = Boolean(definition && definition.hasReturn);
                 if (hasExplicitReturn) {
                     procedure.hasReturnValue = true;
@@ -569,53 +638,16 @@ const MyBlocksConverter = {
             }
 
             delete procedure.reservedArgumentIds;
-            // A call before the `def` used as a value, of a method that returns nothing: the same error
-            // as when the `def` comes first (issue #2167).
-            const valueCallsBefore = procedure.valueCallNodesBeforeDefinition;
-            if (!procedure.hasReturnValue && valueCallsBefore && valueCallsBefore.length > 0) {
-                throw converter._wrongInstructionError(valueCallsBefore[0]);
+            // Only for the calls in the `def`: from here `hasReturnValue` tells whether it returns a value.
+            delete procedure.endsWithValue;
+            // A call before the `def` (or in it) used as a value, of a method that returns nothing: the same
+            // error as when the `def` comes first (issue #2167, #5316).
+            if (!procedure.hasReturnValue && procedure.valueCallNodesToCheck.length > 0) {
+                throw converter._methodWithoutValueError(procedure.valueCallNodesToCheck[0]);
             }
 
-            const booleanIndexes = [];
-            procedure.argumentVariables.forEach((v, i) => {
-                if (v.isBoolean) {
-                    booleanIndexes.push(i);
-                    procedure.procCode[i + 1] = '%b';
-                    procedure.argumentDefaults[i] = 'false';
-                    procedure.argumentBlocks[i].opcode = 'argument_reporter_boolean';
-                    converter._setBlockType(procedure.argumentBlocks[i], 'value_boolean');
-                }
-            });
-
-            if (
-                booleanIndexes.length > 0 &&
-                Object.prototype.hasOwnProperty.call(converter._context.procedureCallBlocks, procedure.id)
-            ) {
-                converter._context.procedureCallBlocks[procedure.id].forEach((id) => {
-                    const b = converter._context.blocks[id];
-                    b.mutation.proccode = procedure.procCode.join(' ');
-                    booleanIndexes.forEach((booleanIndex) => {
-                        const input = b.inputs[procedure.argumentIds[booleanIndex]];
-                        const inputBlock = converter._context.blocks[input.block];
-                        if (inputBlock) {
-                            if (!inputBlock.shadow && input.shadow) {
-                                converter._context.store.deleteBlock(input.shadow);
-                                input.shadow = null;
-                            }
-                        }
-                    });
-                });
-            }
-
-            customBlock.mutation = {
-                argumentdefaults: JSON.stringify(procedure.argumentDefaults),
-                argumentids: JSON.stringify(procedure.argumentIds),
-                argumentnames: JSON.stringify(procedure.argumentNames),
-                children: [],
-                proccode: procedure.procCode.join(' '),
-                tagName: 'mutation',
-                warp: procedure.warp ? 'true' : 'false',
-            };
+            updateBooleanArguments(converter, procedure);
+            customBlock.mutation = prototypeMutation(procedure);
 
             return block;
         });

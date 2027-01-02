@@ -748,6 +748,7 @@ test/integration/*
 !test/integration/japanese-tab-lock.test.js
 !test/integration/feedback-link.test.js
 !test/integration/ruby-editor-actions.test.js
+!test/integration/ruby-method-block-menu.test.js
 !test/integration/ruby-module.test.js
 !test/integration/ruby-script-preview.test.js
 !test/integration/ruby-super.test.js
@@ -1315,6 +1316,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/mesh-v2-seat-connect.test.js
 !test/unit/lib/mesh-v2-seat-label.test.js
 !test/unit/lib/mesh-v2-status.test.js
+!test/unit/lib/method-block-name.test.js
 !test/unit/lib/monaco-i18n-helper.test.js
 !test/unit/lib/display-mode-persistence.test.js
 !test/unit/lib/responsive-gui-teacher-modal.test.jsx

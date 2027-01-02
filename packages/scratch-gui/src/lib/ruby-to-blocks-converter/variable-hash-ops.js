@@ -23,6 +23,7 @@ export const convertToListBlock = function (converter, messages, block) {
     }
 
     if (block.opcode !== 'data_variable') return { block: null, converted: false };
+    converter._rejectMethodCallAsList(block);
 
     // Only convert data_variable blocks in version 2
     if (converter.version < 2) {
@@ -127,6 +128,8 @@ export const isKnownStringReceiver = function (converter, block) {
     if (!converter._isBlock(block) || block.opcode !== 'data_variable' || !block.fields || !block.fields.VARIABLE) {
         return false;
     }
+    // Scratch keeps the value of a method (`foo("qa")`) as a number or a text (issue #5367)
+    if (converter._isMethodCallValue(block)) return !converter._isMethodCallValueOfArray(block);
     if (isKnownListReceiver(converter, block)) return false;
     const varName = block.fields.VARIABLE.value;
     const variable = converter._context.variables[varName] || converter._context.localVariables[varName];

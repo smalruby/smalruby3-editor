@@ -9,7 +9,8 @@
         "smalrubyRuby.numberMethodWithBlock": "数値 [RECEIVER] . [METHOD] do",
         "smalrubyRuby.blockParam": "ブロックパラメーター [PARAM]",
         "smalrubyRuby.returnValue": "戻り値",
-        "smalrubyRuby.returnValueTruthy": "戻り値が真?"
+        "smalrubyRuby.returnValueTruthy": "戻り値が真?",
+        "smalrubyRuby.setListToReturnValue": "リスト [LIST_NAME] を戻り値にする"
     },
     "ja-Hira": {
         "smalrubyRuby.categoryName": "るびー",
@@ -21,6 +22,7 @@
         "smalrubyRuby.numberMethodWithBlock": "すうち [RECEIVER] . [METHOD] do",
         "smalrubyRuby.blockParam": "ぶろっくぱらめーたー [PARAM]",
         "smalrubyRuby.returnValue": "もどりち",
-        "smalrubyRuby.returnValueTruthy": "もどりちがしん?"
+        "smalrubyRuby.returnValueTruthy": "もどりちがしん?",
+        "smalrubyRuby.setListToReturnValue": "リスト [LIST_NAME] をもどりちにする"
     }
 }

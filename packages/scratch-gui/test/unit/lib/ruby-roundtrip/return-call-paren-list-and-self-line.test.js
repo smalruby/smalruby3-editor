@@ -241,7 +241,8 @@ describe('Ruby to blocks: return values that no block can hold (issues #1557, #1
         expect(result).toBe(false);
         expect(errors).toHaveLength(1);
         expect(errors[0].row).toBe(5);
-        expect(errors[0].text).toContain('"bar" cannot be returned from a method');
+        // The error tells to write a `return` in `bar` (issue #5316)
+        expect(errors[0].text).toContain('"bar" is a method that does not return a value.');
     });
 
     test('a call of the method itself after another call in the line is an error', async () => {

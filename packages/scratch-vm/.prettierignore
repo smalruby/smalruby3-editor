@@ -99,6 +99,7 @@ test/unit/*
 !test/unit/extensions/
 !test/unit/blocks_move_top_level_shadow.js
 !test/unit/blocks_operators_regex.js
+!test/unit/engine_blocks_dynamic_arguments.js
 !test/unit/runtime_extension_hat_shape.js
 !test/unit/extension_koshien.js
 !test/unit/extension_smalruby_ruby_split.js
@@ -129,6 +130,7 @@ test/unit/*
 !test/unit/extension_translate_proxy.js
 !test/unit/extension_text2speech_proxy.js
 !test/unit/util_cors-proxy-url.js
+!test/unit/extension_smalruby_ruby_nested_block_params.js
 !test/unit/extension_smalruby_ruby_each.js
 !test/unit/extension_smalruby_console.js
 !test/unit/mesh_service_v2_boost.js

@@ -148,7 +148,7 @@ describe('RubyToBlocksConverter/a command in case / when', () => {
             expect(await rubyToBlocksToRuby(converter, target, code)).toBe(code);
         });
 
-        test('a call of a method without a return value is the wrong instruction', async () => {
+        test('a call of a method without a return value tells to write a return', async () => {
             const code = dedent`
                 def bar(n)
                   move(n)
@@ -163,7 +163,7 @@ describe('RubyToBlocksConverter/a command in case / when', () => {
             expect(ok).toBe(false);
             expect(errors).toHaveLength(1);
             expect(errors[0].row).toBe(5);
-            expect(errors[0].text).toContain(wrongInstruction('when bar(1)'));
+            expect(errors[0].text).toContain('"bar" is a method that does not return a value.');
         });
     });
 });

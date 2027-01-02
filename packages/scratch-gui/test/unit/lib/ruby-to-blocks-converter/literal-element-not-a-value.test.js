@@ -11,9 +11,6 @@ import {
     setupRubyGenerator,
 } from '../../helpers/ruby-roundtrip-helper';
 
-const FOO = 'def foo(n)\n  return n + 1\nend\n';
-const FOO_ROWS = 3;
-
 const convert = async (code) => {
     const converter = new RubyToBlocksConverter(null, { version: '2' });
     const ok = await converter.targetCodeToBlocks(null, code);
@@ -47,14 +44,9 @@ describe('RubyToBlocksConverter/an element of a literal that is not a value', ()
         expect(errors[0].text).toContain(wrongInstruction(code));
     });
 
-    // A call of a method that returns a value needs the call before the list; that is not made, so it is
-    // the error too, not a list of `0` with the call left behind.
-    test.each([['@b = [foo(1)]'], ['@h = {a: foo(1)}']])('%s is the wrong instruction', async (code) => {
-        const { ok, errors } = await convert(FOO + code);
-        expect(ok).toBe(false);
-        expect(errors).toHaveLength(1);
-        expect(errors[0].row).toBe(FOO_ROWS);
-        expect(errors[0].text).toContain(wrongInstruction(code));
+    // The one value in parentheses is a value.
+    test.each([['@b = [(1 + 2)]'], ['@h = {a: (1 + 2)}']])('%s is converted', async (code) => {
+        expect((await convert(code)).errors).toEqual([]);
     });
 
     // A key that is not a symbol or a string is told first, even when a value is not a value either.

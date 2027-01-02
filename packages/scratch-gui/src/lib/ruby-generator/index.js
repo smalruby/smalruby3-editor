@@ -1,11 +1,13 @@
 import * as Blockly from 'scratch-blocks';
 import Generator from '../generator';
 import { isSmalrubyConsoleLoaded } from '../smalruby-console-loaded.js';
+import BlockParams from './block-params.js';
 import BoostBlocks from './boost.js';
 import ClassWrapper from './class-wrapper.js';
 import CodeFinisher from './code-finisher.js';
 import ColourBlocks from './colour.js';
 import ControlBlocks from './control.js';
+import CurrentMarkers from './current-markers.js';
 import DataBlocks from './data.js';
 import EncodingHelpers from './encoding.js';
 import EV3Blocks from './ev3.js';
@@ -15,6 +17,8 @@ import FaceSensingBlocks from './face_sensing.js';
 // === Smalruby: Start of AkaDako extension ===
 import G2SBlocks from './g2s.js';
 import GdxForBlocks from './gdx_for.js';
+import KeptCallValues from './kept-call-values.js';
+import KeptReturnValues from './kept-return-values.js';
 import KoshienBlocks from './koshien.js';
 import LooksBlocks from './looks.js';
 import MakeyMakeyBlocks from './makeymakey.js';
@@ -134,6 +138,12 @@ RubyGenerator.ORDER_OVERRIDES.push([RubyGenerator.ORDER_RECEIVER, RubyGenerator.
 RubyGenerator.init = function (options) {
     this.definitions_ = {};
     this.returnCallCache_ = {}; // Clear return value call cache
+    // A `case` written as an `if` calls its methods in the lines before (control.js, issue #5219): by the id of
+    // the `if`, the names of the variables (by the id of the block of the call) and the lines; and the calls
+    // that a condition reads while it is looked at.
+    this.savedCaseCalls_ = new Map();
+    this.codeBeforeBlock_ = new Map();
+    this.caseSubjectReads_ = null;
     this.emptyCallCache_ = {};
     this.notEqualsCallCache_ = {};
     this.greaterThanOrEqualCallCache_ = {};
@@ -163,16 +173,21 @@ RubyGenerator.init = function (options) {
     // Parse attr_accessor names from @ruby:class comment before code generation
     // so that data_variable and data_setvariableto can output accessor syntax.
     this._attrAccessorNames = new Set();
+    this._attrReaderNames = new Set();
+    this._attrWriterNames = new Set();
     if (this.currentTarget_) {
         const commentTexts = this.cache_.targetCommentTexts || [];
         for (const text of commentTexts) {
             if (text && text.startsWith('@ruby:class:')) {
                 const parts = text.slice('@ruby:class:'.length).split(',');
                 for (const part of parts) {
-                    const match = part.match(/^attr_(?:accessor|reader|writer)=(.+)$/);
+                    const match = part.match(/^attr_(accessor|reader|writer)=(.+)$/);
                     if (match) {
-                        match[1].split('+').forEach((name) => {
+                        match[2].split('+').forEach((name) => {
                             this._attrAccessorNames.add(name);
+                            // What the attribute can do: `w` reads it, `self.w = 1` sets it (issue #5368)
+                            if (match[1] !== 'writer') this._attrReaderNames.add(name);
+                            if (match[1] !== 'reader') this._attrWriterNames.add(name);
                         });
                     }
                 }
@@ -180,6 +195,11 @@ RubyGenerator.init = function (options) {
         }
     }
     // === Smalruby: End of attr_accessor early detection ===
+
+    this.findUnsetLocals();
+    this.nameBlockParams();
+    this.keepReturnValues();
+    this.keepCallValues();
 };
 
 RubyGenerator.spriteName = function () {
@@ -199,6 +219,10 @@ RubyGenerator.getScripts = function () {
 
 EncodingHelpers(RubyGenerator);
 VariableHelpers(RubyGenerator);
+CurrentMarkers(RubyGenerator);
+BlockParams(RubyGenerator);
+KeptReturnValues(RubyGenerator);
+KeptCallValues(RubyGenerator);
 ScrubHandler(RubyGenerator);
 SpriteNewGenerator(RubyGenerator);
 ClassWrapper(RubyGenerator);

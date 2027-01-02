@@ -22,12 +22,48 @@ const messages = defineMessages({
         description: 'Error message for converting ruby to block when find the wrong instruction',
         id: 'gui.smalruby3.rubyToBlocksConverter.wrongInstruction',
     },
+    methodWithoutValue: {
+        defaultMessage:
+            '"{ NAME }" is a method that does not return a value.' +
+            '\nTo use its value, write return with a value in "{ NAME }" (e.g. return 1).',
+        description: 'Error message when the value of a method that returns no value is used (e.g. x = foo)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.methodWithoutValue',
+    },
+    invalidMyBlockArgumentType: {
+        defaultMessage:
+            'invalid type of My Block "{NAME}" argument #{INDEX}.\nUse a number, string, or boolean value.',
+        description: 'Error message when My Block argument has invalid type',
+        id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType',
+    },
+    invalidMyBlockBooleanArgument: {
+        defaultMessage:
+            'My Block "{NAME}" argument #{INDEX} must be an expression that is true or false (e.g. x > 3).',
+        description: 'Error message when a boolean argument of My Block gets a value that is not a boolean',
+        id: 'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockBooleanArgument',
+    },
+    arraySyntaxNotAvailableInV1: {
+        defaultMessage:
+            'Array syntax is only available in Ruby version 2.' +
+            '\nPlease switch to Ruby version 2 from the settings menu,' +
+            '\nor use list() syntax instead.',
+        description: 'Error message when array syntax ($a.push, $a[0], etc.) is used in Ruby version 1',
+        id: 'gui.smalruby3.rubyToBlocksConverter.arraySyntaxNotAvailableInV1',
+    },
     arrayLiteralReceiver: {
         defaultMessage:
             '"{ METHOD }" cannot be used directly on an array literal ([...]).' +
             '\nPut the array in a variable first (e.g. a = [1, 2]), then use a.{ METHOD }.',
         description: 'Error message when an array method is called on an array literal such as [1, 2].each',
         id: 'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver',
+    },
+    bangMethodReceiver: {
+        defaultMessage:
+            '"{ METHOD }" changes a variable or a list, so it can only be used on one (e.g. @a.{ METHOD }).' +
+            '\nIn the block, type the name of the variable or the list (e.g. a) instead of putting a block in it.',
+        description:
+            'Error message when a method that changes its receiver is called on a value (e.g. "ab".reverse!). ' +
+            'A block with another block in its receiver is written so in Ruby.',
+        id: 'gui.smalruby3.rubyToBlocksConverter.bangMethodReceiver',
     },
     withScreenRefreshOutsideLoop: {
         defaultMessage:

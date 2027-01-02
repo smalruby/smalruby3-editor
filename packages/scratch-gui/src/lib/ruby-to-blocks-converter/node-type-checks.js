@@ -43,6 +43,27 @@ const NodeTypeChecks = {
         return nodeType === 'StringNode' || nodeType === 'InterpolatedStringNode';
     },
 
+    /**
+     * Whether a converted value is a string written in the code: `"-"`, or one with `#{...}` (`"#{@x}x"`),
+     * which is made into marked `operator_join` blocks (`visitInterpolatedStringNode`, issue #5366).
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isStringLiteral(value) {
+        return this._isString(value) || this._isInterpolatedString(value);
+    },
+
+    /**
+     * Whether a converted value is a string with `#{...}`: an `operator_join` with the mark `@ruby:interpolation`.
+     * @param {*} value - The converted value.
+     * @returns {boolean} true if it is.
+     */
+    _isInterpolatedString(value) {
+        if (!this._isBlock(value) || value.opcode !== 'operator_join' || !value.comment) return false;
+        const comment = this._context.comments[value.comment];
+        return Boolean(comment) && comment.text === '@ruby:interpolation';
+    },
+
     isNumber(value) {
         return this._isNumber(value);
     },

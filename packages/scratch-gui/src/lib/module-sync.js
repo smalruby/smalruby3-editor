@@ -66,9 +66,8 @@ export const findTargetsWithModule = (vm, moduleName, excludeTargetId) => {
  */
 export const generateTargetCode = (target, version) => {
     RubyGenerator.initTargets({});
-    return RubyGenerator.targetToCode_(target, {
-        version,
-    });
+    // `targetToCode_` leaves the method blocks (`"ab".reverse`) apart from their return values (`_rv_`)
+    return RubyGenerator.inlineReturnValues(RubyGenerator.targetToCode_(target, { version }));
 };
 
 /**
@@ -92,7 +91,8 @@ export const extractModuleCode = (code, moduleName) => {
  */
 export const replaceModuleCode = (code, moduleName, newModuleCode) => {
     const regex = new RegExp(`^module ${moduleName}\\n[\\s\\S]*?^end\\n`, 'm');
-    return code.replace(regex, newModuleCode);
+    // A function, so that `$$` and `$&` in a string of the module are not read as patterns
+    return code.replace(regex, () => newModuleCode);
 };
 
 /**

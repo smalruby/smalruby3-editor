@@ -3,6 +3,7 @@ import { defineMessages } from 'react-intl';
 import { multiWritePairs } from '../analysis';
 import { messages as converterMessages } from '../converter-errors';
 import { RubyToBlocksConverterError } from '../errors';
+import { nodeTypeName } from '../node-walk';
 
 const messages = defineMessages({
     cannotChangeArgument: {
@@ -22,6 +23,18 @@ const AssignmentHandlers = {
     visitCallOperatorWriteNode(node) {
         // e.g. self.size += 10 (CallOperatorWriteNode in Prism)
         // node.receiver = self, node.read_name = 'size', node.binaryOperator = '+', node.value = 10
+
+        // `self.w += 1` of `attr_accessor :w` is `@w += 1` (issue #5368). It reads and sets the attribute, so
+        // attr_reader or attr_writer alone is not enough, as in Ruby.
+        const attrAccessors = this._context.attrAccessors;
+        if (
+            attrAccessors &&
+            attrAccessors[node.readName] === 'accessor' &&
+            nodeTypeName(node.receiver) === 'SelfNode'
+        ) {
+            return this._onVarOpAsgn(`@${node.readName}`, 'instance', node.binaryOperator, node.value, node);
+        }
+
         const saved = this._saveContext();
 
         const preBlocks = [];
@@ -63,7 +76,8 @@ const AssignmentHandlers = {
 
         const operator = node.binaryOperator;
 
-        let rh = this.visit(node.value);
+        // A value, as in an assignment (see `_onVasgn`, issue #5271)
+        let rh = this._visitAsValue(node.value);
         split = this._splitPreBlocksAndValue(rh);
         rh = split.value;
         preBlocks.push(...split.preBlocks);
@@ -141,12 +155,14 @@ const AssignmentHandlers = {
             }
         }
 
-        let rh = this.visit(valueNode);
+        // A value, as in an assignment (see `_onVasgn`, issue #5271)
+        let rh = this._visitAsValue(valueNode);
         const split = this._splitPreBlocksAndValue(rh);
         rh = split.value;
         preBlocks.push(...split.preBlocks);
 
-        let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh);
+        // The name is not in the node of `self.w += 1`
+        let block = this._callConvertersHandler('onOpAsgn', lh, operator, rh, { name, value: valueNode });
         if (!block) {
             this._restoreContext(saved);
 
@@ -221,7 +237,6 @@ const AssignmentHandlers = {
             const savedBeforeWriter = this._saveContext();
             // The value is visited again below, so the calls in it must be counted from the same index again.
             const savedMethodCallIndices = Object.assign({}, this._context.methodCallIndices);
-            const savedReturnValueInStatement = this._context.savedReturnValueInStatement;
             const block = this.callMethod(null, writeName, [this.visit(valueNode)], rubyBlockArgs, rubyBlock, node);
             if (block) {
                 return block;
@@ -229,30 +244,24 @@ const AssignmentHandlers = {
             // Not a writer method: drop what visiting the value made, as it is visited again below.
             this._restoreContext(savedBeforeWriter);
             this._context.methodCallIndices = savedMethodCallIndices;
-            this._context.savedReturnValueInStatement = savedReturnValueInStatement;
         }
         const variable = this._lookupOrCreateVariable(varName);
         // Whether this assignment made the variable: one made only to be set to a hash is left out
-        // at the end when nothing uses it (see `_dropUnusedHashVariables`, issue #1666).
+        // at the end when nothing uses it (see `_dropUnusedVariables`, issue #1666).
         const storeOfVariable = this._savedStore(saved, scope === 'local' ? 'localVariables' : 'variables');
         const madeByThisAssignment = !Object.values(storeOfVariable).includes(variable);
         // Visit the value as a value, like an argument of `say(...)`: a call of a method that returns
         // a value (e.g. `x = bar(1)`, `x = super`) becomes the call followed by its return variable (#1568).
-        const savedIsValue = this._context.isValue;
-        this._context.isValue = true;
-        let rh;
-        try {
-            rh = this.visit(valueNode);
-        } finally {
-            this._context.isValue = savedIsValue;
-        }
+        let rh = this._visitAsValue(valueNode);
         const split = this._splitPreBlocksAndValue(rh);
         rh = split.value;
         preBlocks.push(...split.preBlocks);
 
-        let block = this._callConvertersHandler('onVasgn', scope, variable, rh);
+        let block = this._callConvertersHandler('onVasgn', scope, variable, rh, node);
+        variable.hasMethodValue = this._isMethodValue(rh);
+        this._rememberSavedValue(variable, valueNode, rh);
         if (block && madeByThisAssignment && this._isHash(rh)) {
-            variable.madeForHash = true;
+            variable.droppedIfUnused = true;
         }
         if (!block) {
             this._restoreContext(saved);

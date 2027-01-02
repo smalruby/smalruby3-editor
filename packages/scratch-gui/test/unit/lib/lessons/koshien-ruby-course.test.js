@@ -27,6 +27,12 @@ import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
 import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
 import jaHira from '../../../../src/locales/ja-Hira';
+import {
+    makeConverter,
+    makeSpriteTarget,
+    rubyToBlocksToRuby,
+    setupRubyGenerator,
+} from '../../helpers/ruby-roundtrip-helper';
 
 const COURSE_ID = 'koshien-ni-chousen-ruby';
 const course = () => findCourse(COURSE_ID);
@@ -162,6 +168,24 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(code).toContain('koshien.player_y == koshien.goal.split(":")[1].to_i');
     });
 
+    // 変数に入れて比べる答えでも「できた！」になる（#5039）
+    test('lesson 3 is also done by an answer that puts the split value in a variable (#5039)', async () => {
+        const { goal, code } = challenge('koshien-ruby-l3-split');
+        const answer = code
+            .replace(/koshien\.goal\.split\(":"\)\[/g, '$pos[')
+            .replace(' do\n', ' do\n  $pos = koshien.goal.split(":")\n');
+        expect(answer).toContain('$pos = koshien.goal.split(":")');
+        expect(answer).toContain('koshien.player_x == $pos[0].to_i');
+        const { target, runtime } = makeSpriteTarget();
+        setupRubyGenerator();
+        const converter = makeConverter(target, runtime, { version: '2' });
+        await rubyToBlocksToRuby(converter, target, answer);
+        expect(converter.errors).toEqual([]);
+        const opcodes = Object.values(target.blocks._blocks).map((block) => block.opcode);
+        expect(opcodes).toContain('smalrubyRuby_setListToReturnValue');
+        expect(opcodes).toEqual(expect.arrayContaining(usedOpcodes({ goal })));
+    });
+
     test('no hint shows the whole answer (hints and the activity diagram only, #2714)', () => {
         allChallenges()
             .filter((c) => c.code && c.activityDiagram)
@@ -188,8 +212,12 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(text('koshien-ruby-l3-join.step4')).toContain('#{');
         expect(text('koshien-ruby-l3-split.step2')).toContain('split(":")');
         expect(text('koshien-ruby-l3-split.step3')).toContain('to_i');
-        // split の値を変数に入れると空白でつないだ文字になり、2 けたの座標がずれる（#4994）
-        expect(text('koshien-ruby-l3-split.debug1')).toMatch(/変数に入れず.*split\(":"\)\[0\]/);
+        // split の値を変数に入れるとリストになるので、変数に入れてから [0] を付けてもよい（#5039）
+        expect(text('koshien-ruby-l3-split.debug1')).toContain('$pos = koshien.goal.split(":")');
+        [ja, jaHira, en].forEach((locale) => {
+            const hint = locale['gui.lessons.challenge.koshien-ruby-l3-split.debug1'];
+            ['split(":")[0]', '$pos[0]'].forEach((word) => expect(hint).toContain(word));
+        });
         // 式展開と split はルビータブでもブロックになるので、「エラーになる」とは言わない
         [ja, jaHira, en].forEach((locale) =>
             Object.keys(locale)

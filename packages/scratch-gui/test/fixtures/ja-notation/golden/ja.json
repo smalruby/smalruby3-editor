@@ -1842,10 +1842,10 @@
       4
     ],
     "converterErrors": [],
-    "blocks": "data_setvariableto(VARIABLE = @s, VALUE: \"2\")\ndata_setvariableto(VARIABLE = @i, VALUE: \"0\")\ncontrol_repeat_until(CONDITION: operator_not(OPERAND: operator_or(OPERAND1: operator_lt(OPERAND1: @i, OPERAND2: \"10\") #\"@ruby:operator:<=:1\", OPERAND2: operator_equals(OPERAND1: @i, OPERAND2: \"10\") #\"@ruby:operator:<=:1\") #\"@ruby:operator:<=:1\")) {\n  data_setvariableto(VARIABLE = @a, VALUE: @i)\n  data_changevariableby(VARIABLE = @i, VALUE: operator_mathop(OPERATOR = \"floor\", NUM: @s) #\"@ruby:method:to_i\")\n} #\"@ruby:syntax:while\"",
+    "blocks": "data_setvariableto(VARIABLE = @s, VALUE: \"2\") #\"@ruby:argument:1:type:String\"\ndata_setvariableto(VARIABLE = @i, VALUE: \"0\")\ncontrol_repeat_until(CONDITION: operator_not(OPERAND: operator_or(OPERAND1: operator_lt(OPERAND1: @i, OPERAND2: \"10\") #\"@ruby:operator:<=:1\", OPERAND2: operator_equals(OPERAND1: @i, OPERAND2: \"10\") #\"@ruby:operator:<=:1\") #\"@ruby:operator:<=:1\")) {\n  data_setvariableto(VARIABLE = @a, VALUE: @i)\n  data_changevariableby(VARIABLE = @i, VALUE: operator_mathop(OPERATOR = \"floor\", NUM: @s) #\"@ruby:method:to_i\")\n} #\"@ruby:syntax:while\"",
     "shown": {
-      "ruby": "@s = 2\n@i = 0\nwhile @i <= 10\n  @a = @i\n  @i += @s.to_i\nend",
-      "ja": "s = 2\ni を 0 から 10 まで 整数(s) ずつ増やしながら繰り返す:\n    a = i",
+      "ruby": "@s = \"2\"\n@i = 0\nwhile @i <= 10\n  @a = @i\n  @i += @s.to_i\nend",
+      "ja": "s = \"2\"\ni を 0 から 10 まで 整数(s) ずつ増やしながら繰り返す:\n    a = i",
       "errors": []
     }
   },
@@ -1879,10 +1879,10 @@
       4
     ],
     "converterErrors": [],
-    "blocks": "data_setvariableto(VARIABLE = @x, VALUE: \"5\")\ndata_setvariableto(VARIABLE = @i, VALUE: \"1\")\ncontrol_repeat_until(CONDITION: operator_not(OPERAND: operator_or(OPERAND1: operator_lt(OPERAND1: @i, OPERAND2: operator_mathop(OPERATOR = \"floor\", NUM: @x) #\"@ruby:method:to_i\") #\"@ruby:operator:<=:1\", OPERAND2: operator_equals(OPERAND1: @i, OPERAND2: operator_mathop(OPERATOR = \"floor\", NUM: @x) #\"@ruby:method:to_i\") #\"@ruby:operator:<=:1\") #\"@ruby:operator:<=:1\")) {\n  data_setvariableto(VARIABLE = @a, VALUE: @i)\n  data_changevariableby(VARIABLE = @i, VALUE: 1)\n} #\"@ruby:syntax:while\"",
+    "blocks": "data_setvariableto(VARIABLE = @x, VALUE: \"5\") #\"@ruby:argument:1:type:String\"\ndata_setvariableto(VARIABLE = @i, VALUE: \"1\")\ncontrol_repeat_until(CONDITION: operator_not(OPERAND: operator_or(OPERAND1: operator_lt(OPERAND1: @i, OPERAND2: operator_mathop(OPERATOR = \"floor\", NUM: @x) #\"@ruby:method:to_i\") #\"@ruby:operator:<=:1\", OPERAND2: operator_equals(OPERAND1: @i, OPERAND2: operator_mathop(OPERATOR = \"floor\", NUM: @x) #\"@ruby:method:to_i\") #\"@ruby:operator:<=:1\") #\"@ruby:operator:<=:1\")) {\n  data_setvariableto(VARIABLE = @a, VALUE: @i)\n  data_changevariableby(VARIABLE = @i, VALUE: 1)\n} #\"@ruby:syntax:while\"",
     "shown": {
-      "ruby": "@x = 5\n@i = 1\nwhile @i <= @x.to_i\n  @a = @i\n  @i += 1\nend",
-      "ja": "x = 5\ni を 1 から 整数(x) まで 1 ずつ増やしながら繰り返す:\n    a = i",
+      "ruby": "@x = \"5\"\n@i = 1\nwhile @i <= @x.to_i\n  @a = @i\n  @i += 1\nend",
+      "ja": "x = \"5\"\ni を 1 から 整数(x) まで 1 ずつ増やしながら繰り返す:\n    a = i",
       "errors": []
     }
   },

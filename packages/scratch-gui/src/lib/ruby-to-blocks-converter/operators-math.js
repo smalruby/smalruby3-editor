@@ -80,6 +80,21 @@ const OperatorsMath = {
     sends: OPERATORS_MATH_SENDS,
 
     registerMath: function (converter) {
+        // Both sides are known to be Strings (`"ab".reverse + "cd".reverse`, issue #5153): use operator_join
+        converter.registerOnSend(['variable', 'block'], '+', 1, (params) => {
+            const { receiver, args, node } = params;
+            const rh = args[0];
+            if (!node || !node.receiver || !node.arguments_ || !converter._isStringOrBlock(rh)) return null;
+            if (!converter._areJoinedStrings([receiver, rh], [node.receiver, node.arguments_.arguments_[0]])) {
+                return null;
+            }
+
+            const block = converter._createBlock('operator_join', 'value');
+            converter._addTextInput(block, 'STRING1', receiver, 'apple');
+            converter._addTextInput(block, 'STRING2', rh, 'banana');
+            return block;
+        });
+
         // String-typed variable + any: use operator_join (must be registered before the numeric + handler)
         converter.registerOnSend('variable', '+', 1, (params) => {
             const { receiver, args } = params;
@@ -185,6 +200,10 @@ const OperatorsMath = {
                 if (operator === '+' && converter._isBlock(receiver) && receiver.opcode === 'operator_join') {
                     return null;
                 }
+
+                // `x + "#{@y}..."` is not a sum, as `x + "..."` is not (issue #5366): the string `+` handler
+                // joins it, or it is an error when x is a number.
+                if (operator === '+' && converter._isInterpolatedString(rh)) return null;
 
                 // Boolean values are not valid operands for numeric arithmetic
                 if (converter._isTrue(rh) || converter._isFalse(rh)) return null;
