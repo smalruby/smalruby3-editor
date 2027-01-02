@@ -61,6 +61,9 @@ const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monit
 const { PHONE_CSS } = require('./monitor-phone');
 const { AWAY_CLIENT_FNS, AWAY_CSS, AWAY_HTML, AWAY_SCRIPT, AWAY_EVENTS } = require('./monitor-away');
 const { TURN_CLIENT_FNS } = require('./release-turn');
+// 質問の書きかけと送り方（iPhone と同じ判断・#6129）
+const { ANSWER_CLIENT_FNS } = require('./answer-draft');
+const { ANSWER_VIEW_SCRIPT } = require('./monitor-answer-view');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
 // 確かめが通ったマージの行の注意の印（#4529）
 const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
@@ -70,7 +73,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS, ...AWAY_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS, ...AWAY_CLIENT_FNS, ...ANSWER_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -1380,8 +1383,6 @@ try { const m = localStorage.getItem(NOW_MODE_KEY); if (NOW_MODES.some((x) => x[
 // Issues の表で開いているまとまり（key）。EPIC に属さない Issue は優先度ごとのまとまり（solo-P0〜P3・#2411）で、最初から開く
 const openGroups = new Set(['solo-P0', 'solo-P1', 'solo-P2', 'solo-P3']);
 let view = 'inbox';                     // 900px 未満のタブ
-const qPick = {};                       // 質問の答え: issue → { 質問 id → key }
-const qNote = {};                       // 質問のメモ: issue → { 質問 id → 文 }
 const findItem = (issue) => ((lastBoard && lastBoard.items) || []).find((x) => x.issue === issue) || null;
 const runningIssues = () => ((lastBoard && lastBoard.running) || []).map((r) => r.issue);
 
@@ -1762,15 +1763,7 @@ function renderCurrentStatus(d) {
 }
 
 // ---- 作業机 ----
-function seedAnswers(entry) {
-  if (qPick[entry.issue]) return;
-  qPick[entry.issue] = {};
-  qNote[entry.issue] = {};
-  for (const a of entry.answers || []) {
-    if (a.key) qPick[entry.issue][a.q] = a.key;
-    if (a.note) qNote[entry.issue][a.q] = a.note;
-  }
-}
+${ANSWER_VIEW_SCRIPT}
 // ---- 作業机・Issues の表のタイトルのツールチップ（#2416 / #2819）。開け閉めの判定は titleTipNext（monitor-inbox.js） ----
 // key の頭: i: / q: = 作業机、b: = Issues の表（作業机を閉じていても出す・titleTipDisabled）
 let tipState = { open: null, via: null };
@@ -1831,7 +1824,8 @@ function questionCard(entry) {
   // key は画面に出さない（長い key が文に重なった・#2808）。推奨は印とラベルの頭で言う
   const recSay = recommendedSummary(entry);
   const meta = [entry.phase, entry.reason].filter(Boolean).join(' · ');
-  const head = meta ? '<div class="small">' + esc(meta) + '</div>' : '';
+  const head = (renewedQ(issue) ? '<div class="small" role="status" data-testid="inbox-question-renewed">質問が新しくなりました。前の答えは送っていません。書いた言葉は残してあります</div>' : '')
+    + (meta ? '<div class="small">' + esc(meta) + '</div>' : '');
   const qs = entry.questions.map((q) => '<div class="qq"><div class="why">' + esc(q.text) + '</div>'
     // 前の決めを見ずに答えて、逆の答えになるのを防ぐ
     + (q.evaluation && q.evaluation.earlier ? '<div class="small" data-testid="inbox-question-earlier">前の決め: ' + esc(String(q.evaluation.earlier).replace(/^前の決め[ ]*[:：][ ]*/, '')) + '</div>' : '')
@@ -1922,7 +1916,7 @@ async function assistAction(act, issue, t) {
     asHandoff = null;
   } else if (act === 'as-do') {
     asConfirm = null;
-    sendAnswer(issue, [{ q: 'assist', key: t.dataset.k === 'fallback' ? 'fallback' : 'done' }], true, t);
+    sendAnswer(issue, [{ q: 'assist', key: t.dataset.k === 'fallback' ? 'fallback' : 'done' }], true, t, true);
     return;
   }
   lastQuestionsHtml = '';
@@ -2704,19 +2698,6 @@ async function sendRelease() {
     onOk: () => closeRelease(), onErr: () => updateRelSend() });
   refresh();
 }
-// 質問に答える（POST /answer）。proceed=false は「メモだけ保存」（GitHub に書かない・🙋 も外さない）
-// 答えて先へ進めるのは GitHub に何度も書くので後ろで続ける。メモだけの保存は daemon の手元に書くだけなので待つ
-async function sendAnswer(issue, answers, proceed, btn) {
-  // 設計がまだの EPIC（#6029）は、答えを書いただけで始めない。daemon の文をそのまま出す
-  const answered = (j) => j && j.held ? '#' + issue + ': ' + j.message : '#' + issue + ' に答えて先へ進めました';
-  await runOp({ op: 'answer', issue, btn, background: proceed, body: { issue, answers, proceed },
-    accepted: '#' + issue + ' の答えを受け付けました',
-    ok: (j) => (proceed ? answered(j) : '#' + issue + ' のメモを保存しました'), done: answered,
-    err: (m) => '#' + issue + ' に答えられませんでした: ' + m,
-    onOk: () => { if (proceed) { delete qPick[issue]; delete qNote[issue]; } } });
-  lastQuestionsHtml = '';
-  refresh();
-}
 function questionEntry(issue) { return lastInbox.questions.find((q) => q.issue === issue) || null; }
 function answerAction(act, issue, btn) {
   const entry = questionEntry(issue);
@@ -2837,6 +2818,7 @@ async function refresh() {
     // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
     settleJobs(d, askedAt);
     settleAside(askedAt);
+    settleQuestions(d);
     // ボードが目標状態に追いついた保留だけ解除（古いキャッシュで楽観的に動かした行を戻さない）
     laterPending = laterPendingReducer(laterPending, { type: 'board', items: d.items || [] });
     // 変えた優先度も、ボードが追いつくまで見た目に当てる（古いキャッシュで帯を戻さない・#3025）
@@ -3105,8 +3087,7 @@ document.addEventListener('click', (ev) => {
   if (act && act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
   if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
-    const picks = qPick[issue] || (qPick[issue] = {});
-    picks[t.dataset.q] = t.dataset.k;
+    writeQ(issue, t.dataset.q, { key: t.dataset.k });
     lastQuestionsHtml = '';
     rerender();
     return;
@@ -3120,7 +3101,7 @@ document.addEventListener('input', (ev) => {
   const t = ev.target;
   if (t.dataset && t.dataset.act === 'note') {
     const issue = Number(t.dataset.issue);
-    (qNote[issue] || (qNote[issue] = {}))[t.dataset.q] = t.value;
+    writeQ(issue, t.dataset.q, { note: t.value });
   }
 });
 document.getElementById('q').addEventListener('input', () => { if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); } });

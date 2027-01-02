@@ -500,7 +500,7 @@ test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答�
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'delegate', issue, btn, key: key \|\| null, background: true, body: Object\.assign\(\{ issue \}, extra \|\| \{\}\)/);
     assert.match(MONITOR_HTML, /err: \(m\) => '#' \+ issue \+ ' を任せられませんでした: ' \+ m/);
     // 質問: 推奨で進める / 選んだ答えで進める / メモだけ保存 は POST /answer
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'answer', issue, btn, background: proceed, body: \{ issue, answers, proceed \}/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'answer', issue, btn, background: proceed, body: \{ issue, round: sent\.round, /);
     for (const id of ['inbox-answer-recommended', 'inbox-answer-chosen', 'inbox-answer-save', 'inbox-action']) {
         assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`), id);
     }
