@@ -214,6 +214,49 @@ test('［まだ出さない］で AI が直した: 返事は、直したあと�
     assert.match(humanAction(await w.back({ byte: 3 }), {}).state, /R1/);
 });
 
+test('［まだ出さない］の直しで点がもう一度開いたら、その画面と次の「認める」に、理由と返事が 1 組で出る', async () => {
+    const pair = (d) => d.monitor.lastAsk && [d.monitor.lastAsk.reason, d.monitor.lastAsk.plan && d.monitor.lastAsk.plan.text, d.monitor.lastAsk.version];
+    const w = world();
+    await w.approve();
+    assert.strictEqual((await w.page()).monitor.lastAsk, null, '書いていなければ出さない');
+    // 1 回目は返事だけ。「認める」に並ぶので、重ねて出さない
+    await w.notYet('来週に出したい');
+    assert.deepStrictEqual(pair(await w.page()), ['来週に出したい', null, null], 'AI が読んでいるあいだも、理由を読める');
+    await plan(w, 1, '来週まで待つ');
+    await w.back({});
+    let d = await w.page();
+    assert.deepStrictEqual([d.monitor.approve.asks.map((x) => [x.reason, x.plan.text]), d.monitor.lastAsk], [[['来週に出したい', '来週まで待つ']], null]);
+    // 2 回目は、点に関わる直し。出すのは最後の理由と、その返事
+    await w.notYet('「かかった時間」を「時間」にして');
+    w.head = V('c');
+    w.diff['b>c'] = own(A);
+    await plan(w, 2, '「時間」にした');
+    await w.back({ byte: 2 });
+    d = await w.page();
+    const want = ['「かかった時間」を「時間」にして', '「時間」にした', sha('c')];
+    assert.deepStrictEqual([d.monitor.turn.open, d.monitor.approve, pair(d)], [true, null, want]);
+    // もう一度［よい］にして「認める」へ
+    assert.strictEqual((await w.send({ R1: ok })).body.turn.key, 'approve');
+    await w.board();
+    d = await w.page();
+    assert.deepStrictEqual([d.monitor.turn.key, d.monitor.approve.asks, d.monitor.approve.dropped, pair(d)], ['approve', [], false, want]);
+    // 次の回でまた書いたら、そちらだけになる
+    await w.notYet('やっぱりまだ', sha('c'), d.round);
+    await plan(w, 1, '待つ', d.round);
+    await w.back({});
+    d = await w.page();
+    assert.deepStrictEqual([d.monitor.approve.asks.map((x) => [x.reason, x.plan.text]), d.monitor.lastAsk], [[['やっぱりまだ', '待つ']], null]);
+});
+
+test('［まだ出さない］を理由なしで送ったときの断りと、PR に残す文は、小さな PR の言葉で書く', async () => {
+    const w = world();
+    await w.approve();
+    const r = await w.notYet('  ');
+    assert.strictEqual(r.body.message, '理由を書いてください。AI が読んで、直すか、代わりの案を返します。');
+    await w.notYet('名前を短く');
+    assert.match(w.comments[w.comments.length - 1].body, /AI が読んで、直すか、代わりの案を返します。/);
+});
+
 test('［まだ出さない］: 途中で失敗したら続きから送る。前の版・読めないときは断り、言葉を残す', async () => {
     const w = world();
     await w.approve();

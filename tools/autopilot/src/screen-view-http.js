@@ -25,7 +25,7 @@ const { visibleAnswers, leftoverText, MAX_DRAFT_TEXT } = require('./release-draf
 const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
 const { withCheck, beforeOfParts, joinTalk, checkView } = require('./screen-check');
-const { screenApproveOf } = require('./screen-approve');
+const { screenApproveOf, lastAskOf } = require('./screen-approve');
 const { switchOnce } = require('./screen-switch-io');
 const { talksOf, rememberTalk, planFor, overTurn, newIssueOnce } = require('./screen-check-io');
 
@@ -113,6 +113,7 @@ async function screenView(ctx, item, { turn: first, theme }, deps = {}) {
     const withSrc = (side, kind, mark) => side && { ...side, shots: side.shots.map((s) => ({ src: src(kind, s), caption: s.caption, version: s.version, round: s.round, ...(mark ? { file: s.file } : {}) })) };
     for (const [id, p] of Object.entries(d.points)) view.monitor.points[id] = { ...view.monitor.points[id], ...p, agreed: withSrc(p.agreed, 'before'), before: withSrc(p.before, 'now'), now: withSrc(p.now, 'now', true) };
     view.monitor.small = d.small;
+    view.monitor.lastAsk = lastAskOf(comments || [], approve && known.round);
     view.monitor.newIssue = Boolean(over);
     return view;
 }

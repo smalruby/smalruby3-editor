@@ -78,4 +78,19 @@ function screenApproveOf(comments, { round, pr, head }) {
     return { round, pr, version: shortVersion(head), words: approveWords({ pr, head }), asks, dropped: !asks.length && all.length > 0 };
 }
 
-module.exports = { FIX_OF, MAX_CI_FIXES, refuseText, planScreenMerge, openNotYet, screenApproveOf };
+/**
+ * 最後の［まだ出さない］の理由と、その返事（#6192）。直しが見る点に関わると回が進み、{@link screenApproveOf} には出なくなるので、
+ * もう一度見る画面と、次の回の「認める」に出す。済んだやりとりなので、版が進んでも消さず、返事を書いたときの版を添える。
+ * @param {object[]} comments PR の会話
+ * @param {number|null} [approveRound] 「認める」を出している回。その回の理由は「認める」に並ぶので、重ねない
+ * @returns {{round:number, n:number, reason:string, plan:({text:string, issues:number[]}|null), version:(string|null)}|null}
+ */
+function lastAskOf(comments, approveRound = null) {
+    const round = lastAskRound(comments);
+    if (!round || round === approveRound) return null;
+    const { n, reason, plan } = approveTalk(comments, round).pop();
+    const reply = (comments || []).filter((c) => isPlan(c, round, n)).map(parseAskComment).pop();
+    return { round, n, reason, plan, version: reply ? reply.head : null };
+}
+
+module.exports = { FIX_OF, MAX_CI_FIXES, refuseText, planScreenMerge, openNotYet, screenApproveOf, lastAskOf };
