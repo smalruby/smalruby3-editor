@@ -9,7 +9,6 @@ import {
     formatStudentClassName,
     studentClassYearOf,
 } from '../../lib/classroom-class-label.js';
-import { isResubmit } from '../../lib/classroom-menu-submit.js';
 import { hasReadAssignment, markAssignmentRead } from '../../lib/classroom-read-wait.js';
 import {
     CLASSROOM_STUDENT_EVENTS,
@@ -48,8 +47,8 @@ import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
 import StudentStatusView from './student-status-view.jsx';
 import StudentStepBand from './student-step-band.jsx';
-import StudentSubmitConfirm from './student-submit-confirm.jsx';
 import StudentSubmitDone from './student-submit-done.jsx';
+import StudentSubmitScreen from './student-submit-screen.jsx';
 import StudentTextLink from './student-text-link.jsx';
 
 const messages = defineMessages({
@@ -128,6 +127,14 @@ const ClassroomModal = ({
     assignmentReopened = false,
     isSubmitting = false,
     submitStatusChecking = false,
+    submitView = 'submit',
+    submitToday = null,
+    submitBusy = false,
+    submitOpenKind = null,
+    submitPreviousThumbnailUrl = null,
+    onMakeWork,
+    onOpenSubmitted,
+    onSubmitToToday,
     statusCheckedSeq = 0,
     classAssignments = null,
     classAssignmentsNotice = null,
@@ -657,12 +664,20 @@ const ClassroomModal = ({
                 )}
                 {/* Phase: student-submit-confirm */}
                 {phase === 'student-submit-confirm' && (
-                    <StudentSubmitConfirm
-                        checking={submitStatusChecking}
+                    <StudentSubmitScreen
+                        busy={submitBusy}
+                        currentName={classroomState?.assignmentName || null}
+                        openKind={submitOpenKind}
+                        previousThumbnailUrl={submitPreviousThumbnailUrl}
+                        replaceConfirm={replaceConfirm}
+                        todayName={submitToday?.name || null}
+                        view={submitStatusChecking ? 'checking' : submitView}
+                        onMake={onMakeWork}
+                        onOpenSubmitted={onOpenSubmitted}
+                        onSubmitToToday={onSubmitToToday}
                         error={error}
                         errorTitle={errorTitle}
                         isSubmitting={isSubmitting}
-                        resubmit={isResubmit(classroomState?.submissionStatus ?? null)}
                         submitProgress={submitProgress}
                         teacherComment={
                             classroomState?.submissionStatus === 'returned' ? teacherComment || null : null
@@ -716,6 +731,15 @@ ClassroomModal.propTypes = {
     isSubmitting: PropTypes.bool,
     // the submission status is being checked (verify-session) while the confirmation is open (#1795)
     submitStatusChecking: PropTypes.bool,
+    // 提出の確認に出すもの（#6019）: submitViewOf の結果（読んでいるあいだは checking）と、その中身
+    submitView: PropTypes.string,
+    submitToday: PropTypes.object,
+    submitBusy: PropTypes.bool,
+    submitOpenKind: PropTypes.string,
+    submitPreviousThumbnailUrl: PropTypes.string,
+    onMakeWork: PropTypes.func,
+    onOpenSubmitted: PropTypes.func,
+    onSubmitToToday: PropTypes.func,
     // the assignment panel was reopened from 「課題を見る」 (step band shows ④, #1792)
     assignmentReopened: PropTypes.bool,
     // assignmentProgress() of the joined lesson assignment (null when not a lesson assignment)

@@ -196,6 +196,47 @@ const compareLessonRank = (a, b) => {
 };
 
 /**
+ * 授業の前後を比べる鍵（`compareLessonRank` に渡す）。
+ * @param {object} item - 一覧の課題
+ * @param {number} made - サーバーの順
+ * @param {object} options - options
+ * @param {string} [options.timeZone] - 時間帯
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時
+ * @returns {{item: object, key: ?string, number: number, name: string, made: number}} 鍵
+ */
+const lessonRankOf = (item, made, { timeZone, numberOf }) => ({
+    item,
+    key: lessonDateKey(item, timeZone),
+    number: numberOf && Number.isInteger(numberOf[item.classroomId]) ? numberOf[item.classroomId] : Infinity,
+    name: item.name || '',
+    made,
+});
+
+/**
+ * いま開いている課題とは別の「今日の課題」（#6019）。提出の確認で「今日の課題は『…』です」と言うときに使う。
+ * 開いている課題のほうが後の授業だと分かるとき（先生が前の課題を 📌 にした・同じ日の次の時間を開いている）は、
+ * 「前の時間の課題」と言えないので無しにする。
+ * @param {?object} data - class-assignments の応答
+ * @param {object} options - いまの状態
+ * @param {?string} options.currentClassroomId - いま開いている課題
+ * @param {number} options.now - いまの時刻（ms epoch）
+ * @param {string} [options.timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時
+ * @returns {?object} 今日の課題。開いている課題がそれか、分からなければ null
+ */
+const laterTodayOf = (data, { currentClassroomId, now, timeZone, numberOf = {} }) => {
+    if (!isClassAssignmentsAvailable(data)) return null;
+    const today = todayAssignmentOf(data, now, { numberOf })?.assignment;
+    if (!today || today.classroomId === currentClassroomId) return null;
+    const open = data.assignments.find((a) => a && a.classroomId === currentClassroomId);
+    if (!open || [open, today].some(isClassAssignmentDateUndecided)) return today;
+    const [openRank, todayRank] = [open, today].map((item) =>
+        lessonRankOf(item, data.assignments.indexOf(item), { timeZone, numberOf }),
+    );
+    return openRank.key && todayRank.key && compareLessonRank(openRank, todayRank) > 0 ? null : today;
+};
+
+/**
  * 授業日の「月/日」（利用者の時間帯）。
  * @param {?string} sortDate - 課題の並び順キー（授業日）
  * @param {string} [timeZone] - 時間帯（テスト用。既定は利用者の時間帯）
@@ -254,13 +295,7 @@ const classStreamOf = (data, { currentClassroomId, joinedToday = false, now, tim
     const todayKey = localDateKey(now, timeZone);
     // 授業の前後の鍵（#3901）。授業日 → 第何時 → 名前 → サーバーの順。同じ日の課題の前後を、今日の課題の選び方
     // （`currentAssignmentFor`: 第何時の小さいもの、分からなければ名前順）と同じ順で決める。
-    const orderOf = (item, made) => ({
-        item,
-        key: lessonDateKey(item, timeZone),
-        number: numberOf && Number.isInteger(numberOf[item.classroomId]) ? numberOf[item.classroomId] : Infinity,
-        name: item.name || '',
-        made,
-    });
+    const orderOf = (item, made) => lessonRankOf(item, made, { timeZone, numberOf });
     const isAfter = (a, b) => compareLessonRank(a, b) > 0;
     const isTodo = (item) => !item.status || item.status === 'todo';
     const todayEntry = orderOf(todayItem, data.assignments.indexOf(todayItem));
@@ -488,6 +523,7 @@ export {
     isClassAssignmentsAvailable,
     isClassStreamPhase,
     isJoinedOn,
+    laterTodayOf,
     lessonDateLabel,
     parseClassSeatIds,
     recallClassSeatIdFrom,
