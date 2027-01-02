@@ -6,7 +6,7 @@
  */
 
 const fs = require('fs');
-const { designResultErrors } = require('./design');
+const { designResultErrors } = require('./design-check');
 const { questionEvaluationErrors, questionsAllKeepErrors } = require('./consultation');
 
 /** pane に出る短い signal トークン（人間/補助用） */
@@ -333,8 +333,8 @@ function validateResult(obj) {
     validateAssist(obj, errors);
     validateFollowUps(obj, errors);
     validateLearningDrafts(obj, errors);
-    // モニターから頼む設計（#6126）。案の中身は design.js が見て、足りなければ AI に差し戻す
-    if (obj.phase === 'design' && obj.signal === 'done') errors.push(...designResultErrors(obj.design));
+    // モニターから頼む設計（#6126）。中身は design.js・design-verify.js が見て、足りなければ AI に差し戻す
+    if (['design', 'design-scenes'].includes(obj.phase) && obj.signal === 'done') errors.push(...designResultErrors(obj.design));
     return { ok: errors.length === 0, errors };
 }
 

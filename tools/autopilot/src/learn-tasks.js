@@ -234,13 +234,13 @@ async function runDetachedWorker(p, deps) {
     const resultDir = path.join(cwd, 'tmp');
     fs.mkdirSync(resultDir, { recursive: true });
     const resultFile = path.join(resultDir, `autopilot-result-${key}.json`);
-    const { command, promptDir } = deps.workerCommand(cfg, phase, cwd);
+    const { command, promptDir } = deps.workerCommand(cfg, phase, cwd, { deny: p.deny });
     const runPhase = deps.runPhase || require('./runner').runPhase;
     const res = await runPhase({
         session: `autopilot-${key}`, cwd, command, promptDir, skill, issue: 0, resultFile,
         env: { AUTOPILOT_ISSUE: '0', AUTOPILOT_PHASE: phase, AUTOPILOT_RESULT_FILE: resultFile,
             AUTOPILOT_REPO: cfg.repo, ...env },
-        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog, shouldStop: p.shouldStop,
+        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog, shouldStop: p.shouldStop, onAlive: p.onAlive,
         // blocked で人間を待つ口（モニターの「止まっている worker」・#2387）
         blocked: p.state && p.state.blockedHub ? p.state.blockedHub.channel(0, phase, `autopilot-${key}`) : undefined,
     });

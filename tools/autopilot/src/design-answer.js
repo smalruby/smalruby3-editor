@@ -44,7 +44,8 @@ function designLacks(page, form) {
 function answerNext(page, form) {
     if (designRows(page).some((x) => (form.rows[x.id] || {}).bad)) return 'again';
     if ((page.questions || []).some((q) => (form.choices[q.id] || {}).choice === 'other')) return 'again';
-    return form.free.trim() && form.next !== 'agree' ? 'again' : 'agree';
+    // 検証に合格しなかったページでは、言葉があれば見本と基準に戻る（D38）
+    return form.free.trim() && (page.kind === 'failed' || form.next !== 'agree') ? 'again' : 'agree';
 }
 
 /** 画面から届いた書きかけの変更（欄ごと）。形が違えば null。知らない欄は捨てる */
@@ -169,14 +170,17 @@ function answerLines(a) {
     });
     const wrong = Object.entries(a.form.rows).map(([id, r]) => `${id} は違う: ${r.words.trim()}`);
     const free = a.form.free.trim();
+    if (a.page.kind === 'failed' && !free) return ['合格しなかったので、もう一度試してもらう'];
     return [...(wrong.length || free ? wrong : ['違う所は無し']), ...choices, ...(free ? [`ほかに: ${free}${a.next === 'agree' ? '（合意して、次へ）' : ''}`] : [])];
 }
 
 /** worker に渡す、これまでの答え。人間の言葉は、どの項目への言葉かが分かるデータにする。見本の HTML は重いので、最後の答えの分だけ */
 function answersForWorker(answers) {
+    const light = (rows) => rows.map(({ html, htmlBefore, ...s }) => s);
+    const old = (page) => ({ ...page, ...(page.samples ? { samples: light(page.samples) } : {}), ...(page.items ? { items: light(page.items) } : {}) });
     return answers.map((a, i) => ({
         stage: a.stage, next: a.next,
-        page: a.page.samples && i < answers.length - 1 ? { ...a.page, samples: a.page.samples.map(({ html, ...s }) => s) } : a.page,
+        page: i < answers.length - 1 ? old(a.page) : a.page,
         wrong: Object.entries(a.form.rows).map(([id, r]) => ({ id, words: r.words })),
         choices: Object.entries(a.form.choices).map(([id, c]) => ({
             id, choice: c.choice === 'other' ? 'どれでもない' : ((a.page.questions || []).find((q) => q.id === id) || { options: [] }).options[c.choice], words: c.words,

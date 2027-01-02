@@ -14,7 +14,7 @@ const { escapeHtml } = require('./frame-page');
 const { embedTemplateData } = require('./current-status');
 const { designRows, designLacks, answerNext, mergeDesignPatch } = require('./design-answer');
 
-const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準' };
+const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準', changes: '検証で変わる所', failed: '検証に合格しませんでした' };
 const DATA_TOKEN = '__DESIGN_PAGE_DATA__';
 
 // 色の値は monitor.js のトークンと同じ（design-page.test.js が見張る）
@@ -56,6 +56,8 @@ label.opt { display: flex; gap: 8px; align-items: center; min-height: 40px; curs
 .free textarea { font-weight: 400; }
 .act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .why { color: var(--ap-stop); font-size: 13px; margin-top: 8px; }
+.fails { margin: 8px 0 0; padding-left: 20px; font-size: 13px; }
+.cap { margin-top: 10px; font-size: 13px; font-weight: 700; }
 .sample { display: block; width: 100%; height: 480px; margin-top: 8px; border: 1px solid var(--ap-line-strong); border-radius: 6px; background: #fff; resize: vertical; overflow: auto; }
 [hidden] { display: none !important; }
 `;
@@ -159,14 +161,26 @@ function renderDesignPage({ page, form, theme, repo }) {
     const row = (x, more) => `<section class="it" data-testid="design-item" data-id="${x.id}">${title(x)}${more}`
         + `<button type="button" class="btn" data-wrong="${x.id}" aria-pressed="false" aria-controls="w-${x.id}" aria-describedby="t-${x.id}" data-testid="design-wrong">違う</button>`
         + `<textarea id="w-${x.id}" data-row="${x.id}" aria-label="${x.id} は、どう違うか" placeholder="どう違うか・こうしたい" hidden></textarea></section>`;
-    const sample = (x) => row(x, `<iframe class="sample" title="見本 ${x.id}" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${escapeHtml(x.html)}"></iframe>`);
-    const detail = (x) => (page.stage === 'criteria' ? `<dl><dt>いまの動き</dt><dd>${t(x.now)}</dd><dt>消えるもの</dt><dd>${t(x.gone)}</dd><dt>確かめ方</dt><dd>${t(x.check)}</dd></dl>` : '') + earlier(x);
+    const frame = (name, source) => `<iframe class="sample" title="${name}" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${escapeHtml(source)}"></iframe>`;
+    const sample = (x) => row(x, frame(`見本 ${x.id}`, x.html));
+    // 検証で変わる所（#6131）。どこが変わったかが、前と後で分かるようにする
+    const pair = (name, before, after) => `<dt>${name[0]}</dt><dd>${t(before)}</dd><dt>${name[1]}</dt><dd><b>${after}</b></dd>`;
+    const change = (x) => {
+        const picture = x.htmlBefore !== undefined;
+        const text = picture && !x.drop ? '' : pair(['合意した文', '直したあと'], x.before, x.drop ? 'この項目をやめる' : t(x.after));
+        const gone = x.gone === undefined ? '' : pair(['消えるもの（合意）', '消えるもの（直したあと）'], x.goneBefore, t(x.gone));
+        return `<p class="small">変わる所: ${t(x.target)}</p><dl>${text}${gone}<dt>わけ</dt><dd>${t(x.why)}</dd></dl>`
+            + (picture ? `<p class="cap">合意した絵</p>${frame(`${x.id} の合意した絵`, x.htmlBefore)}` : '')
+            + (picture && !x.drop ? `<p class="cap">直したあとの絵</p>${frame(`${x.id} の直したあとの絵`, x.html)}` : '') + earlier(x);
+    };
+    const detail = (x) => page.kind === 'changes' ? change(x) : (page.stage === 'criteria' ? `<dl><dt>いまの動き</dt><dd>${t(x.now)}</dd><dt>消えるもの</dt><dd>${t(x.gone)}</dd><dt>確かめ方</dt><dd>${t(x.check)}</dd></dl>` : '') + earlier(x);
     const option = (q, value, label) => `<label class="opt"><input type="radio" name="c-${q.id}" data-q="${q.id}" value="${value}"><span>${label}</span></label>`;
     const question = (q) => `<fieldset class="it" data-testid="design-question" data-id="${q.id}" aria-labelledby="t-${q.id}">${title(q)}${earlier(q)}`
         + q.options.map((o, i) => option(q, i, `${t(o)}${i === q.recommend ? ' <span class="rec">おすすめ</span>' : ''}`)).join('')
         + option(q, 'other', 'どれでもない（言葉で書く）')
         + `<textarea data-other="${q.id}" aria-label="${q.id} は、どうしたいか" placeholder="どうしたいか" hidden></textarea></fieldset>`;
-    const body = `<h1>${TITLES[page.stage]}（相談のページ）</h1><p class="small">違うものだけ押し、言葉で足してください。</p><p class="sum">${t(page.summary)}</p>`
+    const body = `<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' ? '' : '<p class="small">違うものだけ押し、言葉で足してください。</p>'}<p class="sum">${t(page.summary)}</p>`
+        + (page.failed ? `<ul class="fails">${page.failed.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : '')
         + (page.noSample && !(page.samples || []).length ? `<p class="small sum">見本は無し: ${t(page.noSample)}</p>` : '')
         + (page.samples || []).map(sample).join('') + page.items.map((x) => row(x, detail(x))).join('') + (page.decided || []).map((x) => row(x, `<p class="small">AI が決めたこと</p>${earlier(x)}`)).join('')
         + (page.questions || []).map(question).join('')
@@ -179,7 +193,7 @@ function renderDesignPage({ page, form, theme, repo }) {
         + '<p class="small" id="say" role="status" data-testid="design-say"></p>';
     // 判断に要るものだけを渡す（文と見本は、上の HTML にある）
     const ids = (list) => (list || []).map((x) => ({ id: x.id }));
-    const data = { page: { samples: ids(page.samples), items: ids(page.items), decided: ids(page.decided), questions: (page.questions || []).map((q) => ({ id: q.id, options: q.options.map(() => '') })) }, form };
+    const data = { page: { kind: page.kind, samples: ids(page.samples), items: ids(page.items), decided: ids(page.decided), questions: (page.questions || []).map((q) => ({ id: q.id, options: q.options.map(() => '') })) }, form };
     return `<!doctype html><html lang="ja"${['light', 'dark'].includes(theme) ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
         + `<title>相談のページ</title><style>${CSS}</style></head><body>${body}<script>${embedTemplateData(SCRIPT, DATA_TOKEN, data)}</script></body></html>`;
 }
