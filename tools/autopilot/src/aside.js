@@ -86,7 +86,7 @@ function itemNeeds(it, ctx) {
 /** 作業机の行になる用 */
 function deskNeedsOf(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
-    // 人間がマージしたら、設計の記録が残っていても用は無い（humanAction と同じ順・#6166）
+    // 人間がマージしたら、片づけを待つだけで用は無い（#6166）。EPIC はリリース確認の段だけなので、設計中とは重ならない
     if (prFate(it).state === 'merged') return [];
     // モニターから頼んだ設計（#6126）。Icebox のままでも作業机に出る
     const design = it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status) ? it.design : null;
