@@ -139,6 +139,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot:dod-handoff issue=N pr=M -->` | DoD headful 引き継ぎ | `hasDodHandoffComment` — 既にあれば再投稿しない |
 | `<!-- autopilot-pr-link -->` | 非デフォルト base 宛て PR の Issue 側リンク | **base 非デフォルト時のみ**投稿（`needsPrLinkSticky`） |
 | `<!-- autopilot-talk id=… -->`（`TALK_MARKER_PREFIX`・`talk-public.js`） | モニターで話して作った Issue の本文の 1 行め | 作ったのに番号を覚えられなかったとき、もう 1 つ作らずに見つける。autopilot の Bot が書いたものだけを信じる |
+| `<!-- autopilot-talk-add id=… -->`（`TALK_ADD_MARKER_PREFIX`・`talk-public.js`） | モニターで話したことを EPIC の本文に足した節の、見出しの下（#6135）。**書くのは daemon だけ** | 本文に同じ id の目印があれば足さない。書いたあとに版を見て、消えていれば足し直す（`afterWrite`） |
 | `<!-- autopilot-continuation ... -->` | checkpoint の残タスク | ファイル + コメント。iteration で世代管理 |
 | `<!-- autopilot-tracker-status -->`（`TRACKER_STICKY_MARKER`） | 分解済み EPIC（トラッカー）Issue 本体の sub-issue 進捗 + Close 指示（#934） | `upsertMarkedComment` → 内部で `stickyUpsertPlan` を再利用（本文同一なら PATCH スキップ）。対象選別は `needsTrackerSticky`（トラッカー && 非終端 && sub-issue total>0） |
 | `<!-- autopilot-epic-decisions count=N -->`（`EPIC_DECISIONS_MARKER`・`epic-flow.js`） | EPIC の Issue の「決定待ち」まとめコメント（1 つ）。**書くのは daemon だけ**（worker は結果の `decisions` で渡す） | `nextEpicDecisionsBody` — 埋めた JSON と合わせて同じものは置きかえ、変わらなければ書かない（`upsertMarkedComment`） |

@@ -19,6 +19,9 @@ const ENDS = ['done', 'stopped', 'closed'];
 const SWAP_MAX = 200;
 /** 本文の 1 行めの目印の頭。作ったのに番号を覚えられなかったとき、もう 1 つ作らずに見つけるため */
 const TALK_MARKER_PREFIX = '<!-- autopilot-talk id=';
+/** EPIC の本文に足す節の見出しと目印の頭（#6135）。「決めたこと」「合意」を含む見出しにすると、設計の道具が人間の決めと読む */
+const ADD_HEADING = '## 人間があとから話したこと';
+const TALK_ADD_MARKER_PREFIX = '<!-- autopilot-talk-add id=';
 /** 画像を置く枝。1 つの話に 1 本なので、枝を消せば、その話の画像だけが消える */
 const talkImageBranch = (id) => `pr-assets/${id}`;
 const talkImageBase = (repo, id) => `https://raw.githubusercontent.com/${repo}/${talkImageBranch(id)}/`;
@@ -45,6 +48,29 @@ function talkQuote(text) {
     return String(text).replace(/\r\n|[\r\u2028\u2029\u000b\u000c\u0085]/g, '\n').split('\n').map((l) => '> ' + safe(l)).join('\n');
 }
 
+/** 公開すると選んだ画像の行 */
+function talkImageLines(t) {
+    return (t.images || []).filter((x) => (t.publish || []).indexOf(x.n) >= 0).flatMap((im) => ['', '![人間が付けた画像 ' + im.n + '](' + t.imageBase + im.n + '.' + im.type + ')']);
+}
+
+/**
+ * 設計待ちの EPIC の本文に足す文（#6135）。欄は、書いてあるものだけ（D75）。AI が調べたことは入れない（D77）。
+ * 目印は見出しの下に置く（上に置くと、前の節を書き直す道具が一緒に消す）。
+ * @returns {{body:string, plain:string}} {@link talkPublic} と同じ
+ */
+function talkAddition(t) {
+    const words = talkSwap(talkText(t), t.marks);
+    const out = ['## 人間があとから話したこと', '', '<' + '!-- autopilot-talk-add id=' + t.id + ' -->', talkQuote(words), '', '上は、人間がモニターで話した言葉です。まだ設計に入れていません。', ...talkImageLines(t)];
+    const plain = [words];
+    for (const f of talkFields(t)) {
+        const value = talkSwap(f.value, t.marks).trim();
+        if (!value) continue;
+        out.push('', '**' + f.label + '**', '', talkQuote(value));
+        plain.push(f.label + ': ' + value);
+    }
+    return { body: out.join('\n') + '\n', plain: plain.join('\n') };
+}
+
 /**
  * GitHub に出る文の全部。AI が調べたこと・方針・見立ては入れない（D77）。
  * @param {object} t 話したこと。`imageBase` は画像の置き場の URL（受け口が足す）
@@ -65,7 +91,7 @@ function talkPublic(t) {
     const title = /^[a-z]+(\([^()]*\))?: /.test(name) ? name : (epic ? 'epic: ' : bug ? 'fix: ' : 'feat: ') + name;
     const out = ['<' + '!-- autopilot-talk id=' + t.id + ' -->', talkQuote(words), '', '上は、人間がモニターで話した言葉です。'];
     const plain = [title, words];
-    for (const im of (t.images || []).filter((x) => (t.publish || []).indexOf(x.n) >= 0)) out.push('', '![人間が付けた画像 ' + im.n + '](' + t.imageBase + im.n + '.' + im.type + ')');
+    out.push(...talkImageLines(t));
     out.push('', bug ? '## 不具合' : epic ? '## 話したときのストーリー' : '## ストーリー');
     for (const f of talkFields(t)) {
         const value = swap(f.value).trim();
@@ -108,6 +134,16 @@ function talkMake(t) {
     if (!label || ['done', 'stopped', 'closed'].indexOf(t.state) >= 0) return null;
     const r = talkReady(t);
     return { label, ok: r.ok, why: r.missing.length ? '「教えてください」の所（' + r.missing.join('・') + '）を書くと、押せます' : r.marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '' };
+}
+
+/**
+ * 足せる EPIC ごとの「#N に足す」ボタン。欄は空でもよいが、印が残っているあいだは足せない（H3・D75）。
+ * @param {object} t `near` は受け口が足す（talk-similar.js の similarRows）
+ * @returns {{issue:number, ok:boolean, why:string}[]}
+ */
+function talkAdds(t) {
+    const marks = talkReady(t).marks;
+    return (t.near || []).filter((x) => x.can).map((x) => ({ issue: x.issue, ok: !marks, why: marks ? '印の付いた言葉を、どうするか選ぶと押せます' : '' }));
 }
 
 /** 画像を公開するかを 1 枚ずつ選ぶ（k12）。受けられなければ null */
@@ -168,9 +204,9 @@ function readPublicCheck(out, text) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const TALK_PUBLIC_CLIENT_FNS = [talkSwap, talkQuote, talkPublic, talkBodyView, talkMake];
+const TALK_PUBLIC_CLIENT_FNS = [talkSwap, talkQuote, talkImageLines, talkAddition, talkPublic, talkBodyView, talkMake, talkAdds];
 
 module.exports = {
-    TALK_MARKER_PREFIX, talkImageBranch, talkImageBase, talkSwap, talkQuote, talkPublic, talkBodyView, talkMake, chooseImage, settleMark, addMarks, readPublicCheck,
+    TALK_MARKER_PREFIX, TALK_ADD_MARKER_PREFIX, ADD_HEADING, talkAddition, talkAdds, talkImageBranch, talkImageBase, talkSwap, talkQuote, talkPublic, talkBodyView, talkMake, chooseImage, settleMark, addMarks, readPublicCheck,
     TALK_PUBLIC_CLIENT_FNS,
 };

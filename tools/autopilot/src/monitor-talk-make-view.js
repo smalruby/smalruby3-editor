@@ -23,6 +23,7 @@ const TALK_MAKE_CSS = `
 `;
 
 const TALK_MAKE_SCRIPT = String.raw`
+let tkAdd = null;          // 「#N に足す」を選んで、足す文を見ているとき { id, issue }
 let tkWords = {};          // 言い換えの書きかけ: 話の id → { もとの言葉: 代わりの言葉 }
 let tkOutHtml = '';        // 前に描いた「GitHub に出る文」
 let tkOutDoc = null;       // そのときの題と本文 { id, title, body }
@@ -49,15 +50,26 @@ function tkPubImagesHtml(t) {
       + tkBtn('tk-image', on ? '画像 ' + n + ' を出さない' : '画像 ' + n + ' を出す', { id: t.id, to: String(n), op: true, attr: ' data-n="' + n + '"' + (on ? '' : ' data-on="1"') }) + '</div>';
   }).join('') + '</div></div>';
 }
+// いま足す文を見ている EPIC。ほかの話を開いた・足せなくなったら null（ふつうの形に戻る）
+const tkAddOf = (t) => (tkAdd && tkAdd.id === t.id && talkAdds(t).find((x) => x.issue === tkAdd.issue)) || null;
 // 作れる行き先の、欄の下。「出る文」の中身とボタンの押せるかは paintTalkMake が入れる
-const tkMakeHtml = (t) => tkPubImagesHtml(t) + '<div class="tk-form" data-testid="talk-out"><h4>GitHub に出る文（公開されます）</h4><div id="tkout"></div></div>';
+function tkMakeHtml(t) {
+  const add = tkAddOf(t);
+  return tkPubImagesHtml(t) + '<div class="tk-form" data-testid="talk-out"><h4 id="tkouthead" tabindex="-1">' + (add ? lr('#' + add.issue) + ' に足す文（公開されます）' : 'GitHub に出る文（公開されます）') + '</h4>'
+    + (add ? '<p class="tk-sub">' + lr('#' + add.issue) + ' の本文のうしろに入ります。もとの本文は変わりません。欄は空のままでも足せます。</p>' : '') + '<div id="tkout"></div></div>';
+}
+function tkMakeButtons(t) {
+  const add = tkAddOf(t);
+  if (add) return tkBtn('tk-add', 'この文を #' + add.issue + ' に足す', { id: t.id, to: String(add.issue), op: true, cls: 'vbtn a-check tk-main', attr: ' id="tkadd" data-testid="talk-add"' }) + tkBtn('tk-addback', '足さずに戻る', { id: t.id });
+  return tkMakeButton(t) + talkAdds(t).map((x) => tkBtn('tk-addto', '#' + x.issue + ' に足す', { id: t.id, to: String(x.issue), attr: ' data-testid="talk-addto"' })).join('');
+}
 const tkMakeButton = (t) => (talkMake(t) ? tkBtn('tk-make', talkMake(t).label, { id: t.id, op: true, cls: 'vbtn a-check tk-main', attr: ' id="tkmake" data-testid="talk-make"' }) : '');
 /** now は、書きかけの欄を重ねた話 */
 function tkOutOf(now, doc) {
   const publish = now.publish || [];
   const shown = (now.images || []).filter((im) => publish.indexOf(im.n) >= 0);
   let at = 0;
-  return '<p class="tk-title">' + lr(doc.title) + '</p>' + talkBodyView(doc.body).map((r) => {
+  return (doc.title ? '<p class="tk-title">' + lr(doc.title) + '</p>' : '') + talkBodyView(doc.body).map((r) => {
     if (r.kind === 'head') return '<h5>' + esc(r.text) + '</h5>';
     if (r.kind === 'quote') return '<p class="tk-q">' + lr(r.text) + '</p>';
     const im = r.kind === 'image' ? shown[at++] : null;
@@ -73,37 +85,42 @@ function paintTalkMake(now) {
   }
   const mk = talkMake(now);
   const out = tkEl('tkout');
-  if (!mk || !out) return;
-  const doc = talkPublic(now);
-  tkOutDoc = { id: now.id, title: doc.title, body: doc.body };
+  const add = tkAddOf(now);
+  if (!(add || mk) || !out) return;
+  const doc = add ? talkAddition(now) : talkPublic(now);
+  tkOutDoc = { id: now.id, title: doc.title || '', body: doc.body, issue: add ? add.issue : null };
   const html = tkOutOf(now, doc);
   if (html !== tkOutHtml || !out.innerHTML) { out.innerHTML = html; tkOutHtml = html; }
-  const b = tkEl('tkmake');
+  const b = tkEl(add ? 'tkadd' : 'tkmake');
   // 通信中の印（op-busy）が付いているあいだは、押せるかを触らない
-  if (b && !b.classList.contains('op-busy')) b.disabled = !mk.ok;
+  if (b && !b.classList.contains('op-busy')) b.disabled = !(add || mk).ok;
 }
 function talkWordInput(el) {
   const id = el.dataset.talk;
   (tkWords[id] || (tkWords[id] = {}))[el.dataset.words] = el.value;
 }
 const tkMadeWords = (made) => '#' + made.issue + (made.kind === 'epic' ? '（EPIC）' : '（小さなタスク）');
-const tkMakingHtml = () => '<p class="tk-note ai" role="status" data-testid="talk-making">GitHub に作っています。公開しないほうがよい言葉が無いかを見てから書くので、1〜2 分かかることがあります。窓を閉じても続きます。</p>';
+const tkAddedHtml = (made) => '<p class="tk-note ai" data-testid="talk-done">' + lr('#' + made.issue) + ' に足しました。設計するときに、ストーリーに入れるかを決めます。まだ作り始めません。</p>';
+const tkMakingHtml = () => '<p class="tk-note ai" role="status" data-testid="talk-making">GitHub に書いています。公開しないほうがよい言葉が無いかを見てから書くので、1〜2 分かかることがあります。窓を閉じても続きます。</p>';
 // Issue はできたが、並びに入れる所で止まったもの
 const tkMadeHtml = (t) => '<p class="tk-note" role="status" data-testid="talk-made">' + lr(tkMadeWords(t.made)) + ' はできましたが、並びに入れる所で止まっています。続きをすると、そこから進みます（もう 1 つできることはありません）。</p>'
   + '<div class="tk-acts">' + tkBtn('tk-make', '続きをする', { id: t.id, op: true, cls: 'vbtn a-check tk-main' }) + tkBtn('tk-stop', 'やめる', { id: t.id, op: true }) + '</div>';
-const tkDoneHtml = (made) => '<p class="tk-note ai" data-testid="talk-done">' + lr(tkMadeWords(made)) + ' を作りました。' + (made.kind === 'epic' ? '設計を待つ並びのいちばん下に入りました。まだ作り始めません。'
+const tkDoneHtml = (made) => made.kind === 'added' ? tkAddedHtml(made) : '<p class="tk-note ai" data-testid="talk-done">' + lr(tkMadeWords(made)) + ' を作りました。' + (made.kind === 'epic' ? '設計を待つ並びのいちばん下に入りました。まだ作り始めません。'
   : 'autopilot がすぐ作り始めます。' + (lastBoard && lastBoard.paused ? 'いまは一時停止中なので、再開してから始めます。' : '')) + '</p>';
 
-async function makeTalkNow(id) {
+// issue があれば、その EPIC に足す。無ければ新しく作る
+async function makeTalkNow(id, issue) {
   // 押したときに見えていた文を送る。daemon は、いまの文と違えば書かない（D11）。書きかけを送った応答には、ほかの画面の変更が混ざるので、送る前のものを使う
-  const doc = tkOutDoc && tkOutDoc.id === id ? tkOutDoc : { title: '', body: '' };
+  const doc = tkOutDoc && tkOutDoc.id === id && tkOutDoc.issue === (issue || null) ? tkOutDoc : { title: '', body: '' };
   await flushTalkFields();
   const t = getTalk(id);
   if (!t) return;
   putTalk(Object.assign({}, t, { making: true }));
   renderTalk();
   const had = (t.marks || []).filter((m) => m.state === 'open').length;
-  const r = await talkOp((o) => runOp({ op: 'talks/make', ...o }), id, { title: doc.title, text: doc.body }, { ok: (j) => tkMadeWords(j.talk.result) + ' を作りました' });
+  const r = issue
+    ? await talkOp((o) => runOp({ op: 'talks/add', ...o }), id, { issue, text: doc.body }, { ok: (j) => '#' + j.talk.result.issue + ' に足しました' + (j.warn ? '。' + j.warn : '') })
+    : await talkOp((o) => runOp({ op: 'talks/make', ...o }), id, { title: doc.title, text: doc.body }, { ok: (j) => tkMadeWords(j.talk.result) + ' を作りました' + (j.warn ? '。' + j.warn : '') });
   const now = getTalk(id);
   if (r || !now) return;
   // 返事が無かったとき。まだ作っている最中なら、次の読み直しでそう見える
@@ -114,6 +131,9 @@ async function talkMakeAction(act, b) {
   const id = b.dataset.talk;
   const words = b.dataset.words;
   if (act === 'tk-make') { await makeTalkNow(id); return; }
+  if (act === 'tk-add') { await makeTalkNow(id, Number(b.dataset.to)); return; }
+  if (act === 'tk-addto') { tkAdd = { id, issue: Number(b.dataset.to) }; renderTalk(); if (tkEl('tkouthead')) tkEl('tkouthead').focus(); return; }
+  if (act === 'tk-addback') { const to = tkAdd && tkAdd.issue; tkAdd = null; renderTalk(); tkFocus('tk-addto' + to); return; }
   if (act === 'tk-image') { await talkOp((o) => runOp({ op: 'talks/images', ...o }), id, { n: Number(b.dataset.n), on: b.dataset.on === '1' }, { ok: () => '' }, 'tk-image' + b.dataset.n); return; }
   if (act !== 'tk-reword' && act !== 'tk-okword') return;
   const t = getTalk(id);

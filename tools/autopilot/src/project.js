@@ -813,6 +813,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
+        // 子の数（話したことを EPIC の本文に足してよいか・#6135）
+        ...(j.sub_issues_summary ? { subTotal: j.sub_issues_summary.total || 0 } : {}),
         // 作った時刻（定期のタスクの、最初の予定の起点・#4644）
         ...(j.created_at ? { createdAt: j.created_at } : {}),
     };
@@ -1746,6 +1748,19 @@ async function updateIssueBody(repo, issueNumber, body, token, deps = {}) {
     await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `body=${body}`], { token, caller: 'updateIssueBody' });
 }
 
+/**
+ * Issue の本文の、新しい順の版（GraphQL 1 回・#6135）。書いたあとに、同じときに直した人の文が消えていないかを確かめるためだけに使う。
+ * 一度も直していない Issue では空。
+ * @returns {Promise<{body:string}[]>}
+ */
+async function getBodyRevisions(repo, issueNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = String(repo).split('/');
+    const query = 'query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){userContentEdits(first:10){nodes{diff}}}}}';
+    const out = await ghFn(['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `n=${Number(issueNumber)}`], { token, caller: 'getBodyRevisions' });
+    return JSON.parse(out).data.repository.issue.userContentEdits.nodes.map((e) => ({ body: (e && e.diff) || '' }));
+}
+
 /** Issue の題と本文を書きかえる（REST・Bot 名義・話したことから作った Issue・#6134） */
 async function updateIssueText(repo, issueNumber, { title, body }, token, deps = {}) {
     const ghFn = deps.gh || gh;
@@ -1937,5 +1952,5 @@ module.exports = {
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
-    getEpicPrFacts, createDraftPr, createBranchFrom, putImagesOnBranch, deleteBranch, updateIssueText, updatePrBody, listRecentMergedPrs,
+    getEpicPrFacts, createDraftPr, createBranchFrom, putImagesOnBranch, deleteBranch, updateIssueText, getBodyRevisions, updatePrBody, listRecentMergedPrs,
 };

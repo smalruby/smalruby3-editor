@@ -18,6 +18,7 @@ const { cleanImage } = require('./image-clean');
 const { talkPlace, talkReady } = require('./monitor-talk');
 const P = require('./talk-public');
 const T = require('./talk');
+const S = require('./talk-similar');
 const { talkView, publicOf } = require('./talk-io');
 
 const CHECK_TIMEOUT_MS = 90_000;
@@ -51,15 +52,51 @@ function askClaude(args, input, command) {
  * @returns {Promise<{words:string, why:string, instead?:string}[]>}
  */
 async function checkPublicText(cfg, text, okWords, deps = {}) {
-    const rules = fs.readFileSync(path.join(cfg.promptDir || path.join(__dirname, '..', 'prompts'), 'parts', 'talk-public.md'), 'utf8').split('\n## License')[0];
+    return askRules(cfg, 'talk-public.md', { ok: okWords, text }, (out) => P.readPublicCheck(out, text), deps);
+}
+
+/**
+ * GitHub を読めずに探せなかった話と、AI を待たずに種類を選んだ話に似たものを、作る直前に探す（D62）。題名は、外の人のものを隠してある。
+ * まだ出していないアイデアは AI に見せず、言葉だけで比べる（D83）。探せなければ投げる。
+ * @returns {Promise<{similar:object[], seen:object[]}>}
+ */
+async function findSimilar(t, { cfg, state, io }, deps = {}) {
+    const github = await io.readGithub(cfg, state);
+    if (!github.ok) throw new Error('github not readable');
+    const { plain } = publicOf(t, cfg);
+    const found = await askRules(cfg, 'talk-similar.md', { text: plain, epics: github.epics, small: github.small }, (out) => S.readSimilarCheck(out, github), deps);
+    // AI が読んだ話なら、前に話したことは、そのときに比べてある
+    const talks = t.reply ? [] : T.addUnshownSimilar({ similar: [] }, t, state.talkStore.list(), []).similar;
+    return { similar: [...found, ...talks], seen: S.seenFacts(found, github) };
+}
+
+/** 決まり（prompts/parts）と材料を AI に見せ、返事を読む。読めなければ 1 回だけ頼み直し、それでもだめなら投げる */
+async function askRules(cfg, part, material, read, deps) {
+    const rules = fs.readFileSync(path.join(cfg.promptDir || path.join(__dirname, '..', 'prompts'), 'parts', part), 'utf8').split('\n## License')[0];
     const { model } = phaseSettings(cfg.settings, 'talk-sort');
     const args = ['-p', ...(model ? ['--model', model] : []), '--restricted', '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence'];
-    const input = `${rules}\n\n${JSON.stringify({ ok: okWords, text }, null, 1)}\n`;
+    const input = `${rules}\n\n${JSON.stringify(material, null, 1)}\n`;
     for (let i = 0; i < 2; i++) {
-        const found = P.readPublicCheck(await (deps.ask || askClaude)(args, input, (cfg.settings && cfg.settings.claudeCommand) || 'claude'), text);
+        const found = read(await (deps.ask || askClaude)(args, input, (cfg.settings && cfg.settings.claudeCommand) || 'claude'));
         if (found) return found;
     }
     throw new Error('check reply not readable');
+}
+
+/**
+ * 書く直前の言葉の見直し。一度見直した同じ文は、もう見ない。
+ * @returns {Promise<{t:object, refuse:(Array|null)}>} refuse は、断るときの [status, error, message, notNow]
+ */
+async function reviewText(t, plain, { cfg, store, io, log }) {
+    if (t.checked === plain) return { t, refuse: null };
+    let found;
+    try { found = await io.check(cfg, plain, (t.marks || []).filter((m) => m.state === 'ok').map((m) => m.words)); } catch (e) {
+        log(`talk ${t.id}: public check failed: ${reasonOf(e)}`);
+        return { t, refuse: [503, 'public check failed', '公開してよい文かを AI が確かめられなかったので、書いていません。もう一度押してください。'] };
+    }
+    const marked = P.addMarks(t, found, plain);
+    if (marked === t) return { t: store.put({ ...t, checked: plain }), refuse: null };
+    return { t: store.put(marked), refuse: [409, 'words to settle', `公開しないほうがよい言葉があるので、書いていません: 「${found.map((f) => f.words).join('」「')}」`, true] };
 }
 
 /** 前に作ったのに、番号を覚えられなかった Issue。目印は autopilot の Bot のものだけを信じる */
@@ -99,6 +136,14 @@ async function enroll(made, cfg, io, token, keep) {
     else if (!epic) await io.editLabels(cfg.repo, made.issue, 'issue', { remove: [HITL_LABEL] }, token);
 }
 
+/** GitHub と AI の口（talk-add.js と共通） */
+function makeIo() {
+    const project = require('./project');
+    return { check: checkPublicText, findSimilar, readGithub: require('./talk-sort-job').readGithub, botToken: project.botToken, readToken: project.readToken, createIssue: project.createIssue, getIssueMeta: project.getIssueMeta,
+        listOpenIssuesByLabel: project.listOpenIssuesByLabel, putImagesOnBranch: project.putImagesOnBranch, addIssue: project.addIssue, applyIntents: project.applyIntents, addAssignees: project.addAssignees,
+        editLabels: project.editLabels, deleteBranch: project.deleteBranch, updateIssueText: project.updateIssueText };
+}
+
 /**
  * `POST /talks/make` の 1 回分。`title`・`text` は、押した画面で見えていた文（いまの文と違えば書かない・D11）。
  * @param {object} ctx { cfg, state, log, onMade } onMade は、始めてよいものができたとき
@@ -107,17 +152,14 @@ async function enroll(made, cfg, io, token, keep) {
  * @returns {Promise<{status:number, body:object}>}
  */
 async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
-    const project = require('./project');
-    const io = { check: checkPublicText, botToken: project.botToken, createIssue: project.createIssue, listOpenIssuesByLabel: project.listOpenIssuesByLabel, putImagesOnBranch: project.putImagesOnBranch,
-        addIssue: project.addIssue, applyIntents: project.applyIntents, addAssignees: project.addAssignees, editLabels: project.editLabels,
-        deleteBranch: project.deleteBranch, updateIssueText: project.updateIssueText, ...deps };
+    const io = { ...makeIo(), ...deps };
     const store = state.talkStore;
     const making = state.talkMaking || (state.talkMaking = new Set());
     const id = body && typeof body.id === 'string' ? body.id : '';
     let t = store.get(id);
-    const no = (status, error, message, notNow) => ({ status, body: { error, message, ...(notNow ? { notNow: true } : {}), ...(t ? { talk: talkView(t, cfg, making.has(id)) } : {}) } });
+    const no = (status, error, message, notNow) => ({ status, body: { error, message, ...(notNow ? { notNow: true } : {}), ...(t ? { talk: talkView(t, cfg, making.has(id), state) } : {}) } });
     if (!t) return no(404, 'no such talk', 'もうありません。');
-    if (making.has(id)) return no(409, 'already making', 'いま作っているところです。少し待ってください。', true);
+    if (making.has(id)) return no(409, 'already making', 'いま GitHub に書いているところです。少し待ってください。', true);
     if (T.ENDS.includes(t.state) || body.rev !== T.revOf(t)) return no(409, 'the talk has changed', '様子が変わりました。いまの様子を見てください。', true);
     // Project の列をまだ読めていないと、並びに入れられない
     if (state.booting) return no(409, 'booting', 'autopilot の起動の途中です。少し待ってから、もう一度押してください。', true);
@@ -128,6 +170,7 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
     };
     making.add(id);
     let refused = null;
+    let warn = '';
     try {
         if (!t.made) {
             const place = talkPlace(t);
@@ -137,19 +180,26 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
             else if (body.title !== doc.title || body.text !== doc.body) refused = no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。', true);
             else if (doc.body.length > BODY_MAX) refused = no(400, 'too long', '文が長すぎて、GitHub に出せません。欄を短くするか、言い直して短くしてください。');
             if (refused) return refused;
-            if (t.checked !== doc.plain) {
-                let found;
-                try { found = await io.check(cfg, doc.plain, (t.marks || []).filter((m) => m.state === 'ok').map((m) => m.words)); } catch (e) {
-                    log(`talk ${id}: public check failed: ${reasonOf(e)}`);
-                    return (refused = no(503, 'public check failed', '公開してよい文かを AI が確かめられなかったので、作っていません。もう一度押してください。'));
-                }
-                const marked = P.addMarks(t, found, doc.plain);
-                if (marked !== t) {
-                    t = store.put(marked);
-                    return (refused = no(409, 'words to settle', `公開しないほうがよい言葉があるので、作っていません: 「${found.map((f) => f.words).join('」「')}」`, true));
-                }
-                t = store.put({ ...t, checked: doc.plain });
+            if (t.adding) {
+                const was = t.adding;
+                const { settleAdding, unseenWarn } = require('./talk-add');
+                t = store.put(await settleAdding(t, cfg, io));
+                if (t.state === 'done') return (refused = no(409, 'already added', `もう #${was} に足してありました。新しくは作っていません。${unseenWarn(was)}`, true));
             }
+            // 前の回で作れているかもしれないものは探さない（自分が作ったものが「似たもの」に当たる）
+            if (t.searched !== true && !t.creating) {
+                let hit = null;
+                try { hit = await io.findSimilar(t, { cfg, state, io }); } catch (e) { log(`talk ${id}: similar not searched: ${reasonOf(e)}`); }
+                // 探せなければ、そう伝えて進める（D7）
+                if (!hit) warn = '似たものは、探せないまま作りました。';
+                t = store.put(hit ? { ...t, searched: true, ...(hit.similar.length ? { similar: hit.similar, seen: hit.seen, rev: T.revOf(t) + 1 } : {}) } : { ...t, searched: false });
+                // もう画面に出ていたものでは止めない
+                const rows = hit ? talkView(t, cfg, true, state).near.filter((x) => hit.similar.some((s) => (x.issue ? s.issue === x.issue : s.talk === x.talk))) : [];
+                if (rows.length) return (refused = no(409, 'similar found', `似たものが見つかったので、まだ作っていません（${rows.map((x) => (x.issue ? `#${x.issue}` : '前に話したこと')).join('・')}）。見てから、もう一度押すと作れます。`, true));
+            }
+            const checked = await reviewText(t, doc.plain, { cfg, store, io, log });
+            t = checked.t;
+            if (checked.refuse) return (refused = no(...checked.refuse));
             const images = publicImages(t, store);
             const token = await io.botToken();
             const before = t.creating ? await findMade(t, cfg, io, token) : null;
@@ -173,7 +223,7 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
         try { t = store.put(done); } catch (e) { log(`talk ${id}: not saved: ${e.code || e.name}`); store.remember(done); t = done; }
         if (t.made.kind === 'small' && onMade) onMade();
         making.delete(id);
-        return { status: 200, body: { ok: true, talk: talkView(t, cfg, false) } };
+        return { status: 200, body: { ok: true, ...(warn ? { warn } : {}), talk: talkView(t, cfg, false, state) } };
     } catch (e) {
         log(`talk ${id}: not made: ${reasonOf(e)}`);
         // Issue の無いまま、選んだ画像だけが公開されて残らないようにする（押し直すと、また置く）
@@ -192,4 +242,4 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
     }
 }
 
-module.exports = { makeTalk, checkPublicText };
+module.exports = { makeTalk, checkPublicText, findSimilar, makeIo, reviewText, findMade, publicImages, reasonOf };
