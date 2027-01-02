@@ -2,7 +2,7 @@
  * iPhone のページの、人間の番: 一覧 → 質問に答える・画面を確かめる（#6127・J5・J6）。中継（ホスト用の clone）が出す。
  * 番の並びと数・行き先は /shared.js（phone-gate/turns.js と、モニターと同じ関数）が決める。ここは、描くことと送ることだけ。
  * モニターから来た文字は、textContent で入れる（HTML として読まない）。確認の画面は、鍵に触れない枠（/view-frame.html）の中で動かす。
- * 新しい画面（設計の相談・新しいアイデア）は、turns.js の行き先と GO、allow.js の口に足す。MIT License
+ * 設計の相談は design.js。新しい画面（新しいアイデア）は、turns.js の行き先と GO、allow.js の口に足す。MIT License
  */
 'use strict';
 const READ_MS = 10000;
@@ -115,10 +115,12 @@ async function readOnce(use) {
         syncReleaseView(lastBoard);
     }
     if (deskScreen === 'list') drawList(ok);
-    else if (relViewIssue == null) tellOffline();
+    else if (!viewNow()) tellOffline();
     if (!ok) { pressed.clear(); mayReread(); return ok; }
     await settleAnswers();
+    await settleDesigns();
     await settleLooks();
+    syncDesign();
     rereadView();
     if (deskOn && deskScreen === 'list' && !(online && boardOld)) drawList(online);
     return ok;
@@ -129,6 +131,7 @@ async function readOnce(use) {
 const GO = {
     ask: (r) => button('main', r.label, () => openAsk(r.issue)),
     look: (r) => button('', r.label, () => openReleaseView(r.issue)),
+    design: (r) => button('main', r.label, () => openDesign(r.issue)),
     link: (r) => linkTo('btn', r.label, r.url),
     mac: (r) => make('span', 'on-mac', r.label),
 };
@@ -153,7 +156,7 @@ function drawList(connected) {
             const row = make('div', 'turn');
             const words = make('div');
             words.append(make('strong', '', `#${k.issue}　${k.title}`), make('small', 'clip', k.words));
-            row.append(words, button('', '見る', () => (k.look ? openLook(k.issue) : openAsk(k.issue))));
+            row.append(words, button('', '見る', () => (k.as ? openLook(k.issue, k.as) : openAsk(k.issue))));
             list.append(row);
         }
         out.push(list);
@@ -232,7 +235,7 @@ function keptKind(d) {
     return d.pending ? 'wait' : d.why ? 'failed' : null;
 }
 const keptRows = () => keepAll('answer').map((d) => ({ issue: d.issue, title: KEPT_TITLES[keptKind(d)], words: d.why || draftWords(d).join(' / ') })).filter((k) => k.title)
-    .concat(keepAll('look').map((k) => ({ issue: k.issue, look: true, title: LOOK_TITLES[lookKind(k)], words: k.why || lookWords(k).join(' / ') })));
+    .concat(['look', 'design'].flatMap((as) => keepAll(as).map((k) => ({ issue: k.issue, as, title: lookTitle(k, as), words: k.why || lookWords(k).join(' / ') }))));
 
 /** 書きかけを Mac のモニターにも写す。Mac のほうが新しければ、そちらを受け取る */
 async function saveAnswers(issue, use = 'act') {
@@ -399,19 +402,25 @@ function tellOffline() {
     $('ask-off').hidden = online;
 }
 const offWords = () => `つながっていません。書いた言葉は、このスマホに残っています。つながったら、送る前に確かめます。${lastBoard ? seenAt() : ''}`;
+/** 窓に開いているもの: 確認の画面（look）か、設計の相談のページ（design）。無ければ null */
+const viewNow = () => (relViewIssue != null ? { as: 'look', issue: relViewIssue } : designOpen ? { as: 'design', issue: designOpen.issue } : null);
+/** 設計の相談は、GitHub では答えられない */
+const onGitHub = (as) => (as === 'design' ? [] : [linkTo('btn', 'GitHub で答える', $('github').href)]);
+const VIEW_NAMES = { look: '確認の画面', design: '相談のページ' };
 /** 確認の画面の、つながりの知らせ。上の帯（#net）は確認の画面に隠れるので、別に出す。同じ Issue の同じ言葉なら描き直さない（押しているボタンを消さない） */
 let viewOff = '';
 function tellView() {
-    const issue = relViewIssue;
+    const view = viewNow();
+    const issue = view && view.issue;
     const bar = $('relviewoff');
-    const kept = issue == null ? null : keepGet('look', issue);
+    const kept = view && keepGet(view.as, issue);
     const unsent = Boolean(kept && kept.send);
     const left = unsent ? 'まだ送れていません。答えは、このスマホに残っています。' : '';
     const lost = issue != null && viewLost;
     // 中身を読めていないあいだは、枠（ブラウザの「つながらない」絵のこともある）を隠し、ここだけで伝える
     $('relviewframe').hidden = lost;
     const words = issue == null ? '' : !online ? (lost ? `Mac につながりません。つながると、この画面を出します。${left}` : `つながっていません。${lastBoard ? seenAt() : ''}${left}`)
-        : !lost ? '' : viewRetry ? '確認の画面を読み直します…' : '確認の画面を読めませんでした。';
+        : !lost ? '' : viewRetry ? `${VIEW_NAMES[view.as]}を読み直します…` : `${VIEW_NAMES[view.as]}を読めませんでした。`;
     bar.hidden = !words;
     const now = words && `${issue} ${words}`; // ボタンは、いま開いている Issue に効く
     if (viewOff === now) return;
@@ -421,7 +430,7 @@ function tellView() {
     note.setAttribute('role', 'status');
     const acts = make('div', 'actions');
     const again = (text, doing) => waitButton('', text, doing, () => { mayReread(); return refresh('act'); });
-    acts.append(online ? again('もう一度読む', '読んでいます…') : unsent ? resendButton('つなぎ直して送る', issue) : again('もう一度つなぐ', 'つないでいます…'), linkTo('btn', 'GitHub で答える', $('github').href));
+    acts.append(online ? again('もう一度読む', '読んでいます…') : unsent ? resendButton('つなぎ直して送る', issue) : again('もう一度つなぐ', 'つないでいます…'), ...onGitHub(view.as));
     bar.replaceChildren(note, acts);
 }
 function tellKept(entry) {
@@ -561,34 +570,43 @@ function mayReread() {
 }
 const FRAME_MS = 8000; // 中身が届いてから、枠の入れ物を待つ長さ
 async function loadReleaseView(issue, byHand = false) {
+    const kept = keepGet('look', issue);
+    if (kept && kept.patch && !relDrafts[issue]) relDrafts[issue] = kept.patch; // 中の画面が開くと、戻して保存する
+    if (kept && kept.why && byHand) putLook(issue, { ...kept, why: '' });
+    await loadView('look', issue, byHand, 'GET /release-check/page', { issue: String(issue) });
+}
+/** 中身を読んで、枠に渡す。@returns {Promise<object|null>} 中継の返事（閉じた・開き直したあとなら null） */
+async function loadView(as, issue, byHand, door, query) {
     const mine = ++viewLoad;
+    const here = () => { const v = viewNow(); return mine === viewLoad && Boolean(v) && v.as === as && v.issue === issue; };
     viewLost = false;
     viewShown = false;
     lostShots.clear();
     rereadShots.clear();
     if (byHand) viewRetry = true;
     tellView();
-    const kept = keepGet('look', issue);
-    if (kept && kept.patch && !relDrafts[issue]) relDrafts[issue] = kept.patch; // 中の画面が開くと、戻して保存する
-    if (kept && kept.why && byHand) putLook(issue, { ...kept, why: '' });
     viewPage = null;
+    $('relview').setAttribute('aria-label', VIEW_NAMES[as]);
+    $('relviewframe').title = VIEW_NAMES[as];
     $('relviewframe').src = '/view-frame.html';
-    const out = await askMonitor('GET /release-check/page', { query: { issue: String(issue) } }, byHand ? 'act' : 'auto');
-    if (mine !== viewLoad || relViewIssue !== issue) return;
+    const out = await askMonitor(door, { query }, byHand ? 'act' : 'auto');
+    if (!here()) return null;
     const lose = () => { viewLost = true; tellView(); };
-    if (out.state !== 'ok') {
+    if (out.state !== 'ok' || (as === 'design' && out.status !== 200)) {
         viewPage = { type: 'phone:stop' };
         lose();
-        return;
+        return out;
     }
     viewPage = { type: 'phone:page', html: out.data.html };
-    setTimeout(() => { if (mine === viewLoad && relViewIssue === issue && !viewShown) lose(); }, FRAME_MS);
+    setTimeout(() => { if (here() && !viewShown) lose(); }, FRAME_MS);
+    return out;
 }
 /** つながったら、読めていないものだけを読み直す。もう出ている中身は作り直さない（書いている途中の言葉とフォーカスを消さない） */
 function rereadView() {
-    if (!deskOn || !online || relViewIssue == null || !(viewLost || lostShots.size)) return;
+    const view = viewNow();
+    if (!deskOn || !online || !view || !(viewLost || lostShots.size)) return;
     if (viewLost) {
-        if (viewRetry) { viewRetry = false; loadReleaseView(relViewIssue); } else tellView();
+        if (viewRetry) { viewRetry = false; if (view.as === 'design') loadDesign(); else loadReleaseView(view.issue); } else tellView();
         return;
     }
     for (const src of [...lostShots].filter((x) => !rereadShots.has(x))) {
@@ -612,7 +630,7 @@ function nextShot() {
 /** 枠からの頼み */
 async function frameMessage(ev) {
     const frame = $('relviewframe').contentWindow;
-    if (relViewIssue == null || ev.source !== frame || !ev.data) return;
+    if (!viewNow() || ev.source !== frame || !ev.data) return;
     if (ev.data.type === 'phone:frame' && viewPage) {
         frame.postMessage(viewPage, '*');
         if (viewPage.type === 'phone:page') {
@@ -622,7 +640,7 @@ async function frameMessage(ev) {
             tellView();
         }
     }
-    if (ev.data.type === 'phone:shot' && typeof ev.data.src === 'string') await readShot(ev.data.src);
+    if (relViewIssue != null && ev.data.type === 'phone:shot' && typeof ev.data.src === 'string') await readShot(ev.data.src);
 }
 /** 絵を読んで枠に渡す。いま開いている Issue のものだけ */
 async function readShot(src) {
@@ -655,15 +673,18 @@ async function runOp(o) {
 }
 
 // ---- 確認の画面の書きかけと答えを、このスマホに残す（#6129）。窓（RELEASE_VIEW_CORE）が呼ぶ ----
-// 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳, words: ほかで答えずみで送らなかった言葉}
+// 設計の相談（design.js）も同じ形で残す（as が 'design'）。
+// 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳, words: ほかで答えずみで送らなかった言葉, moved: 答えずみでなく、ページが新しくなった（設計だけ）}
 let autoLook = null; // 自動で送り直している Issue
 const lookWrote = new Map(); // 最後に選んだ・書いた時刻
 const lookRefused = new Map(); // 写すのを断られた書きかけ（同じものを送り続けない）
 const LOOK_TITLES = { confirm: '送ってよいですか', wait: 'まだ送れていません', elsewhere: 'ほかで答えずみです', failed: '送れませんでした', draft: '書きかけの確認があります' };
+const lookTitle = (k, as) => { const kind = lookKind(k); return as !== 'design' ? LOOK_TITLES[kind] : kind === 'draft' ? '書きかけの相談があります' : kind === 'elsewhere' && k.moved ? 'ページが新しくなりました' : LOOK_TITLES[kind]; };
 const lookKind = (k) => (k.send ? (k.ask ? 'confirm' : 'wait') : k.words ? 'elsewhere' : k.why ? 'failed' : 'draft');
 const lookWords = (k) => {
     if (k.words && !k.send) return k.words;
     const s = (k.send && k.send.seen) || k.patch || {};
+    if (s.rows || s.choices || s.free !== undefined) return designWords(s).map((t) => String(t || '').trim()).filter(Boolean);
     return [...Object.values(s.results || {}), ...Object.values(s.decisions || {})].flatMap((x) => [x.alternative, x.note]).concat(s.comment, k.send && k.send.notYet ? k.send.notYet.reason : s.notYet)
         .map((t) => String(t || '').trim()).filter(Boolean);
 };
@@ -671,9 +692,9 @@ function wipeKept() {
     keepWipe();
     relDrafts = {};
 }
-function putLook(issue, k) {
-    if (k.patch || k.send || k.why || k.words) keepPut('look', issue, k);
-    else keepDrop('look', issue);
+function putLook(issue, k, as = 'look') {
+    if (k.patch || k.send || k.why || k.words) keepPut(as, issue, k);
+    else keepDrop(as, issue);
 }
 /** 変更を残す・写せた分を消す。観点の題は、画面の中身なので残さない。written は、いま書いた変更（送る予定は取り消す） */
 function keepRelease(issue, written) {
@@ -742,32 +763,42 @@ async function settleLooks() {
         await sendKeptLook(k);
         autoLook = null;
     }
-    if (deskOn && deskScreen === 'look') drawLook(lookShown);
+    if (deskOn && deskScreen === 'look') drawLook(lookShown, lookAs);
 }
 let lookShown = null;
-function openLook(issue) {
-    const k = keepGet('look', issue);
-    if (!k || !(k.send || k.words)) { openReleaseView(issue); return; }
-    drawLook(issue);
+let lookAs = 'look';
+let lookGone = null; // 言葉が無いので残していない、「ページが新しくなりました」（設計だけ）
+function openLook(issue, as = 'look') {
+    const k = keepGet(as, issue);
+    if (!k || !(k.send || k.words)) { (as === 'design' ? openDesign : openReleaseView)(issue); return; }
+    drawLook(issue, as);
     toTop();
 }
-function drawLook(issue) {
-    const k = keepGet('look', issue);
+function drawLook(issue, as = 'look') {
+    const isDesign = as === 'design';
+    const k = keepGet(as, issue) || (isDesign && lookGone && lookGone.issue === issue ? lookGone : null);
     if (!k || (!k.send && !k.why && !k.words)) { drawDone(issue, {}); return; }
     deskScreen = 'look';
     lookShown = issue;
+    lookAs = as;
     say(`#${issue}`, online);
     const kind = lookKind(k);
-    const note = make('p', 'note warn', { confirm: `${clock(k.at)} に書いた答えが、まだ送れていません。送ってよいですか。`, wait: 'まだ送れていません。答えは、このスマホに残っています。', elsewhere: 'ほかで答えずみです。この答えは送っていません。書いた言葉は、下に残しました。', failed: k.why }[kind]);
+    const words = lookWords(k);
+    const over = `${k.moved ? 'ページが新しくなりました' : 'ほかで答えずみです'}。この答えは送っていません。${words.length ? '書いた言葉は、下に残しました。' : ''}`;
+    const note = make('p', 'note warn', { confirm: `${clock(k.at)} に書いた答えが、まだ送れていません。送ってよいですか。`, wait: 'まだ送れていません。答えは、このスマホに残っています。', elsewhere: over, failed: k.why }[kind]);
     note.setAttribute('role', 'status');
-    const back = () => { putLook(issue, { ...k, send: null, ask: false }); openReleaseView(issue); };
+    const open = () => (isDesign ? openDesign : openReleaseView)(issue);
+    const back = () => { putLook(issue, { ...k, send: null, ask: false }, as); open(); };
     const acts = make('div', 'actions');
     if (kind === 'confirm') acts.append(resendButton('送る', issue), button('', 'いいえ', back));
-    else if (kind === 'elsewhere') acts.append(copyButton(k.words, note), button('', '消す', () => { putLook(issue, { ...k, words: null, why: '' }); openList(); }), button('', '画面を開く', () => openReleaseView(issue)));
-    else if (kind === 'wait') acts.append(resendButton('つなぎ直して送る', issue), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', back));
-    else acts.append(button('main', '画面を開く', () => openReleaseView(issue)));
+    else if (kind === 'elsewhere') {
+        if (words.length) acts.append(copyButton(words, note), button('', '消す', () => { putLook(issue, { ...k, words: null, why: '' }, as); openList(); }));
+        if (!isDesign) acts.append(button('', '画面を開く', open));
+        else if (designNow(issue)) acts.append(button('', '新しいページを開く', open));
+    } else if (kind === 'wait') acts.append(resendButton('つなぎ直して送る', issue), ...onGitHub(as), button('', '書き直す', back));
+    else acts.append(button('main', isDesign ? 'ページを開く' : '画面を開く', open));
     const card = make('section', 'pt');
-    card.append(make('h2', '', '画面の確かめの答え'), ...lookWords(k).map((t) => make('p', 'sub words', t)), acts);
+    card.append(make('h2', '', isDesign ? '設計の相談の答え' : '画面の確かめの答え'), ...words.map((t) => make('p', 'sub words', t)), acts);
     $('desk').replaceChildren(note, card, button('wide', '番の一覧へ', openList));
 }
 // Approve とマージは、GitHub へのリンクだけを出す（J6）
@@ -793,6 +824,7 @@ function enterDesk() {
 function leaveDesk() {
     deskOn = false;
     closeReleaseView();
+    closeDesign();
     clearTimeout(saveTimer);
     pressed.clear();
     lastBoard = null;
@@ -817,13 +849,15 @@ function keepDesk() {
     return true;
 }
 function startDesk() {
-    $('relviewback').addEventListener('click', () => { closeReleaseView(); openList(); });
+    $('relviewback').addEventListener('click', () => { closeReleaseView(); closeDesign(); openList(); });
     window.addEventListener('message', releaseViewMessage);
+    window.addEventListener('message', designMessage);
     window.addEventListener('message', frameMessage);
-    window.addEventListener('pagehide', () => { if (relViewIssue != null) { markReleaseClosed(relViewIssue); flushReleaseDraft(relViewIssue); } });
+    window.addEventListener('pagehide', () => { if (designOpen) flushDesign(designOpen.issue); if (relViewIssue != null) { markReleaseClosed(relViewIssue); flushReleaseDraft(relViewIssue); } });
     // ほかのアプリへ移っただけなら「閉じた」にしない。離れた時間は、中の画面が知らせる（閉じたにすると、戻っても時間を数えなくなる）
     document.addEventListener('visibilitychange', () => {
         if (document.hidden && relViewIssue != null) flushReleaseDraft(relViewIssue);
+        if (document.hidden && designOpen) flushDesign(designOpen.issue);
         if (document.hidden && deskOn && asked) saveAnswers(asked.issue);
     });
     setInterval(() => { if (deskOn && !document.hidden) refresh(); }, READ_MS);

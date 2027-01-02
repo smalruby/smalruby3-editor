@@ -83,7 +83,7 @@ test('話だけ・設計だけ・定期タスクの最後だけ・小さな PR �
     ]);
     const designs = await only(K.designKinds());
     assert.deepEqual(designs.map((r) => [r.issue, r.go, r.title, r.sub]), [
-        [21, 'mac', '設計の番が来ています', 'Mac のモニターで［案を見て答える］を押します'],
+        [21, 'design', '設計の番が来ています', '相談のページを読んで答えると、AI が続きを始めます'],
         [22, 'mac', '設計が止まっています', 'Mac のモニターで［もう一度頼む］を押します'],
         [23, 'mac', '設計の番が来ています', 'Mac のモニターで［様子を見る］を押します'],
     ]);

@@ -6,7 +6,7 @@
  * 会話で進める設計の印（epic-turn.js・GitHub のコメント）とは別の記録で、互いに書きかえない。記録の I/O は design-io.js。
  * I/O・時計を持ち込まない。
  */
-const { emptyForm, designLacks, mergeDesignPatch, sentForm, sameForm, formWords, carryForm } = require('./design-answer');
+const { emptyForm, designLacks, mergeDesignPatch, newerPatch, sentForm, sameForm, formWords, carryForm } = require('./design-answer');
 const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlierOf, optionProblems, numberedRows, designResultErrors } = require('./design-check');
 const { newVerify, isVerify, agreedOf, verifyWork, verifyRan, verifyAnswer, verifyNote } = require('./design-verify');
 const { newHandoff, isHandoff, handoffHold, writeDue, handoffWork, handoffAnswer, handoffWrote, handoffNote, dayOf } = require('./design-handoff');
@@ -231,10 +231,12 @@ const STEPS = {
         if (rec.turn === 'done') return { why: 'もう autopilot に渡しました。答えは変えられません', code: 'moved' };
         if (isAnswerable(rec, ev.run)) {
             const form = rec.form || emptyForm(rec.run);
-            return { rec: { ...rec, form: { ...mergeDesignPatch(form, ev.patch), run: rec.run, rev: form.rev + 1 } } };
+            const now = newerPatch(ev.patch, ev.ages || {}, rec.direct && rec.direct.run === rec.run ? rec.direct.at : {}, ev.at);
+            return { rec: { ...rec, direct: { run: rec.run, at: now.direct }, form: { ...mergeDesignPatch(form, now.patch), run: rec.run, rev: form.rev + 1 } } };
         }
         const was = pageOfRun(rec, ev.run);
-        if (!was || ev.run >= rec.run) return { why: 'このページは、もう使われていません', code: 'moved' };
+        // iPhone（ages がある）は、替わった回の言葉を自分で残して見せる。次のページにも入れると、前の答えを当てたことになる（#6297・#6007 の D20）
+        if (!was || ev.run >= rec.run || ev.ages) return { why: 'このページは、もう使われていません', code: 'moved' };
         const words = mergeDesignPatch(emptyForm(ev.run), ev.patch);
         // いまのページがあれば、そこへ。まだ無ければ、書いたページの形のまま持っておく
         if (rec.turn === 'human' && rec.draft) return { late: true, rec: { ...rec, form: carryForm(words, was, rec.draft, rec.run, rec.form) } };

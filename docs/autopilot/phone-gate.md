@@ -5,9 +5,9 @@
 Mac の前を離れて家の中にいるとき、iPhone で autopilot を使うための入口。Mac で動く小さな中継（`tools/autopilot/phone-gate/`）が、
 覚えさせた iPhone だけを、暗号の通信（https）で見分ける。
 
-iPhone では、人間の番を見て、質問に答え、画面を確かめるところまでを、1 件ずつ終わりまで進められる（画面は [`screens/phone.md`](./screens/phone.md)）。
+iPhone では、人間の番を見て、質問に答え、画面を確かめ、設計の相談に答えるところまでを、1 件ずつ終わりまで進められる（画面は [`screens/phone.md`](./screens/phone.md)）。
 書いた答えは、切れても iPhone に残り、つながると 1 回だけ届く。
-**まだ無いもの**: 新しいアイデアを話すこと。
+**まだ無いもの**: 新しいアイデアを話すこと。設計を頼む・やめる・戻す・順番を替える・ホストへの頼みの操作は、Mac で行う。
 
 ## スマホをなくしたとき
 
@@ -86,14 +86,18 @@ iPhone からモニターへ届けられるのは、`phone-gate/allow.js` の `D
 
 | 口 | 何のため | 返すもの |
 |---|---|---|
-| `GET /board` | 番の一覧・質問 | 番に要る項目だけ。EPIC の PR（`topicPr`）は、番号・様子・PR の版・コンフリクトの有無だけ。設計・小さな PR の確認・定期タスクの最後の用は、番の種類と「だれが・何をする」だけ。話したことは、作業机の行に出す題・様子・鍵だけ（話の中身・AI が聞いた文・設計の案・用意できたものの要約は渡さない）。動作ログ・失敗の記録・autopilot の版・使用量・手元の場所は除く |
+| `GET /board` | 番の一覧・質問 | 番に要る項目だけ。EPIC の PR（`topicPr`）は、番号・様子・PR の版・コンフリクトの有無だけ。設計・小さな PR の確認・定期タスクの最後の用は、番の種類と「だれが・何をする」だけ。相談のページが出ている設計だけ、いまの書きかけとホストへの頼みの様子も渡す（Mac で書いたものを、開いたままの iPhone にも出すため。置き場と指示書は渡さない）。話したことは、作業机の行に出す題・様子・鍵だけ（話の中身・AI が聞いた文・設計の案・用意できたものの要約は渡さない）。動作ログ・失敗の記録・autopilot の版・使用量・手元の場所は除く |
 | `POST /answer` | 質問に答える・書きかけを写す | 結果。**ホストの作業の頼み（`assist.kind` が `host`）への答えは断る** |
 | `GET /release-check/page` | 確認の画面 | ページの文字（JSON の中） |
 | `GET /release-check/shot` | 確認の画面の絵 | png・jpeg・webp だけ（JSON の中） |
 | `POST /release-check/draft` | 確認の書きかけ | 結果 |
+| `GET /design/page` | 設計の相談のページ | ページの文字（JSON の中） |
+| `POST /design/draft` | 相談の書きかけ。欄ごとに、書いてから何ミリ秒たったか（`ages`）も送る | 結果と、いまの書きかけ（`form`）・先に答えが送られていたか（`late`） |
+| `POST /design/answer` | 相談の答えを送る | 結果。送れなかったときは、訳と、いまの書きかけ |
 | `POST /release-check/review` | 確認の結果を送る・［まだ出さない］ | 結果。画面からの送り方だけ（`results`・`source` をじかに書く形は断る） |
 
 **足さないもの**: 割りこみ・停止・記録・autopilot を止める操作・優先度・マージやリリースを進める口（`/release-check/merge-check`・`/release-check/close` など）・
+設計を頼む・やめる・戻す・順番を替える・ホストへの頼みを取り下げる口（`/design/ask`・`/design/back` など）・
 ホストの作業を認める答え。Approve とマージは GitHub で人間が行う。
 
 iPhone のページからは、署名を付けて `POST /api/monitor` に `{door, query?, data?, use}` を送る。`door` は上の表の名前、`use` は人間が開いた・押したなら
@@ -138,20 +142,23 @@ iPhone から来た頭（ヘッダ）は渡さず、返事に合言葉が入っ�
 - **並びと数は、モニターの作業机と同じ関数で決める**（`deskModel`・`inboxModel`・`forYouModel`）。中継が、ホスト用の clone の `src/` にある関数を
   `/shared.js` にまとめて iPhone のページへ渡す（`turns.js` の `sharedScript`）。iPhone だけの数え方を作らない。
 - 学び・タスク・話したこと・止まっている worker の数に要る材料は、`GET /board` の `desk` で渡す（`src/away-io.js` の `deskInputs`）。中身の文・記録は入れない。
-- 行の行き先は `turns.js` の `phoneRow` が `ask`（答える）・`look`（見る）・`link`（GitHub）・`mac`（Mac でします）の 4 つから決める。
+- 行の行き先は `turns.js` の `phoneRow` が `ask`（答える）・`look`（見る）・`design`（設計の相談）・`link`（GitHub）・`mac`（Mac でします）の 5 つから決める。
   知らない種類の番は `mac` にする（押せるのに動かないボタンを出さないため）。
 - 確認の画面は、モニターの中のものと同じページ・同じ窓の動き（`RELEASE_VIEW_CORE`）を使う。
+- 設計の相談のページは、モニターの中のものと同じページを、確認の画面と同じ窓・同じ枠（`/view-frame.html`）で開く。`phone=1` を付けて頼むと、
+  Mac では枠の外に出る「段」と「ここまでの答え」がページの中に入り、見本に［大きくする］が付く。付けないとき（Mac）のページは変わらない。
 
-### 確認の画面を入れる枠
+### 確認の画面・相談のページを入れる枠
 
-確認の画面の中身はコンテナから来る。中継の `/view-frame.html` の枠に文字で渡し、枠の中で書きこむ。
+中身はコンテナから来る。中継の `/view-frame.html` の枠に文字で渡し、枠の中で書きこむ。
 
 | 守り | 中身 |
 |---|---|
 | 応答の頭の `sandbox`（`allow-same-origin` なし） | iPhone の鍵とは別のオリジンになり、鍵にも外側のページにも触れない。枠を直に開いても同じ |
 | 応答の頭の CSP | 通信の口を 1 つも許さない。絵は `data:` だけ |
 | 絵 | 枠が外側に頼み、外側が、いま開いている Issue の絵だけを取って文字で渡す |
-| 書きこみ | 外側が、書きかけと答えの 2 つの口だけを選んで送る |
+| 書きこみ | 外側が、書きかけと答えの 2 つの口だけを選んで送る。どの EPIC のどの回への答えかは外側が決め、枠の言う番号は使わない |
+| 見本（相談のページの中） | さらに `sandbox` の枠の中。見本から相談のページにも届かない |
 
 枠の中のスクリプトは、名前を外に残さない（関数で囲む）。残すと、書きこんだ中身の同じ名前とぶつかり、画面が出ない。
 
@@ -212,8 +219,10 @@ Mac の中で動くほかのプログラムは、信じてよいものとして�
 | 番の一覧（板の写し） | iPhone のページのメモリだけ（iPhone に保存しない） | 開いたとき・10 秒ごと・答えたあと | iPhone のページ | ページを閉じる・つながって、忘れさせたと分かったとき。つながらないあいだは、いつの様子かを付けて出したままにする |
 | 質問の書きかけ・まだ送れていない答え | iPhone の Safari の localStorage（`autopilot:answer:<Issue>`） | 選ぶ・書くたびに | iPhone のページ | 届いたと分かったとき・［消す］・言葉が無くて、もう答えられないとき・忘れさせた iPhone が次につながったとき |
 | 確認の画面の、まだ送れていない答え | 同じ（`autopilot:look:<Issue>`） | 選ぶ・書く・送るたびに | iPhone のページ | 同じ |
+| 設計の相談の、まだ Mac に写していない書きかけ・送れていない答え | 同じ（`autopilot:design:<EPIC>`） | 選ぶ・書く・送るたびに | iPhone のページ | 同じ。書きかけは、Mac に写ると消える |
 | 質問の答え・書きかけ | モニターの答えの置き場（`monitor-answers.json`。Mac で答えたときと同じ） | `POST /answer` | daemon・モニター・iPhone | Mac で答えたときと同じ |
 | 届いた答えの番号と、質問の回 | `monitor-answers-delivered.json` | 答えが届いたとき | daemon（2 度届けない）・iPhone と Mac（届いたと分かる） | 30 日（設定 `answers.keepDeliveredDays`）。言葉は入れない |
+| 相談の書きかけと、Mac でじかに書いた時刻（`direct`） | 設計の記録（`design/<EPIC>.json`。Mac と同じもの） | `POST /design/draft` | 相談のページ（Mac・iPhone） | 答えると、答えに替わる。時刻は、次の回の書きかけで置きかわる |
 | 確認の書きかけ | モニターの書きかけの置き場（Mac と同じもの） | `POST /release-check/draft` | 確認の画面（Mac・iPhone） | Mac で書いたときと同じ |
 | QR コード・読んだ iPhone・4 けた | メモリだけ | ［スマホを足す］・iPhone が読んだとき | 中継 | 5 分・やめる・新しい QR コード・Wi-Fi が替わる・入口を閉じる・起動し直す |
 | 使った 1 回だけの番号 | メモリだけ | 署名が合ったとき | 中継 | 1 分 |
@@ -268,7 +277,7 @@ node tools/playwright-verify/verify-phone-turns.mjs <撮った画面を置くフ
 | `tools/autopilot/phone-gate/x509.js`・`qr.js` | 証明書・QR コードを作る（依存なし） |
 | `tools/autopilot/phone-gate/store.js` | 置き場 |
 | `tools/autopilot/phone-gate/turns.js` | 人間の番の一覧・行き先・答えの純粋関数と、`/shared.js` |
-| `tools/autopilot/phone-gate/web/` | Mac のページ（`admin.*`）・iPhone のページ（`phone.*`）・番の画面（`desk.js`）・確認の画面の枠（`view-frame.html`） |
+| `tools/autopilot/phone-gate/web/` | Mac のページ（`admin.*`）・iPhone のページ（`phone.*`）・番の画面（`desk.js`）・設計の相談（`design.js`）・確認の画面の枠（`view-frame.html`） |
 
 ## License
 

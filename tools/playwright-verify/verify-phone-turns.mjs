@@ -9,6 +9,8 @@ import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
+import {designScenes} from './phone-design-scenes.mjs';
+
 const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
 const src = name => require(`../autopilot/src/${name}.js`);
@@ -81,12 +83,13 @@ store.setQuestions(5786, {
 });
 store.setQuestions(6030, {phase: 'implement', round: 1, assist: {kind: 'host', what: '実物の Mac で動かす'}, questions: [{id: 'assist', text: '実物の Mac で動かす', options: [{key: 'done', label: '済んだ'}]}]});
 
+const DAEMON_TOKEN = 'z'.repeat(64);
 const token = crypto.randomBytes(16).toString('hex');
 const got = []; // モニターに届いた書きこみ
 let down = false;
 let daemon = null; // 番の全部の種類を入れた板の、本物の daemon（#6296）
 let slowMs = 0; // GitHub に書き終わるまでの時間
-let loseReply = false; // 届いたのに、返事だけが戻らない
+let loseReply = false; // 届いたのに、返事だけが戻らない（true なら質問の答え。口の名前なら、その口）
 const proceeded = []; // 先へ進んだ答え（1 回だけのはず）
 const ctx = {
     cfg: {repo: 'smalruby/smalruby3-editor', repoRoot}, state, log: () => {}, now: Date.now, env,
@@ -106,13 +109,22 @@ const monitor = http.createServer((req, res) => {
     if (!checkHttpRequest({method: req.method, headers: req.headers, port: monitor.address().port, token}).ok) { send(403, {error: 'forbidden'}); return; }
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'POST') got.push(url.pathname);
-    if (loseReply && url.pathname === '/answer') {
+    if (loseReply && url.pathname === (loseReply === true ? '/answer' : loseReply)) {
         loseReply = false;
         res.end = () => { down = true; req.socket.destroy(); return res; };
     }
     if (url.pathname === '/') { send(200, MONITOR_HTML.replace('name="autopilot-token" content=""', `name="autopilot-token" content="${token}"`), 'text/html'); return; }
     if (daemon && req.method === 'GET' && ['/board', '/talks', '/tasks', '/learnings'].includes(url.pathname)) {
         fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`).then(async r => send(r.status, await r.json()));
+        return;
+    }
+    if (daemon && url.pathname.startsWith('/design')) {
+        const parts = [];
+        req.on('data', d => parts.push(d)).on('end', async () => {
+            const r = await fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`, {method: req.method, headers: {'content-type': 'application/json', 'x-autopilot-token': DAEMON_TOKEN}, ...(req.method === 'POST' ? {body: Buffer.concat(parts)} : {})});
+            res.writeHead(r.status, Object.fromEntries(r.headers));
+            res.end(await r.text());
+        });
         return;
     }
     if (url.pathname === '/board') {
@@ -728,12 +740,13 @@ try {
 
     // ---- 番の全部の種類（#6296）。同じ板の Mac のタブ・作業机と、件数と並びを比べる ----
     const kinds = require('../autopilot/test/helpers/turn-kinds');
-    const start = async parts => {
+    process.env.AUTOPILOT_STATE_DIR = env.AUTOPILOT_STATE_DIR; // 設計の記録の置き場
+    const startDaemon = async daemonState => {
         if (daemon) daemon.close();
-        daemon = src('daemon').startHttp({port: 0, host: '127.0.0.1', now: Date.now, concurrency: 1, httpToken: 'z'.repeat(64), repo: 'o/r', repoRoot: path.join(home, 'empty'), settings: {}}, kinds.daemonState(parts, Date.now()), () => {});
+        daemon = src('daemon').startHttp({port: 0, host: '127.0.0.1', now: Date.now, concurrency: 1, httpToken: DAEMON_TOKEN, repo: 'o/r', repoRoot: path.join(home, 'empty'), settings: {}}, daemonState, () => {});
         if (!daemon.listening) await new Promise(done => daemon.once('listening', done));
-        await look();
     };
+    const start = async parts => { await startDaemon(kinds.daemonState(parts, Date.now())); await look(); };
     const turnsText = () => phone.locator('[data-testid="phone-turn"]').evaluateAll(l => l.map(x => x.textContent));
     await start(kinds.allKinds(Date.now()));
     await phone.getByText('設計の番が来ています').first().waitFor();
@@ -762,6 +775,11 @@ try {
         assert.ok((await turnsText()).length > 0, name);
         assert.equal(await phone.getByText('人間がすることはありません').count(), 0, name);
     }
+    await designScenes({
+        mine, plain, ok, shot, fits, tall, row, look, startDaemon, errors, seen: got, token, phone: () => phone, gateUrl: () => gate.currentUrl().split('#')[0],
+        monitorUrl: () => `http://localhost:${monitor.address().port}`, loseReply: p => { loseReply = p; }, up: () => { down = false; },
+        reopen: async () => { phone = await newPhone(); await phone.goto(`https://${NAME}:${GATE}/`); }
+    });
     daemon.close();
     daemon = null;
     await look();
@@ -780,7 +798,7 @@ try {
     await phone.getByText('の様子です').waitFor();
     await assert.rejects(phone.reload(), '忘れさせたあとは、開き直せない');
     ok('幅 320 でもはみ出さない。つながらないときは、いつの様子かを出す。忘れさせたあとは開き直せない');
-    assert.deepEqual([...new Set(got.filter(x => typeof x === 'string'))].sort(), ['/answer', '/away', '/release-check/draft', '/release-check/review']);
+    assert.deepEqual([...new Set(got.filter(x => typeof x === 'string'))].sort(), ['/answer', '/away', '/design/answer', '/design/draft', '/release-check/draft', '/release-check/review']);
     assert.deepEqual(errors, []);
     console.log(`撮った画面: ${out}`);
 } catch (e) {
