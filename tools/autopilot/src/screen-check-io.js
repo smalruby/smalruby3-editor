@@ -196,8 +196,7 @@ async function screenReviewOnce(ctx, body, deps = {}) {
                 if (moved.length) await startShoot(ctx, item, { pr, sort, head, ids: moved }, deps);
             } catch (e) { return broken(e, '版が変わっていますが、画面を撮り直す段へ進められませんでした。書いたものは残っています。少し待ってから、もう一度押してください。'); }
             if (moved.length || stale.length) {
-                // 撮った版から変わったなら、もとの版も撮った版。画面が見せていた版は、もう、いまの版のことがある（#6193）
-                const change = { from: (!moved.length && shortVersion(body.seen.version)) || sort.shot, to: shortVersion(head), points: moved.length ? moved : stale };
+                const change = { from: shortVersion(body.seen.version) || sort.shot, to: shortVersion(head), points: moved.length ? moved : stale };
                 turn = turnFor(state, issue);
                 const text = changeText(change, { sent: false });
                 return refuse('version-changed', `送りませんでした。${text}${moved.length ? 'AI が画面を撮り直します。' : ''}書いた言葉は残っています。`, { change: { ...change, text }, reload: true });

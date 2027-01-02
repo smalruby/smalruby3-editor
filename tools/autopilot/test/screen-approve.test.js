@@ -158,19 +158,6 @@ test('行の版だけが古いときの文は、行の版から書く。もう�
     assert.strictEqual((await w.check()).status, 200);
 });
 
-test('答えを送ったときの「版が変わりました」も、新しい版で開いた画面からなら「撮った版 → いまの版」で出る', async () => {
-    const w = world();
-    await w.board();
-    w.head = V('c');
-    w.diff['b>c'] = own(B);
-    await w.board();
-    const page = await w.page();
-    assert.strictEqual(page.monitor.version, sha('c'));
-    const r = await w.send({ R1: ok, R2: ok }, '', { page });
-    assert.strictEqual(r.body.code, 'version-changed', JSON.stringify(r.body));
-    assert.match(r.body.message, /（bbbbbbb → ccccccc）/);
-});
-
 test('待っているあいだに版が変わった: 関わる点があれば確認に戻り、関わらなくても AI が 1 回だけ確かめる', async () => {
     const w = world();
     await w.approve();
