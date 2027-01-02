@@ -1,5 +1,5 @@
 /*
- * iPhone に残す書きかけの置き場（#6129・J7）。答えは Issue ごとに 1 つ、確認の画面は Issue ごとに 1 つ。
+ * iPhone に残す書きかけの置き場（#6129・J7）。質問の答え・確認の画面・設計の相談（#6297）で、Issue ごとに 1 つずつ。
  * 残すのは、選んだものの記号・人間の言葉・時刻・番号だけ。質問の文・題・絵など、画面の中身は残さない（D30）。
  * 消すのは、届いたと分かったとき・人間が消したとき・Mac で忘れさせたとき（D29）。期限が切れただけでは消さない（D31）。MIT License
  */
@@ -42,7 +42,7 @@ function keepKeys() {
     try {
         for (let i = 0; i < localStorage.length; i++) out.push(localStorage.key(i));
     } catch { /* 使えない */ }
-    return [...new Set(out)].filter((k) => /^autopilot:(answer|look):\d+$/.test(k));
+    return [...new Set(out)].filter((k) => /^autopilot:(answer|look|design):\d+$/.test(k));
 }
 function keepAll(kind) {
     return keepKeys().filter((k) => k.startsWith(`${KEEP}${kind}:`)).map((k) => keepGet(kind, Number(k.split(':')[2]))).filter(Boolean);

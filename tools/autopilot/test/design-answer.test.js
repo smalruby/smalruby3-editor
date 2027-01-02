@@ -206,3 +206,17 @@ test('D10・D34: 前のページで選んだ「合意して、次へ」は、出
 test('項目の番号に余分な空白がある案は差し戻す（そのまま出すと、［違う］の書きかけを受け取れない）', () => {
     for (const id of ['T1 ', ' T1', 'T1\n', 1]) assert.match(designDraftProblems(story({ items: [item(id)] }), 'story').join(), /番号（id）/, JSON.stringify(id));
 });
+
+test('あとから届いた iPhone の書きかけは、Mac で新しく書いた欄だけを消さない。端末の時計でなく、書いてからの長さで比べる（#6297）', () => {
+    const patch = { rows: { A1: { bad: true, words: 'a' }, A2: { bad: true, words: 'b' } }, free: '古い' };
+    const got = a.newerPatch(patch, { A1: 10, A2: 900, free: 500 }, { A1: 600, A2: 600, free: 600 }, 1000);
+    assert.deepStrictEqual(got.patch, { rows: { A1: { bad: true, words: 'a' } } });
+    assert.deepStrictEqual(got.direct, { A2: 600, free: 600 });
+    const mac = a.newerPatch({ free: 'Mac' }, {}, {}, 1000);
+    assert.deepStrictEqual(mac, { patch: { free: 'Mac' }, direct: { free: 1000 } }, '長さの無いもの（Mac）は、いつも入る');
+});
+
+test('書いてからの長さの形: 決めた欄の、0 以上の数だけ。ほかは受け取らない（#6297）', () => {
+    assert.deepStrictEqual([a.cleanAges(undefined), a.cleanAges({ A1: 0, free: 5, next: 1 })], [{}, { A1: 0, free: 5, next: 1 }]);
+    for (const v of [null, [], 'x', { A1: -1 }, { A1: '5' }, { A1: NaN }, { __x: 1 }, { rows: 1 }]) assert.strictEqual(a.cleanAges(v), null, JSON.stringify(v));
+});

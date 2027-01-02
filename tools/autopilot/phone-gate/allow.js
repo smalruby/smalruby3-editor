@@ -18,8 +18,12 @@ const ITEM = [
 ];
 /** EPIC の topic → develop の PR。`prs` には出ない（#6142）。マージ待ちの番から、GitHub の PR へ進むのに要る */
 const TOPIC_PR = ['number', 'state', 'head', 'mergeable'];
-/** モニターで頼んだ設計。案の中身・書きかけ・止まった理由（手元の場所が入ることがある）は渡さない（#6296） */
-const DESIGN = ['turn', 'again', 'page'];
+/** モニターで頼んだ設計。案の中身・これまでの答え・止まった理由（手元の場所が入ることがある）は渡さない（#6296） */
+const DESIGN = ['turn', 'again', 'page', 'run'];
+/** 相談のページの書きかけ。ページが出ているあいだだけ渡す（Mac で書いたものを、開いたままの iPhone にも出す・#6297） */
+const DESIGN_FORM = ['run', 'rev', 'rows', 'choices', 'free', 'next'];
+/** ホストへの頼みの様子。置き場と指示書は渡さない */
+const DESIGN_HOST = ['n', 'state', 'what', 'why', 'check', 'text'];
 /** 小さな PR の画面の確認。分けた理由・見る点・AI の返事は渡さない（#6296） */
 const SCREEN_SORT = ['pr', 'kind', 'shot', 'before', 'fix', 'fixKind'];
 /** 話したことの行。言葉は題（作業机の行に出すもの）だけ（#6296） */
@@ -44,7 +48,7 @@ function itemForPhone(it) {
     const x = pick(it, ITEM);
     if (!isMap(x)) return x;
     if (x.topicPr) x.topicPr = pick(x.topicPr, TOPIC_PR);
-    if (it.design) x.design = pick(it.design, DESIGN);
+    if (it.design) x.design = { ...pick(it.design, DESIGN), ...(it.design.page ? { form: pick(it.design.form, DESIGN_FORM), hosts: rows(it.design.hosts, DESIGN_HOST) } : {}) };
     if (it.designAhead) x.designAhead = { ...pick(it.designAhead, ['human']), ask: it.designAhead.ask ? pick(it.designAhead.ask, ['label']) : null };
     if (it.screenSort) x.screenSort = { ...pick(it.screenSort, SCREEN_SORT), ...(it.screenSort.check ? { check: pick(it.screenSort.check, ['state', 'again']) } : {}) };
     return x;
@@ -81,7 +85,7 @@ function boardForPhone(b) {
 
 /**
  * 通す口。query・data は、送ってよい項目の名前。
- * `notHost: true` は、答える前に「ホストの作業の頼みでない」ことを確かめる口（gate.js が isHostAsk で見る）。
+ * reply は、RESULT のほかに返してよい項目。`notHost: true` は、答える前に「ホストの作業の頼みでない」ことを確かめる口（gate.js が isHostAsk で見る）。
  */
 const DOORS = Object.freeze({
     'GET /board': { kind: 'board' },
@@ -91,6 +95,10 @@ const DOORS = Object.freeze({
     'POST /release-check/draft': { kind: 'result', data: ['issue', 'round', 'results', 'decisions', 'comment', 'notYet', 'event', 'from', 'current', 'ages'] },
     // 確認の画面からの送り方だけ。results・source をじかに書く送り方（セッションの AI 用）は通さない
     'POST /release-check/review': { kind: 'result', data: ['issue', 'round', 'seen', 'resume', 'notYet', 'id', 'late'] },
+    // 設計の相談は、読む・書きかけを写す・答えを送るだけ（#6297）。頼む・やめる・戻す・順番・ホストの操作は、Mac の前で行う
+    'GET /design/page': { kind: 'page', query: ['issue', 'run', 'phone'] },
+    'POST /design/draft': { kind: 'result', data: ['issue', 'run', 'patch', 'ages'], reply: ['form', 'late'] },
+    'POST /design/answer': { kind: 'result', data: ['issue', 'run', 'seen', 'hosts', 'key'], reply: ['form'] },
 });
 
 const only = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
@@ -140,7 +148,8 @@ function shapeReply(door, { status, type, body }) {
     }
     if (!isMap(json)) return null;
     if (kind === 'board') return status === 200 ? { status, data: boardForPhone(json) } : null;
-    return { status, data: pick(json, status >= 500 ? RESULT.filter((k) => k !== 'error') : RESULT) };
+    const data = pick(json, [...(status >= 500 ? RESULT.filter((k) => k !== 'error') : RESULT), ...(DOORS[door].reply || [])]);
+    return { status, data: isMap(data.form) ? { ...data, form: pick(data.form, DESIGN_FORM) } : data };
 }
 
 module.exports = { DOORS, planDoor, isHostAsk, shapeReply };

@@ -15,7 +15,7 @@ const { isEpicLike, isDesignStart, hasAgreementLine } = require('./epic-design-g
 const { staleMsOf } = require('./epic-turn-http');
 const { framePageHeaders, frameNotice } = require('./frame-page');
 const { renderDesignPage } = require('./design-page');
-const { cleanDesignPatch, emptyForm, answersForWorker } = require('./design-answer');
+const { cleanDesignPatch, cleanAges, emptyForm, answersForWorker } = require('./design-answer');
 const { cleanHostMarks } = require('./design-host');
 const { collectHostResults, removeHostFiles, hostsFileWriter } = require('./design-host-io');
 const { askPlan, askView, aheadView, recheckDue, othersFor } = require('./design-ahead');
@@ -347,10 +347,11 @@ function humanStep(ctx, issue, ev, files) {
 const isRun = (b) => Boolean(b) && Number.isInteger(b.issue) && b.issue > 0 && Number.isInteger(b.run) && b.run > 0;
 const MALFORMED = { status: 400, body: { error: '答えの形が正しくないので、受け取れませんでした' } };
 
-/** `POST /design/draft`: 書きかけを保存する。body は { issue, run, patch } */
+/** `POST /design/draft`: 書きかけを保存する。body は { issue, run, patch, ages?: 欄ごとの、書いてからのミリ秒（iPhone だけ） } */
 function saveDesignDraft(ctx, body) {
     const patch = isRun(body) ? cleanDesignPatch(body.patch) : null;
-    return patch ? humanStep(ctx, body.issue, { type: 'save', run: body.run, patch }) : MALFORMED;
+    const ages = patch && cleanAges(body.ages);
+    return ages ? humanStep(ctx, body.issue, { type: 'save', run: body.run, patch, ages }) : MALFORMED;
 }
 
 /** `POST /design/answer`: 答えを送る。body は { issue, run, seen: 画面に見えていた答え, hosts: 見えていたホストへの頼みの様子, key: 押した 1 回の印 }。受けたら、すぐ AI を始める（G5） */
@@ -423,7 +424,9 @@ function designPageOnce(ctx, q) {
     if (!rec) return notice(404, `#${issue} の設計は、まだ頼まれていません。`);
     if (rec.ahead) return notice(409, 'ストーリーの案だけを頼んであります。［設計を頼む］を押すと、ページが開きます。');
     if (rec.turn !== 'human' || !rec.draft || rec.run !== num('run')) return notice(409, 'このページは、もう新しくなっています。モニターを読み直してください。');
-    return { status: 200, html: renderDesignPage({ page: rec.draft, form: rec.form || emptyForm(rec.run), hosts: viewOf(ctx.cfg, ctx.state, rec).hosts, theme: q.get('theme'), repo: ctx.cfg.repo, epic: { issue: rec.epic, title: rec.title } }) };
+    const view = viewOf(ctx.cfg, ctx.state, rec);
+    return { status: 200, html: renderDesignPage({ page: rec.draft, form: rec.form || emptyForm(rec.run), hosts: view.hosts, theme: q.get('theme'), repo: ctx.cfg.repo, epic: { issue: rec.epic, title: rec.title },
+        phone: q.get('phone') === '1' ? { stages: view.stages, history: view.history.filter((h) => !h.undone), redo: view.redo } : null }) };
 }
 
 /** 見え方を決める材料。busy は、いま AI が動いている設計（待っているものに、何を待っているかを出す・D32） */

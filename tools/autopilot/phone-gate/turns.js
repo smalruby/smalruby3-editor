@@ -19,6 +19,7 @@ const { TASK_LAST_CLIENT_FNS } = require('../src/monitor-task-last');
 const { DEFAULT_LIMITS } = require('./rules');
 const { TURN_CLIENT_FNS } = require('../src/release-turn');
 const { ANSWER_CLIENT_FNS } = require('../src/answer-draft');
+const { DESIGN_ANSWER_CLIENT_FNS } = require('../src/design-answer');
 const { RELEASE_VIEW_CORE } = require('../src/monitor-release-view');
 
 /**
@@ -44,8 +45,8 @@ function phoneMergeLink(item) {
  * 作業机の 1 行を、iPhone の 1 行にする。
  * @param {object} r deskModel の行
  * @param {object} item 板の item（無ければ空）
- * @returns {{issue:(number|null), name:string, title:string, sub:string, go:('ask'|'look'|'link'|'mac'), label:string, url:(string|null), look:boolean, clip:boolean}}
- *   go は行き先: ask = 質問の画面・look = 確認の画面・link = 別のページ・mac = iPhone ではできない。
+ * @returns {{issue:(number|null), name:string, title:string, sub:string, go:('ask'|'look'|'design'|'link'|'mac'), label:string, url:(string|null), look:boolean, clip:boolean}}
+ *   go は行き先: ask = 質問の画面・look = 確認の画面・design = 設計の相談のページ・link = 別のページ・mac = iPhone ではできない。
  *   clip は、sub が頼みの文（長さが決まらない）で、途中で切ってよいか。ほかの文は、次にすることが最後に来るので切らない
  */
 function phoneRow(r, item) {
@@ -71,6 +72,7 @@ function phoneRow(r, item) {
             press(r.button), { name: r.title });
     }
     if (r.type === 'last') return mac(r.tag.label === '人間の作業' ? '人間の作業があります' : 'ホストに渡すものがあります', press(r.button) + '。' + r.now, { clip: true });
+    if (w.act === 'design-open' && item.design && item.design.page) return row('design', '設計の番が来ています', '相談のページを読んで答えると、AI が続きを始めます', { label: '答える' });
     if (w.act === 'design-open') return mac('設計の番が来ています', press(r.button));
     if (w.act === 'design-ask') return mac(item.design ? '設計が止まっています' : '設計の案ができています', press(r.button));
     // 小さな PR の画面の確認は、Mac の画面で前と後を見る。確かめる前のマージへ誘わないように、GitHub へのリンクも出さない。
@@ -139,7 +141,7 @@ const PHONE_CLIENT_FNS = [phoneMergeLink, phoneRow, phoneTurns, phoneAnswer];
 
 /** iPhone のページに渡すスクリプト（`/shared.js`）。モニターと同じ判断の関数と、確認の画面の窓の共通の部分 */
 function sharedScript(limits = DEFAULT_LIMITS) {
-    return [...INBOX_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...DESK_CLIENT_FNS, ...TURN_CLIENT_FNS, ...ANSWER_CLIENT_FNS, ...PHONE_CLIENT_FNS]
+    return [...INBOX_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...DESK_CLIENT_FNS, ...TURN_CLIENT_FNS, ...ANSWER_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...PHONE_CLIENT_FNS]
         .map(String).concat(`const ASK_AGAIN_MS = ${Number(limits.askAgainMs)};`, RELEASE_VIEW_CORE).join('\n');
 }
 
