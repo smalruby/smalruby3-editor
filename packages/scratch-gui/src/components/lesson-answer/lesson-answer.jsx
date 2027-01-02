@@ -376,6 +376,7 @@ const LessonAnswer = ({
             // 開いたときにフォーカスを置くので、課題の 1 行を読み上げの名前にする
             aria-label={step.task}
             className={styles.panel}
+            data-scored={Boolean(step.points)}
             data-testid="lesson-answer-panel"
             ref={screenRef}
             style={{ width: `calc(${COLUMN_WIDTH}px + ${STAGE_BORDERS})` }}
