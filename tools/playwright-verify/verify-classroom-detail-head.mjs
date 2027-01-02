@@ -30,10 +30,13 @@ const classrooms = [
     { ...base, classroomId: 'c1', groupId: 'g2', assignmentName: 'メッセージで 2 人がやりとりする', joinCode: 'k3x2mh' },
     { ...base, classroomId: 'c2', assignmentName: LONG, joinCode: 'mwmwmw', expiresAt: iso(5 * DAY), recommendedForSharing: true },
 ];
+classrooms.push({ ...base, classroomId: 'c3', groupId: 'g3', assignmentName: LONG, joinCode: 'mwmwmw', role: 'co-teacher' });
 const group = { year: 2026, section: '2年1組', status: 'active', schemaVersion: 2, topics: [] };
 const groups = [
     { ...group, groupId: 'g1', name: '技術', googleClassroomCourseId: 'course', googleClassroomLinkedByMe: true },
     { ...group, groupId: 'g2', name: '情報' },
+    // ほかの先生がつないだクラス（共同の先生・#5905）
+    { ...group, groupId: 'g3', name: '共同', googleClassroomCourseId: 'course', googleClassroomLinkedByMe: false, googleClassroomLinkedBy: 'yamada-hanako@example.ed.jp' },
 ];
 const members = Array.from({ length: 36 }, (_, i) => ({
     memberId: `seat-${String(i + 1).padStart(2, '0')}`, displayName: `なまえ${i + 1}`, joinedAt: iso(0), lastActiveAt: iso(0),
@@ -157,6 +160,15 @@ try {
             const m = await check(`${locale} ${width} ふつう・メンバー`, width >= 1024);
             record(`${locale} ${width} 知らせが無ければ段が無い`, m.notices === 0);
             await shot(`${locale}-${width}-plain-members`);
+        }
+        // 共同の先生: 共有できない理由が長くても、参加コードははみ出さず、段は 1 つ（#5905）。
+        await page.setViewportSize({ width: 1300, height: 600 });
+        await openDetail('g3', 'c3');
+        for (const [width, height] of SIZES) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(400);
+            await check(`${locale} ${width} 共同の先生`, width >= 1024);
+            await shot(`${locale}-${width}-coteacher`);
         }
         await page.setViewportSize({ width: 1300, height: 600 });
         // 4 種類を重ねる: ⋮ から今日の課題にして、配信を失敗させる。
