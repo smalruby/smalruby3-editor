@@ -17,7 +17,8 @@ const { staleMsOf } = require('./epic-turn-http');
 function attachReply(x, comments, cfg, state, kept) {
     if (!(state.releaseReplies instanceof Map)) state.releaseReplies = new Map();
     const seen = state.releaseReplies;
-    const now = replyStatus(comments || []);
+    // 板のコメントは、更新の新しい順に届く。同じ回に 2 つあれば、あとのものを使うように、古い順に直す
+    const now = replyStatus([...(comments || [])].reverse());
     if (now !== undefined) seen.set(x.issue, now);
     const s = (seen.has(x.issue) ? seen.get(x.issue) : kept && kept.releaseReply) || null;
     const stale = kept ? Boolean(kept.releaseReply && kept.releaseReply.stale)

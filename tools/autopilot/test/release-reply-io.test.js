@@ -7,6 +7,7 @@ const rr = require('../src/release-reply');
 const { normalizeBoardEnrichment, getAutopilotBot } = require('../src/phases');
 const { forYouModel } = require('../src/human-action');
 const { attachReply } = require('../src/release-reply-io');
+const { boardNeeds } = require('../src/aside');
 
 const BOT = { __typename: 'Bot', login: getAutopilotBot().login, databaseId: getAutopilotBot().id };
 const H = 3600000;
@@ -42,4 +43,17 @@ test('全部［よい］でも、気づきに返事が無いあいだは「認�
     const merge = { pr: 9, head: 'abc' };
     assert.strictEqual(attach(item({ hitl: true, aiStatus: 'Release Check', releaseMerge: merge }), [review], T).releaseMerge, null);
     assert.strictEqual(attach(item({ hitl: true, aiStatus: 'Release Check', releaseMerge: merge }), [reply, review], T).releaseMerge, merge);
+});
+test('止まったときの行は「いまはやらない」に外せる。返事が書き足されて、また止まったら、別の用として戻ってくる', () => {
+    const needs = (x) => boardNeeds({ items: [x], running: [] })[7];
+    const stuck = attach(item(), [review], T + 3 * H);
+    assert.strictEqual(needs(stuck).length, 1);
+    assert.deepStrictEqual(needs(attach(item(), [review], T + H)), [], '止まっていなければ、用は無い');
+    const two = { ...review, body: rc.renderReleaseReviewComment({ round: 5, results: [{ id: 'R1', verdict: 'ng', note: 'x' }], comment: '遅い' }) };
+    const part = { ...reply, body: rr.addReply([asUser(two)], 5, { id: 'C', kind: 'answer', text: 'はい' }, T + 2 * H).body };
+    assert.notDeepStrictEqual(needs(attach(item(), [two], T + 9 * H)), needs(attach(item(), [part, two], T + 9 * H)));
+});
+test('同じ回のコメントが 2 つ見えたら、あとで書いた返事を使う（板は、更新の新しい順に届く）', () => {
+    const old = { ...reply, body: reply.body.replace('"replies":[{', '"replies":[],"x":[{') };
+    assert.deepStrictEqual(attach(item(), [reply, old, review], T).releaseReply.left, []);
 });

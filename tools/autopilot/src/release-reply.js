@@ -166,6 +166,7 @@ function talkOf(comments, round) {
 
 /**
  * ［気になる］だったのに、次の回でもう一度見てもらう形になっていない観点（D1・D2）。「直さない」と返したものも、いつももう一度出す。
+ * 返事のしくみより前の回のものは、いちばん新しい人間の回のときだけ見る（そのころは題を変えて出し直していたので、もう済んだ観点を持ち出す）。
  * @param {object[]} comments
  * @param {number} round これから書く回
  * @param {Array<{id:string, title:string, body:string}>} points これから書く観点
@@ -173,10 +174,12 @@ function talkOf(comments, round) {
  */
 function missingAgain(comments, round, points) {
     const last = new Map();
-    for (const p of previousHumanAnswers(comments, round).points) last.set(titleKey(p.title), p);
+    const prev = previousHumanAnswers(comments, round);
+    const waits = new Set(humanReviewsOf(comments).filter((x) => x.review.reply).map((x) => x.round).concat(prev.lastRound));
+    for (const p of prev.points) last.set(titleKey(p.title), p);
     const out = [];
     for (const [title, p] of last) {
-        if (p.verdict !== 'ng') continue;
+        if (p.verdict !== 'ng' || !waits.has(p.round)) continue;
         const now = (points || []).find((x) => titleKey(x.title) === title);
         if (!now) out.push({ round: p.round, id: p.id, title: p.title, why: '観点に無い' });
         else if (parseCarryOver(now.body) != null) out.push({ round: p.round, id: p.id, title: p.title, why: '引き継ぎにしている' });

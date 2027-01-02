@@ -730,7 +730,7 @@ function renderTalk(list, into, name) {
       const refs = [e.issue && !has(e.issue) ? '#' + e.issue : '', e.pr && !has(e.pr) ? 'PR #' + e.pr : ''].filter(Boolean).join('・');
       body.append(linked('p', null, (REPLY_LEAD[e.kind] || '') + e.text + (refs ? '（' + refs + '）' : '')));
     } else {
-      body.append(linked('p', null, e.text || '印の所が気になる'));
+      body.append(linked('p', null, e.text || (e.marks ? '印の所が気になる' : '（言葉はありません）')));
       if (e.wordsFrom) body.append(el('p', 'small muted', '前の版（' + e.wordsFrom + '）で書いた言葉'));
       if (e.marks) {
         const seen = (e.shots || []).filter((s) => shotSrc(s));

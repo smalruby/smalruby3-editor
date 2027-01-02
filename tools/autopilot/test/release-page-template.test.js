@@ -976,3 +976,7 @@ test('まだ返事がありません: AI が読んでいるあいだは出さな
     assert.ok(p.card('R1').textContent.includes('1 行が出ていない'));
     assert.ok(!p.text().includes('まだ返事がありません'));
 });
+test('やりとり: 言葉も印も無い［気になる］（claude.ai のページから・D38）に、「印の所」と書かない', async () => {
+    const t = (await backed({ talk: [{ ...SAID, text: '', marks: 0, shots: [] }] })).card('R1').textContent;
+    assert.ok(t.includes('言葉はありません') && !t.includes('印の所が気になる'));
+});

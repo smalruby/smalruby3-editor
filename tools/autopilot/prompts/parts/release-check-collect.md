@@ -25,7 +25,7 @@
      **人間に開けない URL を「確かめる場所」として渡さない**。結果の `previewUrl` は null にする。
    - `state:"conflict"` のときは、daemon が develop を topic に取り込む PR を作る（`applyEpicTopicSync`）。
      自分で merge・push しない。
-2.5 **前の人間の回の返事がそろっているか**（#6079）: 前の round が人間の回なら、`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply check "$N" --round "<前の round>"` を流す。
+2.5 **前の人間の回の返事がそろっているか**（#6079）: 前の round に人間の答え（結果のコメント）があれば、`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-reply check "$N" --round "<前の round>"` を流す。
    `left` が残っていれば（前の run が途中で終わった）、先に `parts/release-check-result.md` の 4.2 のとおり、残りの返事を書く。
    書いたあと、［気になる］が前の回に 1 つも無く、見直す観点も無い（気づきの返事だけが残っていた）なら、新しい観点を書かずに、
    2. の 5.・6. の「人間の回で全部 OK」の形で返す（前の round の結果のコメントの目印を `allOk` つきに PATCH する）。

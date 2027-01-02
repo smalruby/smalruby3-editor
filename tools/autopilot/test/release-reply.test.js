@@ -111,6 +111,16 @@ test('もう一度出す観点: ［気になる］だった観点が、次の回
     assert.deepStrictEqual(lack([['R1', '高校の案内', '- 引き継ぎ: round 5 で OK']]), [['高校の案内', '引き継ぎにしている']]);
 });
 
+test('もう一度出す観点: しくみより前の、もう済んだ回の［気になる］は持ち出さない。いちばん新しい回のものと、しくみのあとのものは見つける', () => {
+    const plain = (c) => ({ ...c, body: c.body.replace(',"reply":1', '') });
+    const lack = (c, round) => rr.missingAgain(c, round, []).map((x) => x.title);
+    const first = [check(5, [['R1', '前の題']]), plain(review(5, [ng('R1', 'x')]))];
+    assert.deepStrictEqual(lack(first, 6), ['前の題'], 'いちばん新しい回なら、印が無くても出す');
+    const next = [check(6, [['R1', '直した題']]), review(6, [ok('R1')])];
+    assert.deepStrictEqual(lack([...first, ...next], 7), []);
+    assert.deepStrictEqual(lack([first[0], review(5, [ng('R1', 'x')]), ...next], 7), ['前の題']);
+});
+
 test('道具: 返事を 1 つの Bot のコメントに書き足す。残りを返す。やり直しても二重に書かない', async () => {
     const { run } = require('../bin/release-reply');
     let store = ROUND5.map((c) => ({ ...c, created_at: c.createdAt }));

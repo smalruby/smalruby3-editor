@@ -131,6 +131,12 @@ function lastReply(talk) {
     return { kind: (after.find((e) => e.who === 'ai' && e.kind !== 'left') || { kind: 'none' }).kind, left: after.some((e) => e.kind === 'left') };
 }
 
+/**
+ * 前に答えた言葉への返事。答えたあとの画面を出しているあいだは、やりとりにこの回の言葉と返事も入っている。それで決めると、
+ * 「直す」と返しただけで、まだ直していない観点に「直した所」と出る。
+ */
+const replyBefore = (point, talk) => lastReply((talk || []).filter((e) => e.round <= point.before.round));
+
 /** 同じ絵か。ファイル名が中身の sha256 なので、名前で比べる（観点の番号は回で変わるので除く） */
 const pictureKeys = (x) => x.shots.map((s) => s.file.slice(s.file.indexOf('-'))).sort().join(' ');
 
@@ -148,13 +154,14 @@ function pairFor(point, records, round, talk) {
     const now = nowOf(point, records, round);
     const before = Number.isInteger(point.carriedFrom) ? null : beforeOf(point, records);
     if (!before) return { now, before: null, chip: '', fixed: false, unchanged: false };
-    const r = point.before.verdict === 'ng' ? lastReply(talk) : null;
+    const r = point.before.verdict === 'ng' ? replyBefore(point, talk) : null;
     const fixed = Boolean(r && r.kind === 'fix');
     const same = Boolean(now.shots.length && before.shots.length) && pictureKeys(now) === pictureKeys(before);
     const changed = Boolean(now.shots.length && before.shots.length) && !same;
     return {
-        // 変わらないと分かっているものは撮り直さないことがある。そのときは、答えたときの絵を、撮った版を付けて出す
-        now: !fixed && !now.shots.length && before.shots.length ? before : now,
+        // 直さないものは撮り直さないことがある。そのときは、答えたときの絵を、撮った版を付けて出す。
+        // ほかの観点と、撮れていない訳を置いた観点（version がある）では、古い絵を「いまの画面」に見せない（D17）
+        now: r && ['keep', 'later'].includes(r.kind) && !now.version && before.shots.length ? before : now,
         before: fixed || changed ? before : null,
         chip: !fixed ? 'もう一度見る' : r.left ? 'まだ直っていない所がある' : '直した所',
         fixed, unchanged: fixed && same,
@@ -170,7 +177,7 @@ function pairFor(point, records, round, talk) {
 function backText(points, talks) {
     const open = points.filter((p) => !Number.isInteger(p.carriedFrom));
     const was = (v) => open.filter((p) => p.before && p.before.verdict === v);
-    const ng = was('ng').map((p) => ({ id: p.id, r: lastReply(talks[p.id]) || { kind: 'none' } }));
+    const ng = was('ng').map((p) => ({ id: p.id, r: replyBefore(p, talks[p.id]) || { kind: 'none' } }));
     if (!ng.length) return null;
     const pick = (f) => ng.filter(f).map((x) => x.id).join('・');
     const names = (list) => list.map((p) => p.id).join('・');

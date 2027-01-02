@@ -108,7 +108,8 @@ function flowModel(o) {
                 : t.state === 'designing' ? 'AI が設計中' : 'AI が答えを読んでいます');
             continue;
         }
-        if (it.releaseHandover) { say('ai', 'AI が答えを読んでいます'); continue; }
+        // 送った言葉に返事がそろうまでは、worker が終わっていても「読んでいます」（確認の画面の answerTurn と同じ・#6079）
+        if (it.releaseHandover || (!it.hitl && it.releaseReply && it.releaseReply.left.length)) { say('ai', 'AI が答えを読んでいます'); continue; }
         // 設計前のものは、ほかを待っていても順番待ちのまま並びに残す（D47）。順番は下で付ける
         if (stage === 0) { say('wait', ''); continue; }
         if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) {

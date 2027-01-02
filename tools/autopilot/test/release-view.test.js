@@ -96,12 +96,30 @@ test('並べ方: 返事 × いまの絵。直したものはいつも 3 枚、�
     const again = v.pairFor(point({ before: before({ verdict: 'ok' }) }), [old(), NEW], 2, undefined);
     assert.deepStrictEqual([Boolean(again.before), again.chip, again.fixed], [true, 'もう一度見る', false]);
 });
+test('並べ方: 同じ回に送った言葉への返事では、まだ直していないのに「直した所」と言わない（2 回めの［気になる］・言い返したとき）', () => {
+    const now = (round, kind) => [{ who: 'human', round, text: 'まだ' }, { who: kind === 'none' ? 'none' : 'ai', round, kind, text: 'y' }];
+    // 前の回は「直さない」。言い返したら「直す」と返ってきた（直しはこれから）
+    const keep = v.pairFor(point({ before: before() }), [old(), SAME], 2, talkTo('keep', now(2, 'fix')));
+    assert.deepStrictEqual([keep.chip, keep.fixed, keep.unchanged, keep.before], ['もう一度見る', false, false, null]);
+    // 前の回に直した。また［気になる］を送った直後
+    const fix = v.pairFor(point({ before: before() }), [old(), NEW], 2, talkTo('fix', now(2, 'none')));
+    assert.deepStrictEqual([fix.chip, fix.fixed], ['直した所', true]);
+    assert.match(v.backText([{ id: 'R1', before: before(), carriedFrom: null }], { R1: talkTo('fix', now(2, 'none')) }), /^R1 を直しました。/);
+});
+test('いまの画面: 撮り直していない前の絵を「いまの画面」に出すのは、直さないと返したものだけ。訳が置いてあれば訳を出す（D17）', () => {
+    const show = (b, recs, talk) => { const r = v.pairFor(point({ before: before(b) }), [old(), ...recs], 2, talk); return [r.now.shots.length, r.now.why]; };
+    const WHY = rec({ version: 'bbbbbbb', file: '', missing: 'CI が落ちた', takenAt: 30 });
+    assert.match(show({ verdict: 'ok' }, [], undefined).join(), /^0,まだ撮れていません/, '関わる所が変わったのに、前の版の絵を見せない');
+    assert.match(show({}, [], talkTo('none')).join(), /^0,まだ撮れていません/);
+    assert.match(show({}, [WHY], talkTo('keep')).join(), /^0,.*CI が落ちた/);
+    assert.deepStrictEqual(show({}, [], talkTo('later')), [1, '']);
+});
 test('人間の番に戻ったときの帯: 直したもの・直していないもの・返事の無いものを分けて書く', () => {
     const pts = (o) => Object.entries(o).map(([id, [verdict, carried]]) => ({ id, before: verdict ? before({ verdict }) : null, carriedFrom: carried ? 1 : null }));
     const say = (points, talks) => v.backText(points, talks);
     assert.strictEqual(say(pts({ R1: ['ok', true], R2: ['ng'], R3: ['ok', true] }), { R2: talkTo('fix') }), 'R2 を直しました。R2 だけ、もう一度見てください。');
     assert.strictEqual(say(pts({ R1: ['ng'], R2: ['ng'] }), { R1: talkTo('fix'), R2: talkTo('keep') }), 'R1 を直しました。R2 は直していません（わけは、R2 のやりとりにあります）。R1・R2 を、もう一度見てください。');
-    assert.match(say(pts({ R1: ['ng'], R2: ['ng'] }), { R1: talkTo('none'), R2: talkTo('fix', [{ who: 'ai', kind: 'left', text: 'z' }]) }), /R2 には、まだ直っていない所があります。.*R1 には、まだ返事がありません。/);
+    assert.match(say(pts({ R1: ['ng'], R2: ['ng'] }), { R1: talkTo('none'), R2: talkTo('fix', [{ who: 'ai', round: 1, kind: 'left', text: 'z' }]) }), /R2 には、まだ直っていない所があります。.*R1 には、まだ返事がありません。/);
     assert.match(say(pts({ R1: ['ng'], R2: ['ok'], R3: [null] }), { R1: talkTo('fix') }), /R2 は、関わる所が変わりました。R3 は、新しい観点です。/);
     assert.strictEqual(say(pts({ R1: ['ok'], R2: ['ok', true] }), {}), null, '［気になる］が無ければ、版の知らせに任せる');
 });
