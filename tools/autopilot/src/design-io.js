@@ -206,7 +206,7 @@ async function runOne(ctx, rec) {
  */
 function startNextDesign(ctx) {
     const { cfg, state, log, deps = {} } = ctx;
-    if (state.paused || state.designBusy) return false;
+    if (state.paused || state.designBusy || !records(state).length) return false;
     const rec = designNext(records(state).filter((r) => !isHostOnlyItem(itemOf(state, r.epic))), cfg.now());
     if (!rec) return false;
     if (!isWrite(rec) && deps.pickSlot && !deps.pickSlot({ issue: `design-${rec.epic}`, weight: 'light' })) return false;
@@ -248,6 +248,8 @@ async function askDesign(ctx, body) {
     if (hasAgreementLine(meta.body) && !(open && rec.handoff && rec.handoff.sent)) return no('この EPIC は、もう合意ずみです（本文に「合意:」の行があります）');
     const owner = open ? null : designOwner(it);
     if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
+    // 渡したあとで合意の行が消えた EPIC。前の設計の仕様書・試作を、新しい設計に混ぜない
+    if (rec && !open) closeDesigns(ctx, [issue], '新しく頼み直した');
     const stale = open && viewOf(cfg, state, rec).stale;
     const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale, firstRun: firstRunAt(cfg.now()) });
     if (!r.ok) return no(r.why);

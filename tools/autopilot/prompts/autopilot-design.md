@@ -147,7 +147,8 @@ jq --slurpfile s tmp/design-samples.json '.design.draft.samples = $s[0]' tmp/des
 2. **ほかの設計と食い違わないか**: `others` の EPIC を 1 つずつ読み（`bin/bot-gh issue view <番号> --repo "$AUTOPILOT_REPO" --json title,body`）、合意した内容（`agreed`）と、
    同じ画面・同じ言葉・同じデータに触る所を比べる。触る所があれば `compared`、無ければ `apart` に番号を入れる。**`others` の全部を、どちらかに入れる。**
    - 食い違いがあれば `changes`（こちらを直す案。形は「手順（verify）」と同じ）か `questions`（人間が選ぶ）にする。合意のあとで検証し直す。`changes` を返すときも `compared`・`apart` は書く。
-3. `handoff.reply` が `true` のときは、人間が言い換えの案を選ばず、言葉で書いた（いちばん新しい答え）。読んで、`say` を直した `hits` をもう一度出す。
+3. `handoff.reply` が `true` のときは、人間が言い換えの案を選ばず、言葉で書いた（いちばん新しい答え）。読んで、前のページの言葉を**全部** `hits` に入れ直し、もう一度出す
+   （`say` を直す。「出してよい」と答えた言葉も入れる。言い換えると決まった言葉は `text` でもう変わっているので、直すときはいまの言い方を `word` にする）。
 
 ```json
 { "issue": 0, "phase": "design", "signal": "done", "summary": "書く文とほかの設計を確かめた", "hitl": false,

@@ -75,6 +75,15 @@ test('D10: ほかの言い方を言葉で書いたら、合意とみなさず、
     assert.strictEqual(agreedOf(rec.answers).stories[0].text, '先生が知らせを出せる');
 });
 
+test('D10: 全部「出してよい」でも、言葉があれば同じページをもう一度出せる。差し戻しをくり返して止まらない', () => {
+    const said = F.answer(checked(passed(), hit()).rec, { choices: { Q1: { choice: 1, words: '' } }, free: '前に公開した' });
+    assert.deepStrictEqual([said.handoff.step, said.handoff.reply], ['check', true]);
+    const { rec } = checked(said, hit());
+    assert.deepStrictEqual([rec.turn, rec.draft && rec.draft.questions.length, rec.handoff.reply], ['human', 1, false]);
+    const last = F.answer(rec, { choices: { Q1: { choice: 1, words: '' } } });
+    assert.deepStrictEqual([last.stage, last.handoff.step], ['handoff', 'write']);
+});
+
 test('当たりの形: 書く文に無い言葉・壊れる言い換え・知らない種類・短すぎる言葉は差し戻す', () => {
     const bad = [{ word: '無い言葉' }, { say: '' }, { say: '便りを出せるよ' }, { say: 'a|b' }, { say: '改\n行' }, { say: '<b>' }, { kind: '秘密の種類' }, { word: '便' }, { word: 'A1' }, { where: '' }];
     for (const x of bad) {
@@ -116,6 +125,14 @@ test('D9・D40: 書けなければ 1 分・5 分・15 分の間をあける。3 
     assert.deepStrictEqual([pushed.turn, pushed.handoff.nextAt, designNext([pushed], at)], ['ai', null, pushed]);
     const done = wrote(rec, { done: true }, at).rec;
     assert.deepStrictEqual([done.turn, done.doneAt, done.stopped], ['done', at, null]);
+});
+
+test('D9: 3 回書けなかったあとで確かめ直しても、回数は残る。次の失敗で、すぐ人間の番に出る', () => {
+    let rec = atWrite();
+    for (const at of [1000, 1e6, 2e6]) rec = wrote(rec, { error: '502' }, at).rec;
+    rec = checked(wrote(rec, { moved: true }, 4e6).rec).rec;
+    assert.deepStrictEqual([rec.turn, rec.handoff.step, rec.handoff.fails], ['ai', 'write', 3]);
+    assert.strictEqual(wrote(rec, { error: '502' }, 4e6).rec.turn, 'human');
 });
 
 test('待っているあいだは、何回めの失敗か・いつ書き直すかを出す', () => {

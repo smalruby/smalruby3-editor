@@ -71,6 +71,7 @@ test('G8: 確かめてから、段階 → なに待ち → 本文 → 🙋 → S
     await s.go();
     assert.deepStrictEqual(s.writes(), ['段階', 'EPIC なに待ち', 'body', 'hitl', 'Status']);
     assert.deepStrictEqual([s.rec().turn, s.gh.status, s.gh.stage, s.gh.wait, s.gh.labels], ['done', 'Sprint Backlog', '🛠 作っている', null, []]);
+    assert.match(s.gh.body, /コンテナでは `\/app\/`[\s\S]*`notes\/epic-5\/samples\/S1\.html`/, '子の worktree には notes/ が無い');
     assert.match(s.gh.body, /^合意: モニターの相談のページ（1970-01-01）\n\n> 便りを出したい（原文）/);
     assert.deepStrictEqual([checkEpicVerification({ body: s.gh.body }).mode, checkEpicVerification({ body: s.gh.body }).ok], ['verified', true]);
     assert.strictEqual(fs.readFileSync(path.join(s.repoRoot, 'notes', 'epic-5', 'samples', 'S1.html'), 'utf8'), '<p>前の絵</p>');
@@ -88,6 +89,22 @@ test('確かめる worker には、書く文の全体・進行中の EPIC・公�
     assert.match(material.handoff.text, /## 受け入れ基準[\s\S]*題が出る/);
     assert.deepStrictEqual(material.handoff.kinds, ['値段', '相手', '時期', '人や学校の名前']);
     assert.ok(material.agreed.criteria.length);
+});
+
+test('D44: 合意したかを読めていない EPIC も比べる。一覧を読めるまでは、確かめを始めない', async () => {
+    const s = setup({ work: () => ({ apart: [7, 9] }) });
+    s.state.board.items.push({ issue: 9, title: '読めていない', kind: 'EPIC', status: 'In Progress', agreed: null, labels: [] });
+    const { board } = s.state;
+    s.state.board = null;
+    await s.go();
+    assert.deepStrictEqual([s.calls.length, s.rec().turn, s.rec().tries], [0, 'ai', 0]);
+    s.state.board = board;
+    await s.go();
+    assert.deepStrictEqual(s.calls[0].material.handoff.others.map((x) => x.issue), [7, 9]);
+});
+
+test('設計を 1 つも頼んでいなければ、何も読まずに戻る', () => {
+    assert.strictEqual(io.startNextDesign({ cfg: {}, state: { designs: {} }, log: () => {} }), false);
 });
 
 test('🧭 の付いた分解ずみの EPIC は In Progress に、待つ相手が開いていれば段階を「自動で始まる」にする', async () => {
@@ -220,6 +237,7 @@ test('渡したあと: 合意ずみなので頼み直せない。答えは残り
     s.state.paused = true;
     assert.strictEqual((await io.askDesign(s.ctx, { issue: 5 })).status, 200);
     assert.strictEqual(s.rec().stage, 'story');
+    assert.ok(!fs.existsSync(path.join(s.env.AUTOPILOT_STATE_DIR, 'design', '5-verify')), '前の設計の仕様書を、新しい設計に混ぜない');
     const t = setup();
     await t.go();
     t.state.board.items[0].status = 'Done';

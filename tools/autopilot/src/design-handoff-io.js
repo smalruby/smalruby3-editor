@@ -22,9 +22,9 @@ const STAGE_QUEUED = '⏩ 設計ずみ・自動で始まる';
 
 const itemsOf = (state) => (state.board && state.board.items) || [];
 
-/** 進行中の EPIC（人間と合意して、まだ終わっていないもの）。設計の前のものは、決めがまだ無いので比べない */
+/** 進行中の EPIC（人間と合意して、まだ終わっていないもの）。設計の前のものは、決めがまだ無いので比べない。本文を読めていないもの（agreed が null）は、抜かさずに比べる */
 function othersOf(state, epic) {
-    return itemsOf(state).filter((it) => it && it.issue !== epic && isEpicLike(it) && it.agreed === true && !['Close', 'Done'].includes(it.status))
+    return itemsOf(state).filter((it) => it && it.issue !== epic && isEpicLike(it) && it.agreed !== false && !['Close', 'Done'].includes(it.status))
         .map((it) => ({ issue: it.issue, title: it.title || '' }));
 }
 
@@ -34,6 +34,8 @@ function othersOf(state, epic) {
  */
 async function readForCheck(ctx, rec) {
     const { cfg, state, deps = {} } = ctx;
+    // 一覧が無いまま比べると、「ほかの EPIC は無かった」と書いてしまう（D44）
+    if (!state.board) throw new Error('一覧をまだ読めていない');
     const meta = await (deps.getIssueMeta || project.getIssueMeta)(cfg.repo, rec.epic, await (deps.readToken || project.readToken)());
     if (String(meta.state).toUpperCase() === 'CLOSED') return { over: 'GitHub で閉じた' };
     if (hasAgreementLine(meta.body) && !rec.handoff.sent) return { over: '会話の設計で、合意の行が書かれた' };

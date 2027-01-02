@@ -91,7 +91,7 @@ function newSections(rec, storyMd, check) {
         storySection(storyMd, g.swaps), '',
         ...list('人間が決めたこと', decidedByHuman(g, storyMd)),
         ...list('画面の見本', g.samples.map((x) => `- ${x.id} ${s(x.text)}: \`notes/epic-${rec.epic}/samples/${x.id}.html\``),
-            '人間と合意した見本は、開発の環境の次の場所にある（git には入れない）。**最初の画面ができた子で、見本と並べて比べる。** 形が違えば、続きの子を始めずに人間に見せる。'),
+            '人間と合意した見本は、共有の checkout（コンテナでは `/app/`）の次の場所にある（git には入れない。作業用の worktree には無い）。**最初の画面ができた子で、見本と並べて比べる。** 形が違えば、続きの子を始めずに人間に見せる。'),
         '## 受け入れ基準', '', '| 番号 | 基準 | いまの動き | 消えるもの | 確かめ方 |', '|---|---|---|---|---|', ...g.criteria.map((c) => row(c.id, c.text, c.now, c.gone, c.check)), '',
         ...list('AI が決めたこと', g.decided.map((d) => `- **${d.id}** ${s(d.text)}`)),
         ...list('検証で決めたこと', rec.verify.decided.map((d) => `- **${d.id}** ${s(d.text)}`)),
@@ -204,7 +204,8 @@ function handoffWork(rec, ev) {
     for (const h of lists.hits) out.push(...hitProblems(h, text, ev.story));
     if (out.length) return { problems: out };
 
-    const { allowed } = privateAnswers(rec.answers);
+    // 言葉を読んで出し直すページでは、「出してよい」と答えた言葉も落とさない。落とすと出すものが無くなり、差し戻しをくり返して止まる
+    const allowed = rec.handoff.reply ? [] : privateAnswers(rec.answers).allowed;
     const hits = lists.hits.filter((h, i, all) => !allowed.includes(str(h.word)) && all.findIndex((x) => str(x.word) === str(h.word)) === i);
     if (lists.changes.length || lists.questions.length) {
         // 食い違い。合意した内容が変わるので、検証で変わる所と同じページで聞き、合意のあとで検証し直す
@@ -212,8 +213,8 @@ function handoffWork(rec, ev) {
         if (r.problems) return r;
         return { stage: 'verify', verify: r.verify, page: { ...r.page, clash: true, summary: str(w.summary).slice(0, MAX_TEXT) || '進行中のほかの設計と食い違う所がありました。どうしますか？' } };
     }
-    if (rec.handoff.reply && !hits.length) return { problems: ['人間が言い換えではなく言葉を書いた。読んで、hits（say を直した案）か changes・questions のページをもう一度出す'] };
-    const handoff = { ...rec.handoff, reply: false, compared, apart: lists.apart.filter((n) => !compared.some((c) => c.epic === n)), base: ev.base, checkedAt: ev.at, fails: 0, error: '', nextAt: null };
+    if (rec.handoff.reply && !hits.length) return { problems: ['人間が言い換えではなく言葉を書いた。読んで、前のページの言葉を hits に入れ直す（言い換えると決まった言葉は、いまの言い方を word にする）か、changes・questions のページを出す'] };
+    const handoff = { ...rec.handoff, reply: false, compared, apart: lists.apart.filter((n) => !compared.some((c) => c.epic === n)), base: ev.base, checkedAt: ev.at, error: '', nextAt: null };
     if (hits.length) return { stage: 'handoff', handoff, page: privatePage(hits) };
     return { stage: 'handoff', handoff: { ...handoff, step: 'write' } };
 }
@@ -242,7 +243,8 @@ function handoffWrote(rec, ev) {
     const h = rec.handoff;
     const idle = { startedAt: null, aiAt: ev.at };
     if (ev.done) return { ...idle, turn: 'done', stopped: null, doneAt: ev.at, handoff: { ...h, error: '', nextAt: null } };
-    if (ev.moved) return { ...idle, turn: 'ai', stopped: null, tries: 0, problems: [], run: rec.run + 1, handoff: { ...h, step: 'check', fails: 0, error: '', nextAt: null } };
+    // 書けなかった回数は残す。落ちているあいだに確かめ直すたびに、人間の番が消えないように
+    if (ev.moved) return { ...idle, turn: 'ai', stopped: null, tries: 0, problems: [], run: rec.run + 1, handoff: { ...h, step: 'check', error: '', nextAt: null } };
     // くり返しても同じ失敗は、自動では書き直さない
     if (ev.bad) return { ...idle, turn: 'human', stopped: { at: ev.at, reason: str(ev.bad).slice(0, MAX_TEXT) }, handoff: { ...h, error: '', nextAt: null } };
     const fails = h.fails + 1;
