@@ -173,6 +173,8 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
 | `<!-- autopilot-outside-text at=… -->`（`OUTSIDE_TEXT_MARKER`・`outside-text.js`） | 外の人の文に当たって止め、ホストに渡したときの説明。文は写さない。**書くのは daemon だけ**（`handOverToHost`） | `hasOutsideComment` — 同じ見つけ方（だれが・どこに）の Bot の目印があれば書かない |
 | `<!-- autopilot-host-turn state=working\|done -->`（`hostMark`・`host-turn.js`） | ホストの AI が、ホストへの頼み・workflow の push を引き取った・済ませた知らせ（#6032）。**書くのはホストの AI だけ**（`bin/bot-gh issue comment`） | 止まった時刻より後の、Bot の最後の目印だけを読む（`hostState`）。何度書いてもよい（動きとして数える） |
+| `<!-- autopilot-away-notice -->`（`NOTICE_MARKER`・`away.js`） | 席を離れているときに、人間の番をスマホに知らせるコメント（#6122）。1 行目の次に `@login`。**書くのは daemon だけ**（`awayStep`） | 書いたコメントの id と番を `away.json` に覚え、同じ番は 1 回だけ（`updateSeen` の `told`）。番が済んだら書き直し（`@` を外す）、全部済んだら消す（`tidyPlan`）。機械は本文を読まない |
+| `<!-- autopilot-late-answer issue=N round=R -->`（`lateMarker`・`github-answers.js`） | 先に届いた答えで進めたあと、GitHub に書かれた答えへの「先の答えで進めています。」（#6122）。**書くのは daemon だけ**（`replyLateAnswers`） | `settled-answers.json` の `replied` で、1 つの質問に 1 回だけ。24 時間で覚えを消す |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、
 `screenComments` で信用しない書き手のものを捨てる）からだけ読み、コメント・レビューの書き手の判定は `isTrustedAuthor`

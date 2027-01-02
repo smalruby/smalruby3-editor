@@ -27,6 +27,7 @@ const {
 const { isEpicLike, isDesignStart, designBlocks, freshDesignBlock } = require('./epic-design-gate');
 const { takeFreshTurn } = require('./epic-turn-http');
 const { isCheckTurn } = require('./epic-turn');
+const { FIRST_MESSAGE, renderGithubAnswersForPrompt } = require('./github-answers');
 const { recheckChoice, planRecheckPark } = require('./recheck');
 
 const TASK_GATE_ERROR = 'タスク（Kind=Task）の Issue は、モニターでは答えられません。GitHub で、人間の名義でコメントしてから 🙋 を外してください';
@@ -109,6 +110,17 @@ function createAnswerStore(opts = {}) {
             save();
         },
         /**
+         * GitHub に書いた答えを受け取った（#6122）。もう答えてあれば何もしない（先に届いた答えを使う・D18）。
+         * @returns {boolean} 受け取ったか
+         */
+        markGithubAnswered(issue, round, comments) {
+            const e = entries[issue];
+            if (!e || e.status !== 'open') return false;
+            Object.assign(e, { round, records: [], via: 'github', githubAnswers: comments, status: 'answered', answeredAt: new Date(now()).toISOString() });
+            save();
+            return true;
+        },
+        /**
          * 答えた質問を、答え待ちに戻す（答えだけでは進められず、daemon が 🙋 を付け直したとき・#4645）。
          * 答えていなければ何もしない（人間のメモを消さない）。
          */
@@ -117,6 +129,8 @@ function createAnswerStore(opts = {}) {
             if (!e || e.status !== 'answered') return;
             Object.assign(e, { status: 'open', drafts: {} });
             delete e.records;
+            delete e.via;
+            delete e.githubAnswers;
             delete e.answeredAt;
             save();
         },
@@ -206,7 +220,11 @@ async function answerOnce(ctx, body) {
     if (!n.ok) return { status: 400, body: { error: n.error } };
     const entry = ctx.store.get(n.issue);
     const plan = planMonitorAnswer(entry, n, (ctx.now || Date.now)());
-    if (!plan.ok) return { status: plan.status, body: { error: plan.error } };
+    if (!plan.ok) {
+        // GitHub に書いた答えが先に届いていた（#6122・D18）
+        if (entry && entry.status === 'answered' && entry.via === 'github') return { status: 409, body: { error: plan.error, message: FIRST_MESSAGE, notNow: true } };
+        return { status: plan.status, body: { error: plan.error } };
+    }
     if (!n.proceed) {
         ctx.store.saveDrafts(n.issue, plan.drafts);
         return { status: 200, body: { issue: n.issue, saved: true, proceed: false, answered: plan.records.length, total: entry.questions.length } };
@@ -689,11 +707,12 @@ function deliverMonitorAnswers(issue, cwd, state, deps = {}) {
     const fsx = deps.fs || fs;
     if (state.monitorReleases) delete state.monitorReleases[issue];
     const entry = state.answerStore ? state.answerStore.take(issue) : null;
-    if (!entry || !(entry.records || []).length) return null;
+    const onGithub = Boolean(entry && (entry.githubAnswers || []).length);
+    if (!entry || !(onGithub || (entry.records || []).length)) return null;
     const dir = path.join(cwd, 'tmp');
     fsx.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `autopilot-answers-${issue}.md`);
-    fsx.writeFileSync(file, renderMonitorAnswersForPrompt(issue, entry));
+    fsx.writeFileSync(file, (onGithub ? renderGithubAnswersForPrompt : renderMonitorAnswersForPrompt)(issue, entry));
     return file;
 }
 

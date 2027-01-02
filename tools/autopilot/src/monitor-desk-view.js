@@ -250,6 +250,7 @@ function renderInbox(d) {
   renderRail();
   renderHostGuide();
   const note = deskReadNote(d, deskOffline);
+  renderAway(d, lastDeskAll.total, Boolean(note && note.blind)); // タブの題と知らせ（monitor-away.js）
   const noteEl = document.getElementById('desknote');
   noteEl.textContent = note ? note.text : '';
   noteEl.hidden = !note;
