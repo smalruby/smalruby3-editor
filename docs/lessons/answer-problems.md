@@ -284,7 +284,7 @@ localStorage `smalruby:lessonPractice` に残す。「答えを見ながら解�
 | やめるときの確かめ | 見直し |
 | ![やめるときの確かめ](screenshots/1222-practice-leave-1366x650.png) | ![見直し](screenshots/1223-practice-review-1366x650.png) |
 
-問 3 は［解き終わる］まで送る（1366×650 で 73〜138px、1300×600 と 1024×600 で 97〜161px）。ほかの画面は、送らずに全部見える。
+問 3 は［解き終わる］まで送る（1366×650 で 73〜138px、1300×600 と 1024×600 で 83〜147px）。ほかの画面は、送らずに全部見える。
 合意した絵との並べ比べは [`1221`](screenshots/1221-practice-compare.png)・結果は [`1224`](screenshots/1224-practice-result-compare.png)。確かめは `tools/playwright-verify/verify-lesson-practice.mjs`。
 
 **計っているあいだの保存と提出**: 残っている空欄には正しい答えが入る（上の「途中の保存と提出」）ので、保存した作品を開くと答えが分かる。
